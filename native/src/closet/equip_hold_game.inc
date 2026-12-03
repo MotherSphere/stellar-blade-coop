@@ -207,8 +207,8 @@ void equip_hold_tick() {
 }
 } // namespace
 
-// coop_equip_hold_*'s answer: 1 the level is set, 2 off (not the pinned build, coop off, a slot that would not swap or after a
-// fault: SB gets every action).
+// coop_equip_hold_*'s answer: 1 the level is set, 2 off (not the pinned build, coop off, a slot that would not swap or
+// after a fault: SB gets every action).
 int equip_hold_set(coop::equip_hold::Hold h) {
   if (!game_pinned || blocked || equip_hold_faulted)
     return 2;

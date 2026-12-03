@@ -915,11 +915,11 @@ return run('camera', {
         cam.frame(false) near(zoom(s), 0.3, 'nothing framed: nothing moves')
         ok(#s.logs > 0 and s.logs[1]:find('head framing', 1, true), 'logged: ' .. tostring(s.logs[1]))
     end,
-    -- Measured in game (a game log: 'progress 1.000 last 0.000; spline None', the camera never moved): SB's studio tick re-poses
-    -- along the spline named by LastSplineComponentTag and finds none for None [V Ghidra FUN_1424c5380, FUN_1424c51d0].
-    -- While the framing is not reached the tag is Spline_Eve; one line says when LastSplineProgress reaches it. The
-    -- tag stays named after (game check of 31ad7ca8: SB writes a tag only when it finds its spline, never None back).
-    -- A view change of SB's (sort, second open) is re-posed.
+    -- Measured in game (a game log: 'progress 1.000 last 0.000; spline None', the camera never moved): SB's studio tick
+    -- re-poses along the spline named by LastSplineComponentTag and finds none for None [V Ghidra FUN_1424c5380,
+    -- FUN_1424c51d0]. While the framing is not reached the tag is Spline_Eve; one line says when LastSplineProgress
+    -- reaches it. The tag stays named after (game check of 31ad7ca8: SB writes a tag only when it finds its spline,
+    -- never None back). A view change of SB's (sort, second open) is re-posed.
     -- Game check of 5e6f7a7f (Schizo: wheel up zooms in): a wheel notch on the top screen set TargetSplineProgress
     -- but SB did not re-pose with the tag None. The step names the spline and it stays named.
     top_screen_wheel_names_the_spline_and_keeps_it = function()

@@ -233,11 +233,16 @@ return run('region_list', {
             local said = 0
             for _, m in ipairs(spy.logs) do
                 if m:find('region list: still ticks read no drawn entry', 1, true)
-                    or m:find("region list: the row's detail checked once a List.QUIET s", 1, true) then said = said + 1 end
+                    or m:find("region list: the row's detail checked once a List.QUIET s", 1, true) then
+                        said = said + 1 end
             end
             eq(said, 2, 'the still ticks and the detail check said once each')
             local said14 = 0
-            for _, m in ipairs(spy.logs) do if m:find("our list's count and focus checked once a List.QUIET s", 1, true) then said14 = said14 + 1 end end
+            for _, m in ipairs(spy.logs) do
+                if m:find("our list's count and focus checked once a List.QUIET s", 1, true) then
+                    said14 = said14 + 1
+                end
+            end
             eq(said14, 1, 'the count check said once')
         end)
         List.detail = detail
@@ -253,8 +258,8 @@ return run('region_list', {
         lv.hover(6) eq(r.selected().id, 'Eyes:f2', 'the mouse')
         lv.select(2) eq(r.selected().id, 'Face:f2', 'the pad moved last')
     end,
-    -- Measured in game (a click on the VIP Guard row with the pointer jumped onto it wore Mai, the selected row): a click's
-    -- row is the entry the pointer hovers now; the selection never stands in for it.
+    -- Measured in game (a click on the VIP Guard row with the pointer jumped onto it wore Mai, the selected row): a
+    -- click's row is the entry the pointer hovers now; the selection never stands in for it.
     -- Measured in game (a click on the VIP Guard row, the pointer on it, read no row): under(x, y) takes the pointer;
     -- a click over no hovered entry logs once what reads hovered from our ListView up (no row from geometry: FGeometry
     -- has no reflected property and reaches Lua empty).
@@ -550,8 +555,8 @@ return run('region_list', {
         eq(items[7].Equiped, false, 'Eyes untouched') eq(items[1].Equiped, false, 'a header')
         r.mark('Face', nil) eq(items[2].Equiped, true, 'None worn') eq(items[4].Equiped, false)
     end,
-    -- Measured in game (on the Nano Suit Custom list after Mai was worn SB's E marker stayed on the VIP Guard row and Mai's
-    -- row got none): SB's list entry draws Equiped when it is made, so a mark that changed a row makes the drawn
+    -- Measured in game (on the Nano Suit Custom list after Mai was worn SB's E marker stayed on the VIP Guard row and
+    -- Mai's row got none): SB's list entry draws Equiped when it is made, so a mark that changed a row makes the drawn
     -- entries again. A mark that changed nothing makes none.
     a_mark_that_moves_the_worn_row_draws_the_entries_again = function()
         F.reset()
@@ -569,7 +574,8 @@ return run('region_list', {
         eq(items[2].Equiped, false) eq(items[3].Equiped, true)
         eq(F.count('RegenerateAllEntries'), n + 1, 'moved again: made again')
         local said = 0
-        for _, l in ipairs(spy.logs) do if l:find('a wear moved the worn row: entries made again', 1, true) then said = said + 1 end end
+        for _, l in ipairs(spy.logs) do if l:find('a wear moved the worn row: entries made again', 1, true) then
+            said = said + 1 end end
         eq(said, 1, 'one line a Lua load')
     end,
     close_removes_it = function()
@@ -1071,9 +1077,9 @@ return run('region_list', {
         end
         eq(said, 1, table.concat(spy.logs, ' | '))
     end,
-    -- Measured in game (Mai's row on the Nano Suit Custom list showed the new picture only after the selection moved away):
-    -- Make preview's texture goes on the Images of the drawn entry that drew the old icon at once; no regen, so the
-    -- selected entry keeps its name. A drawn entry with no such Image: the entries made again as before.
+    -- Measured in game (Mai's row on the Nano Suit Custom list showed the new picture only after the selection moved
+    -- away): Make preview's texture goes on the Images of the drawn entry that drew the old icon at once; no regen, so
+    -- the selected entry keeps its name. A drawn entry with no such Image: the entries made again as before.
     reicon_puts_the_new_picture_on_the_drawn_entry = function()
         F.reset()
         local p = F.page({})
@@ -1105,9 +1111,9 @@ return run('region_list', {
         eq(r.reicon('mai', F.obj('Texture2D_Newer')), 1)
         eq(F.count('RegenerateAllEntries'), n0 + 1, 'no Image drew the old icon: made again')
     end,
-    -- Measured in game (Mai's selected row on the Custom list drew her picture almost black): the selected entry's Images of
-    -- our picture draw white again while SB's selected style comes (RegionList.LIT_FOR s after the change); the row
-    -- left behind keeps SB's unselected style (review: no dark colour given back); a glyph keeps SB's
+    -- Measured in game (Mai's selected row on the Custom list drew her picture almost black): the selected entry's
+    -- Images of our picture draw white again while SB's selected style comes (RegionList.LIT_FOR s after the change);
+    -- the row left behind keeps SB's unselected style (review: no dark colour given back); a glyph keeps SB's
     -- style. Stars: each entry of ours hides its grade_<n>
     -- Image. With coop closet debug on the selected entry's tree is dumped once a Lua load.
     our_selected_picture_keeps_its_look_and_no_stars = function()
@@ -1157,7 +1163,9 @@ return run('region_list', {
         eq(i1.ColorAndOpacity.R, 1, 'the row left behind is not darkened')
         eq(i2.ColorAndOpacity.R, 0.1, "a glyph keeps SB's style")
         local log = table.concat(spy.logs, ' | ')
-        ok(log:find('equip: our picture on the selected entry drew ColorAndOpacity 0.10,0.10,0.10 (brush tint ?): white', 1, true), log)
+        ok(log:find(
+            'equip: our picture on the selected entry drew ColorAndOpacity 0.10,0.10,0.10 (brush tint ?): white', 1, true),
+            log)
         ok(log:find("region list: SB's grade stars hidden on our entries (1 Image(s) an entry)", 1, true), log)
         ok(log:find("region list: the entry our picture left keeps SB's style, no colour given back", 1, true), log)
         ok(log:find('equip: region list selected entry tree, 3 widget(s)', 1, true), log)
@@ -1218,7 +1226,8 @@ return run('region_list', {
                 eq(imgs[row.fit].ColorAndOpacity.R, want[row.fit], row.fit .. ' selected')
             end
             local said = 0
-            for _, m in ipairs(spy.logs) do if m:find('selected style, not made white', 1, true) then said = said + 1 end end
+            for _, m in ipairs(spy.logs) do if m:find('selected style, not made white', 1, true) then
+                said = said + 1 end end
             eq(said, 1, 'one line a Lua load')
             local log = table.concat(spy.logs, ' | ')
             ok(log:find("equip: aegis's framed square is SB's outline (its OutfitImage /Game/Art/UI/Texture/Item/NanoSuit/"

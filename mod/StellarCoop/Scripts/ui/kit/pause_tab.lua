@@ -112,8 +112,8 @@ function Tab.new(o)
         end
         return made,U.text(made:GetFullName())
     end
-    -- Ours once per pause menu, at the end of its tab row: the Online tab, then the Shop tab. Ours are looked for in the
-    -- whole row by the full names of all the buttons we made: one found anywhere is kept where it is. Another mod's
+    -- Ours once per pause menu, at the end of its tab row: the Online tab, then the Shop tab. Ours are looked for in
+    -- the whole row by the full names of all the buttons we made: one found anywhere is kept where it is. Another mod's
     -- button after ours changes nothing, nor does an older pause menu built again. On 30 November 2026 an "ours must
     -- be last" rule here and one in SB Mod Menu made one more Online button a round. The style comes from SB's 8th
     -- button. A Shop button that cannot be made: one line, no other try until the mod reloads; the Online tab stays.

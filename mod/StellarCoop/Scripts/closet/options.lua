@@ -758,8 +758,8 @@ function Options.new(o)
     -- or replaces what the tick set, and the reverse. paint(parts,again) -> how many parts it painted; again (a new look
     -- on those parts: its instances and curves are new) forgets its state first, as the tick does at each new look.
     -- The second value answers holds, owns and shaped for this painter's state (the studio's colour and shape painters).
-    -- Measured in game (as closet/colour.lua's painter): a paint with the same parts (component, fit, mesh), the same values
-    -- (changed) and the same catalogue as the last one makes no engine call; again always paints.
+    -- Measured in game (as closet/colour.lua's painter): a paint with the same parts (component, fit, mesh), the same
+    -- values (changed) and the same catalogue as the last one makes no engine call; again always paints.
     -- Route is texture()'s (the studio painter's), nil: a finish loads in the paint. paint(parts,again,
     -- go_on) also answers more: 'budget' when the paint stopped at its span's budget (a later call with go_on and the
     -- same parts key goes on from there, again ignored), 'wait' when a finish waits for its async load (painted at the

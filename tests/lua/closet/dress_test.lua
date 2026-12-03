@@ -856,7 +856,8 @@ local tests = {
         EInternalObjectFlags, EObjectFlags = {AsyncLoading = 1}, {RF_NeedLoad = 2}
         ok(Dress.usable(path), 'usable')
         same(loads, {}, 'no LoadAsset of a loaded mesh')
-        ok(w.gone_said:find('dress: a loaded mesh with a known broken skeleton gets it with no LoadAsset of its own', 1, true), 'said')
+        ok(w.gone_said:find('dress: a loaded mesh with a known broken skeleton gets it with no LoadAsset of its own',
+            1, true), 'said')
         m.Skeleton, loading = nil, true
         ok(Dress.usable(path))
         same(loads, {path}, 'a mesh still loading is loaded whole first')
@@ -1655,7 +1656,8 @@ local tests = {
             Fits.use({['p.suit'] = pack_item('p.suit'), ['l.suit'] = lily})
             local okd, why = w.d.wear({{fit = 'l.suit'}})
             eq(okd, false, 'EVE refuses it') eq(why, 'l.suit is for LILY')
-            eq(select(2, w.Dress.plan({{fit = 'p.suit'}}, nil, nil, nil, 'LILY')), 'p.suit is for EVE', 'and Lily EVE\'s')
+            eq(select(2, w.Dress.plan({{fit = 'p.suit'}}, nil, nil, nil, 'LILY')), 'p.suit is for EVE',
+                'and Lily EVE\'s')
             local comrade = w.Dress.new({log = function() end, character = 'LILY', watch = false})
             ok(w.Dress.plan({{fit = 'l.suit'}}, nil, nil, nil, 'LILY'), 'Lily plans her own')
             ok(comrade, 'a comrade dress takes its character')

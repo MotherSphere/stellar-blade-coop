@@ -2281,9 +2281,10 @@ return run('page', {
         s.top_n = 1; s.now = s.now + EquipPage.TOP_SETTLE + 0.01; p.tick()
         eq(p.sort(), nil, "SB's own sort again")
     end,
-    -- Measured in game (Default and By Name only with a CNS earring pack installed): SB's Earring list takes the same closet
-    -- cycle: Custom (the CNS earrings, in EarringL), then Stock, then SB's own. Select wears the earring with the look,
-    -- Select again takes it off; its Colour & options page opens on it. With no CNS earring the cycle stays SB's own.
+    -- Measured in game (Default and By Name only with a CNS earring pack installed): SB's Earring list takes the same
+    -- closet cycle: Custom (the CNS earrings, in EarringL), then Stock, then SB's own. Select wears the earring with
+    -- the look, Select again takes it off; its Colour & options page opens on it. With no CNS earring the cycle stays
+    -- SB's own.
     earring_sorts_follow_sbs_own_cycle_with_cns_earrings = function()
         local p, s, L, _, _, _, R = make({FullOutfit = 'x'})
         s.ear_ids = {'custom:e'}
@@ -2952,12 +2953,12 @@ return run('page', {
         FName = fname
         if not good then error(why, 0) end
     end,
-    -- Measured in game (with SB's window behind another one a click on the VIP Guard row of the Nano Suit Custom list wore
-    -- Mai, the selected row; the pointer had jumped onto the row with no move the list saw). A click acts on the row
-    -- under the pointer only: none under it, nothing (no select, no wear). The click that brought SB's window to the
-    -- front (left_clicks read nil, then a count) acts on nothing for EquipPage.FRONT s.
-    -- In game (a click on the VIP Guard row acted on nothing: the list's IsHovered is never true there): the region list
-    -- is asked for the row drawn under the pointer read at the click (region.under(x, y)).
+    -- Measured in game (with SB's window behind another one a click on the VIP Guard row of the Nano Suit Custom list
+    -- wore Mai, the selected row; the pointer had jumped onto the row with no move the list saw). A click acts on the
+    -- row under the pointer only: none under it, nothing (no select, no wear). The click that brought SB's window to
+    -- the front (left_clicks read nil, then a count) acts on nothing for EquipPage.FRONT s.
+    -- In game (a click on the VIP Guard row acted on nothing: the list's IsHovered is never true there): the region
+    -- list is asked for the row drawn under the pointer read at the click (region.under(x, y)).
     a_click_acts_only_on_the_row_under_the_pointer = function()
         local p, s, L, _, _, _, R = make({FullOutfit = 'x'})
         L.sort = 0; L.sb(); p.tick() L.sort = 1; p.tick() L.sort = 0; p.tick()
@@ -3298,8 +3299,8 @@ return run('page', {
     -- World comrades check of 111755e4: on a CNS row SB's bar kept its own 'G Favorite' beside ours. On our
     -- custom row SB's WB_Common_Indicator takes its FavoritesOff type (one Refresh), our clickable hint stays; on our
     -- other rows its type comes back; on an SB row SB's own type is left alone; Lily's list as the Nano Suit list.
-    -- In game (Lily's list: our 'G Favorite' beside SB's): ours shows only once SB's Favorite hint is Collapsed; while a
-    -- switched bar's Favorite hint is looked for ours goes (Favorite once). review: a hint not told in
+    -- In game (Lily's list: our 'G Favorite' beside SB's): ours shows only once SB's Favorite hint is Collapsed; while
+    -- a switched bar's Favorite hint is looked for ours goes (Favorite once). review: a hint not told in
     -- FAV_TRIES frames stays SB's own and ours shows again (the mouse's way).
     sbs_favorite_hint_shows_once_on_a_custom_row = function()
         for _, kind in ipairs({'suit', 'lily'}) do
@@ -3415,7 +3416,8 @@ return run('page', {
             s.now = s.now + QUIET; p.tick()
             root.IsVisible = visible
             eq(root.vis, 1, tag .. ': Collapsed again within List.QUIET s')
-            eq(count(s.logs, "equip hints: SB's Favorite hint's content asked once a List.QUIET s with no input"), 1, tag)
+            eq(count(s.logs, "equip hints: SB's Favorite hint's content asked once a List.QUIET s with no input"), 1,
+                tag)
             at_once = true
             L.on('stock:y'); p.tick()
             eq(bar.IndicatorType, 'Equip_FavoritesOff', tag .. ': type back') eq(box.children[2].vis, 4, tag .. ': shown again')

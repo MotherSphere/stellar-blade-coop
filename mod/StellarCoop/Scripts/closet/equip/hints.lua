@@ -623,7 +623,8 @@ function Hints.new(o)
         drop()
         now,placed=list,p
         if not (list and m) then return end
-        -- A new pause menu asks again for the actions that had no PlayStation glyph; a new line of the same menu does not.
+        -- A new pause menu asks again for the actions that had no PlayStation glyph; a new line of the same menu does
+        -- not.
         if menu~=glyphs_menu then
             glyphs_menu=menu
             for a,c in pairs(glyphs) do if c==false then glyphs[a]=nil end end

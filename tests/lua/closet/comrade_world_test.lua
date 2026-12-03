@@ -406,8 +406,8 @@ run('comrade_world_test', {
         local c = colours(w)
         same(c[#c].parts, {}, 'her palette given back')
     end),
-    -- Measured in game (Adam's recolour reached only the studio): Adam has no GetEquip call in the exe. The costume SB shows
-    -- on the studio's Adam_Mesh_Body (learn) finds the world Adam, kept in his file for a new session.
+    -- Measured in game (Adam's recolour reached only the studio): Adam has no GetEquip call in the exe. The costume SB
+    -- shows on the studio's Adam_Mesh_Body (learn) finds the world Adam, kept in his file for a new session.
     adam_is_found_by_the_costume_seen_on_the_studio = done(function()
         local file = {}
         local store = {save = function(l) file.line = l; return true end, load = function() return file.line end,

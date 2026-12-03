@@ -20,8 +20,8 @@
 --                           index file is opened in steps of its own first (closet/cache/index.lua's open_step). A
 --                           pack file to read and parse (not kept from the last read, not in the index) is the first
 --                           of its step (a pack file a step); its decode goes on over steps; after a
---                           decode over steps its parse and its index line each start a step; the end (the index write) is a step
---                           of its own. A pack that raises is left out of the catalogue and index.
+--                           decode over steps its parse and its index line each start a step; the end (the index write)
+--                           is a step of its own. A pack that raises is left out of the catalogue and index.
 --   loader.busy()        -> whether a read in steps goes on
 --   report {packs = listed packs, reused = of them kept from the last read, indexed = of them from the index,
 --           read = of them read and parsed, new, changed, removed = against what the last read or the index knew,
@@ -32,10 +32,10 @@
 --   loader.items(slot)   -> that slot's items, sorted by DisplayName in any case, then by UniqueFitID
 -- A pack whose size and time match the last read's keeps its parsed items without a read; one the index holds with
 -- that stamp is taken from it. A pack that could not be opened (the DLL's copy missing or locked) is neither kept nor
--- indexed: the next read opens it again, so its outfits come in once it opens. Each log line is said once per pack path and stamp. Of two packs with one UniqueFitID
--- the first by sorted path wins. The index is written when a read ends with anything new in it.
--- The load check (each save load, closet/wiring.lua) sizes each listed pack again (io.open and seek, no read): a pack
--- gone leaves the catalogue, a pack of another size is read again.
+-- indexed: the next read opens it again, so its outfits come in once it opens. Each log line is said once per pack path
+-- and stamp. Of two packs with one UniqueFitID the first by sorted path wins. The index is written when a read ends
+-- with anything new in it. The load check (each save load, closet/wiring.lua) sizes each listed pack again (io.open and
+-- seek, no read): a pack gone leaves the catalogue, a pack of another size is read again.
 -- shortcut: the DLL lists packs only at game start, so a pack added in play shows after a restart; a native re-list
 -- (a new closet export, registered in the shared glue/) would add it at the next save load.
 local CnsImport = require('closet.cns_import')

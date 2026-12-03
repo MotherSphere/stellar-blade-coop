@@ -392,9 +392,9 @@ function Buttons.new(o)
         for _,r in ipairs(rows) do if live(r) then r.w:RemoveFromParent() end end
         kept,rows={},{}
     end
-    -- Measured in game (SB's Comrades tiles showed dim slot icons): the textures of the Images of SB's tiles in the rows
-    -- add_rows takes out and puts back, read before it ({img, tile, name, tex, was}); kept_images puts a changed one's
-    -- texture back and adds the change to back for the build's line. The engine may build a widget again when
+    -- Measured in game (SB's Comrades tiles showed dim slot icons): the textures of the Images of SB's tiles in the
+    -- rows add_rows takes out and puts back, read before it ({img, tile, name, tex, was}); kept_images puts a changed
+    -- one's texture back and adds the change to back for the build's line. The engine may build a widget again when
     -- it is added back; whether that resets a tile's icon is not read yet: the line tells at the next game check.
     local function tile_images(tail)
         local out={}
@@ -835,9 +835,9 @@ function Buttons.new(o)
         if #ids==0 or clock()<miss_at then return end
         build={ids=ids,step=0,main=main}
         plan(build)
-        -- Measured in game (the Comrades tiles showed SB's dim slot icons once add_rows ran frames after the page's first
-        -- read, c0d66a87 and de54309a): the finds and our rows (SB's Comrades rows taken out and put back) run in the
-        -- build's first tick, as before the spread; the other steps follow one a frame (the unlock too).
+        -- Measured in game (the Comrades tiles showed SB's dim slot icons once add_rows ran frames after the page's
+        -- first read, c0d66a87 and de54309a): the finds and our rows (SB's Comrades rows taken out and put back) run in
+        -- the build's first tick, as before the spread; the other steps follow one a frame (the unlock too).
         local b=build
         repeat step() until not build or (Buttons.SPREAD and build.step>=Buttons.FIRST)
         b.first=b.spent

@@ -46,7 +46,8 @@ run('native_test',{
         local f=dll()
         local M=f.load()
         ok(M.pause_hold(1)=='set' and M.pause_hold(0)=='set' and M.pause_hold(2)=='set' and M.pause_hold(3)=='set')
-        eq(table.concat(f.calls,' '),'coop_equip_hold_all coop_equip_hold_off coop_equip_hold_camera coop_equip_hold_pick')
+        eq(table.concat(f.calls,' '),
+            'coop_equip_hold_all coop_equip_hold_off coop_equip_hold_camera coop_equip_hold_pick')
         f.answer.coop_equip_hold_all=2; eq(M.pause_hold(1),'off')
         f.answer.coop_equip_hold_all=0
         local word,why=M.pause_hold(1)
@@ -128,7 +129,8 @@ run('native_test',{
     end,
     -- M.pad_bits() gives X, L3, R3 and Back held as bits (1, 2, 4, 8) from coop_padbits' 16 arguments, M.pad_levels()
     -- the right stick's x and y (-1 to 1), the triggers (0 to 1) and the left stick's x and y (-1 to 1) from six
-    -- coop_levels calls of 390, each answer saying which level it is. An older DLL without them: one log line, both nil.
+    -- coop_levels calls of 390, each answer saying which level it is. An older DLL without them: one log line, both
+    -- nil.
     pad_bits_and_levels=function()
         local f=dll()
         local bits,levels,n=0,{1+32,1+65+32,1+130,1+195,1+260+32,1+325+32},0
@@ -151,7 +153,8 @@ run('native_test',{
         ok(f.logged('Native pad bits and levels unavailable: coop_padbits: not exported'),table.concat(f.said,'|'))
     end,
     -- M.held_keys() gives the bits of coop_keys' 1024 arguments (1 right mouse, 2 middle mouse, 4 Shift, 8 I, 16 J,
-    -- 32 K, 64 L, 128 U, 256 O, 512 left mouse). An older DLL without it: one log line, nil, the pad's reads still load.
+    -- 32 K, 64 L, 128 U, 256 O, 512 left mouse). An older DLL without it: one log line, nil, the pad's reads still
+    -- load.
     held_keys=function()
         local f=dll()
         local bits=0

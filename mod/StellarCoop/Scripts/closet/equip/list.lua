@@ -373,8 +373,8 @@ function List.empty_off(d,detail,blocks,kind,say)
     return n
 end
 
--- Measured in game (after Take picture the pictured row kept its old dark icon for 12 s and more on the Drone, Earrings and
--- Lily lists; Mai's Custom row took the new one once the selection moved away). The working explanation (no Ghidra
+-- Measured in game (after Take picture the pictured row kept its old dark icon for 12 s and more on the Drone, Earrings
+-- and Lily lists; Mai's Custom row took the new one once the selection moved away). The working explanation (no Ghidra
 -- read or game log shows it): SB's list entry draws the selected row's look in widgets of its own, set when the row is
 -- selected (S1: its name). A regen would not set them again. A same-item check in SB's entry fits as well. The fix
 -- does not depend on it: a drawn entry with no Image of the old texture is made again.
@@ -476,8 +476,8 @@ function List.rebrush(e,was,tex,out)
     end)
     return n
 end
--- Measured in game (the selected row of ours drew its picture almost black, Mai on the Custom list, Lily - FFXV Cindy on
--- Lily's list; the same picture drew lit with the row not selected): SB's selected style darkens the row's icon (its
+-- Measured in game (the selected row of ours drew its picture almost black, Mai on the Custom list, Lily - FFXV Cindy
+-- on Lily's list; the same picture drew lit with the row not selected): SB's selected style darkens the row's icon (its
 -- white glyphs turn dark on the white highlight). Which widget and property SB's Blueprint changes is not in the exe
 -- (List.dump names them with coop closet debug on). A picture: an icon (IconAssetPath) that is not the row's glyph
 -- (placeholder) nor one of SB's UI textures (/Game/Art/UI/, as closet/equip/icons.lua's stock rule). Glyphs keep SB's
@@ -1356,9 +1356,9 @@ function List.new(o)
         hv.p,hv.lv,hv.memo,hv.row,hv.at,hv.s=p,l_at,memo,k and k.row or nil,at,s
         return hv.row,at,s
     end
-    -- Measured in game (a click with the pointer jumped onto a row, no move the list saw, wore the selected row): the row
-    -- whose drawn entry the pointer hovers now, read at the click. Ours and its engine index, nil and SB's index, or
-    -- nil and -1 over no row. The selection never stands in for it.
+    -- Measured in game (a click with the pointer jumped onto a row, no move the list saw, wore the selected row): the
+    -- row whose drawn entry the pointer hovers now, read at the click. Ours and its engine index, nil and SB's index,
+    -- or nil and -1 over no row. The selection never stands in for it.
     function self.under()
         local lv=live_list()
         local found,lib=pcall(U.find,ENTRY_LIB)

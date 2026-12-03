@@ -135,7 +135,8 @@ return run('hints', {
         h.show({{'Pan', 'UI_LeftTrigger'}, {'Apply', 'UI_FaceButton_Top'}})
         eq(#loads, n, 'another line: nothing read')
         none = 0
-        for _, l in ipairs(logs) do if l:find('no PlayStation glyph for UI_LeftTrigger', 1, true) then none = none + 1 end end
+        for _, l in ipairs(logs) do if l:find('no PlayStation glyph for UI_LeftTrigger', 1, true) then
+            none = none + 1 end end
         eq(none, 1, 'the miss still said once')
         local old = p
         p = F.page({})

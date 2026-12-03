@@ -426,8 +426,8 @@ return run('list', {
         p.lv.hover(nil)
         eq(l.hovered().id, 'custom:c1')
     end,
-    -- Measured in game (a click with the pointer jumped onto a row wore the selected one): a click's row is the entry the
-    -- pointer hovers now; the selection never stands in for it.
+    -- Measured in game (a click with the pointer jumped onto a row wore the selected one): a click's row is the entry
+    -- the pointer hovers now; the selection never stands in for it.
     under_reads_the_row_under_the_pointer_only = function()
         F.reset()
         local p = F.page({items = sb(48), focused = 1})
@@ -484,10 +484,11 @@ return run('list', {
         eq(F.count('RegenerateAllEntries'), 1, 'drawn again')
         ok(spy.logs[#spy.logs]:find('cindy icon read again on 1 row', 1, true), spy.logs[#spy.logs])
     end,
-    -- Measured in game (after Take picture the Drone's Bayonetta Weapons row, the Earrings Custom row and Lily's Cindy row kept
-    -- the old dark icon 12 s and more; 'icon read again on 1 row(s)' each time): with the new picture's texture, every
-    -- Image of the drawn entry that drew the old icon takes it at once (the selected style's too, in a user widget
-    -- inside the entry); other Images stay; no regen. A drawn entry with no such Image is made again as before.
+    -- Measured in game (after Take picture the Drone's Bayonetta Weapons row, the Earrings Custom row and Lily's Cindy
+    -- row kept the old dark icon 12 s and more; 'icon read again on 1 row(s)' each time): with the new picture's
+    -- texture, every Image of the drawn entry that drew the old icon takes it at once (the selected style's too, in a
+    -- user widget inside the entry); other Images stay; no regen. A drawn entry with no such Image is made again as
+    -- before.
     reicon_puts_the_new_picture_on_the_drawn_entry = function()
         F.reset()
         local p = F.page({items = sb(48), focused = 1})
@@ -599,7 +600,8 @@ return run('list', {
             eq(calls, 3, 'a read after input reads the items')
             still = true
             local said = 0
-            for _, m in ipairs(spy.logs) do if m:find("SB's list items read once a List.AGAIN s", 1, true) then said = said + 1 end end
+            for _, m in ipairs(spy.logs) do if m:find("SB's list items read once a List.AGAIN s", 1, true) then
+                said = said + 1 end end
             eq(said, 1, 'said once')
             -- SB rebuilt its list: a blank row where ours was, the count kept.
             p.lv.items[49] = F.blank()
@@ -668,7 +670,8 @@ return run('list', {
             ok(places <= 2 * (math.ceil(10 / List.QUIET) + 1), places .. ' place reads in 10 s under a closet page')
             ok(rested < full / 10, ('l_split %.3f KB a read, %.3f with each read'):format(rested, full))
             local said = 0
-            for _, m in ipairs(spy.logs) do if m:find('rests on reads after input too', 1, true) then said = said + 1 end end
+            for _, m in ipairs(spy.logs) do if m:find('rests on reads after input too', 1, true) then
+                said = said + 1 end end
             eq(said, 1, 'said once')
             calls = 0
             p.inven.SortIndex = 1
@@ -1947,8 +1950,8 @@ return run('list', {
         List.clock = clock
         if not good then error(why, 0) end
     end,
-    -- Measured in game (Lily - FFXV Cindy selected on Lily's list drew its picture almost black): our selected row's entry
-    -- draws our picture white (List.lit); no read on still reads. review: the row left behind keeps SB's
+    -- Measured in game (Lily - FFXV Cindy selected on Lily's list drew its picture almost black): our selected row's
+    -- entry draws our picture white (List.lit); no read on still reads. review: the row left behind keeps SB's
     -- unselected style (no dark colour given back), at stop too. Stars: our row's entry hides its grade_<n> Image, SB's
     -- rows keep theirs, an entry of ours that comes back with SB's row shows them again.
     our_selected_picture_keeps_its_look_on_sbs_list = function()

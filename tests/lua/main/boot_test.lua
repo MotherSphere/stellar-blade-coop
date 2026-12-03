@@ -1433,7 +1433,8 @@ end)()
     mw.missing=true
     load_main(true)
     Loader.run=run
-    assert(M.mouse_wheel==nil and M.wheel_reads~=nil and logged('Native mouse wheel unavailable: coop_wheel: not exported'),
+    assert(M.mouse_wheel==nil and M.wheel_reads~=nil
+        and logged('Native mouse wheel unavailable: coop_wheel: not exported'),
         table.concat(printed,'|'))
     mw.missing=false
 end)()

@@ -123,10 +123,10 @@ RegionList.LIT_FOR=1
 -- closet/equip/buttons.lua Buttons.VIEW): x, w the rows' left edge and width, y the first row's top, pitch a row's
 -- step, gap the space under a row that is no row, full the rows wholly drawn with the list at its top. Measured on
 -- SB's Nano Suit list (a 512 by 288 screenshot: rows from x 61 to 165, the first at y 61, 23 px apart, 8 whole rows)
--- and on our Presets rows in SB's list frame (an 874 by 491 screenshot: x 106 to 279, y 104, 39 px apart). Two clicks on Lily's list (SB's list, pointer 818,1229 then
--- 818,1413) wore two rows that fall in neighbouring rows by these numbers.
--- shortcut: read from two screenshots and one game log, not from geometry (FGeometry reaches Lua empty); tune them at
--- the game check from the 'a click at' line.
+-- and on our Presets rows in SB's list frame (an 874 by 491 screenshot: x 106 to 279, y 104, 39 px apart). Two clicks
+-- on Lily's list (SB's list, pointer 818,1229 then 818,1413) wore two rows that fall in neighbouring rows by these
+-- numbers. shortcut: read from two screenshots and one game log, not from geometry (FGeometry reaches Lua empty); tune
+-- them at the game check from the 'a click at' line.
 -- At the list's end: bottom the view's bottom edge, its least and most as measured. The view
 -- holds (bottom - y) / pitch rows (between 8.30 and 8.65). The least: the last row's end with the top row cut after a
 -- key move (a 1456 by 819 screenshot: y 714 to 718). The most: the cut of the ninth row with the list at its top (a
@@ -604,8 +604,8 @@ function RegionList.new(o)
         cur.seen_ok,cur.seen_row=true,k and k.row or nil
         return cur.seen_row
     end
-    -- Measured in game (with SB's window behind another one a click on the VIP Guard row wore Mai, the selected row; the
-    -- pointer had jumped onto the row with no move the list saw): a click's row is the one whose drawn entry the
+    -- Measured in game (with SB's window behind another one a click on the VIP Guard row wore Mai, the selected row;
+    -- the pointer had jumped onto the row with no move the list saw): a click's row is the one whose drawn entry the
     -- pointer hovers now (IsHovered read at the click: UWidget's exec 0x1437d49b0 answers the widget's virtual +0x280
     -- [V Ghidra 26123051, native pair 0x146202fe0]), nil over none. The selection never stands in for it.
     -- Measured in game (a click on the VIP Guard row of the Custom list, the pointer on it, read no row): x, y the
@@ -862,8 +862,8 @@ function RegionList.new(o)
             lv and focused(lv) and 'yes' or 'no')
     end
     -- After a wear: slot's rows marked Equiped for fit (nil: its None row), on our live rows only.
-    -- Measured in game (after Mai was worn on the Custom list SB's E marker stayed on the VIP Guard row): SB's entry draws
-    -- Equiped when it is made, so a mark that changed a row makes the drawn entries again. One line a Lua load.
+    -- Measured in game (after Mai was worn on the Custom list SB's E marker stayed on the VIP Guard row): SB's entry
+    -- draws Equiped when it is made, so a mark that changed a row makes the drawn entries again. One line a Lua load.
     function self.mark(slot,fit)
         local lv=list_live()
         if not lv then return end

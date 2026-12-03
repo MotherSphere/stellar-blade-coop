@@ -406,12 +406,12 @@ function EquipPage.new(o)
         if not pace.read then pace.read=true; pace.kx,pace.ky=o.pointer() end
         return pace.kx,pace.ky
     end
-    -- Measured in game (with SB's window behind another one a click on the VIP Guard row of the Custom list wore Mai, the
-    -- selected row; 'the game is in front' came after the click): left_clicks reads nil while no window of SB's is in
-    -- front [R native/src/closet/wheel_game.inc click_read]. Each read c goes through pace.front: away, the last read
-    -- was nil; front_at, the clock of a read in front after one not in front. A click on a row of ours EquipPage.FRONT
-    -- s after front_at, or while away once a read was in front, brought SB's window to the front: pace.came_front. A
-    -- count that never reads in front (an older DLL, no subclass) drops nothing.
+    -- Measured in game (with SB's window behind another one a click on the VIP Guard row of the Custom list wore Mai,
+    -- the selected row; 'the game is in front' came after the click): left_clicks reads nil while no window of SB's is
+    -- in front [R native/src/closet/wheel_game.inc click_read]. Each read c goes through pace.front: away, the last
+    -- read was nil; front_at, the clock of a read in front after one not in front. A click on a row of ours
+    -- EquipPage.FRONT s after front_at, or while away once a read was in front, brought SB's window to the front:
+    -- pace.came_front. A count that never reads in front (an older DLL, no subclass) drops nothing.
     function pace.front(c)
         if c~=nil then
             if pace.away then pace.front_at=clock() end
@@ -1608,8 +1608,8 @@ function EquipPage.new(o)
         -- 26123051: bound at state 2's entry +0x28 by FUN_141db0f80, LEA at 0x141db1259; it calls FUN_141dcbd40 with
         -- the list's selected index (0x141db7164), the function that reads 'BodySuitUnEquip' (0x145c2b610)], is kept
         -- from SB by hold 1.
-        -- Without the native hold (an older DLL, a slot that would not swap, a fault: SB gets every action) the list does
-        -- not open, so no press of ours can reach SB's worn suit.
+        -- Without the native hold (an older DLL, a slot that would not swap, a fault: SB gets every action) the list
+        -- does not open, so no press of ours can reach SB's worn suit.
         if not pace.held then
             why('custom no hold',"the Custom sort needs the native hold (SB's Confirm on its hidden worn row): "..
                 "SB's own sorts stay")
@@ -2736,9 +2736,9 @@ function EquipPage.new(o)
             end
             if button=='left' and region_view() and off_list() then return true end -- Over EVE: the left drag pans.
             if button~='left' then return false end
-            -- Measured in game (a click on the VIP Guard row with SB's window behind another one wore Mai, the selected row):
-            -- a click acts on the row under the pointer now only, never on the selection. The click that brought SB's
-            -- window to the front acts on nothing.
+            -- Measured in game (a click on the VIP Guard row with SB's window behind another one wore Mai, the selected
+            -- row): a click acts on the row under the pointer now only, never on the selection. The click that brought
+            -- SB's window to the front acts on nothing.
             -- In game (a click on the VIP Guard row acted on nothing: IsHovered is never true on our region list): the
             -- row is the one drawn under px, py, the pointer read at this click (pace.pointer: WidgetLayoutLibrary's
             -- GetMousePositionOnViewport [V Ghidra 26123051: native pair 0x14620d6a0, exec 0x143d861a0], the
@@ -2841,7 +2841,8 @@ function EquipPage.new(o)
             local kind=list.tick(still)
             if not EquipPage.named_said then -- Once a Lua load: the full-name check spans the next game check reads.
                 EquipPage.named_said=true
-                log(('equip: full names checked once a %.2f s (buttons), %.2f s (list), %.2f s (sort label)'):format(require('closet.equip.buttons').NAMED,List.NAMED,EquipPage.LABEL_NAMED))
+                log(('equip: full names checked once a %.2f s (buttons), %.2f s (list), %.2f s (sort label)')
+                    :format(require('closet.equip.buttons').NAMED,List.NAMED,EquipPage.LABEL_NAMED))
             end
             if reselect then list.select_id(reselect); reselect=nil end
             lap('list')
@@ -3141,7 +3142,8 @@ function EquipPage.new(o)
                 if busy then sense.n_busy=(sense.n_busy or 0)+1 end
                 if t>=(sense.said_at or -math.huge) then
                     if sense.said_at then
-                        log(('equip: grid read frames in the last minute: %d, %d of them from input or a wait'):format(sense.n_live,sense.n_busy or 0))
+                        log(('equip: grid read frames in the last minute: %d, %d of them from input or a wait')
+                            :format(sense.n_live,sense.n_busy or 0))
                     end
                     sense.said_at,sense.n_live,sense.n_busy=t+60,0,0
                 end

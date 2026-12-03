@@ -1472,7 +1472,8 @@ do
     ctx=SOLO
 end
 -- The wheel inside a sub-page moves that sub-page's own cursor (its rows are the shown category's lines): Invite a
--- friend with 15 friends and Find a session with 15 sessions, each longer than the window. Down reaches the last row, drawn inside the window; up returns to the first; back lands on the opener row.
+-- friend with 15 friends and Find a session with 15 sessions, each longer than the window. Down reaches the last row,
+-- drawn inside the window; up returns to the first; back lands on the opener row.
 do
     local BIG={title=function() return 'Big page' end,rows=function()
         local rows={}

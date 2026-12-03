@@ -680,14 +680,15 @@ return run('salon', {
         collectgarbage('restart')
         ok(kb < 0.01, ('%.3f KB a read with no salon'):format(kb))
         local said = 0
-        for _, l in ipairs(spy.logs) do if l:find('no tables made at reads with none', 1, true) then said = said + 1 end end
+        for _, l in ipairs(spy.logs) do if l:find('no tables made at reads with none', 1, true) then
+            said = said + 1 end end
         eq(said, 1, 'said once')
         g.now = g
         s.tick()
         eq(s.shown(), true, 'back when it shows again')
     end,
-    -- Measured in game (after Take picture the list rows kept the old picture; the salon tile's thumb took it): any other
-    -- Image of the shown tile that still drew the tile's old icon takes the new picture too; one line a Lua load.
+    -- Measured in game (after Take picture the list rows kept the old picture; the salon tile's thumb took it): any
+    -- other Image of the shown tile that still drew the tile's old icon takes the new picture too; one line a Lua load.
     a_new_picture_goes_on_every_image_of_its_tile = function()
         F.reset()
         local g = grid(sb(2))
@@ -714,7 +715,8 @@ return run('salon', {
         ok(thumb.tex == tex, 'its thumb') ok(focus.tex == tex, 'its other Image that drew the old icon')
         eq(focus.match, false) eq(frame.tex, nil, 'its frame left alone')
         local said = 0
-        for _, l in ipairs(spy.logs) do if l:find('drew the old icon: given the new one', 1, true) then said = said + 1 end end
+        for _, l in ipairs(spy.logs) do if l:find('drew the old icon: given the new one', 1, true) then
+            said = said + 1 end end
         eq(said, 1)
     end,
     -- Our pack icons take SB's brush size and no render scale: SetRenderScale on the tile's Image (0904b09c) left every

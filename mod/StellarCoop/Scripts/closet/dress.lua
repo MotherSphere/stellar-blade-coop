@@ -756,9 +756,9 @@ function Dress.new(o)
         for _,fit in pairs(fits.all and fits.all() or fits.BY_ID or {}) do if fit.Mesh==path then return true end end
         return false
     end
-    -- kept: the words the file keeps in place of choices (the restore's while a pack did not open), or nil. split (the restore's and the mix
-    -- again's stages, with o.frame): a look with a body stops before it, answering 'body' and the function that wears
-    -- it at a later frame (the restore's body frame 37-40 ms, 'head 14-15' of it before 'set
+    -- kept: the words the file keeps in place of choices (the restore's while a pack did not open), or nil. split (the
+    -- restore's and the mix again's stages, with o.frame): a look with a body stops before it, answering 'body' and the
+    -- function that wears it at a later frame (the restore's body frame 37-40 ms, 'head 14-15' of it before 'set
     -- 17-20'). That function answers as apply does. It wears nothing once another look went on or EVE is gone.
     local function apply(plan,choices,kept,split)
         local t0=Dress.now()
@@ -1410,7 +1410,8 @@ function Dress.new(o)
                     if fit and fit.Mesh==path then insisted=c.fit end
                 end
                 -- A picked body (BaseBody) wins over the mode, so that plan may keep the body the outside undoes.
-                local forced=insisted and insisted~=plan.body.fit and Dress.plan(choices,fits,insisted,toggles(),character)
+                local forced=insisted and insisted~=plan.body.fit
+                    and Dress.plan(choices,fits,insisted,toggles(),character)
                 if not (forced and forced.body.fit==insisted) then
                     state.stopped=true
                     for _,a in ipairs(state.added) do

@@ -179,7 +179,8 @@ local function world(o)
     local Fits = require('closet.fits')
     Fits.use({['p.suit'] = item('p.suit', 'FullOutfit', SUIT), ['h.hair'] = item('h.hair', 'Hair', HAIR),
         ['e.ear'] = item('e.ear', 'EarringL', EAR), ['l.suit'] = item('l.suit', 'FullOutfit', LSUIT, 'LILY'),
-        ['a.suit'] = item('a.suit', 'FullOutfit', LSUIT, 'ADAM'), ['v.suit'] = item('v.suit', 'FullOutfit', SUIT, 'EVE')})
+        ['a.suit'] = item('a.suit', 'FullOutfit', LSUIT, 'ADAM'), ['v.suit'] = item('v.suit', 'FullOutfit', SUIT,
+            'EVE')})
     w.s1 = actor(w, 'BP_Studio_GameMenu_2')
     w.found = w.s1
     w.finds = 0
@@ -324,7 +325,8 @@ run('studio_test', {
         eq(Dress.GONE[HAIR], nil, 'never kept as not in this game')
         eq(count(w, 'studio: a path not in after its async wait goes to Dress.LATE: found once it is in, never loaded '
             .. 'on the game thread'), 1)
-        ok(w.gone_said:find(HAIR .. ' not in after 1.5 s: found once it is in, never loaded on the game thread', 1, true), 'its line')
+        ok(w.gone_said:find(HAIR .. ' not in after 1.5 s: found once it is in, never loaded on the game thread', 1,
+            true), 'its line')
         eq(Dress.resolve(HAIR), nil, 'not in: no load') eq(#sync, 0)
         eq(w.studio.warm('p.suit'), true) eq(w.studio.warm('h.hair'), true, 'asked again, not waited for')
         eq(asked, 2, 'asked again') eq(#sync, 0)
