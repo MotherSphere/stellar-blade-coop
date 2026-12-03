@@ -1270,6 +1270,23 @@ int main() {
                             "realm at 10000001 0 0 0", "realm at 0 0 0 361", "Realm on", "realm  on", "realm with",
                             "realm with 1", "realm with 00000000000000000", "realm with 765611981000000011",
                             "realm with on", "realm with 76561198100000001 x"})
+      assert(parse_request(bad).command == Command::none);    // realm name: her SBO name asked (no word) or set (its UTF-8 bytes as 2 to 96 lowercase hex digits); realm watch
+    // on|off: a staff member's hidden watch at her next joins (wire 3).
+    r = parse_request("realm name");
+    assert(r.command == Command::realm && r.realm == RealmAsk::name && r.text.empty());
+    r = parse_request("realm name 416e61204c6961");
+    assert(r.command == Command::realm && r.realm == RealmAsk::name && r.text == "Ana Lia");
+    assert(parse_request("realm name " + std::string(96, 'a')).text.size() == 48);
+    assert(parse_request("realm watch on").realm == RealmAsk::watch && parse_request("realm watch on").on &&
+           parse_request("realm watch off").realm == RealmAsk::watch && !parse_request("realm watch off").on);
+    for (const std::string &bad : std::vector<std::string>{"realm name 4", "realm name 4G", "realm name 4A", "realm name " + std::string(98, 'a'),
+                                  "realm name  41", "realm name 41 42", "realm watch", "realm watch yes"})
+      assert(parse_request(bad).command == Command::none);
+    // gm: the staff module's words (online/staff/request.h reads them), printable ASCII, "" for none.
+    r = parse_request("gm kick 3 6c6167\r\n");
+    assert(r.command == Command::gm && r.text == "kick 3 6c6167");
+    assert(parse_request("gm").command == Command::gm && parse_request("gm").text.empty());
+    for (const char *bad : {"gmx", "gm \x01", "gm caf\xc3\xa9"})
       assert(parse_request(bad).command == Command::none);
   }
   // The SBO lobby arrival's black lifted (online/lobby/arrival.lua): loading lift, nothing else.

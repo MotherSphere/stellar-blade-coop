@@ -78,4 +78,48 @@ assert(select(2,m.command('with','76561198100000001'))=='realm with 765611981000
     asks[1]=='realm with 76561198100000001')
 assert(m.command('with','off') and asks[2]=='realm with off')
 assert(not m.command('with') and not m.command('with','123') and not m.command('on','x') and #asks==2)
+-- Her SBO name: the name= line read; coop name asks it, coop name <pseudo> sends its bytes as hex (spaces and any
+-- script kept), refuses over 48 bytes with the length words, refuses in a build without the sign-in; each new answer
+-- said once in the player's words, none from the line a new Lua load finds; the Online page's block.
+local nl=Rule.read_name('realm=off signin=1\nname=set shown=416e61204c6961 next=1796000000 note=4:set why=- '
+    ..'until=0 busy=0\n')
+assert(nl.state=='set' and nl.name=='Ana Lia' and nl.next==1796000000 and nl.note==4 and nl.word=='set' and
+    nl.why=='-' and nl['until']==0 and not nl.busy)
+assert(Rule.read_name('name=- shown=- next=0 note=0:- why=- until=0 busy=1').name==nil and Rule.read_name('x')==nil)
+assert(Rule.unhex('4') ==nil and Rule.unhex('4G')==nil and Rule.hex('é ')=='c3a920' and Rule.unhex('c3a920')=='é ')
+local W=T.en.sboname
+local function said(word,extra)
+    local info={word=word,state='set',name='Lyra',why='-',['until']=0}
+    for k,v in pairs(extra or {}) do info[k]=v end
+    return Rule.name_text(W,info)
+end
+assert(said('shown')=='Your SBO name: Lyra.' and said('shown',{state='none',name=nil})==W.empty and
+    said('shown',{state='reset',name=nil})==W.reset and said('shown',{state='sanctioned'})==W.sanction)
+assert(said('set')=='Your SBO name is now Lyra.' and said('name_invalid',{why='digits'})==W.digits and
+    said('name_invalid')==W.chars and said('name_taken')==W.taken and said('name_reserved')==W.reserved and
+    said('name_blocked')==W.blocked and said('name_sanction')==W.sanction and said('rate_limited')==W.rate_limited
+    and said('refused')==W.refused and said('unreachable')==W.unreachable and said('busy')==nil)
+assert(said('too_soon',{['until']=1798675200})=='You can change your name again on 2026-12-31.')
+asks,told={},{}
+status='realm=off signin=1\nname=- shown=- next=0 note=7:name_taken why=- until=0 busy=0'
+m.tick() -- A new Lua load: the native part's last name answer is not said again.
+assert(#told==0)
+assert(select(2,m.name(''))=='name asked' and asks[1]=='realm name')
+assert(select(2,m.name('Ana Lia'))=='name check asked' and asks[2]=='realm name 416e61204c6961')
+local long,why_long=m.name(('a'):rep(49))
+assert(not long and why_long:find('48 bytes') and told[1]==W.length and #asks==2)
+status='realm=off signin=1\nname=set shown=416e61204c6961 next=0 note=8:set why=- until=0 busy=0'
+m.tick()
+m.tick()
+assert(#told==2 and told[2]=='Your SBO name is now Ana Lia.')
+local block=m.name_block(T.en)
+assert(block.id=='sboname' and block.label=='SBO name' and block.rows[1].text=='Name' and
+    block.rows[1].shown=='Ana Lia' and block.rows[1].desc==W.about)
+assert(block.rows[1].press()==true and asks[#asks]=='realm name')
+status='realm=off signin=1\nname=- shown=- next=0 note=8:set why=- until=0 busy=1'
+m.tick()
+block=m.name_block(T.en)
+assert(block.rows[1].shown==W.unknown and select(2,block.rows[1].press())==W.busy)
+status='realm=off signin=0\nname=- shown=- next=0 note=8:set why=- until=0 busy=0'
+assert(m.name_block(T.en)==nil and select(2,m.name('Lyra'))==Mmo.NAME_REFUSED)
 print('online.mmo mmo_test ok')

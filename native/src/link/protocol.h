@@ -1130,7 +1130,7 @@ enum class Command {
   remove, copy, quests, camps, travel, mark, rows, gate, anim, shortcut, devinfo, gift, items, nightshop, roxanne,
   signal, match, mute, sbo, guardtext, hud, loading, world, scenes, bike, block, unblock, list, where, rules, sky,
   pausetab, popups, teamshop, score, spot, rest, mode, fishbook, dr, race, photohunt, spectate, sboxion, closet,
-  weather, realm
+  weather, realm, gm
 };
 // match: "match search <mode> <room> <hall>" (quick match: join an open Public lobby of that mode and hall, or host
 // one), "match create <mode> <room> <hall> [minute]" (a private match lobby joined with its code; the minute pins the
@@ -1205,8 +1205,11 @@ enum class WeatherAsk : uint8_t { want, set, clear, bench };
 // hash, online/mmo/hash.lua's FNV-1a 32 of its package path, 0 for none; Lua sends it at each map change) and "realm at
 // <x> <y> <z> <yaw>" (EVE's place in whole centimetres within kMaxSpotAt and her yaw in whole degrees within
 // kMaxSpotYaw, as Lua reads it while realm is on). "realm with <steamid>" and "realm with off" add a SteamID to her
-// join's members or drop it: the one-PC test of a host with a member bot (SBO-Server's sbo-world-bots --host).
-enum class RealmAsk : uint8_t { on, off, map, at, with };
+// join's members or drop it: the one-PC test of a host with a member bot (SBO-Server's sbo-world-bots --host). "realm
+// name" asks her SBO name, "realm name <hex>" sets it (its UTF-8 bytes as 2 to 96 lowercase hex digits, in text;
+// online/mmo/name.h). "realm watch on|off": a staff member's hidden watch at her next joins (realm wire 3). "gm <words>"
+// is the staff module's (online/staff/request.h reads text): printable ASCII.
+enum class RealmAsk : uint8_t { on, off, map, at, with, name, watch };
 enum class Spectate : uint8_t { none, on, off, status, test }; // spectate: what.
 constexpr uint64_t kMaxLoopbackMs = 1000, kMaxJitterMs = 500, kMaxFreezeS = 3600;
 constexpr size_t kMaxFightChars = 16;
@@ -1816,6 +1819,23 @@ inline Request parse_request(std::string text) {
   } else if (uint64_t id = 0; split(text, f, 3, nullptr) && f[0] == "realm" && f[1] == "with" &&
                               (f[2] == "off" || (f[2].size() == 17 && number(f[2], id) && id))) {
     r.command = Command::realm, r.realm = RealmAsk::with, r.realm_with = id;
+  } else if (text == "realm name" || text.rfind("realm name ", 0) == 0) {
+    std::string bytes;
+    const std::string hex = text.size() > 11 ? text.substr(11) : std::string();
+    bool ok = text.size() == 10 || (hex.size() >= 2 && hex.size() <= 96 && hex.size() % 2 == 0);
+    for (size_t i = 0; ok && i < hex.size(); i += 2) {
+      const auto digit = [](char c) { return c >= '0' && c <= '9' ? c - '0' : c >= 'a' && c <= 'f' ? c - 'a' + 10 : -1; };
+      const int hi = digit(hex[i]), lo = digit(hex[i + 1]);
+      ok = hi >= 0 && lo >= 0;
+      bytes += char(hi << 4 | lo);
+    }
+    if (ok)
+      r.command = Command::realm, r.realm = RealmAsk::name, r.text = std::move(bytes);
+  } else if (text == "realm watch on" || text == "realm watch off") {
+    r.command = Command::realm, r.realm = RealmAsk::watch, r.on = text[13] == 'n';
+  } else if (text == "gm" || text.rfind("gm ", 0) == 0) {
+    if (std::all_of(text.begin(), text.end(), [](char c) { return c >= 0x20 && c < 0x7f; }))
+      r.command = Command::gm, r.text = text.size() > 3 ? text.substr(3) : std::string();
   } else if (text.rfind("realm at ", 0) == 0) {
     std::string w[6];
     bool ok = split(text, w, 6, nullptr);

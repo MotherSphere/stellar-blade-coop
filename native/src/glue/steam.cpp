@@ -950,7 +950,6 @@ void realm_pass(uint64_t now_ms) {
   }
   const int64_t now = time(nullptr);
   const std::string token = login.proof(now).empty() ? std::string() : login.token();
-  const char *name = api.persona && api.friends ? api.persona(api.friends()) : nullptr;
   const coop::auth::State state = login.state(now, true);
   // Her group of an online session: a match lobby is no group.
   const bool grouped = !link->match();
@@ -958,7 +957,7 @@ void realm_pass(uint64_t now_ms) {
       now_ms, utc_now_ms(), token, login.running(),
       state == coop::auth::State::unreachable || state == coop::auth::State::banned, link->me(),
       grouped ? link->leader() : 0, grouped && link->host() ? link->members() : std::vector<uint64_t>(),
-      name ? name : "", coop::kProtocol, link->build(), STELLARCOOP_VERSION,
+      coop::kProtocol, link->build(), STELLARCOOP_VERSION,
       [](const std::string &line) { event(line); });
   if (ask.renew)
     login.lapse(); // A 401: the next auth_pass signs in again.

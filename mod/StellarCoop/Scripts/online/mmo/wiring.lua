@@ -3,9 +3,10 @@
 -- SBO License 1.0 or later, in LICENSE and at github.com/MotherSphere/stellar-blade-coop; NOTICE adds a permission.
 -- The SBO shared world's wiring (online/mmo/): its 250 ms tick (main/pass.lua) and coop realm. The export realm is
 -- online/mmo/mmo.lua's object: realm.state().joined is what world.weather and world.daynight read as not solo.
+-- name_block: the Online page's SBO name block, coop name: her SBO name.
 return {
 uses={},
-exports={'realm'},
+exports={'realm','name_block'},
 new=function(M)
 local U=require('core.unreal')
 M.realm=require('online.mmo.mmo').new({
@@ -24,6 +25,8 @@ M.realm=require('online.mmo.mmo').new({
         return at.X,at.Y,at.Z,rot.Yaw
     end,
     tell=M.tell,log=M.log})
+-- The Online page's SBO name block (main/input.lua lists it).
+function M.name_block(w) return M.realm.name_block(w) end
 return require('online.mmo.commands').new({realm=M.realm})
 end,
 }

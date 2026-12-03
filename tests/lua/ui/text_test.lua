@@ -626,6 +626,7 @@ for _,cat in ipairs(O.CATEGORIES) do
     cats[cat.id]=true
     for _,sec in ipairs(cat.sections) do secs[sec.id]=true end
 end
+cats[O.BLOCKS]=true -- The modules' blocks' category: their sections carry their own words.
 local page=T.en.online_page
 for id in pairs(cats) do assert(type(page.cat[id])=='string','T.en.online_page.cat.'..id..': missing') end
 for id in pairs(secs) do assert(type(page.sec[id])=='string','T.en.online_page.sec.'..id..': missing') end
@@ -658,6 +659,31 @@ for name in pairs(CULTURES) do
         local line=k=='joined' and text:format(65535) or k=='banned' and text:format('2026-12-31') or text
         if k=='banned' then assert(#text:format(m.no_end)<=200,name..'.mmo.banned') end
         assert(#line<=200 and Chat.clean(line)==line,name..'.mmo.'..k..': '..#line..' bytes')
+    end
+end
+-- Her SBO name's answers (online/mmo/rule.lua's name_text) and the staff tools' answers (online/staff/): T.en's keys
+-- in every language, each said within the feed's 200 bytes with its longest arguments (a name of 48 bytes, a day, a
+-- server message of 80 bytes, a profile's sanctions of 64: online/staff/request.h's kMaxMessage and kMaxList); the
+-- blocks' headers within a section's 40 columns.
+local NAME,DAY,MSG,LIST=('\xe0\xb8\x81'):rep(16),'2026-12-31',('m'):rep(80),('m'):rep(64)
+for name in pairs(CULTURES) do
+    local w=T.pick(name)
+    for _,t in ipairs({'sboname','staff'}) do
+        for k in pairs(T.en[t] or {}) do assert(type(w[t][k])=='string',name..'.'..t..'.'..k) end
+    end
+    for k,text in pairs(w.sboname) do
+        local line=text:gsub('%%s',k=='too_soon' and DAY or NAME)
+        if k~='about' then assert(#line<=200 and Chat.clean(line)==line,name..'.sboname.'..k..': '..#line..' bytes') end
+    end
+    fits(name..'.sboname.head',w.sboname.head,40)
+    if w.staff then
+        for k,text in pairs(w.staff) do
+            local line=k=='profile' and text:format(NAME,LIST) or text:gsub('%%d','65535'):gsub('%%s',MSG)
+            if k~='about' and k~='watch_about' then
+                assert(#line<=200 and Chat.clean(line)==line,name..'.staff.'..k..': '..#line..' bytes')
+            end
+        end
+        fits(name..'.staff.head',w.staff.head,40)
     end
 end
 print('ui_text_test ok')

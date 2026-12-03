@@ -31,6 +31,40 @@ function Rule.read(text)
         far=tonumber(f.far) or 0,err=f.err or '-',note=tonumber(note) or 0,word=word,
         ['until']=tonumber(f['until']) or 0,signin=f.signin~='0'}
 end
+-- Lowercase hex of a text's bytes, and the text of such hex (nil for '-' or a bad digit).
+function Rule.hex(text) return (text:gsub('.',function(c) return string.format('%02x',c:byte()) end)) end
+function Rule.unhex(hex)
+    if not hex or hex=='-' or #hex%2==1 or hex:find('[^0-9a-f]') then return nil end
+    return (hex:gsub('..',function(h) return string.char(tonumber(h,16)) end))
+end
+-- The name= line of a status text (online/mmo/name.h's status_line): {state=, name= (nil for none), next=, note=,
+-- word=, why=, ['until']=, busy=}, or nil when the text holds none.
+function Rule.read_name(text)
+    local line=('\n'..(text or '')):match('\n(name=[^\r\n]*)')
+    if not line then return nil end
+    local f={}
+    for k,v in line:gmatch('(%w+)=(%S+)') do f[k]=v end
+    local note,word=(f.note or ''):match('^(%d+):(%S+)$')
+    return {state=f.name,name=Rule.unhex(f.shown),next=tonumber(f.next) or 0,note=tonumber(note) or 0,word=word,
+        why=f.why or '-',['until']=tonumber(f['until']) or 0,busy=f.busy=='1'}
+end
+-- A UTC day of a Unix time, as the notices write it.
+function Rule.day(t) return os.date('!%Y-%m-%d',t) end
+-- What a name answer says in words w (ui/text's sboname table), nil for none: the note's word of info
+-- (Rule.read_name's).
+function Rule.name_text(w,info)
+    local word=info.word
+    if word=='shown' then
+        if info.state=='set' and info.name then return w.shown:format(info.name) end
+        return info.state=='reset' and w.reset or info.state=='sanctioned' and w.sanction or w.empty
+    end
+    if word=='set' then return w.set:format(info.name or '') end
+    if word=='name_invalid' then return w[info.why] or w.chars end
+    if word=='too_soon' then return w.too_soon:format(Rule.day(info['until'])) end
+    local key=({name_reserved='reserved',name_blocked='blocked',name_sanction='sanction',name_taken='taken',
+        rate_limited='rate_limited',refused='refused',unreachable='unreachable'})[word]
+    return key and w[key] or nil
+end
 -- The yaw of a rotator in whole degrees 0 to 359.
 function Rule.yaw(deg) return math.floor((deg or 0)+0.5)%360 end
 return Rule

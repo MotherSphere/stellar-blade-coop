@@ -117,6 +117,13 @@ int main() {
   const std::vector<std::string> world = s.take_world();
   assert(world.size() == 2 && world[0] == "wx a" && world[1] == "wx b" && s.take_world().empty());
   assert(s.take_lines().empty());
+  // A rename (wire 3, the relay's rename line): a new roster_add for a slot the same SteamID holds is a rename. The
+  // same slot with another SteamID is a new player.
+  s.take(parse(rel(7, add(4, 76561198100000001ull, "Lyra", 1)) + rel(8, add(4, 76561198100000003ull, "Ana"))), 2320,
+         0);
+  lines = s.take_lines();
+  assert(lines.size() == 2 && lines[0] == "roster rename: slot 4, Lyra" && lines[1] == "roster add: slot 4, Ana" &&
+         s.members().at(4).name == "Ana" && s.roster() == 1);
 
   // mid and far: a newer tick starts a set, the same tick adds to it, an older tick is dropped.
   s.take(parse(batch(kMid, 10, 3) + batch(kFar, 10, 2)), 2400, 0);

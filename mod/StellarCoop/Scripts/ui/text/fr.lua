@@ -439,7 +439,7 @@ return {
     -- The pause menu's Online tab (ui/kit/pause_tab.lua): its word and the notice when the game stays paused.
     pause_tab={tab='En ligne',stuck='Le jeu est resté en pause : le menu co-op ne s\'est pas ouvert.'},
     -- The pause menu's Online page (ui/kit/online_page.lua): the left list's categories and the section headers.
-    online_page={cat={session='Session',players='Joueurs',world='Monde partagé',combat='Combat',modes='Modes de jeu',
+    online_page={cat={sbo='SBO',session='Session',players='Joueurs',world='Monde partagé',combat='Combat',modes='Modes de jeu',
         controls='Touches',display='Affichage',others='Autres joueurs',photo='Mode photo',saves='Sauvegardes',
         help='Aide'},
         sec={play='Jouer en ligne',current='Cette session',hosting='Hébergement',members='Membres',
@@ -665,5 +665,32 @@ return {
         unreachable='Le serveur SBO est injoignable. Les sessions Amis seulement et Sur invitation fonctionnent '
             ..'toujours.',
         replaced='Vous avez rejoint le monde partagé depuis un autre jeu.',
-        lost='Serveur SBO perdu. Votre partie continue seule.'},
+        lost='Serveur SBO perdu. Votre partie continue seule.',
+        name_required='Choisissez un nom SBO pour rejoindre le monde partagé : tapez coop name suivi du nom voulu.',
+        kicked='L\'équipe de modération vous a retiré du monde partagé.'},
+    -- Her SBO name (online/mmo/mmo.lua, rule.lua): the Online page's block, coop name's answers.
+    sboname={
+        head='Nom SBO',
+        row='Nom',
+        unknown='Pas encore lu',
+        none='Aucun',
+        about='Le nom que les autres joueurs voient dans le monde partagé et dans les sessions publiques. Sélectionnez pour le relire. Pour en choisir un, tapez coop name suivi du nom dans la console.',
+        shown='Votre nom SBO : %s.',
+        empty='Vous n\'avez pas encore de nom SBO. Tapez coop name suivi du nom voulu.',
+        reset='L\'équipe a remis votre nom SBO à zéro. Tapez coop name suivi d\'un nouveau nom.',
+        sanction='Une sanction de nom est en cours : vous ne pouvez pas choisir de nom pour le moment.',
+        set='Votre nom SBO est maintenant %s.',
+        length='Un nom compte 3 à 16 caractères, 2 à 8 en chinois, japonais ou coréen.',
+        chars='Ce nom contient un caractère que les noms SBO refusent.',
+        mixed_scripts='Ce nom mélange deux alphabets. Utilisez-en un seul.',
+        digits='Un nom a au plus 4 chiffres et ne commence jamais par l\'un d\'eux.',
+        separators='Espaces, tirets et apostrophes vont entre deux lettres, 2 au plus.',
+        reserved='Ce nom est réservé.',
+        blocked='Ce nom n\'est pas autorisé.',
+        taken='Un autre joueur a déjà ce nom.',
+        too_soon='Vous pourrez changer de nom le %s.',
+        rate_limited='Trop de demandes de nom. Attendez une minute.',
+        refused='Le serveur SBO a refusé la demande de nom.',
+        unreachable='Le serveur SBO est injoignable.',
+        busy='Une demande de nom est déjà en cours.'},
 }

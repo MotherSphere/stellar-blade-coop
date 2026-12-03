@@ -35,6 +35,11 @@ int main() {
          R"({"wire":)" + std::to_string(kRealmWire) +
              R"(,"protocol":31,"region":2009219326,"caps":0,"group":{"host":"76561198000000001","members":[]},)"
              R"("mod_version":"0.11.0","build":26123051})");
+  // A staff member's hidden watch adds "watch":true at the end (relay.md "Join over HTTPS", wire 3).
+  assert(join_body(34, 7, 1, {}, "0.12.0", 26123051, true).size() ==
+             join_body(34, 7, 1, {}, "0.12.0", 26123051).size() + 13 &&
+         join_body(34, 7, 1, {}, "0.12.0", 26123051, true).rfind(R"(,"build":26123051,"watch":true})") !=
+             std::string::npos);
   // A host lists her members, 7 at most.
   std::vector<uint64_t> eight;
   for (uint64_t i = 2; i < 10; ++i)
@@ -83,6 +88,9 @@ int main() {
   assert(answer_of(503, "world_unreachable").answer == Answer::unreachable);
   assert(read_answer(0, "").answer == Answer::unreachable && read_answer(0, "").code == "no answer");
   assert(read_answer(502, "<html>").code == "http 502");
+  assert(answer_of(428, "name_required").answer == Answer::name_required);
+  assert(answer_of(401, "fresh_token").answer == Answer::bad_token && answer_of(403, "not_staff").answer ==
+                                                                          Answer::refused);
 
   // No join while off, with no map, or with no token: a sign-in is asked first.
   {
@@ -133,6 +141,33 @@ int main() {
     a.ended(End::bye, Bye::replaced, 50);
     a.map(0x77c240fe, 60);
     assert(a.phase() == Phase::closed && a.pass(60, true, false) == Do::nothing);
+  }
+  // 428 name_required: closed with its notice until a name is set (named()), then one more join. named() does
+  // nothing to a realm closed for another reason.
+  {
+    Realm a = posted(0);
+    assert(!a.answer(answer_of(428, "name_required"), 10) && a.phase() == Phase::closed &&
+           a.take_notice() == "name_required" && a.pass(999999, true, false) == Do::nothing);
+    a.map(0xe1b64c71, 20);
+    assert(a.pass(20, true, false) == Do::nothing);
+    a.named(30);
+    assert(a.pass(30, true, false) == Do::post);
+    a.answer(answer_of(400, "x"), 40);
+    a.named(50);
+    assert(a.phase() == Phase::closed && a.pass(50, true, false) == Do::nothing);
+  }
+  // bye kicked (revision 3): closed with its notice, no join at a map change, joined dropped at once.
+  {
+    Realm a = posted(0);
+    a.answer(read_answer(200, kSeat), 10);
+    a.welcomed();
+    a.take_notice();
+    a.ended(End::bye, Bye::kicked, 20);
+    assert(a.phase() == Phase::closed && a.take_notice() == "kicked" && !a.joined(21));
+    a.map(0xe1b64c71, 30);
+    assert(a.pass(30, true, false) == Do::nothing);
+    a.want(true, 40);
+    assert(a.pass(40, true, false) == Do::post);
   }
   // An answer to the join of a map she left is dropped: the next pass joins on the new map. A 404 there leaves the
   // new map open with no notice.

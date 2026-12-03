@@ -175,11 +175,14 @@ private:
 
   void deliver(const In &m) {
     switch (m.kind) {
-    case kRosterAdd:
+    case kRosterAdd: { // The same SteamID in her slot again: a rename (wire 3), a new SBO name or a staff reset.
+      const auto had = roster_.find(m.slot);
+      const bool rename = had != roster_.end() && had->second.id == m.id;
       roster_[m.slot] = Member{m.id, clean(m.text, kMaxName), m.flags == 1};
-      lines_.push_back("roster add: slot " + std::to_string(m.slot) + ", " + roster_[m.slot].name +
-                       (m.flags == 1 ? " (group)" : ""));
+      lines_.push_back((rename ? "roster rename: slot " : "roster add: slot ") + std::to_string(m.slot) + ", " +
+                       roster_[m.slot].name + (m.flags == 1 && !rename ? " (group)" : ""));
       break;
+    }
     case kRosterRemove:
       roster_.erase(m.slot);
       lines_.push_back("roster remove: slot " + std::to_string(m.slot));

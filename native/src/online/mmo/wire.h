@@ -15,7 +15,9 @@
 
 namespace coop::mmo {
 
-constexpr uint16_t kRealmWire = 2; // relay.md's kRealmWire: the join's wire, the hello's and the welcome's. 2: world.
+// relay.md's kRealmWire: the join's wire, the hello's and the welcome's. 2: world. 3: SBO names (the hello's name is
+// ignored, the game sends none), the staff lines and the close reason kicked.
+constexpr uint16_t kRealmWire = 3;
 constexpr size_t kHeader = 12, kTag = 16, kMaxPlain = 1200;
 constexpr size_t kMinDatagram = kHeader + 1 + kTag, kMaxDatagram = kHeader + kMaxPlain + kTag; // 29 and 1228.
 constexpr size_t kMaxName = 48, kMaxChat = 200;
@@ -29,10 +31,11 @@ enum Kind : uint8_t {
   kNotice = 0x56, kPullAsk = 0x57, kWorld = 0x58,
 };
 // bye's reason byte.
-enum class Bye : uint8_t { leave, server_stop, replaced, timeout, lost, wire, caps, flood };
+enum class Bye : uint8_t { leave, server_stop, replaced, timeout, lost, wire, caps, flood, kicked };
 inline const char *word(Bye b) {
-  static const char *const kWords[] = {"leave", "server_stop", "replaced", "timeout", "lost", "wire", "caps", "flood"};
-  return static_cast<uint8_t>(b) < 8 ? kWords[static_cast<uint8_t>(b)] : "?";
+  static const char *const kWords[] = {"leave", "server_stop", "replaced", "timeout", "lost",
+                                       "wire",  "caps",        "flood",    "kicked"};
+  return static_cast<uint8_t>(b) < 9 ? kWords[static_cast<uint8_t>(b)] : "?";
 }
 // notice's code, 1 to 9 (0: none).
 inline const char *notice_word(uint16_t code) {
@@ -185,7 +188,7 @@ inline bool read(const uint8_t *p, size_t n, std::vector<In> &out) {
         size = 3, m.rel = uint16_t(get(q + 1, 2));
         break;
       case kBye:
-        if (!has(2) || q[1] > 7)
+        if (!has(2) || q[1] > 8)
           return false;
         size = 2, m.bye = Bye(q[1]);
         break;
