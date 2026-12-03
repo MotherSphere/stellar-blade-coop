@@ -29,13 +29,14 @@ end
 -- answers (Ghidra, build 26123051: exec 0x144883460).
 local function instance_of(parent)
     local m = obj('MID of ' .. parent.name)
-    m.mid, m.Parent, m.values, m.sets = true, parent, {}, {}
+    m.mid, m.Parent, m.values, m.sets, m.reads = true, parent, {}, {}, {}
     function m:SetVectorParameterValue(name, v)
         if not self.alive then self.freed_use = true end
         self.values[name] = {R = v.R, G = v.G, B = v.B, A = v.A}
         self.sets[#self.sets + 1] = name
     end
     function m:K2_GetVectorParameterValue(name)
+        self.reads[#self.reads + 1] = name
         local v = self.values[name] or self.Parent.defaults[name] or {R = 0, G = 0, B = 0, A = 1}
         return {R = v.R, G = v.G, B = v.B, A = v.A}
     end
@@ -727,5 +728,100 @@ tests.maps_for_hair_root_and_tip = function()
     eq(m.accent, nil, 'no Accent control: hidden')
     eq(m.glow, nil, 'no Glow control: hidden')
     Fits.PACKS.hair_x = nil
+end
+-- A worn hair whose pack maps Primary to RootColor and Secondary to TipColor (note 30), on the head part Hair (slot 0).
+local function hair_rig()
+    local r = rig()
+    local Fits = require('closet.fits')
+    Fits.PACKS = Fits.PACKS or {}
+    Fits.PACKS.hair_y = {Slot = 'Hair', Controls = {VectorControls = {
+        {DisplayName = 'Root Color', ParamName = 'RootColor'}, {DisplayName = 'Tip Color', ParamName = 'TipColor'}}}}
+    r.dress.choices = function() return {{fit = 'hair_y'}} end
+    r.lock = material('Lock', {RootColor = {R = 0.1, G = 0.2, B = 0.3, A = 0.5}})
+    r.hair = component('Hair', {[0] = r.lock})
+    r.hair_part = {c = r.hair, slots = {[0] = 'Hair'}, head = true}
+    r.done = function() Fits.PACKS.hair_y = nil end
+    return r
+end
+-- Perf round 18 (run35b 16:13:27: 'eve steps (ms): differs 2.0, colour 18.0', then 'colour 19.0', a studio row move
+-- with every role off): a head slot a hair's maps reach gets no instance and no read while no role they map is on.
+tests.a_head_slot_with_no_mapped_role_on_is_left_alone = function()
+    local r = hair_rig()
+    r.parts[2] = r.hair_part
+    r.c.set('accent', 'gold') r.c.turn('accent', false) -- A palette with every role off.
+    r.c.tick()
+    eq(r.hair.creates, 0, 'no instance on the hair') ok(r.hair.mats[0] == r.lock, 'its material as it was')
+    r.c.set('primary', 'crimson')
+    r.c.tick()
+    eq(r.hair.creates, 1, 'Primary on: the hair takes RootColor')
+    local R, G, B = rgb('crimson')
+    near(r.hair.mats[0].values.RootColor, {R = R, G = G, B = B, A = 0.5}, 'RootColor, its own alpha')
+    r.c.turn('primary', false)
+    r.c.tick()
+    ok(r.hair.mats[0] == r.lock, 'Primary off: the hair gets its material back')
+    r.done()
+end
+-- Perf round 18: a new instance reads only the parameters it writes, once each (eight reads a slot before).
+tests.a_new_instance_reads_only_what_it_writes = function()
+    local r = rig()
+    r.c.set('primary', 'crimson')
+    r.c.tick()
+    same(r.body.mats[3].reads, {TINT}, 'the top: its tint only')
+    r.c.set('primary', 'azure')
+    r.c.tick()
+    same(r.body.mats[3].reads, {TINT}, 'a new colour: no read again')
+    r.c.set('glow', 'azure')
+    local dermal = material('Glow', {[GLOW] = {R = 0, G = 2, B = 0, A = 1}})
+    r.body.mats[7] = dermal
+    r.parts[1].slots[7] = 'Dermal'
+    r.c.tick()
+    same(r.body.mats[7].reads, {GLOW}, 'Dermal: its glow only')
+end
+-- Perf round 18: a painter's new look (again) that keeps a component whose slot still wears the painter's instance
+-- takes that record again: no instance made, no value read, no value sent again. Its values and material from before
+-- still come back when its role goes off.
+tests.a_new_look_takes_a_kept_slots_instance_again = function()
+    local r = hair_rig()
+    r.c.set('primary', 'crimson')
+    local paint = r.c.painter()
+    paint({{c = r.body, slots = {[3] = 'Chest'}}, r.hair_part}, true)
+    local mid = r.hair.mats[0]
+    ok(mid.mid, 'the hair coloured')
+    local reads, sets = #mid.reads, #mid.sets
+    -- A row move: a new body (the dress put a new material on its slot), the same hair.
+    local top2 = material('Top2', {[TINT] = {R = 0.5, G = 0.5, B = 0.5, A = 1}})
+    r.body.mats[3] = top2
+    paint({{c = r.body, slots = {[3] = 'Chest'}}, r.hair_part}, true)
+    eq(r.hair.creates, 1, 'the hair: no new instance') ok(r.hair.mats[0] == mid, 'the same instance')
+    eq(#mid.reads, reads, 'no value read again') eq(#mid.sets, sets, 'no value sent again')
+    ok(r.body.mats[3].mid and r.body.mats[3].Parent == top2, 'the new body slot: a new instance')
+    r.c.turn('primary', false)
+    paint({{c = r.body, slots = {[3] = 'Chest'}}, r.hair_part})
+    ok(r.hair.mats[0] == r.lock, 'off: the hair gets its own material back')
+    near(mid.values.RootColor, {R = 0.1, G = 0.2, B = 0.3, A = 0.5}, 'and its RootColor from before')
+    ok(r.body.mats[3] == top2, 'the new body slot gets its own material back')
+    local said = 0
+    for _, l in ipairs(r.log) do if l:find('(perf round 18)', 1, true) then said = said + 1 end end
+    eq(said, 1, 'its line said once')
+    r.done()
+end
+-- Perf round 18: a kept record taken again on a slot the options layer also writes (holds) sends its values again:
+-- the options paint of the new look may have written over them.
+tests.a_taken_slot_the_options_layer_holds_is_written_again = function()
+    local r = hair_rig()
+    r.c.set('primary', 'crimson')
+    local paint = r.c.painter({owns = function() return false end,
+        holds = function(c, i) return c == r.hair and i == 0 end})
+    paint({r.hair_part}, true)
+    local mid = r.hair.mats[0]
+    local sets = #mid.sets
+    mid.values.RootColor = {R = 1, G = 1, B = 1, A = 0.5} -- The options layer's paint of the new look.
+    paint({r.hair_part}, true)
+    eq(#mid.sets, sets + 1, 'RootColor sent again')
+    local R, G, B = rgb('crimson')
+    near(mid.values.RootColor, {R = R, G = G, B = B, A = 0.5}, 'the palette on it again')
+    paint({r.hair_part}, true)
+    eq(#mid.sets, sets + 2, 'each new look')
+    r.done()
 end
 run('colour_test', tests)

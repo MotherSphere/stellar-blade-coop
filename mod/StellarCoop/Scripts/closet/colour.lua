@@ -20,8 +20,9 @@
 -- tick (each frame, on the game thread, menu open or not) puts the palette on when dress.applied() changes (the dress
 -- made its materials and components again: the closet's instances went with them) and when the palette changes. On
 -- each shown material slot of each worn component (dress.parts()) that a set role reaches:
--- CreateDynamicMaterialInstance with the slot's material (an instance already there is reused), its values read, then
--- the role's values set. A slot no set role reaches any more gets its values and its material from before back.
+-- CreateDynamicMaterialInstance with the slot's material (an instance already there is reused), then the role's values
+-- set, each parameter's value read once before its first write. A slot no set role reaches any more gets its values
+-- and its material from before back.
 -- Nothing while the dress is paused (Tachy Mode) or stopped (an outside fight): the body wears another look.
 -- The palette is kept in coop-closet-colour.txt (link.store) as words, one a role with a colour
 -- (primary=on:0.515,0.007,0.021 glow=off:0.888,0.888,0.888), apart from the look. It is read once at new: it survives a
@@ -108,6 +109,7 @@ for role,list in pairs(Colour.SLOTS) do
 end
 for _,role in ipairs(Colour.ROLES) do IS_ROLE[role]=true end
 local TINT,GLOW='Base Color Tint','EmissiveColor'
+local round18=false -- Perf round 18's line said this Lua load.
 local names={} -- FNames by text, made at their first use (puppet.lua's value_name; three names only).
 local function fname(text)
     names[text]=names[text] or FName(text)
@@ -222,30 +224,42 @@ function Colour.new(o)
         end
         return found
     end
-    -- A slot's dynamic instance (an instance already there is reused), its material before and the values it had;
-    -- nil when the slot has no material or the engine refuses (said in the log).
-    local function instance(c,index,tint)
+    -- A slot's dynamic instance (an instance already there is reused) and its material before; nil when the slot has
+    -- no material or the engine refuses (said in the log). Perf round 18 (run35b 16:13:27: 'eve steps (ms): differs
+    -- 2.0, colour 18.0', then 'colour 19.0', a row move with every role off): each slot a hair's maps reached got an
+    -- instance and eight parameter reads, with nothing to write. No value is read here now: before() reads one at its
+    -- first write.
+    local function instance(c,index)
         local made,got=pcall(function()
             local original=U.valid(c:GetMaterial(index))
             if not original then return nil end
             local mid=U.valid(c:CreateDynamicMaterialInstance(index,original,fname('None')))
             if not mid then return nil end
-            local was={}
-            local names={tint or TINT,GLOW}
-            for _,param in pairs(hair_maps()) do names[#names+1]=param end
-            for _,extra in ipairs({'RootColor','TipColor','Root Color','Tip Color'}) do
-                names[#names+1]=extra
-            end
-            for _,name in ipairs(names) do
-                if not was[name] then
-                    local v=mid:K2_GetVectorParameterValue(fname(name))
-                    was[name]={R=v.R,G=v.G,B=v.B,A=v.A}
-                end
-            end
-            return {c=c,index=index,original=original,mid=mid,was=was,set={}}
+            return {c=c,index=index,original=original,mid=mid,was={},set={}}
         end)
         if not made then log('colour: slot '..index..' not coloured: '..tostring(got)) end
         return made and got or nil
+    end
+    local function said18()
+        if round18 then return end
+        round18=true
+        log("colour: an instance only where a value is written, each value read at its first write; a new look takes"
+            .." a kept slot's instance again (perf round 18)")
+    end
+    -- A parameter's value on a slot's instance before the closet wrote it, read once at its first write. Ghidra
+    -- 26123051, exec 0x144883460 (K2_GetVectorParameterValue): the instance's own value (array +0xf0), else its
+    -- Parent's (+0xd0, virtual +0x3c8), so the read before our first write gives the value from before. nil when the
+    -- read raises (said in the log): nothing is written on that parameter then.
+    local function before(s,name)
+        local v=s.was[name]
+        if v then return v end
+        local ok,got=pcall(function()
+            local x=s.mid:K2_GetVectorParameterValue(fname(name))
+            return {R=x.R,G=x.G,B=x.B,A=x.A}
+        end)
+        if not ok then log('colour: '..name..' not read on slot '..s.index..': '..tostring(got)); return nil end
+        s.was[name]=got
+        return got
     end
     -- One parameter of a slot: value set, or (nil) its value from before put back when the closet set it. A value
     -- already on is not sent again (puppet.lua's s.done).
@@ -277,6 +291,24 @@ function Colour.new(o)
         end)
         return s and ok and same and s or nil
     end
+    -- Perf round 18: a record of the look before (st.old, by component address and slot, set by a painter's again)
+    -- taken again when its slot still wears its instance: a row move that keeps the hair makes no instance and reads
+    -- no value there. Ghidra 26123051: GetMaterial's exec 0x1448f4d90 answers the slot's material (vtable +0x588);
+    -- CreateDynamicMaterialInstance's body 0x1440e9330 gives back an instance already on the slot. A slot the dress
+    -- gave a new material: nil (a new instance, as before).
+    local function taken(st,c,index)
+        local old=st.old
+        if not old then return nil end
+        local ok,at=pcall(U.address,c)
+        local k=ok and tostring(at)..':'..index
+        local s=k and old[k]
+        if not s then return nil end
+        old[k]=nil
+        local fine,on=pcall(function() return U.address(c:GetMaterial(index))==U.address(s.mid) end)
+        s=fine and on and mine(s,c) or nil
+        if s then said18() end
+        return s
+    end
     -- The palette on the worn parts; the slots it no longer reaches given back. st.slots: the slots this painter
     -- coloured ('part:slot' -> its record); st.options: the options answers it asks (o.options when none). Returns how
     -- many parts it coloured.
@@ -286,7 +318,13 @@ function Colour.new(o)
         local options=st.options or o.options
         local function owned(c,index) return options~=nil and options.owns(c,index) end
         r=r or {}
-        if not r.kept then r.kept,r.hits,r.coloured,r.done={},{},0,0 end
+        if not r.kept then
+            r.kept,r.hits,r.coloured,r.done={},{},0,0
+            -- The worn hair's maps, read once a paint (perf round 18: twice a slot before). A head slot gets an
+            -- instance only while a role they map is on.
+            r.maps,r.mapped=hair_maps(),false
+            for role in pairs(r.maps) do r.mapped=r.mapped or (palette[role]~=nil and palette[role].on==true) end
+        end
         local kept,back,n=r.kept,0,0
         local u,worked=0,false
         for i,part in ipairs(parts) do
@@ -300,12 +338,21 @@ function Colour.new(o)
                     p=p and p.on and p or nil
                     local tint=role~='glow' and p
                     local glow=role=='glow' and p
-                    local maps=Slots.group(slot)=='head' and hair_maps() or nil
-                    local hair_paint=maps and next(maps)~=nil
+                    local maps=Slots.group(slot)=='head' and r.maps or nil
+                    local hair_paint=maps~=nil and r.mapped
+                    if maps and next(maps)~=nil and not hair_paint then said18() end
                     local key=i..':'..index
                     local name=part.tints and part.tints[index] or TINT -- A stock material's own tint (studio.lua).
-                    local s=(tint or glow or hair_paint) and not owned(part.c,index)
-                        and (mine(st.slots[key],part.c) or part.c and instance(part.c,index,name))
+                    local s=nil
+                    if (tint or glow or hair_paint) and not owned(part.c,index) then
+                        s=mine(st.slots[key],part.c)
+                        if not s then
+                            s=taken(st,part.c,index)
+                            -- A slot the options layer also writes (held) may wear its values now: ours sent again.
+                            if s and options and options.holds and options.holds(part.c,index) then s.force=true end
+                            s=s or part.c and instance(part.c,index)
+                        end
+                    end
                     if s then
                         kept[key],r.coloured,r.hits[i]=s,r.coloured+1,true
                         if hair_paint then
@@ -313,16 +360,17 @@ function Colour.new(o)
                             for map_role,param in pairs(maps) do
                                 local rp=palette[map_role]
                                 rp=rp and rp.on and rp or nil
-                                local was=s.was[param] or {R=1,G=1,B=1,A=1}
-                                put(s,param,rp and {R=rp.R,G=rp.G,B=rp.B,A=was.A} or nil)
+                                local was=rp and before(s,param)
+                                put(s,param,was and {R=rp.R,G=rp.G,B=rp.B,A=was.A} or nil)
                             end
                         else
-                            put(s,name,tint and {R=tint.R,G=tint.G,B=tint.B,A=(s.was[name] or {A=1}).A} or nil)
-                            local was=s.was[GLOW]
-                            local bright=math.max(was.R,was.G,was.B)
-                            put(s,GLOW,glow and bright>0 and
-                                {R=glow.R*bright,G=glow.G*bright,B=glow.B*bright,A=was.A} or nil)
+                            local was=tint and before(s,name)
+                            put(s,name,was and {R=tint.R,G=tint.G,B=tint.B,A=was.A} or nil)
+                            local g=glow and before(s,GLOW)
+                            local bright=g and math.max(g.R,g.G,g.B) or 0
+                            put(s,GLOW,bright>0 and {R=glow.R*bright,G=glow.G*bright,B=glow.B*bright,A=g.A} or nil)
                         end
+                        s.force=nil
                     end
                 end
             end
@@ -332,7 +380,7 @@ function Colour.new(o)
         for key,s in pairs(st.slots) do
             if not kept[key] and not owned(s.c,s.index) then give_back(s,options); back=back+1 end
         end
-        st.slots=kept
+        st.slots,st.old=kept,nil -- A record of the look before not taken is forgotten, as before.
         if coloured+back>0 then
             log(('colour: %d slot(s) coloured, %d given back (%s)'):format(coloured,back,
                 wanted~='' and wanted or 'every role off'))
@@ -367,7 +415,18 @@ function Colour.new(o)
             local key=paint_key(parts,options or o.options)
             if not (go_on and run and key==run_key) then
                 if not again and key==drawn_key then return n,false end -- Nothing changed: no engine call, no line.
-                if again then own.slots={} end
+                if again then
+                    -- Perf round 18: the look before's records (an unended run's too) kept by component and slot for
+                    -- taken; the ones not taken are forgotten when this paint ends.
+                    local old=own.old or {}
+                    local function keep_old(s)
+                        local ok,at=pcall(U.address,s.c)
+                        if ok then old[tostring(at)..':'..s.index]=s end
+                    end
+                    for _,s in pairs(own.slots) do keep_old(s) end
+                    for _,s in pairs(run and run.kept or {}) do keep_old(s) end
+                    own.old,own.slots=old,{}
+                end
                 run,run_key={},key
             end
             local got=paint_in(own,parts,run)
