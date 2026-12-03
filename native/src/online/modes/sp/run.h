@@ -485,8 +485,9 @@ inline std::string num(int32_t v) { return v < 0 ? std::string("-") : std::to_st
 //   sprun=off                                       (never asked this game run)
 //   sprun=fault asks=<a> where=<text, maybe with spaces>
 //   sprun=<verb> asks=<a> why=<word> tier=<t> saved=<0|1> start=<al> arrived=<0|1> back=<al> returned=<0|1>
-//        left=<0|1> ended=<none|results|death> newest=<slot> slot=<slot> keep=<byte>
-// One line. "-" is a value not read or a call not made.
+//        left=<0|1> ended=<none|results|death> newest=<slot> slot=<slot> held=<byte>
+// One line. "-" is a value not read or a call not made. held= is client+kKeep. Its key is not keep=: core/keep.lua
+// reads keep= anywhere in coop-status.txt.
 inline std::string status_line(uint64_t word, bool faulted, const std::string &where, const Snap &s, const Steps &t) {
   const Answer a = unpack(word);
   const std::string asks = " asks=" + std::to_string(a.asks);
@@ -498,7 +499,7 @@ inline std::string status_line(uint64_t word, bool faulted, const std::string &w
   return std::string("sprun=") + verb_word(a.verb) + asks + " why=" + why_word(a.why) + " tier=" + num(t.tier) +
          " saved=" + bit(t.saved) + " start=" + num(t.start) + " arrived=" + bit(t.arrived) + " back=" + num(t.back) +
          " returned=" + bit(t.returned) + " left=" + bit(t.left) + " ended=" + ended_word(s.screens) +
-         " newest=" + num(s.newest) + " slot=" + num(s.slot) + " keep=" + num(s.keep);
+         " newest=" + num(s.newest) + " slot=" + num(s.slot) + " held=" + num(s.keep);
 }
 // The log line for an answer (coop-link.log and, through Lua, UE4SS.log). stages: the list's count.
 inline std::string describe(const Answer &a, const Steps &t, uint32_t stages) {

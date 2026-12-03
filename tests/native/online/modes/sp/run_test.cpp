@@ -441,13 +441,13 @@ int main() {
   a.verb = Verb::start, a.why = Why::newest;
   assert(status_line(pack(a), false, "", snap, t) ==
          "sprun=start asks=7 why=newest tier=- saved=0 start=- arrived=0 back=- returned=0 left=0 ended=none newest=- "
-         "slot=- keep=-");
+         "slot=- held=-");
   t.tier = 3, t.saved = true, t.start = 1, t.arrived = true, t.back = 1, t.returned = true;
   snap.newest = 2, snap.slot = 2, snap.keep = 1, snap.screens.death = 2;
   a.verb = Verb::back, a.why = Why::none;
   assert(status_line(pack(a), false, "", snap, t) ==
          "sprun=back asks=7 why=none tier=3 saved=1 start=1 arrived=1 back=1 returned=1 left=0 ended=death newest=2 "
-         "slot=2 keep=1");
+         "slot=2 held=1");
   t.left = true, t.back = 0;
   const std::string line = status_line(pack(a), false, "", snap, t);
   assert(line.find(" back=0 ") != std::string::npos && line.find(" left=1 ") != std::string::npos);
