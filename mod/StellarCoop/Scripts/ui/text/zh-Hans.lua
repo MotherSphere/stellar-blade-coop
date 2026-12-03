@@ -481,6 +481,11 @@ return {
             failed='无法删除预览图。原因见UE4SS.log。'},
         reset_done='Stellar Closet已重置。EVE恢复了自己的造型。'},
     -- The Xion lift (world/xionlift/lift.lua): its notices.
+    characters={on='已切换为%s。coop character off 可换回 EVE。',off='已取消%s。EVE 恢复原本外观。',none='没有使用任何角色。',list='角色：%s',
+        wear_on='请先脱下 coop wear 服装：coop wear off suit',cutscene='请等过场动画结束后再试。',no_eve='EVE 尚未进入世界。',missing='此电脑缺少%s。',
+        failed='EVE 无法扮演%s。',no_link='coop character 需要 Steam 连接。',use='用法：coop character [名称|off|list]',
+        closet_aside='Stellar Closet 外观已暂时收起。coop character off 会恢复它。',closet_back='Stellar Closet 外观已恢复。',
+        closet_lost='Stellar Closet 外观无法恢复。请在衣橱中重新穿上。',closet_stuck='无法收起 Stellar Closet 外观。请先使用 coop closet off。'},
     lift={placed='升降梯已放在这里。',removed='升降梯已移除。',
         no_bottom='升降梯在SBO Xion还没有站点。',
         no_top='升降梯在希雍还没有站点。',

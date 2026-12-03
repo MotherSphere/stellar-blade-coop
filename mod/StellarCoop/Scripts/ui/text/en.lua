@@ -726,6 +726,17 @@ return {
         reset_done='Stellar Closet is reset. EVE wears her own look.'},
     -- The Xion lift (world/xionlift/lift.lua): its notices; failed when the cabin went back, arrival when the lift
     -- could not bring EVE to its cabin after the map change.
+    -- coop character (characters/front.lua): its answers on screen; %s is a character's name or the roster.
+    characters={on='%s is on. coop character off brings EVE back.',off='%s is off. EVE\'s own look is back.',
+        none='No character is worn.',list='Characters: %s.',
+        wear_on='Take off the coop wear suit first: coop wear off suit.',
+        cutscene='Wait for the cutscene to end, then try again.',no_eve='EVE is not in the world yet.',
+        missing='%s is missing on this PC.',failed='EVE could not play as %s.',
+        no_link='coop character needs the Steam link.',use='Use: coop character [name|off|list]',
+        closet_aside='The Stellar Closet look is set aside. coop character off brings it back.',
+        closet_back='The Stellar Closet look is back.',
+        closet_lost='The Stellar Closet look could not come back. Wear it again in the closet.',
+        closet_stuck='The Stellar Closet look could not be set aside. Use coop closet off first.'},
     lift={placed='Lift placed here.',removed='Lift removed.',
         no_bottom='The lift has no end in SBO Xion yet.',
         no_top='The lift has no end in Xion yet.',

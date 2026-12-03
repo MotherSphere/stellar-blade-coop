@@ -39,8 +39,11 @@ end
 ok,line=bare.character('nobody')
 assert(not ok and line==USE,line)
 -- wiring
-local M={characters={put=function(id) return true,'wired '..id end}}
+local shown={}
+local M={characters={put=function(id) return true,'wired '..id end,worn=function() end},
+    tell=function(build) shown[#shown+1]=build(require('ui.text').en) end}
 local wired=require('characters.wiring').new(M)
 ok,line=wired.character('raven')
 assert(ok and line=='wired raven',line)
+assert(shown[1]=='Raven is on. coop character off brings EVE back.',tostring(shown[1]))
 print('characters_commands_test ok')
