@@ -54,6 +54,35 @@ assert(assert(C.catalogue('version=1\nsbo=2\n')).sbo==2)
 local v,vw=C.catalogue('version=1\nsbo=x\n')
 assert(v==nil and vw=='bad sbo line',vw)
 
+-- world lines: world=1 and the three wtier lines; no world line or a missing wtier line leaves world nil
+assert(k.world==nil and t.world==nil)
+local wl='version=1\nworld=1\nwtier=1|0.5|0|-|Name A\nwtier=2|1.25|.5|7,8|Name | B\nwtier=3|10|10|1,22,333|Name C\n'
+local w=assert(C.catalogue(wl)).world
+assert(w and w.tiers[1].hp==0.5 and w.tiers[1].atk==0 and #w.tiers[1].effects==0 and w.tiers[1].name=='Name A')
+assert(w.tiers[2].hp==1.25 and w.tiers[2].atk==0.5 and w.tiers[2].effects[2]==8 and w.tiers[2].name=='Name | B')
+assert(w.tiers[3].hp==10 and #w.tiers[3].effects==3 and w.tiers[3].effects[3]==333)
+assert(next(w.bosses)==nil)
+assert(assert(C.catalogue((wl:gsub('world=1\n','')))).world==nil)
+assert(assert(C.catalogue((wl:gsub('world=1','world=0')))).world==nil)
+local no3=assert(C.catalogue((wl:gsub('wtier=3[^\n]*\n',''))))
+assert(no3.world==nil and no3.skipped==0)
+-- a line out of range is refused and counted; a bad wtier line turns the feature off
+for _,b in ipairs({'wtier=4|1|1|-|Four','wtier=0|1|1|-|Zero','wtier=3|10.5|1|-|Over','wtier=3|1|-1|-|Minus',
+    'wtier=3|x|1|-|Word','wtier=3|1|1|-|','wtier=3|1|1||Empty','wtier=3|1|1|1,2,3,4|Four ids','wtier=3|1|1|0|Zero id',
+    'wtier=3|1|1|1,,2|Gap','wtier=3|1|1|a|Letter','wtier=3|inf|1|-|Inf','wtier=3|0x1|1|-|Hex','wtier=3|1|1|-'}) do
+    local c=assert(C.catalogue((wl:gsub('wtier=3[^\n]*',b))))
+    assert(c.world==nil and c.skipped==1,b)
+end
+-- a second line of a tier is skipped; the first stays
+local dup=assert(C.catalogue(wl..'wtier=1|2|2|-|Again\n'))
+assert(dup.skipped==1 and dup.world.tiers[1].hp==0.5)
+-- wboss lines: by tier, each optional, same rules
+local wb=assert(C.catalogue(wl..'wboss=2|3|1.5|9|Boss B\nwboss=1|1|1|-|Boss A\nwboss=5|1|1|-|Five\nwboss=2|1|1|-|Again\n'))
+assert(wb.skipped==2 and wb.world.bosses[2].hp==3 and wb.world.bosses[2].effects[1]==9 and wb.world.bosses[2].name=='Boss B')
+assert(wb.world.bosses[1].name=='Boss A' and wb.world.bosses[3]==nil)
+-- unknown keys stay ignored
+assert(assert(C.catalogue(wl..'wfuture=1|2\n')).skipped==0)
+
 -- bought
 assert(C.bought_text(C.bought('b\n#c\n\na\n'))=='a\nb\n')
 assert(next(C.bought(nil))==nil)

@@ -72,15 +72,47 @@ local function tier(v)
     return {tier=t,open=open,stage=stage,name=name}
 end
 
--- sbo: SP's SBO-mode version (nil from an SP without it); tiers: SP's tier lines sorted by tier. A bad item or tier
--- line, or a second line of a tier, is counted in skipped.
+-- A decimal 0 to 10 in plain digits (no sign, exponent, hex, inf or nan).
+local function rate(v)
+    if not (v:match('^%d+%.?%d*$') or v:match('^%.%d+$')) then return nil end
+    local n=tonumber(v)
+    if n and n<=10 then return n end
+end
+
+-- wtier= and wboss=<1-3>|<hp rate add>|<attack rate add>|<1 to 3 effect ids, comma-separated, or ->|<display name>
+local function world_line(v)
+    local t,hp,atk,ids,name=v:match('^([^|]*)|([^|]*)|([^|]*)|([^|]*)|(.*)$')
+    if not t then return nil end
+    t,hp,atk=int(t,1,3),rate(hp),rate(atk)
+    if not (t and hp and atk and name~='') then return nil end
+    local effects={}
+    if ids~='-' then
+        for id in (ids..','):gmatch('([^,]*),') do
+            local n=int(id,1,0x7fffffff)
+            if not n or #effects==3 then return nil end
+            effects[#effects+1]=n
+        end
+    end
+    return {tier=t,hp=hp,atk=atk,effects=effects,name=name}
+end
+
+-- sbo: SP's SBO-mode version (nil from an SP without it); tiers: SP's tier lines sorted by tier. world: with world=1
+-- and all three wtier lines, {tiers={[1..3]=line}, bosses={[tier]=line}} (bosses may be empty), else nil. A bad item,
+-- tier, wtier or wboss line, or a second line of a tier, is counted in skipped.
 function Contract.catalogue(text)
     local ls,why=lines(text)
     if not ls then return nil,why end
     local c={cleared={},items={},tiers={},skipped=0}
     local seen={}
+    local world,wtiers,wbosses=false,{},{}
     for _,p in ipairs(ls) do
-        if p[1]=='sbo' then
+        if p[1]=='world' then
+            world=p[2]=='1'
+        elseif p[1]=='wtier' or p[1]=='wboss' then
+            local into=p[1]=='wtier' and wtiers or wbosses
+            local l=world_line(p[2])
+            if l and not into[l.tier] then into[l.tier]=l else c.skipped=c.skipped+1 end
+        elseif p[1]=='sbo' then
             c.sbo=int(p[2],0,1000000)
             if not c.sbo then return nil,'bad sbo line' end
         elseif p[1]=='tier' then
@@ -101,6 +133,7 @@ function Contract.catalogue(text)
             if it then c.items[#c.items+1]=it else c.skipped=c.skipped+1 end
         end
     end
+    if world and wtiers[1] and wtiers[2] and wtiers[3] then c.world={tiers=wtiers,bosses=wbosses} end
     table.sort(c.tiers,function(a,b) return a.tier<b.tier end)
     return c
 end
