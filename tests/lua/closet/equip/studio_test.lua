@@ -698,15 +698,22 @@ run('studio_test', {
         -- wait with no object and no package in memory it is not in after its wait: 'late', kept in Dress.LATE.
         same({L.route.ask(T6)}, {false, 'late'}, 'after the wait: late, never loaded in the paint')
         eq(require('closet.dress').LATE[T6], true, 'kept in Dress.LATE') eq(require('closet.dress').GONE[T6], nil)
-        -- SB's own mesh put back (own): its wait ends as before and the caller loads it.
+        -- SB's own mesh put back (own). Review of round 21 (run22: 92 and 142 ms ticks, a synchronous load of SB's
+        -- suit): past its wait it is asked async again, never handed to the caller's load while the route works.
         local OWN6 = '/Game/P/Own6.Own6'
         eq(L.route.ask(OWN6, true), true)
         w.now = w.now + Studio.ASYNC_WAIT * 2
-        same({L.route.ask(OWN6, true)}, {false}, 'own: loaded by the caller')
+        eq(L.route.ask(OWN6, true), true, 'own: asked again, still waited for')
+        eq(count(w, "studio: SB's own mesh not in after 2.0 s: asked async again, no load on the game thread "
+            .. '(round 21)'), 1)
+        eq(L.route.ask(OWN6, true), true, 'waits on')
         eq(require('closet.dress').LATE[OWN6], nil, 'own: never late')
+        w.assets[OWN6] = mesh(OWN6, 1)
+        eq(L.route.find(OWN6), w.assets[OWN6], 'own: found once in')
         -- Review of 1cd3c7b4: an ask found in, or past its wait, is dropped: a later unload is asked async again.
         w.assets[T] = nil
-        eq(L.route.ask(T), true, 'found, then unloaded: asked again') same(asked, {T, T6, OWN6, T}, 'T asked twice')
+        eq(L.route.ask(T), true, 'found, then unloaded: asked again')
+        same(asked, {T, T6, OWN6, OWN6, T}, 'T asked twice, OWN6 again past its wait')
     end),
     -- Round 21: a finish in memory and still loading at the timeout is waited for, never answered gone.
     the_studio_route_waits_for_a_finish_still_loading = done(function()
@@ -1171,6 +1178,10 @@ run('studio_test', {
         eq(#sync, 0, 'no synchronous load in the tick') same(asked, {LILY_OWN}, "SB's own Lily asked async")
         eq(path(lily), LSUIT, 'our mesh stays until it is in')
         w.studio.tick() eq(#asked, 1, 'asked once')
+        -- Review of round 21: past ASYNC_WAIT it is asked again, never loaded in the tick.
+        w.now = w.now + Studio.ASYNC_WAIT * 2
+        w.studio.tick()
+        eq(#sync, 0, 'past its wait: no synchronous load') eq(#asked, 2, 'asked again') eq(path(lily), LSUIT)
         w.assets[LILY_OWN] = kept
         w.studio.tick()
         eq(path(lily), LILY_OWN, "SB's own Lily back once in memory") eq(#sync, 0, 'still no synchronous load')
@@ -1563,6 +1574,11 @@ run('studio_test', {
         eq(#sync, 0, 'no synchronous load in the tick') same(asked, {SB_SUIT}, "SB's suit asked async")
         eq(path(w.s1.MeshBody), SUIT, 'our suit stays until it is in')
         w.studio.tick() eq(#asked, 1, 'asked once')
+        -- Review of round 21 (run22: 92 and 142 ms ticks): past ASYNC_WAIT it is asked again, never loaded in the tick.
+        w.now = w.now + Studio.ASYNC_WAIT * 2
+        w.studio.tick()
+        eq(#sync, 0, 'past its wait: no synchronous load') eq(#asked, 2, 'asked again')
+        eq(path(w.s1.MeshBody), SUIT, 'our suit stays')
         w.assets[SB_SUIT] = kept
         w.studio.tick()
         eq(path(w.s1.MeshBody), SB_SUIT, "SB's own suit back once in memory") eq(#sync, 0, 'still no synchronous load')
@@ -1574,14 +1590,16 @@ run('studio_test', {
         ok(w.studio.show(SUIT_LOOK)) w.studio.tick()
         w.assets[SB_SUIT] = nil
         ok(w.studio.show(HAIR_LOOK)) w.studio.tick()
-        eq(#sync, 0, 'second trip: no synchronous load') same(asked, {SB_SUIT, SB_SUIT}, 'second trip: asked async')
+        eq(#sync, 0, 'second trip: no synchronous load')
+        same(asked, {SB_SUIT, SB_SUIT, SB_SUIT}, 'second trip: asked async (the first trip asked twice)')
         eq(path(w.s1.MeshBody), SUIT, 'second trip: our suit stays until it is in')
         w.assets[SB_SUIT] = kept
         w.studio.tick()
         eq(path(w.s1.MeshBody), SB_SUIT, "second trip: SB's suit back") eq(#sync, 0, 'second trip: still no sync load')
     end),
-    -- Review of 1cd3c7b4: an ask past ASYNC_WAIT gives way to the synchronous load once; a later unload asks again.
-    an_expired_ask_is_asked_again_after_the_sync_load = done(function()
+    -- Review of 1cd3c7b4: a later unload asks again. Review of round 21 (run22: ticks of 92 and 142 ms, a synchronous
+    -- load of SB's suit): an ask past ASYNC_WAIT is asked async again, never loaded on the game thread.
+    an_expired_ask_is_asked_again_never_loaded = done(function()
         local w = world()
         local Studio = require('closet.equip.studio')
         local sync, asked = {}, {}
@@ -1598,13 +1616,14 @@ run('studio_test', {
             ok(w.studio.show(SUIT_LOOK)) w.studio.tick()
             w.assets[SB_SUIT] = nil
             ok(w.studio.show(HAIR_LOOK)) w.studio.tick()
-            eq(#asked, trip, 'trip ' .. trip .. ': asked async') eq(#sync, trip - 1, 'trip ' .. trip .. ': no sync load')
-            w.now = w.now + Studio.ASYNC_WAIT * 2 -- Never in: the synchronous load.
-            LoadAsset = function(p) sync[#sync + 1] = p; w.assets[p] = kept end
+            eq(#asked, 2 * trip - 1, 'trip ' .. trip .. ': asked async') eq(#sync, 0, 'trip ' .. trip .. ': no sync load')
+            w.now = w.now + Studio.ASYNC_WAIT * 2 -- Not in after its wait.
             w.studio.tick()
-            eq(#sync, trip, 'trip ' .. trip .. ': one synchronous load past the wait')
-            eq(path(w.s1.MeshBody), SB_SUIT, 'trip ' .. trip .. ": SB's suit back")
-            LoadAsset = function(p) sync[#sync + 1] = p end
+            eq(#sync, 0, 'trip ' .. trip .. ': no synchronous load past the wait')
+            eq(#asked, 2 * trip, 'trip ' .. trip .. ': asked again') eq(path(w.s1.MeshBody), SUIT, 'our suit stays')
+            w.assets[SB_SUIT] = kept -- The second ask brought it.
+            w.studio.tick()
+            eq(path(w.s1.MeshBody), SB_SUIT, 'trip ' .. trip .. ": SB's suit back") eq(#sync, 0)
             w.now = w.now + Studio.ASYNC_WAIT * 5
         end
     end),

@@ -391,8 +391,8 @@ function Studio.new(o)
                 local ours=plan and plan.body and mesh_of(body)==plan.body.mesh
                 -- Perf round 14 (review of 9b653e71, run33 09:43:48: 'Asset loaded' 83 ms into the pass, then 'drone:
                 -- SB's own Drone back'): the put-back loaded SB's own mesh synchronously. It is asked async first, as
-                -- SB's suit on Mesh_Body (sb_body): ours stays on until it is in. Past ASYNC_WAIT or with no async
-                -- route, the put-back loads it as before.
+                -- SB's suit on Mesh_Body (sb_body): ours stays on until it is in. Review of round 21: past ASYNC_WAIT it
+                -- is asked again (route.ask), never loaded here. With no async route, the put-back loads it as before.
                 local own=ours and c.dress.own()
                 if own and own~='' and not route.find(own) and route.ask(own,true) then
                     if not back_said then
@@ -487,7 +487,8 @@ function Studio.new(o)
         if ours or not sb_suit then return end
         -- Perf round 8 (run22: the full tick 92 and 142 ms on the new studio after the Hair Salon, one synchronous
         -- LoadAsset of SB's suit unloaded meanwhile): a suit not loaded through is asked async and our mesh stays on
-        -- until it is in. Past ASYNC_WAIT, or with no async route, the synchronous load below.
+        -- until it is in. Review of round 21: past ASYNC_WAIT it is asked again (route.ask), never loaded here. With no
+        -- async route, the synchronous load below.
         if not route.find(sb_suit) and route.ask(sb_suit,true) then sb_wait=true; return end
         local mesh=Dress.usable(sb_suit)
         if not mesh then return end
@@ -701,8 +702,11 @@ function Studio.new(o)
     -- Review of 1cd3c7b4: an ask is dropped once its path is found or its wait is out, so a later unload (a second
     -- Hair Salon trip of the same Lua load) is asked async again instead of loaded synchronously.
     -- Round 21: a finish waits while it is in memory and still loading; one not in after its wait (late above) answers
-    -- false, 'late': the caller leaves it out with no load and keeps nothing (a later find brings it back). own (SB's
-    -- own mesh put back, a cooked asset the game has): its wait is ASYNC_WAIT s as before, then the caller loads it.
+    -- false, 'late': the caller leaves it out with no load and keeps nothing (a later find brings it back).
+    -- own: SB's own mesh put back (a comrade's own, SB's suit on Mesh_Body), a cooked asset the game has. Review of
+    -- round 21 (run22: the tick 92 and 142 ms with one synchronous LoadAsset of SB's suit): it is waited for until the
+    -- find answers, asked async again each ASYNC_WAIT s (a load freed before the find saw it), never loaded by the
+    -- caller while this route works. Our mesh stays on meanwhile.
     local route_asked={}
     function route.find(p)
         if loaded(p)==false then return nil end
@@ -710,14 +714,19 @@ function Studio.new(o)
         if x then route_asked[p]=nil end
         return x
     end
+    local own_said=false
     function route.ask(p,own)
         local t=route_asked[p]
         if t then
             local took=clock()-t
             if own and took<Studio.ASYNC_WAIT or not own and not late(p,took) then return true end
             route_asked[p]=nil
-            if own then return false end
-            return false,'late'
+            if not own then return false,'late' end
+            if not own_said then
+                own_said=true
+                log(("studio: SB's own mesh not in after %.1f s: asked async again, no load on the game thread "
+                    ..'(round 21)'):format(took))
+            end
         end
         local a=not async_off and live()
         if not a then return false end
