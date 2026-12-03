@@ -922,8 +922,8 @@ local tests = {
         frame = 3
         ok(not w.head.held(), 'the paint layers at the frame after')
     end,
-    -- Review of round 16: a new wear drops the watchdog's re-wear preload: its old step is not polled again, and an
-    -- ended one does not skip the next re-wear's own ask.
+    -- Review of round 16: a new wear drops the watchdog's re-wear preload. Its old step is not polled again. An ended
+    -- one does not skip the next re-wear's own ask.
     a_new_wear_drops_the_rewear_preload = function()
         local w = world()
         local asks, steps, ends = 0, 0, false

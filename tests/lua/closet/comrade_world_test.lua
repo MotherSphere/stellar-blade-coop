@@ -423,7 +423,7 @@ run('comrade_world_test', {
         eq(count(w, 'costume'), 0, 'Lily is found by SB\'s call only')
     end),
     -- Perf round 18 (run35d 16:29:36: 'lily world 72.0, adam world 25.0' in one pass): a walk reads
-    -- ComradeWorld.BUDGET s of candidates a pass, at least one, and goes on at the next passes.
+    -- ComradeWorld.BUDGET s of candidates a pass (at least one). It goes on at the next passes.
     a_walk_goes_on_over_passes = done(function()
         local w = world({worn = 'l.suit'})
         local CW = require('closet.comrade_world')

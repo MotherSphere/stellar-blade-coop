@@ -78,7 +78,7 @@ function ComradeWorld.characters(pass)
     end
 end
 -- Perf round 18: one comrade's search a pass. turn(kind) is true for the first kind that asks in a pass (pass as
--- characters'), and for that kind again in it; another kind waits for a later pass. Outside a pass: always true.
+-- characters') and for that kind again in it. Another kind waits for a later pass. Outside a pass: always true.
 function ComradeWorld.turns(pass)
     local at,who=nil,nil
     return function(kind)

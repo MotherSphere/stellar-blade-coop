@@ -119,7 +119,8 @@ function Index.new(o)
             r.headed = true
             if text:sub(1, #head) ~= head then
                 if chunk then
-                    o.log(('closet index: %s is of another version or not ours: every pack is read again'):format(o.file))
+                    o.log(('closet index: %s is of another version or not ours: every pack is read again')
+                        :format(o.file))
                 end
                 text, last = '', true
             end

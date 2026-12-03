@@ -712,7 +712,8 @@ function Head.new(o)
                             changed=true
                             local m=assets[n].mesh
                             if say and n==FACE and not only_paint and m and foreign(body_of(eve),m) then rig=t.fit end
-                            lines[#lines+1]=n..' '..(t.hide and 'hidden' or t.fit..(only_paint and ' (materials)' or ''))
+                            lines[#lines+1]=n..' '
+                                ..(t.hide and 'hidden' or t.fit..(only_paint and ' (materials)' or ''))
                                 ..(t.off and #t.off>0 and ' (parts '..table.concat(t.off,',')..' hidden)' or '')
                         end
                     elseif p and p.worn then

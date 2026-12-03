@@ -495,7 +495,8 @@ function Dress.new(o)
     -- Perf round 15: the frame (o.frame) the restore's or the mix again's last stage ran in (self.held); its leftovers
     -- taken off and its head pieces worn for the try going on.
     local stage_at,undone,head_on=nil,false,false
-    -- Perf round 18: the restore's wear stopped before its body (apply's split): {run, plan} for the next frame, or nil.
+    -- Perf round 18: the restore's wear stopped before its body (apply's split): {run, plan} for the next frame, or
+    -- nil.
     local body_due=nil
     local world_said=false -- Perf round 18: the restore's wait for a world said.
     -- Perf round 15: the watchdog's mix again waiting for its preload ({plan, choices, kept, of=state, step,
@@ -779,8 +780,9 @@ function Dress.new(o)
             body:SetSkeletalMesh(body_mesh,true)
             clear(body) -- Hers, an earlier mix's variant and the colour layer's instances: only the look's own go on.
             lap('set') -- Perf round 8: the body lap in parts (set, pin, variant, show), each named in the slow line.
-            -- Perf round 8 (run22: body 75 ms, a synchronous LoadAsset of the studio's own suit): her own mesh is looked
-            -- up only by a pin that needs it (closet/pin.lua: a body with no SC_HairACC). The studio dress has no pin.
+            -- Perf round 8 (run22: body 75 ms, a synchronous LoadAsset of the studio's own suit): her own mesh is
+            -- looked up only by a pin that needs it (closet/pin.lua: a body with no SC_HairACC). The studio dress has
+            -- no pin.
             if o.pin then pinned(pin.fit,eve,body,function() return own and own~='' and resolve(own) or nil end) end
             lap('pin')
             wear_variant(body,plan.body.whole)

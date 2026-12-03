@@ -450,8 +450,8 @@ local function merged_catalogue()
 end
 local function merge() Fits.use(merged_catalogue()) end
 -- Perf round 18 (run35d 16:29:37.11: 'restore 5.0, packs 16.0, dress 5.0', the merge and the restore's preload ask in
--- one 22 ms pass): the read's merge in steps (Fits.use_steps), and the closet pass it ended in: a wait (the restore,
--- the world comrades) gets false in that pass.
+-- one 22 ms pass): the read's merge in steps (Fits.use_steps). merged_at: the closet pass it ended in. A wait (the
+-- restore, the world comrades) gets false in that pass.
 local merging,merged_at,merge_passes=nil,nil,0
 local stock_step=nil -- The async preload before the stock read (Stock.preload), or nil.
 -- Review of 01c37afe: the stock read and its preload find through core/unreal.lua's object_at (the soft path, a
