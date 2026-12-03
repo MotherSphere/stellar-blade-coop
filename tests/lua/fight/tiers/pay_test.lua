@@ -62,6 +62,21 @@ assert(#got==1 and got[1].seq==3 and again.open()==33)
 got=again.take(8,{ev(1,1,0,14,0)})
 assert(#got==1 and again.open()==34)
 
+-- the run id as text (a status-line parse) is the same run: nothing is taken twice over a reload
+f=fake(nil)
+assert(#f.pay.take('7',{ev(1,1,0,1,0),ev(2,1,0,2,0)})==2)
+assert(f.file:find('\ntook=7|2\n'),f.file)
+assert(#Pay.new(f.io).take('7',{ev(1,1,0,1,0),ev(2,1,0,2,0)})==0)
+assert(#Pay.new(f.io).take(7,{ev(1,1,0,1,0),ev(2,1,0,2,0)})==0)
+-- a run id that is not a whole number, or events that are not a list: nothing taken, the file unchanged
+local before,writes=f.file,f.writes
+for _,bad in ipairs({{nil},{1.5},{'x'},{-1},{7,nil},{7,'x'}}) do
+    local r,w=f.pay.take(bad[1],bad[2])
+    assert(r==nil and w,tostring(bad[1]))
+end
+assert(f.file==before and f.writes==writes)
+assert(f.pay.batch(ledger().pay)==2) -- the file still reads
+
 -- a bad event is skipped and counted
 f=fake(nil)
 local skipped
@@ -88,6 +103,10 @@ assert(f.pay.used()==50)
 f.t=f.t+1
 assert(f.pay.used()==0)
 assert(f.pay.take(1,{ev(20,2,0,5,1)})[1].amount==2 and f.pay.used()==2)
+-- the clock goes back: a cap line from the future does not count
+f.t=f.t-10
+assert(f.pay.used()==0)
+f.t=f.t+10
 -- old cap lines leave the file
 assert(select(2,f.file:gsub('\ncap=',''))==1,f.file)
 

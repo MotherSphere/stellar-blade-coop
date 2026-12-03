@@ -88,10 +88,10 @@ function Pay.new(io)
         if not s then return nil,why end
         return parse(text_of(s))
     end
-    -- Cap lines of the last hour only.
+    -- Cap lines of the last hour only. A line from the future (the clock went back) counts as expired.
     local function prune(s,now)
         local keep={}
-        for _,c in ipairs(s.caps) do if now-c.t<Pay.HOUR then keep[#keep+1]=c end end
+        for _,c in ipairs(s.caps) do if c.t<=now and now-c.t<Pay.HOUR then keep[#keep+1]=c end end
         s.caps=keep
     end
     local function used(s)
@@ -110,12 +110,10 @@ function Pay.new(io)
     end
     -- Respawn seeds paid in the last hour (0 to CAP).
     function self.used()
-        local s=load()
+        local s=edit()
         if not s then return 0 end
-        local now=io.now()
-        local n=0
-        for _,c in ipairs(s.caps) do if now-c.t<Pay.HOUR then n=n+c.amount end end
-        return n
+        prune(s,io.now())
+        return used(s)
     end
     -- Seeds of the open events, not yet paid.
     function self.open()
@@ -129,6 +127,9 @@ function Pay.new(io)
     -- order): those after the last {run, seq} taken, in one file write with their amounts. Returns the events taken (each with its amount) and the count of
     -- bad events skipped, or nil and why when the file cannot be read or written (nothing taken then).
     function self.take(run,events)
+        run=int(run,0)
+        if not run then return nil,'the DLL run id is not a whole number' end
+        if type(events)~='table' then return nil,'the events are not a list' end
         local s,why=edit()
         if not s then return nil,why end
         local now=io.now()
@@ -190,7 +191,8 @@ function Pay.new(io)
         end
         local paid,total=0,nil
         while true do
-            s=edit()
+            s,why=edit()
+            if not s then return nil,nil,why end
             local n,amount
             for _,e in ipairs(s.kills) do
                 if not n or e.batch<n then n=e.batch end
