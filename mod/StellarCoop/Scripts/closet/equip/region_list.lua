@@ -127,7 +127,12 @@ RegionList.LIT_FOR=1
 -- 818,1413) wore two rows that fall in neighbouring rows by these numbers.
 -- shortcut: read from two screenshots and one game log, not from geometry (FGeometry reaches Lua empty); tune them at
 -- the game check from the 'a click at' line.
-RegionList.ROWS={x=471,y=457,w=768,pitch=172,gap=10,full=8}
+-- B40 at the list's end (review of de823340): bottom the view's bottom edge, its least and most as measured. The view
+-- holds (bottom - y) / pitch rows (between 8.30 and 8.65). The least: the last row's end with the top row cut after a
+-- key move (scratchpad custom_ghost.jpg, 1456 by 819: y 714 to 718). The most: the cut of the ninth row with the list
+-- at its top (SBO_equipment_probe_02.jpg, 510 by 286: y 257.5; presets_page.jpg, 874 by 491: y 441.5).
+-- shortcut: measured on screenshots; narrow the span at the game check from the 'a click at' line at the list's end.
+RegionList.ROWS={x=471,y=457,w=768,pitch=172,gap=10,full=8,bottom={1884,1945}}
 
 local function full(x) return U.text(x:GetFullName()) end
 local function address_of(x) local ok,a=pcall(U.address,x); return ok and a or nil end
@@ -618,34 +623,40 @@ function RegionList.new(o)
     -- (each click with coop closet debug on), what reads hovered from our ListView up to the pause menu (IsHovered,
     -- visibility, GetIsEnabled: exec 0x143d757b0, pair 0x146202ec0), for the next game check.
     -- B40 round 3 (review of round 18): with no entry hovered, the row under x, y by layout (RegionList.ROWS) in our
-    -- ListView in SB's list (INTO). Rows past ROWS.full, the space between rows and a pointer off the rows read none.
+    -- ListView in SB's list (INTO). The space between rows and a pointer off the rows (below ROWS.bottom's least) read
+    -- none.
     -- B40 after a scroll (run37 19:21:07 and 19:21:25: the Custom list scrolled by the keys, AiK : Ocean Maid its first
     -- drawn row; two clicks on AiK Ocean String acted on nothing, as the layout read only a list at its top): the drawn
     -- rows start at the list's scroll offset when it is known (cur.off, follow below), else no row. Each click by layout
     -- logs the row of the list it found with coop closet debug on, once a Lua load otherwise.
+    -- B40 at the list's end (review of de823340): the offset may be a part of a row known only within a span (follow).
+    -- The row under the pointer is read from each end of the span: two rows or the space between rows read none.
     local function index_of(lv)
         local sel=U.valid(lv:BP_GetSelectedItem())
         return sel and tonumber(lv:GetIndexForItem(sel)) or -1
     end
+    local function rows_text(v) return v==math.floor(v) and ('%d'):format(v) or ('%.2f'):format(v) end
     local function by_layout(lv,x,y)
         local R=RegionList.ROWS
         if not cur.moved then return nil,"not in SB's list: no layout" end
         if type(x)~='number' or type(y)~='number' then return nil,'no pointer' end
-        if x<R.x or x>=R.x+R.w or y<R.y then return nil,'off the rows' end
+        if x<R.x or x>=R.x+R.w or y<R.y or y>=R.bottom[1] then return nil,'off the rows' end
         local t,f,off=top(lv),cur.fol,cur.off
         local s=index_of(lv)
         if not (off and t==off and f and s==f.s) then
             return nil,('the scroll offset not known (first drawn row %s, offset set %s%s): no layout'):format(
                 tostring(t),tostring(f and f.x),f and s~=f.s and ', the selection moved since' or '')
         end
-        local d=y-R.y
-        local i=math.floor(d/R.pitch)
-        if i>=R.full then return nil,('drawn row %d is past the whole rows'):format(i) end
-        if d-i*R.pitch>=R.pitch-R.gap then return nil,('between rows %d and %d'):format(off+i,off+i+1) end
-        local k=cur.kept[off+i+1]
-        if not k then return nil,('row %d: none of ours'):format(off+i) end
-        return k.row,('row %d of the list (%s), drawn row %d under the offset %d, by layout'):format(off+i,
-            tostring(k.row.id),i,off)
+        local d=(y-R.y)/R.pitch
+        local a,b=f.lo+d,f.hi+d
+        local i=math.floor(a)
+        local span=f.lo==f.hi and rows_text(f.lo) or rows_text(f.lo)..' to '..rows_text(f.hi)
+        if math.floor(b)~=i or (b-i)*R.pitch>=R.pitch-R.gap then
+            return nil,('between rows %d and %d under the offset %s'):format(i,i+1,span)
+        end
+        local k=cur.kept[i+1]
+        if not k then return nil,('row %d: none of ours'):format(i) end
+        return k.row,('row %d of the list (%s) under the offset %s, by layout'):format(i,tostring(k.row.id),span)
     end
     -- B40 after a scroll: UListViewBase has no read of its scroll offset in this build [V Ghidra 26123051:
     -- GetScrollOffset (pair 0x1461f0390, exec 0x143d59dd0) is one of the 0x12 pairs at 0x1461f0380 that FUN_143d5ad10
@@ -660,24 +671,37 @@ function RegionList.new(o)
     -- the offset (+0x418, at 0x142e2513b) at once while its scroll animation (+0x410, tested at 0x142e250e8) is off; the
     -- panel's first line moves by the offset's fraction (its +0x348, at 0x142e251fb): the offset counts rows.
     -- SetScrollAnimationEnabled (pair 0x1461eee50, exec 0x143d4c660) writes +0x410: off at the first set of a fill.
-    -- The offset is known (cur.off) at a later tick that finds the row set drawn first and the selection unchanged. Past
-    -- the list's end the view takes the offset its regeneration answers (FUN_142e24f90): a first drawn row that is not
-    -- the one set leaves it unknown. Answers the offset set when it moves the first drawn row, then whether it set one.
-    -- One line a Lua load.
+    -- B40 at the list's end (review of de823340: with the last row selected no click acted on the bottom 8 rows): past
+    -- the last item the view's tick sets the offset its regeneration answers (SetScrollOffset FUN_142e27730 at
+    -- 0x142e2519d). SListView<UObject*>'s ReGenerateItems (vtable 0x1461d2978 +0x290: 0x143ccf870) back-fills: the
+    -- item index plus the part of it hidden (0x143ccfb02), i.e. n - h for n items in a view of h rows (0x143ccfb2a).
+    -- With n at most h the offset is 0 (0x142e25191). lands below answers the offset drawn for an offset set. h is
+    -- known within RegionList.ROWS.bottom, so the offset is known within a span (lo, hi): the same row at both ends or
+    -- none.
+    -- The offset is known (cur.off) at a later tick that finds the first drawn row the span gives (e) and the selection
+    -- unchanged. A span over two first drawn rows leaves it unknown. Answers the first drawn row of an offset set when
+    -- it moves it, then whether it set one. One line a Lua load.
     -- shortcut: a scroll by a part of a row that moves neither the selection nor the first drawn row is not seen (none
     -- of our input does: the run37 click line read our ListView v3, HitTestInvisible, so the wheel does not reach it);
     -- check the click line if a game check shows a wrong row.
+    local function lands(x,n,h)
+        if n<=h then return 0 end
+        local e=math.max(0,x)
+        if e+h>n then e=n-h end
+        return e
+    end
     local function follow(lv,t)
         if not (cur.moved and t) then return nil,false end
         local s=index_of(lv)
         local f=cur.fol
         if s<0 then cur.off=nil; return nil,false end
-        if f and f.s==s and (f.t==t or f.x==t) then
+        if f and f.s==s and (f.t==t or f.e==t) then
             f.t=t
-            if t==f.x then cur.off=f.x end
+            if t==f.e then cur.off=f.e end
             return nil,false
         end
-        local base,full=f and f.x or 0,RegionList.ROWS.full
+        local R=RegionList.ROWS
+        local base,full=f and f.x or 0,R.full
         local x=s<base and s or s>base+full-1 and s-full+1 or base
         if not f then
             pcall(function() lv:SetScrollAnimationEnabled(false) end)
@@ -685,8 +709,17 @@ function RegionList.new(o)
                 'by layout reads the rows from that offset (B40 after a scroll)'):format(full))
         end
         lv:SetScrollOffset(x)
-        cur.fol,cur.off={s=s,t=t,x=x},nil
-        return x~=t and x or nil,true
+        local n=tonumber(lv:GetNumItems()) or #cur.kept
+        local lo,hi=lands(x,n,(R.bottom[2]-R.y)/R.pitch),lands(x,n,(R.bottom[1]-R.y)/R.pitch)
+        local e=math.floor(lo)==math.floor(hi) and math.floor(lo) or nil
+        cur.fol,cur.off={s=s,t=t,x=x,lo=lo,hi=hi,e=e},nil
+        if lo~=x and not told.lands then
+            told.lands=true
+            log(('region list: our offset %d lands at the list\'s end (%d rows): %s to %s; a click by layout reads '..
+                'the rows from both (B40 at the end)'):format(x,n,rows_text(lo),rows_text(hi)))
+        end
+        local first=e or x
+        return first~=t and first or nil,true
     end
     local function hovered_of(w) return w:IsHovered() end
     local function enabled_of(w) return w:GetIsEnabled() end

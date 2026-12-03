@@ -103,11 +103,13 @@ function F.view(items)
     function lv:BP_NavigateToItem(x) call('BP_NavigateToItem'); self.navigated_item = x end
     function lv:ClearListItems() call('ClearListItems'); self.items, self.sel = {}, nil end
     -- lv.offset: the scroll offset in rows (a part of a row too), lv.first its whole part. SetScrollOffset (logged as
-    -- 'SetScrollOffset <x>') sets both at once, as the engine's next tick; past lv.max (the engine's end of the list)
-    -- the offset stays at lv.max.
+    -- 'SetScrollOffset <x>') sets both at once, as the engine's next tick. lv.rows: the rows the view holds (nil: no
+    -- end). An offset that leaves room under the last item back-fills to items - lv.rows, 0 when all items fit.
     function lv:SetScrollOffset(x)
         call('SetScrollOffset ' .. x)
-        self.offset = math.max(0, math.min(x, self.max or math.huge))
+        local n, h = #self.items, self.rows
+        self.offset = math.max(0, x)
+        if h and n <= h then self.offset = 0 elseif h and self.offset + h > n then self.offset = n - h end
         self.first = math.floor(self.offset)
     end
     function lv:SetScrollAnimationEnabled(b) call('SetScrollAnimationEnabled ' .. tostring(b)) end
