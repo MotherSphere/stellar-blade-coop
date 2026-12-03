@@ -10,9 +10,10 @@
 -- The page (ui/page.lua, export sp_page) is SP's row under MODES in the co-op menu (main/ui.lua hands it over).
 -- The spots (xion/spots.lua, export sp_spots): the cabinet and vending kiosk in SBO Xion open that page on its tier or
 -- shop rows (main/pass.lua shows their hint, main/keys.lua and main/input.lua take the press).
+-- The world export (sp_world): SP's world tier lines and their pay through this save's ledger, for fight.tiers.
 return {
 uses={'online.modes.nightop','online.lobby'},
-exports={'sp','sp_page','sp_spots'},
+exports={'sp','sp_page','sp_spots','sp_world'},
 new=function(M)
 local print=M.print
 local log=function(m) print('[StellarCoop][SP] '..tostring(m)..'\n') end
@@ -20,6 +21,7 @@ local log=function(m) print('[StellarCoop][SP] '..tostring(m)..'\n') end
 -- that module is off or has no Steam link: no record then.
 local lobby=require('main.loader').get(M,'online.lobby','sbo')
 local sp_folder=M.folder and M.folder..'\\..\\RoguelikeMode'
+local run -- Made after the economy, which asks it whether a trip is on.
 local economy=require('online.modes.sp.economy.economy').new({
     status=function() return M.link and M.link.status() end,
     -- Night Operation's wallet; nil while that module is off: no Beta Seeds are paid or spent.
@@ -31,13 +33,14 @@ local economy=require('online.modes.sp.economy.economy').new({
         local s=lobby()
         return s~=nil and s.active()
     end,
+    trip=function() return run~=nil and run.state().phase~='idle' end,
     tell=M.tell,
     log=log,
     clock=os.clock,
 })
 -- coop sp start <tier> and coop sp back: SP's run from the co-op save through the native part's sprun words. Its tick
 -- runs the economy's payout only while no trip is on.
-local run=require('online.modes.sp.run.run').new({
+run=require('online.modes.sp.run.run').new({
     status=function() return M.link and M.link.status() end,
     ask=function(line) return M.ask(line)() end,
     slot=M.coop_slot,
@@ -82,6 +85,9 @@ M.sp_spots=require('online.modes.sp.xion.spots').new({
         if why then M.report(ok,why); M.say(shown or why,en) end
     end,
 })
+-- fight.tiers' view: installed() as SP's row; lines() the world tier lines or nil and why; pay(key, amount) a wt-<n>
+-- batch through the ledger, refused while busy() (an SP trip or Night Operation's busy why).
+M.sp_world={installed=economy.installed,lines=economy.world,pay=economy.world_pay,busy=economy.busy}
 return require('online.modes.sp.commands').new({sp=M.sp,economy=economy,run=run})
 end,
 }

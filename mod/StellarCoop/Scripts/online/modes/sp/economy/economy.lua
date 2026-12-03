@@ -17,7 +17,8 @@ local ROLE={solo=true,host=true,guest=true}
 
 -- o: status() the native part's status text; seeds() Night Operation's {points, change, busy}, nil while it is off;
 -- files (core/link.lua's read, write, remove, rename); folder (the mod's) and sp_folder (SP's); lobby() true while an
--- SBO lobby record is not closed; tell(build) a notice; log(m); clock() in seconds.
+-- SBO lobby record is not closed; trip() true while an SP trip is on (run/run.lua's); tell(build) a notice; log(m);
+-- clock() in seconds.
 function Economy.new(o)
     local files=o.files
     local self={}
@@ -166,6 +167,22 @@ function Economy.new(o)
         local ok,why=work()
         return ok,'Survival Protocol: '..why
     end
+    -- Why world_pay waits: Night Operation's busy why, or an SP trip; nil when it can pay.
+    function self.busy()
+        if o.trip and o.trip() then return 'a Survival Protocol trip is on' end
+        return busy()
+    end
+    -- A world tier batch (fight.tiers): one ledger pay line of amount seeds under key wt-<n>, paid once on this co-op
+    -- save. The new total, or nil or false and why (Ledger.UNWRITTEN third as pay, true third on a file error).
+    self.world_pay=guard(function(key,amount)
+        if type(key)~='string' or not key:match('^wt%-[1-9]%d*$') then return nil,'the key is wt-<n>' end
+        if math.type(amount)~='integer' or amount<0 then return nil,'the amount is a whole number of 0 or more' end
+        local nb=self.busy()
+        if nb then return nil,nb end
+        local id,index=self.ids()
+        if not id then return nil,index end
+        return ledger(id,index).pay(key,amount)
+    end)
     -- coop sp seeds
     function self.seeds()
         local id,why=self.ids()
@@ -198,6 +215,14 @@ function Economy.new(o)
         local c,why=catalogue()
         if c and not (c.sbo and c.sbo>=1) then c,why=nil,NO_SBO end
         return c and c.tiers,why
+    end
+    -- SP's world tier lines ({tiers={[1..3]=line}, bosses={[tier]=line}}, economy/contract.lua's world) from an SP with
+    -- its SBO mode, or nil and why. fight.tiers reads them through the sp_world export.
+    function self.world()
+        local c,why=catalogue()
+        if c and not (c.sbo and c.sbo>=1) then return nil,NO_SBO end
+        if c and not c.world then return nil,'this Survival Protocol has no world tier lines' end
+        return c and c.world,why
     end
     -- Survival Protocol with its SBO mode: true, or false and why. Without it SBO shows no SP row, page or spot.
     function self.installed()

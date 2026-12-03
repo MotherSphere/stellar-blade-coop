@@ -16,7 +16,7 @@ local CATALOGUE='version=1\ncleared=1:2\nitem=col1|1|colour|0|-|Colour 1\nitem=a
 -- f.refuse makes change refuse with that why and f.mark; f.fail makes every write fail; f.export=nil is Night
 -- Operation off. f.writes counts the writes of each path. f.locked: paths that cannot be opened (errno 13).
 -- f.norename makes every rename fail, f.noremove every remove. f.raise: a value every read raises. f.busy: Night Operation's why while its
--- shop screen is open or its run is on. f.lobby: an SBO lobby record not closed.
+-- shop screen is open or its run is on. f.lobby: an SBO lobby record not closed. f.trip: an SP trip is on.
 local function fake()
     local f={files={},logs={},told={},writes={},now=0,wallet=50,status='mod=x steamid=7656\nslot=coop index=2\n'}
     f.export={points=function() return f.wallet end,busy=function() return f.busy end,
@@ -49,7 +49,7 @@ local function fake()
                 f.files[b],f.files[a]=f.files[a],nil
                 return true
             end},
-        folder='F',sp_folder='S',lobby=function() return f.lobby end,
+        folder='F',sp_folder='S',lobby=function() return f.lobby end,trip=function() return f.trip end,
         tell=function(build) f.told[#f.told+1]=build(T) end,
         log=function(m) f.logs[#f.logs+1]=m end,clock=function() return f.now end})
     return f
@@ -490,4 +490,73 @@ ok,said=f.e.unrequest()
 assert(ok==false and said=='coop-sp-request.txt not removed: denied' and f.files[Q]=='x',said)
 f.noremove=nil
 assert(f.e.unrequest()==true and f.files[Q]==nil)
+-- world: SP's world tier lines from an SP with its SBO mode, read at most every 2 s; nil and why without them
+local WORLD='world=1\nwtier=1|0.5|0|-|Name A\nwtier=2|1|0.5|7|Name B\nwtier=3|2|1|7,8|Name C\nwboss=1|3|1|-|Boss A\n'
+f=fake()
+local w
+w,why=f.e.world()
+assert(w==nil and why=='no reward list yet: start Survival Protocol once',why)
+f.files[C]=CATALOGUE..TIERS
+f.now=2
+w,why=f.e.world()
+assert(w==nil and why=='this Survival Protocol has no world tier lines',why)
+f.files[C]=CATALOGUE..TIERS..WORLD
+assert(f.e.world()==nil,'Read again only after 2 s')
+f.now=4
+w=assert(f.e.world())
+assert(w.tiers[2].hp==1 and w.tiers[3].effects[2]==8 and w.bosses[1].name=='Boss A' and w.bosses[2]==nil)
+f.files[C]=CATALOGUE..WORLD
+f.now=6
+w,why=f.e.world()
+assert(w==nil and why==NO_SBO,why)
+
+-- world_pay: one ledger pay line under key wt-<n>, paid once, no notice (fight.tiers tells its own)
+f=fake()
+assert(f.e.world_pay('wt-1',3)==53 and f.wallet==53 and #f.told==0)
+assert(f.files[L]=='pay wt-1 3 50 done\n',f.files[L])
+ok,said=f.e.world_pay('wt-1',3)
+assert(not ok and said=='already paid' and f.wallet==53,said)
+assert(f.e.world_pay('wt-2',0)==53 and f.files[L]=='pay wt-1 3 50 done\npay wt-2 0 53 done\n',f.files[L])
+-- a run's key and a world key live side by side in the save's ledger
+f.files[R]=result()
+f.e.tick()
+assert(f.wallet==93 and f.files[L]:find('pay r1 40 53 done\n',1,true),f.files[L])
+-- a key that is not wt-<n>, or an amount that is not a whole number of 0 or more: refused, nothing written
+f=fake()
+for _,bad in ipairs({{'r1',1},{'wt-',1},{'wt-x',1},{'wt-1 2',1},{'wt-0',1},{'wt-1',-1},{'wt-1',2.5},{'wt-1','1'},
+    {nil,1}}) do
+    ok,said=f.e.world_pay(bad[1],bad[2])
+    assert(not ok and type(said)=='string' and f.files[L]==nil and f.wallet==50,tostring(said))
+end
+-- refused while Night Operation is busy, while an SP trip is on and off a co-op save
+f=fake()
+f.busy='a Night Operation run is on'
+ok,said=f.e.world_pay('wt-1',3)
+assert(not ok and said=='a Night Operation run is on' and f.files[L]==nil,said)
+f.busy=nil
+f.trip=true
+ok,said=f.e.world_pay('wt-1',3)
+assert(not ok and said=='a Survival Protocol trip is on' and f.files[L]==nil,said)
+f.trip=nil
+f.status='mod=x steamid=7656\n'
+ok,said=f.e.world_pay('wt-1',3)
+assert(not ok and said=='Beta Seeds are paid and spent on a co-op save only',said)
+f.status='mod=x steamid=7656\nslot=coop index=2\n'
+-- a ledger that cannot be opened: false and why, the wallet unchanged
+f.locked={[L]=true}
+local _,unread
+ok,said,unread=f.e.world_pay('wt-1',3)
+assert(ok==false and said:find('not read',1,true) and unread==true and f.wallet==50,said)
+f.locked=nil
+-- busy(): Night Operation's why or the trip's, else nil
+assert(f.e.busy()==nil)
+f.trip=true
+assert(f.e.busy()=='a Survival Protocol trip is on')
+f.trip=nil f.busy='shop open'
+assert(f.e.busy()=='shop open')
+-- Night Operation off: no wallet, refused
+f=fake()
+f.export=nil
+ok,said=f.e.world_pay('wt-1',3)
+assert(not ok and said:find('Night Operation is off',1,true),said)
 print('economy_test ok')
