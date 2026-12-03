@@ -270,6 +270,12 @@ int main() {
     assert(m.status(0).find("\nmember=" + id(kPlayer[1]) + " ") != std::string::npos &&
            m.status(0).find(" Ana Lia\n") != std::string::npos);
     assert(m.status(1).find("peer=" + id(kPlayer[0]) + " name=Lyra ") != std::string::npos);
+    // A name kept from a lobby she left does not follow her: the next lobby shows what its own proofs name.
+    m.tick(1, "leave");
+    m.round();
+    m[1].set_proof_name([](const std::string &) { return std::string(); });
+    m.tick(1, "join " + id(L));
+    assert(m.settle(2) && m.status(1).find("peer=" + id(kPlayer[0]) + " name=P1 ") != std::string::npos);
     reset();
     Mesh f(2);
     f[0].set_proof_name(nam);
@@ -286,7 +292,21 @@ int main() {
     lobby_of(7000, kPlayer[3], kPublic, 2, good);
     l.tick(0, "list public");
     l.round();
-    assert(l.status(0).find("\nsession=7000 ") != std::string::npos && l.status(0).find(" Kaya\n") != std::string::npos);
+    assert(l.status(0).find("\nsession=7000 ") != std::string::npos &&
+           l.status(0).find(" Kaya\n") != std::string::npos);
+    // The Friends tab checks no proof: its rows keep sbo_host even when a proof there would name someone.
+    reset();
+    Mesh fl(1);
+    fl[0].set_proof_name(nam);
+    auto pal = rows(kFriend);
+    pal.erase(kListKey);
+    pal[kProofKey] = fake_proof(kPlayer[3]);
+    lobby_of(7100, kFriend, kFriendsOnly, 2, pal);
+    F.friend_lobby = {{kFriend, 7100}};
+    fl.tick(0, "list friends");
+    fl.round();
+    assert(fl.status(0).find("\nsession=7100 ") != std::string::npos &&
+           fl.status(0).find(" Host\n") != std::string::npos && fl.status(0).find("Kaya") == std::string::npos);
   }
 
   // quick_match_skips_bad_host: quick match leaves a Public match lobby whose owner's proof fails, skips it and
