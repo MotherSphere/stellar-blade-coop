@@ -69,59 +69,66 @@ local function world(status)
     })
     return s
 end
+-- The lines go one a pass: a tick here is 8 passes, enough for a whole group.
+local function tick(s) for _=1,8 do s.tiers.tick() end end
 local FILE='F\\coop-tiers-42-2.txt'
 local function asks(s) local a=s.asks s.asks={} return table.concat(a,'\n') end
 local GROUP=table.concat({'tiers off','tiers set 1 0.5 0.25 0 0 0','tiers set 2 1 0.5 7 0 0','tiers set 3 2 1 7 8 9',
     'tiers set 4 0.5 0.5 0 0 0','tiers set 5 1 1 5 0 0','tiers on'},'\n')
 
--- default off: a save with no file sends tiers off once
+-- without SP: tiers off once, no journal file written
 local s=world()
-s.tiers.tick()
+s.installed=false
+tick(s)
+assert(asks(s)=='tiers off' and next(s.files)==nil)
+-- default off: a save with no file sends tiers off once
+s=world()
+tick(s)
 assert(asks(s)=='tiers off')
-s.tiers.tick()
+tick(s)
 assert(asks(s)=='')
 assert(s.tiers.state().want=='off')
 
 -- the setting on: the full group, boss lines only up to SP's highest open tier, then tiers on; once
 assert(s.tiers.set(true))
 assert(s.files[FILE]:find('\non=1\n'))
-s.tiers.tick()
+tick(s)
 assert(asks(s)==GROUP,s.asks)
-s.tiers.tick()
+tick(s)
 assert(asks(s)=='')
 
 -- SP opens tier 3 but has no wboss line 3: the same group, nothing sent
 s.open=3
-s.tiers.tick()
+tick(s)
 assert(asks(s)=='')
 -- the lines change (only tier 1 open): the group again without boss line 5
 s.open=1
-s.tiers.tick()
+tick(s)
 local a=asks(s)
 assert(a:find('tiers set 4 0.5',1,true) and not a:find('tiers set 5',1,true) and a:match('^tiers off\n.*tiers on$'))
 
 -- no open tier: no boss line
 s.open=0
-s.tiers.tick()
+tick(s)
 a=asks(s)
 assert(a:find('tiers set 3',1,true) and not a:find('tiers set 4',1,true))
 s.open=2
-s.tiers.tick()
+tick(s)
 assert(asks(s)==GROUP)
 
 -- a DLL restart (a new run id): the group again
 s.status=SLOT..'tiers=on why=none run=6 seen=0 raised=0 kept=0 full=0 tk=-\n'
-s.tiers.tick()
+tick(s)
 assert(asks(s)==GROUP)
 
 -- each rule of 5.5 turns it off; it comes back on with the group
 local function off_by(set,unset,why)
     set()
-    s.tiers.tick()
+    tick(s)
     assert(asks(s)=='tiers off','not off by '..why)
     assert(s.tiers.state().want=='off' and s.tiers.state().why==why,tostring(s.tiers.state().why)..' vs '..why)
     unset()
-    s.tiers.tick()
+    tick(s)
     assert(asks(s)==GROUP,'not back after '..why)
 end
 off_by(function() s.installed=false end,function() s.installed=nil end,'Survival Protocol is not installed')
@@ -137,7 +144,7 @@ off_by(function() s.status='slot=main index=0\nmod=x steamid=42\n'..status:match
 
 -- coop off: nothing more is sent, the setting is refused
 s.off=true
-s.tiers.tick()
+tick(s)
 assert(asks(s)=='')
 local ok,why=s.tiers.set(false)
 assert(not ok and why:find('coop off'),why)
@@ -157,15 +164,15 @@ assert(s.files[FILE]:find('\non=1\n'))
 -- a faulted or missing native line: nothing is sent
 -- (run 7 would send the group again if a faulted line counted)
 s.status=SLOT..'tiers=faulted why=fault run=7 seen=0 raised=0 kept=0 full=0 tk=-\n'
-s.tiers.tick()
+tick(s)
 assert(asks(s)=='' and s.tiers.state().native=='faulted')
 s.status=SLOT
-s.tiers.tick()
+tick(s)
 assert(asks(s)=='' and s.tiers.state().native==nil)
 
 -- held: the DLL's word and why are reported, the setting stays on
 s.status=SLOT..'tiers=held why=zone run=6 seen=3 raised=1 kept=1 full=0 tk=-\n'
-s.tiers.tick()
+tick(s)
 assert(s.tiers.state().native=='held' and s.tiers.state().held=='zone' and s.tiers.state().want=='on')
 assert(s.tiers.line():match('^tiers: held zone save on, seen 3 raised 1 kills 0, respawn seeds 0/50 this hour$'),
     s.tiers.line())
@@ -174,84 +181,108 @@ assert(s.tiers.line():match('^tiers: held zone save on, seen 3 raised 1 kills 0,
 s=world()
 assert(s.tiers.set(true))
 s.refuse='no link'
-s.tiers.tick()
+tick(s)
 assert(asks(s)=='')
 s.refuse=nil
-s.tiers.tick()
+tick(s)
 assert(asks(s)==GROUP)
+-- one line a pass, the group in order; a refusal mid-group logged once, then the same line again
+local keep_s=s
+s=world()
+local logs={}
+s.tiers=Tiers.new({status=function() return s.status end,
+    ask=function(line) if s.refuse then return false,s.refuse end s.asks[#s.asks+1]=line return true end,
+    world=s.world,runs={},mode=function() return s.mode end,off=function() return false end,
+    files={read=function() return 'version=1\non=1\ntook=5|0\nnext=1\n' end,write=function() return true end,
+        remove=function() return true end,rename=function() return true end},
+    folder='F',tell=function() end,log=function(m) logs[#logs+1]=m end,clock=function() return s.t end,
+    now=function() return s.now end})
+local want={}
+for l in GROUP:gmatch('[^\n]+') do want[#want+1]=l end
+s.tiers.tick() s.tiers.tick()
+assert(asks(s)==want[1]..'\n'..want[2])
+s.refuse='no link'
+s.tiers.tick() s.tiers.tick()
+assert(asks(s)=='' and #logs==1 and logs[1]:find(want[3],1,true),#logs)
+s.refuse=nil
+for _=3,#want do s.tiers.tick() end
+assert(asks(s)==table.concat(want,'\n',3))
+s.tiers.tick()
+assert(asks(s)=='')
+s=keep_s
 
 -- kill intake by run id and seq: each event taken once, also over a Lua reload
 local function line(run,tk) return SLOT..'tiers=on why=none run='..run..' seen=9 raised=3 kept=1 full=0 tk='..tk..'\n' end
 s.status=line(6,'1.2.0.11.0;2.1.1.12.0')
-s.tiers.tick()
+tick(s)
 assert(s.files[FILE]:find('kill=1|2|0|11.0|2|-',1,true) and s.files[FILE]:find('kill=2|1|1|12.0|10|-',1,true))
 assert(s.tiers.line():find('kills 2,',1,true),s.tiers.line())
-s.tiers.tick()
+tick(s)
 local again=world(line(6,'1.2.0.11.0;2.1.1.12.0;3.3.0.13.0'))
 again.files=s.files
-again.tiers.tick()
+tick(again)
 local n=0
 for _ in again.files[FILE]:gmatch('\nkill=') do n=n+1 end
 assert(n==3,again.files[FILE])
 -- a new run id starts from seq 1 again
 again.status=line(7,'1.1.0.14.0')
-again.tiers.tick()
+tick(again)
 assert(again.files[FILE]:find('kill=1|1|0|14.0|1|-',1,true))
 -- events are taken while the setting is off and during coop off (raised actors' kills still pay)
 assert(again.tiers.set(false))
 again.status=line(7,'1.1.0.14.0;2.1.0.15.0')
 again.off=true
-again.tiers.tick()
+tick(again)
 assert(again.files[FILE]:find('kill=2|1|0|15.0|1|-',1,true))
 -- a bad event is skipped, the good ones taken
 again.off=false
 again.status=line(7,'2.1.0.15.0;x.1.0.16.0;3.9.0.17.0;4.2.0.18.0')
-again.tiers.tick()
+tick(again)
 assert(again.files[FILE]:find('kill=4|2|0|18.0|2|-',1,true) and not again.files[FILE]:find('17.0',1,true))
 
 -- the batch: every 30 s, not during coop off, one notice with the highest tier's SP name
 s=world()
 assert(s.tiers.set(true))
-s.tiers.tick()
+tick(s)
 s.status=line(6,'1.2.0.11.0;2.3.0.12.0')
-s.tiers.tick()
+tick(s)
 assert(next(s.paid)==nil)
 s.off=true
 s.t=s.t+31
-s.tiers.tick()
+tick(s)
 assert(next(s.paid)==nil)
 s.off=false
-s.tiers.tick()
+tick(s)
 assert(s.paid['wt-1']==5 and s.total==5)
 assert(s.told[1]=='+5 seeds, 5 in all (T three)',s.told[1])
 assert(not s.files[FILE]:find('\nkill='))
 s.status=line(6,'1.2.0.11.0;2.3.0.12.0;3.1.1.13.0')
-s.tiers.tick()
+tick(s)
 s.t=s.t+10
-s.tiers.tick()
+tick(s)
 assert(next(s.paid,'wt-1')==nil) -- 10 s: not yet
 -- pay() pays now
 local paid=s.tiers.pay()
 assert(paid==10 and s.paid['wt-2']==10 and s.told[2]=='+10 seeds, 15 in all (B one)',s.told[2])
 -- a busy sp_world: nothing paid, the events stay
 s.status=line(6,'4.1.0.14.0')
-s.tiers.tick()
+tick(s)
 s.busy='trip'
 s.t=s.t+31
-s.tiers.tick()
+tick(s)
 assert(s.paid['wt-3']==nil and s.files[FILE]:find('\nkill=4|',1,true))
 s.busy=nil
 s.t=s.t+31
-s.tiers.tick()
+tick(s)
 assert(s.paid['wt-3']==1)
 
 -- the cap notice: once when a respawn kill finds the hour's cap used up
 s=world()
-s.tiers.tick()
+tick(s)
 s.status=line(6,'1.3.1.11.0;2.3.1.11.0;3.3.1.11.0')
-s.tiers.tick() -- 30 first, 30 respawn, 20 respawn (cap 50)
+tick(s) -- 30 first, 30 respawn, 20 respawn (cap 50)
 s.status=line(6,'4.3.1.11.0;5.3.1.11.0')
-s.tiers.tick() -- 0, 0
+tick(s) -- 0, 0
 local caps=0
 for _,t in ipairs(s.told) do if t=='cap reached' then caps=caps+1 end end
 assert(caps==1,#s.told)
@@ -259,31 +290,31 @@ assert(s.tiers.line():find('respawn seeds 50/50',1,true),s.tiers.line())
 
 -- a 0-seed event is never the notice's name: after a Lua reload with 80 seeds open, a capped boss kill (0 seeds)
 local first=world()
-first.tiers.tick()
+tick(first)
 first.status=line(6,'1.3.1.11.0;2.3.1.11.0;3.3.1.11.0')
-first.tiers.tick()
+tick(first)
 s=world(line(6,'1.3.1.11.0;2.3.1.11.0;3.3.1.11.0;4.3.1.11.0'))
 s.files=first.files
-s.tiers.tick()
+tick(s)
 assert(s.files[FILE]:find('kill=4|3|1|11.0|0|-',1,true),s.files[FILE])
 s.t=s.t+31
-s.tiers.tick()
+tick(s)
 assert(s.told[#s.told]=='+80 seeds, 80 in all ()',s.told[#s.told])
 
 -- no batch while nothing is open: events after 30 s idle pay at the next tick
 s=world()
-s.tiers.tick()
+tick(s)
 s.t=s.t+31
-s.tiers.tick()
+tick(s)
 s.status=line(6,'1.1.0.11.0')
-s.tiers.tick()
+tick(s)
 assert(s.paid['wt-1']==1)
 
 -- coop off: pay() is refused, nothing paid
 s=world()
-s.tiers.tick()
+tick(s)
 s.status=line(6,'1.1.0.11.0')
-s.tiers.tick()
+tick(s)
 s.off=true
 local paid2,why2=s.tiers.pay()
 assert(paid2==nil and why2:find('coop off') and next(s.paid)==nil,why2)
@@ -291,7 +322,7 @@ assert(paid2==nil and why2:find('coop off') and next(s.paid)==nil,why2)
 -- with no file, its .tmp is read
 s=world()
 s.files[FILE..'.tmp']='version=1\non=1\ntook=5|0\nnext=1\n'
-s.tiers.tick()
+tick(s)
 assert(asks(s)==GROUP,s.asks)
 -- any other read error raises: the file is never written over
 s=world()
@@ -305,7 +336,7 @@ s=world()
 s.lines={tiers=LINES.tiers,bosses={LINES.bosses[1],LINES.bosses[2],LINES.bosses[2],LINES.bosses[2]}}
 s.tiers_list={{tier=1,open=true},{tier=2,open=true},{tier=3,open=false},{tier=4,open=true}}
 assert(s.tiers.set(true))
-s.tiers.tick()
+tick(s)
 assert(asks(s)==GROUP,s.asks)
 
 -- a small rate is sent in plain digits
@@ -313,33 +344,33 @@ s=world()
 s.lines={tiers={{hp=0.00001,atk=1.5,effects={}},LINES.tiers[2],LINES.tiers[3]},bosses={}}
 s.open=0
 assert(s.tiers.set(true))
-s.tiers.tick()
+tick(s)
 assert(asks(s):find('\ntiers set 1 0.00001 1.5 0 0 0\n',1,true))
 
 -- a save change with the same native ring: the events of the save before are not taken again
 s=world()
-s.tiers.tick()
+tick(s)
 s.status=line(6,'1.2.0.11.0;2.1.1.12.0')
-s.tiers.tick()
+tick(s)
 s.t=s.t+31
-s.tiers.tick()
+tick(s)
 assert(s.paid['wt-1']==12)
 local SLOT3='slot=coop index=3\nmod=x steamid=42\n'
 local FILE3='F\\coop-tiers-42-3.txt'
 local function on3(tk) return SLOT3..line(6,tk):match('tiers=[^\n]*\n') end
 s.status=on3('1.2.0.11.0;2.1.1.12.0')
-s.tiers.tick()
+tick(s)
 assert(s.files[FILE3]:find('\ntook=6|2\n',1,true) and not s.files[FILE3]:find('\nkill='),s.files[FILE3])
 -- its own kills are taken; back on the first save, they are not taken there
 s.status=on3('1.2.0.11.0;2.1.1.12.0;3.1.0.13.0')
-s.tiers.tick()
+tick(s)
 assert(s.files[FILE3]:find('kill=3|1|0|13.0|1|-',1,true))
 s.status=line(6,'1.2.0.11.0;2.1.1.12.0;3.1.0.13.0')
-s.tiers.tick()
+tick(s)
 assert(not s.files[FILE]:find('\nkill=') and s.files[FILE]:find('\ntook=6|3\n',1,true),s.files[FILE])
 -- a Lua reload on a save whose file holds another run: the ring's events are not taken
 local fresh=world(line(6,'1.2.0.11.0'))
-fresh.tiers.tick()
+tick(fresh)
 assert(fresh.files[FILE]:find('\ntook=6|1\n',1,true) and not fresh.files[FILE]:find('\nkill='),fresh.files[FILE])
 
 -- force: 1-3 and boss

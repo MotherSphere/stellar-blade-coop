@@ -2,9 +2,9 @@
 -- SPDX-License-Identifier: LicenseRef-SBO-1.0-or-later
 -- SBO License 1.0 or later, in LICENSE and at github.com/MotherSphere/stellar-blade-coop; NOTICE adds a permission.
 -- fight/tiers/tiers.lua: world tiers' flow, ticked every 250 ms. It decides on or off and sends the native part
--- (native/src/fight/tiers/tiers.h) its lines: on a change, `tiers off` (which drops the native part's lines), one
--- `tiers set <n> <hp> <atk> <e1> <e2> <e3>` per SP world line (1-3 the tier enemies, 4-6 the boss lines up to SP's
--- highest open tier), then `tiers on`. Off: `tiers off`. The native part holds new rolls by itself (net mode, zone,
+-- (native/src/fight/tiers/tiers.h) its lines, one a pass: on a change, `tiers off` (which drops the native part's
+-- lines), one `tiers set <n> <hp> <atk> <e1> <e2> <e3>` per SP world line (1-3 the tier enemies, 4-6 the boss lines up
+-- to SP's highest open tier), then `tiers on`. Off: `tiers off`. The native part holds new rolls by itself (net mode, zone,
 -- theater, photo mode, map load) and says so in its status line: held. It takes the kill events of that line into
 -- this save's journal (pay.lua) by run id and seq. It pays the open ones every 30 s (or at pay()) through sp_world.
 -- The native ring outlives a save change: a journal opened on a save change in this Lua run (or one whose last run is
@@ -103,11 +103,11 @@ function Tiers.new(o)
     end
     -- The rules of on (design 5.5): true, or false and why.
     local function decide()
-        local p,why=journal()
-        if not p then return false,why end
-        local w
-        w,why=lines()
+        local w,why=lines()
         if not w then return false,why end
+        local p
+        p,why=journal()
+        if not p then return false,why end
         if not p.on() then return false,'off on this save' end
         if o.mode()~='none' then return false,'an online session is on' end
         why=o.world.busy()
@@ -128,14 +128,28 @@ function Tiers.new(o)
         out[#out+1]='tiers on'
         return table.concat(out,'\n')
     end
+    -- One line a pass: the native part takes one request a pass and core/link.lua's queue keeps 8, so a burst would
+    -- push out other modules' requests. A new group starts over from its first line (tiers off).
+    local outbox -- {text, run, lines, at}: the group being sent, at its next line.
+    local said -- The last refused ask's why, logged once.
     local function send(text,run)
-        if sent and sent.text==text and sent.run==run then return end
+        if sent and sent.text==text and sent.run==run then outbox=nil return end
         sent=nil
-        for l in text:gmatch('[^\n]+') do
-            local ok,why=o.ask(l)
-            if not ok then return o.log('world tiers: not asked: '..l..': '..tostring(why)) end
+        if not (outbox and outbox.text==text and outbox.run==run) then
+            local lines={}
+            for l in text:gmatch('[^\n]+') do lines[#lines+1]=l end
+            outbox={text=text,run=run,lines=lines,at=1}
         end
-        sent={text=text,run=run}
+        local l=outbox.lines[outbox.at]
+        local ok,why=o.ask(l)
+        if not ok then
+            why='world tiers: not asked: '..l..': '..tostring(why)
+            if why~=said then said=why o.log(why) end
+            return
+        end
+        said=nil
+        outbox.at=outbox.at+1
+        if outbox.at>#outbox.lines then sent,outbox={text=text,run=run},nil end
     end
     -- The SP name of a taken event.
     local function name_of(e)
@@ -168,7 +182,8 @@ function Tiers.new(o)
 
     function self.tick()
         native=parse(o.status())
-        local p=journal()
+        -- Without SP no journal is opened or written: the native part gets tiers off and nothing more.
+        local p=o.world.installed()==true and journal()
         if p and native then take(p,native) end
         if o.off() then return end
         local on,why,w=decide()
