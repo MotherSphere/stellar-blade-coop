@@ -668,9 +668,13 @@ function Head.new(o)
     -- watchdog); say: a face put on that is not on the body's skeleton is said on screen (a wear, once).
     -- Returns true and whether anything changed, or nil and why (nothing changed then).
     local function dress_up(eve,force,say)
+        -- Perf round 18 (run35: the restore's head-pieces frame 17 ms): a wear over Dress.SLOW names its phases.
+        local t0=Dress.now()
         capture(eve)
+        local t1=Dress.now()
         local targets,why,skipped,no_face=plan(eve)
         if not targets then return nil,why end
+        local t2,t3=Dress.now(),nil
         local changed,lines,rig=false,{},nil
         -- Perf round 18 (run35: the restore's body frame 'head 14-15' right after its head-pieces frame wore the same
         -- list): with each target on with its key and nothing to take off, no asset is found and nothing called.
@@ -690,6 +694,7 @@ function Head.new(o)
                     if not assets[n] then return nil,why end
                 end
             end
+            t3=Dress.now()
             local ok,e=pcall(function()
                 for _,n in ipairs(NAMES) do
                     local p,t=parts[n],targets[n]
@@ -729,6 +734,11 @@ function Head.new(o)
                 log('head: wear failed: '..tostring(e)..(back[1] and '; '..table.concat(back,'; ') or ''))
                 return nil,'EVE could not wear the head pieces: '..tostring(e)
             end
+        end
+        local t4=Dress.now()
+        if t4-t0>Dress.SLOW then
+            log(('head: wear took %.1f ms: capture %.1f, plan %.1f, assets %.1f, put %.1f'):format((t4-t0)*1000,
+                (t1-t0)*1000,(t2-t1)*1000,((t3 or t2)-t2)*1000,(t4-(t3 or t2))*1000))
         end
         if changed then log('head: '..table.concat(lines,', ')) end
         hide_face=no_face==true

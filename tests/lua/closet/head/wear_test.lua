@@ -1126,6 +1126,27 @@ local tests = {
         StaticFindObject = find
         ok(good, why)
     end,
+    -- Perf round 18 (run35: the restore's head-pieces frame 17 ms): a wear over Dress.SLOW names its phases; a fast
+    -- one says nothing more.
+    a_slow_head_wear_names_its_phases = function()
+        local w = world()
+        local Dress = require('closet.dress')
+        local now, was = 0, Dress.now
+        Dress.now = function() now = now + 0.003; return now end
+        local good, why = pcall(function()
+            ok(w.wear({hair('SB.Hair_001')}))
+            local line
+            for _, l in ipairs(w.logs) do if l:find('^head: wear took') then line = l end end
+            eq(line, 'head: wear took 12.0 ms: capture 3.0, plan 3.0, assets 3.0, put 3.0')
+            ok(w.last():find('^head: SBHair'), 'the change line last: ' .. w.last())
+            w.logs = {}
+            Dress.now = function() return now end
+            ok(w.wear({hair('SB.Hair_024')}))
+            for _, l in ipairs(w.logs) do ok(not l:find('wear took', 1, true), l) end
+        end)
+        Dress.now = was
+        ok(good, why)
+    end,
 
     a_refusal_changes_nothing = function()
         local w = world()
