@@ -98,7 +98,7 @@ function Thumbs.aim(at,look,tanv,aspect)
 end
 -- Make preview (make): the root canvas the guide box is in (3840 by 2160 units, the pause menu's).
 Thumbs.SCREEN={w=3840,h=2160}
--- B30 (game check of 43ebf5e7: every picture aimed higher than the guide; pitch -3.0 asked for full-body shots, the
+-- (game check of 43ebf5e7: every picture aimed higher than the guide; pitch -3.0 asked for full-body shots, the
 -- picture as from about +3, the salon's -1.6 as from +1.6): make no longer turns a square capture to the box. It
 -- captures the studio camera's whole view (its place, its own rotation set by a reflected call after the spawn, its
 -- FieldOfView) into a VIEW_W x VIEW_H target as wide as SCREEN, and crops the guide square from it by UV
@@ -110,10 +110,10 @@ Thumbs.VIEW_W,Thumbs.VIEW_H=1920,1080
 -- check to compare with a screenshot.
 Thumbs.MAKE_VIEW='make-view'
 Thumbs.MAKE_LAST='last.png'
--- B35 (game check of f629afd4: Take picture stalled the game 904 to 2357 ms: 3 captures at 1920x1080, last.png
+-- (game check of f629afd4: Take picture stalled the game 904 to 2357 ms: 3 captures at 1920x1080, last.png
 -- written as a 1080p PNG, a pixel read on the 1080p target): make captures once into a view only as big as the square
 -- needs (view_size). The square is drawn MAKE_WAIT ticks later (tick), when the capture has rendered, so the export's
--- flush does not wait for it on the press's frame; it is written at the tick after its draw (perf round 16).
+-- flush does not wait for it on the press's frame; it is written at the tick after its draw.
 Thumbs.VIEW_SS=2 -- Capture pixels per pixel of the drawn square, each way: the draw filters 2x2 into 1.
 Thumbs.MAKE_WAIT=3 -- Ticks from the capture to the square's draw (its export: the tick after).
 -- The full view's size, 16:9 in steps of 16 by 9 and at most VIEW_W x VIEW_H, whose crop (Thumbs.crop) holds VIEW_SS
@@ -133,14 +133,14 @@ function Thumbs.project(pc,px,p,screen)
     if not (ok and on and tonumber(out.X) and tonumber(out.Y)) then return nil end
     return out.X*screen.w/px.X,out.Y*screen.h/px.Y
 end
--- B31 (game check of 43ebf5e7: full-body pictures much darker than the screen, A2's centre pixel R39 G23 B12; the
+-- (game check of 43ebf5e7: full-body pictures much darker than the screen, A2's centre pixel R39 G23 B12; the
 -- salon's head picture close): the capture gets the screen's look. The studio camera's PostProcessSettings
 -- (UCameraComponent +0x320, record 0x14650cfc0) and PostProcessBlendWeight (+0x2f0, record 0x14650cf98) are copied
 -- onto the capture's (USceneCaptureComponent2D +0x340, record 0x14664cad8; +0x8e0, record 0x14664cbc0; both
 -- FPostProcessSettings, StaticStruct 0x144907270). Its rendering state is kept (USceneCaptureComponent
 -- bAlwaysPersistRenderingState, record 0x14664d6a8, the byte at +0x263: GetViewState FUN_144101490 keeps the view
 -- state while it or bCaptureEveryFrame, +0x262 bit 0, is set, read at 0x14410154e).
--- B31 still open at the game check of f629afd4 (3 captures in one frame, auto exposure sped up to 1000: still
+-- Still open at the game check of f629afd4 (3 captures in one frame, auto exposure sped up to 1000: still
 -- darker): the capture's view is a camera cut, so its auto exposure goes straight to the target of its own picture,
 -- as the screen's settles there. Read in Ghidra: USceneCaptureComponent2D.bCameraCutThisFrame (record 0x14664c840,
 -- SetBit 0x14490a0c0: or dword [rcx+0x94c],1); the 2D capture's update FUN_14331adf0 copies bit 0 of +0x94c into
@@ -149,7 +149,7 @@ end
 -- ForceTarget to 1 when view +0xd90 is set (cmp at 0x1431d2ec1, the store at +0x48 at 0x1431d2fda; FEyeAdaptation-
 -- Parameters member 'ForceTarget' at offset 0x48, FUN_1431c7dc0). shortcut: what the shader does with ForceTarget
 -- is in the shader cache, not in the exe; the next game check compares the picture with the screen.
--- B31, review of b4b0ceb5 (read in Ghidra, build 26123051): a second exposure term needs the view state's history.
+-- Review of b4b0ceb5 (read in Ghidra, build 26123051): a second exposure term needs the view state's history.
 -- GetEyeAdaptationParameters FUN_1431d2770 adds FPostProcessSettings.AutoExposureBiasCurve (record 0x1466416e8,
 -- +0x350; the view's at +0x1160, cmp at 0x1431d2a3d) only when the float at [view +0x2208]+0x430 is above 0 (0x1431d2a57,
 -- 0x1431d2a63, jbe at 0x1431d2a76; the curve read by the call at 0x1431d2b36). The FSceneView ctor FUN_1444fef70 sets
@@ -167,12 +167,12 @@ end
 -- (bAlwaysPersistRenderingState). The picture is that capture's next one. One capture more than the least: a readback
 -- whose fence had not passed is read at the next render.
 Thumbs.WARM_N=5
--- Perf round 15 (run34: the canvas warm-up's 30 ms in the pass of the stock probe's 43 ms, a 74 ms pass): the warm-up
--- waits for a pass whose parts before it left room (o.room), ROOM_WAIT passes at most (B35 wants it once a world).
+-- Measured in game (the canvas warm-up's 30 ms in the pass of the stock probe's 43 ms, a 74 ms pass): the warm-up
+-- waits for a pass whose parts before it left room (o.room), ROOM_WAIT passes at most (wants it once a world).
 Thumbs.ROOM_WAIT=300
 Thumbs.WARM_GAP=3 -- Ticks between two warm-up captures.
 Thumbs.WARM_W,Thumbs.WARM_H=128,72
--- B31, game check of ffff77e3 (warm-up, camera cut, no exposure curve: still dark; make-view\last.png, the capture
+-- Game check of ffff77e3 (warm-up, camera cut, no exposure curve: still dark; make-view\last.png, the capture
 -- written as it is, as dark as the square: shadows black, highlights kept, as the screen raised to 2.2). Read in
 -- Ghidra (build 26123051): the tonemapper's output parameters FUN_1432413b0 ask the family's render target (+0x18)
 -- at vtable +0x20 (CALLs at 0x143241481, 0x14324149a) for its display gamma g: InverseGamma {1/g, 2.2/g,
@@ -311,7 +311,7 @@ Thumbs.fs={
     mkdir=function(d) os.execute('mkdir "'..d..'" 2>nul') end,
     rmdir=function(d) Thumbs.REV=Thumbs.REV+1; os.execute('rmdir /s /q "'..d..'" 2>nul') end,
 }
--- Perf round 5: bumped by each write and folder removal of Thumbs.fs (a Make preview mark, a run's stamp, a .none
+-- Bumped by each write and folder removal of Thumbs.fs (a Make preview mark, a run's stamp, a .none
 -- mark, Clear): closet/equip/icons.lua's kept file checks are made again after it changes.
 Thumbs.REV=0
 
@@ -329,7 +329,7 @@ function Thumbs.framed_folder(root) return root..'\\'..Thumbs.DIR..'\\'..Thumbs.
 function Thumbs.framed_file(root,id) return Thumbs.framed_folder(root)..'\\'..Thumbs.key(id)..'.png' end
 -- The mark make writes next to the framed square: that square is a Make preview picture, not a framed pack image.
 function Thumbs.made_file(root,id) return Thumbs.framed_folder(root)..'\\'..Thumbs.key(id)..'.made' end
--- The mark of a pack image that did not load: its object path (B12: not looked up again while it reads the same).
+-- The mark of a pack image that did not load: its object path (not looked up again while it reads the same).
 function Thumbs.none_file(root,id) return Thumbs.framed_folder(root)..'\\'..Thumbs.key(id)..'.none' end
 
 -- Draw source (a Texture2D) letterboxed into a SIZE x SIZE PNG at dest, with a transparent pad (note 32).
@@ -383,7 +383,7 @@ end
 local IMAGE='/Script/UMG.Image'
 local PUBLIC,ROOT_SET=0x1,0x40000000
 -- The render target kept for every icon while the Lua load lives, cleared to transparent; a failure raises.
--- Run35c crash (16:16:24, the second Take picture of a session): EXCEPTION_ACCESS_VIOLATION in the begin draw's body
+-- A crash in game (the second Take picture of a session): EXCEPTION_ACCESS_VIOLATION in the begin draw's body
 -- FUN_1442b2cd0. It reads the target's resource at +0xa0 (0x1442b376b) for the FCanvas ctor FUN_144653350 (CALL at
 -- 0x1442b37b7); FUN_144653580 calls that resource's vtable +0x18 at 0x1446535ba: garbage. The target lived only in
 -- this Lua table. Read in Ghidra (build 26123051): CreateRenderTarget2D (exec 0x1447feae0) makes it with
@@ -410,7 +410,7 @@ local function kept(lib, world)
         holder:SetBrushResourceObject(rt)
         frame.rt=rt
         print('[StellarCoop][CL] closet thumbs: the square target made on the game instance, held by a root-set '
-            ..'image (run35c crash)\n')
+            ..'image (crash)\n')
     end
     -- ClearRenderTarget2D(WorldContextObject, TextureRenderTarget, ClearColor) [V Ghidra, build 26123051:
     -- param array 0x1465a2f20, records 0x1465a2ef0 object +0x0, 0x1465a2f68 object +0x8, 0x1465a2f38 struct +0x10].
@@ -449,7 +449,7 @@ local function square(lib, world, tex, crop)
     if not drew then error(err,0) end
     return rt,t_rt
 end
--- B35 (game check of ffff77e3: the first Take picture of a Lua load took 45 ms in one tick, draw 33 ms with the begin
+-- (game check of ffff77e3: the first Take picture of a Lua load took 45 ms in one tick, draw 33 ms with the begin
 -- draw line 31 ms in, export 11 ms). Review of e62c7514: one call cannot be split over ticks, so it runs where the
 -- frames are slow anyway (Thumbs.new's tick: the first ticks after a load). A world makes its canvas on its first begin
 -- draw [V Ghidra, build 26123051: BeginDrawCanvasToRenderTarget FUN_1442b2cd0 (exec 0x1447fc2c0) and
@@ -478,7 +478,7 @@ function Thumbs.frame_warm(world)
         return nil,why
     end
     print(('[StellarCoop][CL] closet thumbs: canvas warm-up: the world\'s first begin draw took %.0f ms, in the '
-        ..'first ticks after a load (B35)\n'):format((Thumbs.clock()-t0)*1000))
+        ..'first ticks after a load\n'):format((Thumbs.clock()-t0)*1000))
     return true
 end
 -- A frame that raised: framing off for this Lua load, one line.
@@ -488,9 +488,9 @@ local function frame_failed(why)
         ..frame.n..' framed before)\n')
     return nil,why
 end
--- Perf round 16 (run34: Take picture's tick 18-23 ms, the square's draw and its PNG export in one tick): a frame in two
+-- Measured in game (Take picture's tick 18-23 ms, the square's draw and its PNG export in one tick): a frame in two
 -- halves a caller may run in two ticks. frame_draw draws tex into the kept square target and holds it (frame.held):
--- ensure_framed and frame_warm wait until frame_export wrote it. crop (Make preview, B30): {x, y, w, h} the part of
+-- ensure_framed and frame_warm wait until frame_export wrote it. crop (Make preview): {x, y, w, h} the part of
 -- tex drawn, as UV (Thumbs.crop); nil the whole texture. true, or nil and why.
 function Thumbs.frame_draw(world, tex, crop)
     if frame.off then return nil,frame.off end
@@ -561,7 +561,7 @@ function Thumbs.frame_texture(world, tex, dest_dir, dest_name, crop)
     return Thumbs.frame_export(dest_dir,dest_name)
 end
 function Thumbs.framing_off() return frame.off end
--- A square drawn by frame_draw waits for its export (perf round 16); frame_drop lets it go unwritten (coop off).
+-- A square drawn by frame_draw waits for its export; frame_drop lets it go unwritten (coop off).
 function Thumbs.framing_held() return frame.held~=nil end
 function Thumbs.frame_drop() frame.held=nil end
 
@@ -588,7 +588,7 @@ local LOOKUP = {'find', 'load', 'found'}
 -- User pak files are never written. nil and why: 'off' (framing is off for this Lua load), 'no texture' (the image
 -- did not load: the tile keeps its pack icon), 'no world' (try again later), 'later' (stage only: the next step waits
 -- for the next call) or the frame's error.
--- stage (B12 review of 8a2c3e45: each failing lookup still took 120 to 170 ms in one call): a table the caller keeps
+-- stage (review of 8a2c3e45: each failing lookup still took 120 to 170 ms in one call): a table the caller keeps
 -- per fit. With it, one step a call: the find, LoadAsset, the second find, then the frame, each on its own call.
 -- Without it, all steps in one call. stage.steps counts the lookup steps taken.
 function Thumbs.ensure_framed(root, id, source, world, stage)
@@ -600,14 +600,14 @@ function Thumbs.ensure_framed(root, id, source, world, stage)
     local none, path = Thumbs.none_file(root, id), nil
     if type(source) == 'string' and source ~= '' then
         path = source:gsub("^Texture2D'", ''):gsub("'$", '')
-        -- B12: an image that did not load in an earlier Lua load is not looked up again. Each try walked the object
-        -- array and ran LoadAsset: about 170 ms, 37 of them in one frame of run14.
+        -- An image that did not load in an earlier Lua load is not looked up again. Each try walked the object
+        -- array and ran LoadAsset: about 170 ms, 37 of them in one frame of.
         -- shortcut: a pack that starts to load its image under the same path keeps the glyph until its .none file is
         -- deleted; check per pak mount if packs ever load their images late.
         if Thumbs.fs.read(none) == path then return nil,'no texture' end
         local st = stage or {}
-        -- Run35c review: a texture found at an earlier call only while it is still the object it was (nothing of the
-        -- engine holds it between two calls: a collection frees it). Gone, the lookup starts again. Round 18 review:
+        -- Review: a texture found at an earlier call only while it is still the object it was (nothing of the
+        -- engine holds it between two calls: a collection frees it). Gone, the lookup starts again. review:
         -- checked by its own name at the find (st.at), never by the pack text. The two can differ (letter case, a
         -- redirector): the check then failed at each call and the fit was never framed.
         if st.tex then
@@ -616,7 +616,7 @@ function Thumbs.ensure_framed(root, id, source, world, stage)
             if not tex then
                 st.tex, st.n = nil, 0
                 print('[StellarCoop][CL] closet thumbs: ' .. id .. ' image ' .. path .. ' went between two calls: '
-                    .. 'looked up again (run35c review)\n')
+                    .. 'looked up again\n')
             end
         end
         while not tex and (st.n or 0) < #LOOKUP do
@@ -729,13 +729,13 @@ function Thumbs.new(o)
     -- material slots, wait=no capture before, made, failed, fit_made, fit_failed, check_at, busy, dirs={made folders}}.
     local run
     local swept=false
-    -- Make preview between its capture and its export (B35): {fit, done, world, a=the capture, c=its component,
+    -- Make preview between its capture and its export: {fit, done, world, a=the capture, c=its component,
     -- rt=its target, crop, line=its 'preview made' words, view, look, ticks, press=the press's s, drawn=its square
     -- drawn, draw=the draw's s}.
     local pending
     -- Make preview's written square waiting for its answer at the next tick (review of 7b2611da): {fit, done, file}.
     local answering
-    -- Make preview's capture warming up while the framing mode is open (B31, warm): {world, a, c, rt, look, volumes,
+    -- Make preview's capture warming up while the framing mode is open (warm): {world, a, c, rt, look, volumes,
     -- n=its captures, ticks since the last, at=the last's s, ms=the slowest's ms}.
     local warm
 
@@ -753,7 +753,7 @@ function Thumbs.new(o)
         if eve:IsBattle()==true or Player.engaged(eve,Thumbs.NEAR) then return 'combat' end
         return nil
     end
-    -- The rig gone if it is still the one made, its target released, the link file cleared. Run35c review: its
+    -- The rig gone if it is still the one made, its target released, the link file cleared. Review: its
     -- target only while the rig is there (its TextureTarget holds it); with its world gone the pointer is stale.
     local function remove(rig)
         local a=same(rig.actor,rig.path)
@@ -761,7 +761,7 @@ function Thumbs.new(o)
             pcall(function() a:K2_DestroyActor() end)
             if rig.rt then pcall(function() find(RENDER):ReleaseRenderTarget2D(rig.rt) end) end
         elseif rig.rt then
-            log('closet thumbs: the rig\'s target left to its world, never released through a stale pointer (run35c)')
+            log('closet thumbs: the rig\'s target left to its world, never released through a stale pointer')
         end
         store.clear()
     end
@@ -783,7 +783,7 @@ function Thumbs.new(o)
         end
         store.clear()
     end
-    -- A capture's w x h RTF_RGBA8 target at the screen's display gamma (B31, Thumbs.screen_gamma); the gamma logged
+    -- A capture's w x h RTF_RGBA8 target at the screen's display gamma (Thumbs.screen_gamma); the gamma logged
     -- when it changes.
     local gamma
     local function target(world,w,h)
@@ -792,7 +792,7 @@ function Thumbs.new(o)
         rt.TargetGamma=g
         if g~=gamma then
             gamma=g
-            log(('closet thumbs: capture targets at display gamma %.2f, the screen\'s (B31: %s)'):format(g,
+            log(('closet thumbs: capture targets at display gamma %.2f, the screen\'s (%s)'):format(g,
                 why or 'SB\'s GetDisplayGamma'))
         end
         return rt
@@ -921,19 +921,19 @@ function Thumbs.new(o)
         log(line)
         return true,line..' (UE4SS.log follows)'
     end
-    -- Make preview's capture and its target gone. Run35c review: only while the capture is still the one spawned (its
+    -- Make preview's capture and its target gone. Review: only while the capture is still the one spawned (its
     -- TextureTarget holds the target); one gone with its world took its target along.
     local function drop(p)
         if not same(p.a,p.path) then return end
         if p.rt then pcall(function() find(RENDER):ReleaseRenderTarget2D(p.rt) end) end
         pcall(function() p.a:K2_DestroyActor() end)
     end
-    -- The capture c at the studio camera (shot): its place, its own rotation (B30; its front when the shot has none),
+    -- The capture c at the studio camera (shot): its place, its own rotation (its front when the shot has none),
     -- its FieldOfView (the tanv view's width when absent). The rotation and the FOV.
     local function aim(c,shot)
         local rot=shot.rot or Thumbs.aim(shot.at,shot.look,1,1)
         local fov=tonumber(shot.fov) or 2*math.deg(math.atan(shot.tanv*Thumbs.VIEW_W/Thumbs.VIEW_H))
-        -- B30: placed by USceneComponent.K2_SetWorldLocationAndRotation(NewLocation, NewRotation, bSweep,
+        -- Placed by USceneComponent.K2_SetWorldLocationAndRotation(NewLocation, NewRotation, bSweep,
         -- SweepHitResult, bTeleport) (native pair 0x14664bbc0: name 0x1466487d8, exec 0x14490a790), a reflected
         -- FRotator by field names, not SpawnActor's rotator (the picture came out turned up as far as the camera
         -- looked down).
@@ -970,7 +970,7 @@ function Thumbs.new(o)
         warm=nil
     end
     -- Make preview's framing mode opened (closet/equip/page.lua): a WARM_W x WARM_H capture at the studio camera
-    -- (shot), captured now, then each WARM_GAP ticks until WARM_N (tick); make takes it (header, B31). The world's
+    -- (shot), captured now, then each WARM_GAP ticks until WARM_N (tick); make takes it (header). The world's
     -- volumes read while coop closet debug is on. true, or false and why.
     -- shortcut: the warm-up looks where the camera was when the framing opened; the curve reads that luminance. Warm
     -- up again on a camera move if a game check finds pictures off after a long zoom.
@@ -991,7 +991,7 @@ function Thumbs.new(o)
         p.n,p.ticks,p.at=1,0,clock()
         p.ms=(p.at-t0)*1000
         warm=p
-        -- B31's check: the warm-up's cost and the curves the picture may need.
+        -- the check: the warm-up's cost and the curves the picture may need.
         log(('closet thumbs: preview warm-up: capture 1 of %d took %.0f ms on the game thread; %s; %s'):format(
             Thumbs.WARM_N,p.ms,p.look,p.volumes))
         return true
@@ -1027,8 +1027,8 @@ function Thumbs.new(o)
         end
     end
     -- Make preview's second part, MAKE_WAIT ticks after its capture: the guide square drawn from it into the kept
-    -- target (Thumbs.frame_draw). Perf round 16 (run34: draw 9 ms and export 11-21 ms in one tick of 18-23 ms): the
-    -- export waits for the next tick (finish_make). Run35c review: drawn only while the capture is still the one
+    -- target (Thumbs.frame_draw). Measured in game (draw 9 ms and export 11-21 ms in one tick of 18-23 ms): the
+    -- export waits for the next tick (finish_make). Review: drawn only while the capture is still the one
     -- spawned (U.valid passes on a pointer whose object went; its full name then differs).
     local function draw_make()
         local p=pending
@@ -1043,7 +1043,7 @@ function Thumbs.new(o)
         pending=nil
         make_failed(p,why)
     end
-    -- Make preview's answer, the tick after its export (review of 7b2611da: run34's thumbs lap was 2 ms over the
+    -- Make preview's answer, the tick after its export (review of 7b2611da:'s thumbs lap was 2 ms over the
     -- export with the answer's icon import and reicons in the same tick): done(true, file) and its time in one line.
     local function answer_make()
         local a=answering
@@ -1056,7 +1056,7 @@ function Thumbs.new(o)
     end
     -- Make preview's third part, the tick after its draw: the square written (Thumbs.frame_export), last.png while
     -- coop closet debug is on (the export's wait already paid), the capture gone, the mark, three log lines, then
-    -- done(true, file) at the next tick (answer_make) or done(false, why) at once. Run35c review: a capture gone
+    -- done(true, file) at the next tick (answer_make) or done(false, why) at once. Review: a capture gone
     -- since the draw (its world with it) lets the held square go unwritten.
     local function finish_make()
         local p=pending
@@ -1092,7 +1092,7 @@ function Thumbs.new(o)
             log('closet thumbs: '..p.fit..' mark not written')
         end
         local mark_s=clock()-t3
-        -- B35's check: the press's game-thread time in its three ticks. Round 16 review: the export is frame_export's
+        -- the check: the press's game-thread time in its three ticks. review: the export is frame_export's
         -- own figure; last.png and the mark have theirs.
         log(('%s; took %.0f ms on the game thread (press %.0f, draw %.0f, export %.0f, last.png %.0f, mark %.0f, %d '
             ..'ticks apart); %s\\%s %s'):format(p.line,(p.press+p.draw+clock()-t0)*1000,p.press*1000,p.draw*1000,
@@ -1102,8 +1102,8 @@ function Thumbs.new(o)
         log(p.look)
         if p.done then answering={fit=p.fit,done=p.done,file=file} end
     end
-    -- B35, review of e62c7514: the world's first canvas draw (Thumbs.frame_warm) in the first ticks after our HUD
-    -- shows again (a save load, a map change), where run33b's frames took 100 to 600 ms anyway, never on a press. Each
+    -- Review of e62c7514: the world's first canvas draw (Thumbs.frame_warm) in the first ticks after our HUD
+    -- shows again (a save load, a map change), where's frames took 100 to 600 ms anyway, never on a press. Each
     -- tick with our HUD shown tries until EVE is there; a world that has its canvas draws nothing.
     local shown,canvas_due,canvas_waits=false,false,0
     local function warm_canvas()
@@ -1112,7 +1112,7 @@ function Thumbs.new(o)
         if Thumbs.framing_held() then return end -- Make preview's square in the kept target: the next tick.
         canvas_due=false
         if Thumbs.frame_warm(eve:GetWorld())==true and canvas_waits>0 then
-            log(('closet thumbs: canvas warm-up in a pass of its own after %d busy pass(es) (perf round 15)'):format(
+            log(('closet thumbs: canvas warm-up in a pass of its own after %d busy pass(es)'):format(
                 canvas_waits))
         end
     end
@@ -1187,8 +1187,8 @@ function Thumbs.new(o)
     -- whole scene, a SNAP_W x SNAP_H target, exported, then the capture and the target go. The file is there, or why
     -- not.
     -- Make preview (closet/equip/page.lua's framing mode): box ({x, y, s}, the guide in SCREEN units) as the studio
-    -- camera shows it now (shot: {at, look, tanv, fov, rot}): its whole view captured once (B30: the camera's place,
-    -- rotation and FieldOfView; B35: view_size), a camera cut (B31), by the warm capture when there is one (B31:
+    -- camera shows it now (shot: {at, look, tanv, fov, rot}): its whole view captured once (the camera's place,
+    -- rotation and FieldOfView;: view_size), a camera cut, by the warm capture when there is one (
     -- warm), else by a new one. MAKE_WAIT ticks later (tick) the box is cropped
     -- from it (Thumbs.crop) into fit's square icon (framed_file, INSET: the picture every row of fit shows), then
     -- done(true, file) or done(false, why). true when the capture is made, or false and why.
@@ -1216,7 +1216,7 @@ function Thumbs.new(o)
         local crop=Thumbs.crop(box)
         local w,h=Thumbs.view_size(crop)
         local p,why,rot,fov
-        -- B31's check: how far the warm-up came (its captures and the time since its last).
+        -- the check: how far the warm-up came (its captures and the time since its last).
         local warmed='none'
         if warm then
             p,warm=warm,nil
@@ -1241,7 +1241,7 @@ function Thumbs.new(o)
         local ran
         ran,why=pcall(function()
             local c=p.c
-            c.bCameraCutThisFrame=true -- B31: its exposure straight to its target (header).
+            c.bCameraCutThisFrame=true -- Its exposure straight to its target (header).
             cut=tostring(U.value_of(c.bCameraCutThisFrame))
             c:CaptureScene()
             -- Read back: K2_GetComponentLocation, K2_GetComponentRotation (native entries 0x14664bb30, 0x14664bb40),
@@ -1257,18 +1257,18 @@ function Thumbs.new(o)
         -- The log lines finish_make writes once the picture is there.
         p.line=('closet thumbs: %s preview made from box %d %d %d: uv %.3f %.3f %.3f %.3f of a %dx%d view'):format(
             fit,box.x,box.y,box.s,crop.x,crop.y,crop.w,crop.h,w,h)
-        -- B30's check: the capture as it read back against the studio camera asked for and the controller's.
+        -- the check: the capture as it read back against the studio camera asked for and the controller's.
         p.view=('closet thumbs: preview view: capture at %s; asked %.1f %.1f %.1f, pitch %.1f yaw %.1f roll %.1f, fov '
             ..'%.1f; controller camera %s fov %s'):format(back,shot.at.X,shot.at.Y,shot.at.Z,rot.Pitch,rot.Yaw,
             rot.Roll or 0,fov,seen,sfov)
-        -- B31's check: the warm-up, the look copied with each exposure curve, the volumes' curves.
+        -- the check: the warm-up, the look copied with each exposure curve, the volumes' curves.
         p.look=('closet thumbs: preview look: 1 capture, camera cut %s, warm-up %s; %s; %s'):format(cut,warmed,
             tostring(p.look),tostring(p.volumes))
         p.press=clock()-t0
         pending=p
         return true
     end
-    -- Make preview's guide place (B19): region's (REGIONS: head, full) two bones on mesh (the studio's Mesh_Body,
+    -- Make preview's guide place: region's (REGIONS: head, full) two bones on mesh (the studio's Mesh_Body,
     -- EVE's skeleton) framed as Thumbs.span, projected as make's crop (Thumbs.project with the controller and
     -- GetViewportSize): {x, y} its middle on the screen and half the span's height there, in SCREEN units. nil and why
     -- when a bone or the projection does not read.

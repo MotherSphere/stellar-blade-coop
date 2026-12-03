@@ -37,7 +37,7 @@ local function lines(s, needle)
     return out
 end
 
--- WB_DetailSelect as run35's dump read it (stars_dump_run35.txt, cut short): WidgetSwitcher_408 > Overlay_Root >
+-- WB_DetailSelect as's dump read it (stars_dump_run35.txt, cut short): WidgetSwitcher_408 > Overlay_Root >
 -- SizeBox_Contents > VerticalBox_235 > OR_Grade > Grade_Bar (Hidden), Text_Grade (Hidden), grade (the stars); the
 -- Arabic layout Overlay_Root_Ar > SizeBox_Contents_Ar > VerticalBox > OR_Grade_Ar > Grade_ar. walks counts the reads of
 -- the root's children.
@@ -61,7 +61,7 @@ local function sb_panel()
 end
 
 return run('layout', {
-    -- B37 stars, round 3 (run35's dump: the stars are the Image 'grade' in the Overlay 'OR_Grade', 'Grade_ar' in
+    -- Stars, Measured in game ('s dump: the stars are the Image 'grade' in the Overlay 'OR_Grade', 'Grade_ar' in
     -- 'OR_Grade_Ar' in the Arabic layout; Blueprint data): Layout.stars finds both Overlays (by property, else one walk
     -- of the panel's own tree) once a panel. Detail's hide and give_back (closet/equip/list.lua's List.detail) hide
     -- them on ours and give SB's visibility back.
@@ -74,7 +74,7 @@ return run('layout', {
         local s = Layout.stars(d, say)
         eq(#s, 2) eq(s[1], grade) eq(s[2], grade_ar) eq(walks(), 1, 'one walk')
         same(said, {"equip layout: SB's stars on WB_DetailSelect: OR_Grade by a walk, OR_Grade_Ar by a walk "
-            .. "(13 widgets walked), Hidden with SB's other detail lines on ours (B37 stars)"})
+            .. "(13 widgets walked), Hidden with SB's other detail lines on ours (stars)"})
         eq(Layout.stars(d, say), s, 'the same panel: kept') eq(walks(), 1, 'no walk again') eq(#said, 1, 'one line')
         F.free(grade)
         Layout.stars(d, say)
@@ -89,7 +89,7 @@ return run('layout', {
         det.give_back()
         eq(eg.vis, 4, "SB's visibility back") eq(ea.vis, 4)
     end,
-    -- Review of 3c50eee8 (closet/thumbs.lua's run35c note: IsValid passes on a reused pointer): the first call after
+    -- Review of 3c50eee8 (closet/thumbs.lua's note: IsValid passes on a reused pointer): the first call after
     -- Layout.GAP s with none (the pause menu closed) uses the kept stars only while the panel and each star keep their
     -- full names. A new panel at the freed one's address, a new star on the same panel: found again, nothing written at
     -- the old stars' addresses. A call within Layout.GAP s reads no full name (an idle tile's rest).
@@ -136,7 +136,7 @@ return run('layout', {
         Layout.clock = clock
         if not good then error(why, 0) end
     end,
-    -- Round 20 review: forget (closet/equip/page.lua as the Equipment page goes) drops Layout.stars' kept panel: a panel
+    -- Review: forget (closet/equip/page.lua as the Equipment page goes) drops Layout.stars' kept panel: a panel
     -- at the old one's address is walked again, within Layout.GAP s too.
     forget_drops_the_kept_stars = function()
         local clock, t = Layout.clock, 200
@@ -152,14 +152,14 @@ return run('layout', {
         Layout.clock = clock
         if not good then error(why, 0) end
     end,
-    -- B37 stars (run34: our tiles and Custom rows drew the three stars of SB's last item; the stars' widget is
+    -- Stars (our tiles and Custom rows drew the three stars of SB's last item; the stars' widget is
     -- Blueprint data): with coop closet debug on, a Layout.LEARN s after the first send of a Lua load, WB_DetailSelect's
     -- whole tree is dumped once: each widget's depth, name, class, visibility, a text's text and an image's brush.
     the_detail_tree_is_dumped_once_with_debug_on = function()
         Layout.dumped = nil
         local l, s = make(true)
         local d = panel()
-        eq(l.want(d, 'InfoDetail', 'our tile presets', 'B37'), true)
+        eq(l.want(d, 'InfoDetail', 'our tile presets'), true)
         l.tick()
         eq(#lines(s, 'WB_DetailSelect tree'), 0, 'not before Layout.LEARN s')
         s.now = Layout.LEARN
@@ -172,13 +172,13 @@ return run('layout', {
         ok(tree:find('3 Image_Star2 ? v4 brush T_UI_Star_On', 1, true), tree)
         ok(tree:find('0 WB_DetailSelect ? v4', 1, true), tree)
         s.now = 1
-        l.want(d, 'EquipedDetail', 'our custom row', 'B37') s.now = 2 l.tick()
+        l.want(d, 'EquipedDetail', 'our custom row') s.now = 2 l.tick()
         eq(#lines(s, 'WB_DetailSelect tree'), 1, 'once a Lua load')
     end,
     the_detail_tree_is_not_dumped_with_debug_off = function()
         Layout.dumped = nil
         local l, s = make(false)
-        l.want(panel(), 'InfoDetail', 'our tile presets', 'B37')
+        l.want(panel(), 'InfoDetail', 'our tile presets')
         s.now = 1; l.tick()
         eq(#lines(s, 'WB_DetailSelect tree'), 0)
     end,

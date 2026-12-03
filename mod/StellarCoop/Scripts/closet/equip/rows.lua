@@ -95,7 +95,7 @@ function Rows.list(model, kind, o)
     if kind == 'face' then return out end
 
     -- Hair and earring: the pack fits of each slot, then the stock hairs SB does not own. The Earring list takes the
-    -- Nano Suit list's sorts (B22): its pack earrings are custom rows with their favourite, kept by 'custom', its
+    -- Nano Suit list's sorts: its pack earrings are custom rows with their favourite, kept by 'custom', its
     -- stock earrings kept by 'stock'. A hair ignores the filter.
     local ear = kind == 'earring'
     local stock = {}

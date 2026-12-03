@@ -232,7 +232,7 @@ local tests = {
             studio.GetMaterial = function(...) reads = reads + 1; return get(...) end
             paint(parts)
             eq(studio.morphs.FB_Breast, nil, 'the same state: nothing written')
-            eq(reads, 0, 'nothing changed (perf round): no material read')
+            eq(reads, 0, 'nothing changed: no material read')
             ok(r.o.step('s', 1, 'colour:1', 1, 'r'))
             paint(parts)
             ok(studio.mats[3].writes > writes, 'a value change paints')
@@ -564,7 +564,7 @@ local tests = {
             same({r.o.range('s', 'shape:1')}, {-2, 0, 0.5}, 'a shape key: the pack range and step')
         end)
     end,
-    -- Perf round 7 (run21: a studio tick of 1747 ms loading 28 finishes): with a route the painter never loads in its
+    -- Measured in game (a studio tick of 1747 ms loading 28 finishes): with a route the painter never loads in its
     -- paint while the finish's async load is under way: it answers more and paints the finish once it is in.
     a_routed_painter_waits_for_a_finish_with_no_load = function()
         dyed_rig(function(r)
@@ -596,7 +596,7 @@ local tests = {
         end)
     end,
     -- A finish still not in after the ask's wait is loaded in the paint, as before, and said.
-    -- Perf round 7: inside a closet/pace.lua span the painter stops at the budget, answers 'budget' and goes on at the
+    -- Inside a closet/pace.lua span the painter stops at the budget, answers 'budget' and goes on at the
     -- next call with go_on; the paint split over calls ends as one paint does (the same values, the same answers).
     a_paced_painter_goes_on_over_calls = function()
         dyed_rig(function(r)
@@ -634,9 +634,9 @@ local tests = {
             ok(n)
         end)
     end,
-    -- Round 21 (run37c 19:21:57: 'not in after its async load: loaded in this frame' for a texture the game does not
+    -- Measured in game ('not in after its async load: loaded in this frame' for a texture the game does not
     -- have, in studio ticks of 112 and 110 ms): a finish in Dress.GONE (o.gone, with or without a route) is left out
-    -- with no load. Review of round 21: one the route says is not in after its async wait ('late'), or one in
+    -- with no load. review: one the route says is not in after its async wait ('late'), or one in
     -- Dress.LATE (o.late) with no route, is left out of the paint with no load and nothing kept: a later paint finds it.
     a_gone_or_late_finish_is_left_out_with_no_load = function()
         dyed_rig(function(r)
@@ -654,7 +654,7 @@ local tests = {
             eq(more, false) eq(studio.mats[3].values.BaseColor, nil, 'left out') ok(studio.mats[3].values.Metallic)
             eq(loads, 0, 'no LoadAsset') eq(gets, 0, 'no GetAsset')
             local LATE_LINE = 'options: /Game/P/T0.T0 left out of this paint: not in after its async wait, found once '
-                .. 'it is in, never loaded on the game thread (round 21)'
+                .. 'it is in, never loaded on the game thread'
             eq(count(r.log, LATE_LINE), 1)
             here['/Game/P/T0.T0'] = r.t0 -- Its slow load came in.
             paint(parts, true)
@@ -676,7 +676,7 @@ local tests = {
             local world = component('World', {3, 4, 5})
             o2.painter()({{c = world, fit = 's', mesh = '/Game/P/V1.V1', slots = {}}}, true)
             eq(world.mats[3].values.BaseColor, nil, 'no route: left out') eq(loads, 0) eq(gets, 0)
-            eq(count(r.log, 'options: /Game/P/T0.T0 left out with no load: it is in Dress.GONE (round 21)'), 1)
+            eq(count(r.log, 'options: /Game/P/T0.T0 left out with no load: it is in Dress.GONE'), 1)
             HELPERS.GetAsset = get
             LoadAsset = function() end
         end)
@@ -909,14 +909,14 @@ local tests = {
         Fits.CHOSEN = {}
         ok(good, why)
     end,
-    -- Round 21 (run37c 19:21:56: 'head: wear took 30.0 ms: ... plan 30.0' in a pass where the collector ran): toggles()
+    -- Measured in game ('head: wear took 30.0 ms: ... plan 30.0' in a pass where the collector ran): toggles()
     -- keeps its map (callers only read it) until a value, a variant or parts read (Fits.REV) or the catalogue changes.
     toggles_are_kept_until_something_changes = function()
         with_suit(function()
             local r = rig()
             local a = r.o.toggles()
             ok(rawequal(r.o.toggles(), a), 'asked again: the same map, no new table')
-            eq(count(r.log, 'options: the toggles map kept until a value, a variant or the catalogue changes (round 21)'),
+            eq(count(r.log, 'options: the toggles map kept until a value, a variant or the catalogue changes'),
                 1)
             ok(r.o.set('s', 1, 'toggle:3', false))
             local b = r.o.toggles()

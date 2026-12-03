@@ -434,7 +434,7 @@ return run('page_model', {
         local pm, s = make()
         eq(pm.kind(), nil, 'no page open')
         pm.open_preset(1)
-        eq(pm.kind(), 'preset', "B6: the hint line reads the page's kind")
+        eq(pm.kind(), 'preset', ": the hint line reads the page's kind")
         same(ids(pm), {'load', 'overwrite', 'rename', 'delete'})
         eq(pm.categories({})[1].label, 'Preset 1')
         eq(rows_of(pm)[1].text, T.en.closet.equip.load) eq(rows_of(pm)[2].text, T.en.closet.equip.overwrite)
@@ -475,11 +475,11 @@ return run('page_model', {
         rows = pm.region_rows('presets')
         eq(rows[3].worn, nil, 'the look left it')
         pm.region_rows('presets')
-        -- B20: every preset that equals the look is marked.
+        -- Every preset that equals the look is marked.
         s.preset_worn = {[1] = true, [3] = true}
         rows = pm.region_rows('presets')
         eq(rows[2].worn, true) eq(rows[3].worn, true)
-        -- B9: one line a change of the mark, for the game check.
+        -- One line a change of the mark, for the game check.
         same(s.calls, {'log presets page: worn mark on Preset 3', 'log presets page: worn mark on no preset',
             'log presets page: worn mark on Preset 1, Preset 3'})
     end,
@@ -492,7 +492,7 @@ return run('page_model', {
             eq(#rows, 4)
             eq(rows[1].id, 'save') eq(rows[1].action, 'save') eq(rows[1].text, T.en.closet.equip.save_look)
             eq(rows[1].glyph, 'presets')
-            -- B5 (game check of 30fbada4): its line says what it does in SB's detail panel.
+            -- Game check of 30fbada4: its line says what it does in SB's detail panel.
             ok(T.en.closet.equip.save_look_line ~= nil) eq(rows[1].line, T.en.closet.equip.save_look_line)
             eq(rows[2].id, 'preset:1') eq(rows[2].preset, 1) eq(rows[2].text, 'Preset 1') eq(rows[2].fit, 'x')
             eq(rows[2].line, 'Ocean', "its outfit's name")

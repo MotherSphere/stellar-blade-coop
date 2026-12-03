@@ -31,7 +31,7 @@ local function make(o)
 end
 
 return run('icons', {
-    -- Perf round 6 (run20: icons 15-16 ms a frame, one import): preload_next imports one framed square a call, the
+    -- Measured in game (icons 15-16 ms a frame, one import): preload_next imports one framed square a call, the
     -- hair fits first; a row of a preloaded fit later imports nothing.
     preload_imports_one_framed_square_a_call = function()
         local Thumbs = require('closet.thumbs')
@@ -64,7 +64,7 @@ return run('icons', {
         eq(said, 2, "the import's line at the preload, then the menu's own import says it again")
         eq(spy.logs[2], 'closet icons: preload stopped: ' .. Thumbs.framed_file('M', 'a') .. ' did not import')
     end,
-    -- Perf round 5 (run19: a sort step's fill opened 2 or 3 files a row): each file's answer is kept; a write or
+    -- Measured in game (a sort step's fill opened 2 or 3 files a row): each file's answer is kept; a write or
     -- removal through closet/thumbs.lua (Thumbs.REV) and a dropped file check again.
     a_file_is_checked_once_until_the_thumbs_change = function()
         local Thumbs = require('closet.thumbs')
@@ -116,7 +116,7 @@ return run('icons', {
         eq(icons2.row({fit = 'c.suit', slot = 'Gloves', icon = '/Game/P/S.S'}), "Texture2D'/Engine/Transient.Framed'",
             'its framed square once made')
     end,
-    -- B17 (game log b15): most head and face packs name SB's generic item icon (/Game/Art/UI/Texture/Item/..., a suit
+    -- A game log: most head and face packs name SB's generic item icon (/Game/Art/UI/Texture/Item/..., a suit
     -- outline) as their OutfitImage. A pack whose image is a stock SB UI texture takes its slot's glyph, never framed;
     -- a Make preview picture (framed square with its Thumbs.made_file mark) wins. A stock fit keeps SB's icon.
     a_pack_with_a_stock_ui_image_takes_its_glyph = function()
@@ -139,7 +139,7 @@ return run('icons', {
         local glass = '/Game/Art/UI/Texture/Item/glasses/Deco_Icon_FaceAccessory_001.Deco_Icon_FaceAccessory_001'
         eq(icons3.row({fit = 'SB.glass', slot = 'Glasses', icon = glass}), "Texture2D'" .. glass .. "'", "SB's own icon")
     end,
-    -- B17b: an outfit pack whose image is SB's own costume picture keeps it; a face pack with a suit picture takes the glyph.
+    -- An outfit pack whose image is SB's own costume picture keeps it; a face pack with a suit picture takes the glyph.
     a_stock_costume_picture_stays_on_an_outfit_pack = function()
         local suit = '/Game/Art/UI/Texture/Item/NanoSuit/NanoSuit_Icon_BS_20.NanoSuit_Icon_BS_20'
         local icons = make({folder = 'M', textures = setmetatable({}, {__index = function(_, f)
@@ -148,7 +148,7 @@ return run('icons', {
         eq(icons.row({fit = 'c.suit', icon = suit}), "Texture2D'" .. suit .. "'", 'no slot')
         eq(icons.row({fit = 'p.face', slot = 'Face', icon = suit}), "Texture2D'/Engine/Transient.face.png'", 'face glyph')
     end,
-    -- B12 (run10 to run14: 6151 to 6300 ms on the first Nano Suit list open of a game session): while rows are
+    -- Measured in game (to: 6151 to 6300 ms on the first Nano Suit list open of a game session): while rows are
     -- built, PNG imports stop once this frame's took BUDGET; the later rows take their glyph and their file waits.
     -- frame_next imports one a call; pass() ends the frame and says one over SLOW.
     row_imports_are_capped_a_frame = function()
@@ -163,7 +163,7 @@ return run('icons', {
         for i = 1, 10 do got[i] = icons.row({fit = 'c' .. i, slot = 'FullOutfit'}) end
         local framed = 0
         for _, f in ipairs(spy.imports) do if f:find('framed', 1, true) then framed = framed + 1 end end
-        eq(framed, 1, 'the first import of 60 ms passes the 4 ms budget (perf round 3)')
+        eq(framed, 1, 'the first import of 60 ms passes the 4 ms budget')
         eq(got[1], "Texture2D'/Engine/Transient.c1.png'", 'the first rows take their square')
         eq(got[10], "Texture2D'/Engine/Transient.full_outfit.png'", 'a later row the glyph for now')
         eq(icons.waiting(), 9, 'the others wait')
@@ -252,7 +252,7 @@ return run('icons', {
         local fit, path, t = icons.frame_next()
         eq(fit, 'p.hair') eq(path, "Texture2D'/Engine/Transient.Framed'") ok(t == framed, 'its texture')
         eq(#asked, 1, 'one frame a call')
-        eq(icons.frame_next(), nil, 'B12: an image that does not load ends the call')
+        eq(icons.frame_next(), nil, ': an image that does not load ends the call')
         eq(#asked, 2, 'one try a call, also when it fails')
         fit = icons.frame_next()
         eq(fit, 'c.suit', 'the next one at the next call')
@@ -265,7 +265,7 @@ return run('icons', {
         eq(icons.row({fit = 'p.hair', icon = '/Game/P/H.H'}), "Texture2D'/Engine/Transient.Framed'", 'framed after')
         Thumbs.ensure_framed, Thumbs.prepare = ensure, prepare
     end,
-    -- B15 (game check of 0e3cff2c: most CNS Head rows drew a generic suit outline): a pack image that does not load
+    -- Game check of 0e3cff2c: most CNS Head rows drew a generic suit outline: a pack image that does not load
     -- gives its rows their slot's glyph; each fit's icon decision is said once with its OutfitImage.
     a_pack_image_that_does_not_load_gives_the_glyph = function()
         local Thumbs = require('closet.thumbs')
@@ -274,7 +274,7 @@ return run('icons', {
         local icons, spy = make({folder = 'M', textures = setmetatable({}, {__index = function(_, f)
             if f:find('icons', 1, true) then return tex('/Engine/Transient.Glyph') end
         end})})
-        local img = '/Game/OutfitMods/P/Mask_Icon.Mask_Icon' -- A pack's own image (B17: a stock UI one takes the glyph).
+        local img = '/Game/OutfitMods/P/Mask_Icon.Mask_Icon' -- A pack's own image (a stock UI one takes the glyph).
         local row = {fit = 'p.mask', slot = 'Mask', icon = img}
         eq(icons.row(row), "Texture2D'" .. img .. "'", 'the pack image first')
         eq(icons.frame_next(), nil, 'not framed')
@@ -290,7 +290,7 @@ return run('icons', {
         icons.row({fit = 'c.suit', slot = 'Mask'})
         ok(table.concat(spy.logs, ' | '):find('c.suit (Mask): glyph: no OutfitImage; OutfitImage none', 1, true))
     end,
-    -- Review of 8a2c3e45 (B12): a failing lookup (find, LoadAsset, find) took 120 to 170 ms in one call. frame_next
+    -- Review of 8a2c3e45: a failing lookup (find, LoadAsset, find) took 120 to 170 ms in one call. frame_next
     -- takes one engine step a call; the third call says it did not load and marks it.
     a_failing_lookup_takes_one_engine_step_a_call = function()
         local Thumbs = require('closet.thumbs')

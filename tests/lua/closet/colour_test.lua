@@ -141,7 +141,7 @@ local tests = {
         paint(parts)
         ok(asked > 0, 'a new look paints again')
     end,
-    -- Perf round 7: inside a closet/pace.lua span the painter stops at the budget, answers 'budget' and goes on at the
+    -- Inside a closet/pace.lua span the painter stops at the budget, answers 'budget' and goes on at the
     -- next call with go_on; the split paint ends as one paint does.
     a_paced_painter_goes_on_over_calls = function()
         local Pace = require('closet.pace')
@@ -778,7 +778,7 @@ local function hair_rig()
     r.done = function() Fits.PACKS.hair_y = nil end
     return r
 end
--- Perf round 18 (run35b 16:13:27: 'eve steps (ms): differs 2.0, colour 18.0', then 'colour 19.0', a studio row move
+-- Measured in game ('eve steps (ms): differs 2.0, colour 18.0', then 'colour 19.0', a studio row move
 -- with every role off): a head slot a hair's maps reach gets no instance and no read while no role they map is on.
 tests.a_head_slot_with_no_mapped_role_on_is_left_alone = function()
     local r = hair_rig()
@@ -796,7 +796,7 @@ tests.a_head_slot_with_no_mapped_role_on_is_left_alone = function()
     ok(r.hair.mats[0] == r.lock, 'Primary off: the hair gets its material back')
     r.done()
 end
--- Perf round 18: a new instance reads only the parameters it writes, once each (eight reads a slot before).
+-- A new instance reads only the parameters it writes, once each (eight reads a slot before).
 tests.a_new_instance_reads_only_what_it_writes = function()
     local r = rig()
     r.c.set('primary', 'crimson')
@@ -812,7 +812,7 @@ tests.a_new_instance_reads_only_what_it_writes = function()
     r.c.tick()
     same(r.body.mats[7].reads, {GLOW}, 'Dermal: its glow only')
 end
--- Perf round 18: a painter's new look (again) that keeps a component whose slot still wears the painter's instance
+-- A painter's new look (again) that keeps a component whose slot still wears the painter's instance
 -- takes that record again: no instance made, no value read, no value sent again. Its values and material from before
 -- still come back when its role goes off.
 tests.a_new_look_takes_a_kept_slots_instance_again = function()
@@ -836,11 +836,11 @@ tests.a_new_look_takes_a_kept_slots_instance_again = function()
     near(mid.values.RootColor, {R = 0.1, G = 0.2, B = 0.3, A = 0.5}, 'and its RootColor from before')
     ok(r.body.mats[3] == top2, 'the new body slot gets its own material back')
     local said = 0
-    for _, l in ipairs(r.log) do if l:find('(perf round 18)', 1, true) then said = said + 1 end end
+    for _, l in ipairs(r.log) do if l:find("a kept slot's instance again", 1, true) then said = said + 1 end end
     eq(said, 1, 'its line said once')
     r.done()
 end
--- Perf round 18: a kept record taken again on a slot the options layer also writes (holds) sends its values again:
+-- A kept record taken again on a slot the options layer also writes (holds) sends its values again:
 -- the options paint of the new look may have written over them.
 tests.a_taken_slot_the_options_layer_holds_is_written_again = function()
     local r = hair_rig()

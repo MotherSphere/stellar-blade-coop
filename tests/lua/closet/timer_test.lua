@@ -15,7 +15,7 @@ local function fake()
 end
 
 local tests={
-    -- Perf round 17: so_far counts the running top-level part's time too (spent counts the ended parts only).
+    -- So_far counts the running top-level part's time too (spent counts the ended parts only).
     so_far_counts_the_running_part=function()
         local e=fake()
         e.t.part('dress',function() e.spend(0.002) end)
@@ -58,7 +58,7 @@ local tests={
         e.t.finish()
         eq(#e.logs,2,'a new cause is said')
         ok(e.logs[2]:find('first for icons: icons 20.0',1,true),'a part with no laps is its own cause')
-        -- Perf round 8: a pass over twice the budget is said each time, as again for its cause.
+        -- A pass over twice the budget is said each time, as again for its cause.
         e.t.part('icons',function() e.spend(0.02) end)
         e.t.finish()
         eq(#e.logs,3,'over 16 ms: said again')
@@ -101,13 +101,13 @@ local tests={
         ok(line:find('longest gap 150.0 ms',1,true),'the stall: '..line)
         ok(line:find('heap 1500 KB (+500)',1,true),'heap and its growth: '..line)
         ok(line:find('equip/studio 2.1/12.0',1,true),'a lap avg/max: '..line)
-        -- Perf round 4: the heap growth per pass of each part and lap (a collector step counts 0).
+        -- The heap growth per pass of each part and lap (a collector step counts 0).
         ok(line:find('KB/pass: equip 2.5, equip/studio 2.5',1,true),'KB per pass: '..line)
         e.up=false
         for _=1,300 do pass(0.001,0.002) end
         eq(#e.logs,2,'no summary while the menu is down')
     end,
-    -- Perf round 5 (run19: the salon open 30 to 85 ms with no code change, the heap at 97-99 MB): a lap whose heap
+    -- Measured in game (the salon open 30 to 85 ms with no code change, the heap at 97-99 MB): a lap whose heap
     -- went down ran a collector step: the pass's line names it, the summary counts such passes.
     a_collector_step_is_named=function()
         local e=fake()
@@ -126,8 +126,8 @@ local tests={
         local line=e.logs[#e.logs]
         ok(line:find('; collector in 2 passes$'),line)
     end,
-    -- Perf round 3 (run17: heap +10 to +30 MB per 10 s): a steady pass (no line, no summary) builds no table and no
-    -- string: 15 parts and 20 laps (the frame's f_* sub-laps, perf round 7), 1000 passes with the collector stopped.
+    -- Measured in game (heap +10 to +30 MB per 10 s): a steady pass (no line, no summary) builds no table and no
+    -- string: 15 parts and 20 laps (the frame's f_* sub-laps), 1000 passes with the collector stopped.
     a_steady_pass_allocates_nothing=function()
         local e=fake()
         e.up=true

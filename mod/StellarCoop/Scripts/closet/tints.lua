@@ -60,7 +60,7 @@ function Tints.slot_count(c)
 end
 -- A material's parameter names ('vec:BaseTint', ...) from its own arrays and its Parent chain's (an instance lists
 -- only the values it sets: the "params (none read)" lines of batch 7), and the chain's paths.
--- Perf round 8 (run22: 'eve steps: tinted 21.0', one slot's read on a new material instance): the names, order and
+-- Measured in game ('eve steps: tinted 21.0', one slot's read on a new material instance): the names, order and
 -- parent chain of an asset parent (a /Game/ path, not a subobject) are kept for the Lua load. An asset's parameter
 -- arrays do not change in game; a dynamic instance (/Engine/Transient) is read each time.
 local params_kept,params_n={},0
@@ -159,7 +159,7 @@ function Tints.new(o)
     -- component, mesh, slots and gen (dress.applied: a new look's materials). A stock part (no fit, or a stock fit)
     -- says what it found once ('colour: <label> ...'); stock_n[side] keeps its count for the Colour and options page.
     local tint_cache,cached={},0
-    -- Perf round 7 (run21: about 39 slots read in the 1747 ms studio tick): a read stopped at closet/pace.lua's budget
+    -- Measured in game (about 39 slots read in the 1747 ms studio tick): a read stopped at closet/pace.lua's budget
     -- (asked before each slot but a call's first) is kept here by its key and goes on at the next call; that call
     -- answers nil. Outside a span every read runs through.
     local reading={}
@@ -232,7 +232,7 @@ end
 
 -- The world EVE's stock paint. o: {log, fits, dress (closet/dress.lua's: parts, plan), colour (closet/colour.lua's:
 -- painter), her=fn -> EVE or nil (default the player pawn when EVE), game_looks (closet/dress.lua's GAME_LOOKS),
--- room=fn -> bool (round 21: whether the closet pass has room for a new suit's read; none: always)}. Returns {tick,
+-- room=fn -> bool (whether the closet pass has room for a new suit's read; none: always)}. Returns {tick,
 -- unpaint, stop}.
 Tints.ROOM_WAIT=30
 function Tints.world(o)
@@ -247,10 +247,10 @@ function Tints.world(o)
     -- What the last paint covered (painted.c, .mesh, .key; kept, its fields set again), painted_on false while nothing
     -- is painted.
     local painted,painted_on={},false
-    -- The body's and mesh's addresses at the last stock read, the mesh path, that read and its key. Perf round 4 (run18:
+    -- The body's and mesh's addresses at the last stock read, the mesh path, that read and its key. Measured in game (
     -- about 3.8 KB of garbage a closet pass idle on the grid): a tick on the same body and mesh builds no string or table.
     local sig_b,sig_m,path,parts,key=nil,nil,nil,{},nil
-    local room_waits,room_said=0,false -- Round 21: passes a new suit's read waited for room; its line said.
+    local room_waits,room_said=0,false -- Passes a new suit's read waited for room; its line said.
     local self={}
     -- SB's values back: given back while the body still wears the mesh painted, else only forgotten (a new mesh:
     -- an old material never goes on it).
@@ -271,7 +271,7 @@ function Tints.world(o)
         if not mesh then return self.unpaint() end
         local b,m=Tints.address(body),Tints.address(mesh)
         if b~=sig_b or m~=sig_m then
-            -- Round 21 (run37a 19:18:29.48: 'restore 14.0, packs 1.0, world tint 4.0, lily world 2.0' in a 21 ms
+            -- Measured in game ('restore 14.0, packs 1.0, world tint 4.0, lily world 2.0' in a 21 ms
             -- pass at a world entry): a new suit's read and first paint wait for a pass with room (o.room:
             -- closet/wiring.lua's), Tints.ROOM_WAIT passes at most.
             if o.room and not o.room() and room_waits<Tints.ROOM_WAIT then
@@ -280,7 +280,7 @@ function Tints.world(o)
             end
             if room_waits>0 and not room_said and o.log then
                 room_said=true
-                o.log('closet world tint: a new suit read and painted in a pass with room (round 21)')
+                o.log('closet world tint: a new suit read and painted in a pass with room')
             end
             room_waits=0
             sig_b,sig_m,path=b,m,Made.path_of(mesh)

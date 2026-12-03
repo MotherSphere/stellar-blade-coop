@@ -74,12 +74,12 @@ return run('region_list', {
         local p = F.page({})
         local r, spy = make(p)
         r.open('head', rows())
-        -- Perf round 5: the open draws glyphs; the icons come at the next tick (its first draw).
+        -- The open draws glyphs; the icons come at the next tick (its first draw).
         eq(#spy.icons, 0, 'no icon read at the open')
         r.tick()
         eq(#spy.icons, 8) eq(ours(p).ListView_Inven.items[1].IconAssetPath, "Texture2D'/G/slot:Face'")
     end,
-    -- Perf round 17 (run34: region 13-21 ms passes as the Custom sort opened, a preview picture import on top of the
+    -- Measured in game (region 13-21 ms passes as the Custom sort opened, a preview picture import on top of the
     -- open's reads): the icon reads wait for a pass with room, RegionList.ROOM_WAIT ticks in a row at most.
     icon_reads_wait_for_a_pass_with_room = function()
         F.reset()
@@ -112,7 +112,7 @@ return run('region_list', {
         r.tick() eq(p.title.t, 'Eyes') eq(p.desc.t, 'Head', 'a header: the region')
         r.close() eq(p.title.t, 'SB name', "SB's text back") eq(p.desc.t, 'SB desc')
     end,
-    -- B5 (game check of 30fbada4): every Presets row showed SB's stale 'No equipped Earrings.': SB's empty-slot
+    -- Game check of 30fbada4: every Presets row showed SB's stale 'No equipped Earrings.': SB's empty-slot
     -- message gives way to the row's texts (List.empty_off), one line says so; close gives SB's state back.
     presets_rows_put_sbs_empty_slot_message_away = function()
         F.reset()
@@ -164,10 +164,10 @@ return run('region_list', {
         local lv = ours(p).ListView_Inven
         lv.shown = 4
         r.tick()
-        -- Perf round 8: the icons in a tick of their own, the entries made again at the next.
+        -- The icons in a tick of their own, the entries made again at the next.
         eq(F.count('RegenerateAllEntries'), 0, 'the icons read first')
         r.tick()
-        -- Perf round 5: the first tick reads the drawn rows' icons (the open drew glyphs): made again once.
+        -- The first tick reads the drawn rows' icons (the open drew glyphs): made again once.
         eq(F.count('RegenerateAllEntries'), 1, 'the first draw takes its icons')
         r.tick()
         eq(F.count('RegenerateAllEntries'), 1, 'no scroll')
@@ -180,7 +180,7 @@ return run('region_list', {
         lv.first = 0 r.tick()
         eq(F.count('RegenerateAllEntries'), 3, 'scrolled back up')
     end,
-    -- Perf round 13 (run32: region 6.0 KB a pass idle on the Earrings Custom page, about 60 KB a read): a tick reads
+    -- Measured in game (region 6.0 KB a pass idle on the Earrings Custom page, about 60 KB a read): a tick reads
     -- the drawn entries once; a still tick after a calm one reads none and keeps its row; a tick that is not still, or
     -- a still one less than RegionList.SETTLE s after a regen, reads them. The row's detail is written for List.QUIET s
     -- after a row change, then only when SB wrote over it.
@@ -209,14 +209,14 @@ return run('region_list', {
             for _ = 1, 30 do now = now + 0.1; r.tick(true) end -- 3 s still.
             lv.GetNumItems = count
             eq(reads, 0, 'no drawn entry read on still ticks')
-            -- Perf round 14 (run33: region 0.6 KB a pass idle): our list's count once a List.QUIET s on still ticks.
+            -- Measured in game (region 0.6 KB a pass idle): our list's count once a List.QUIET s on still ticks.
             ok(counts <= math.ceil(3 / List.QUIET) + 1, counts .. ' count reads in 3 s still')
             ok(writes <= 1, writes .. ' detail writes in 3 s still')
             eq(r.seen().id, 'Face:f1', 'the row kept') eq(p.title.t, 'Face 1')
             p.title.t = 'Name 2' -- SB's refill wrote its row over ours.
             for _ = 1, math.ceil(List.QUIET / 0.1) + 1 do now = now + 0.1; r.tick(true) end
             eq(p.title.t, 'Face 1', 'ours again within List.QUIET s')
-            -- Review of round 13: SB's empty-slot view keeps our title and writes its own description.
+            -- Review: SB's empty-slot view keeps our title and writes its own description.
             local line = p.desc.t
             p.desc.t = 'No equipped Earrings.'
             for _ = 1, math.ceil(List.QUIET / 0.1) + 1 do now = now + 0.1; r.tick(true) end
@@ -226,15 +226,18 @@ return run('region_list', {
             eq(r.seen().id, 'Face:f3', 'a tick that is not still reads the selection')
             ok(reads >= 1, 'and the drawn entries')
             suffix = '2'
-            eq(r.reicon(nil) > 0, true) -- Our entries made again (B34): still ticks read for RegionList.SETTLE s.
+            eq(r.reicon(nil) > 0, true) -- Our entries made again: still ticks read for RegionList.SETTLE s.
             reads = 0
             for _ = 1, 5 do now = now + 0.1; r.tick(true) end
             ok(reads >= 1, 'read after a regen')
             local said = 0
-            for _, m in ipairs(spy.logs) do if m:find('(perf round 13)', 1, true) then said = said + 1 end end
+            for _, m in ipairs(spy.logs) do
+                if m:find('region list: still ticks read no drawn entry', 1, true)
+                    or m:find("region list: the row's detail checked once a List.QUIET s", 1, true) then said = said + 1 end
+            end
             eq(said, 2, 'the still ticks and the detail check said once each')
             local said14 = 0
-            for _, m in ipairs(spy.logs) do if m:find('(perf round 14)', 1, true) then said14 = said14 + 1 end end
+            for _, m in ipairs(spy.logs) do if m:find("our list's count and focus checked once a List.QUIET s", 1, true) then said14 = said14 + 1 end end
             eq(said14, 1, 'the count check said once')
         end)
         List.detail = detail
@@ -250,9 +253,9 @@ return run('region_list', {
         lv.hover(6) eq(r.selected().id, 'Eyes:f2', 'the mouse')
         lv.select(2) eq(r.selected().id, 'Face:f2', 'the pad moved last')
     end,
-    -- B40 (run34: a click on the VIP Guard row with the pointer jumped onto it wore Mai, the selected row): a click's
+    -- Measured in game (a click on the VIP Guard row with the pointer jumped onto it wore Mai, the selected row): a click's
     -- row is the entry the pointer hovers now; the selection never stands in for it.
-    -- B40 round 2 (run35: a click on the VIP Guard row, the pointer on it, read no row): under(x, y) takes the pointer;
+    -- Measured in game (a click on the VIP Guard row, the pointer on it, read no row): under(x, y) takes the pointer;
     -- a click over no hovered entry logs once what reads hovered from our ListView up (no row from geometry: FGeometry
     -- has no reflected property and reaches Lua empty).
     under_reads_the_row_under_the_pointer_only = function()
@@ -272,7 +275,7 @@ return run('region_list', {
         for _, m in ipairs(spy.logs) do if m:find('no drawn entry reads hovered', 1, true) then said[#said + 1] = m end end
         eq(#said, 1, 'once a Lua load with debug off')
         ok(said[1]:find("region list: no drawn entry reads hovered at the click (pointer 300,900; 8 drawn; not in SB's "
-            .. "list: no layout): ListView_Inven h? v0 e? (B40)", 1, true), said[1])
+            .. "list: no layout): ListView_Inven h? v0 e?", 1, true), said[1])
         local Debug = require('closet.debug')
         Debug.on = true
         r.under(1, 2)
@@ -281,7 +284,7 @@ return run('region_list', {
         for _, m in ipairs(spy.logs) do if m:find('(pointer 1,2;', 1, true) then again = again + 1 end end
         eq(again, 1, 'each click with coop closet debug on')
     end,
-    -- B40 round 3 (review of round 18: a click on a region row still did nothing): in SB's list (INTO) with no entry
+    -- Review: a click on a region row still did nothing: in SB's list (INTO) with no entry
     -- hovered, the row under the pointer by layout (RegionList.ROWS) from the list's known offset; nothing between
     -- rows, off the rows or past the whole rows. A hovered entry still answers first. A click by layout is logged once a
     -- Lua load (each click with coop closet debug on).
@@ -316,13 +319,13 @@ return run('region_list', {
         end
         eq(#said(), 1, 'once a Lua load with debug off')
         eq(said()[1], ('region list: a click at %s,%s: row 2 of the list (custom:2) under the offset 0, by layout '
-            .. '(B40 after a scroll)'):format(tostring(x), tostring(at(2))))
+            .. '(after a scroll)'):format(tostring(x), tostring(at(2))))
         Debug.on = true
         r.under(x, at(2)) r.under(x, at(3))
         Debug.on = false
         eq(#said(), 3, 'each click with coop closet debug on')
     end,
-    -- B40 after a scroll (run37: the Custom list scrolled by the keys, two clicks on a drawn row acted on nothing): our
+    -- After a scroll (the Custom list scrolled by the keys, two clicks on a drawn row acted on nothing): our
     -- list scrolls in whole rows we set to keep the selection in its RegionList.ROWS.full whole rows; a click by layout
     -- reads the rows from that offset once a later tick finds it drawn. A key scroll by a part of a row (the engine's)
     -- reads no row until our offset is drawn. No click answers a row the pointer is not on.
@@ -379,11 +382,11 @@ return run('region_list', {
         r.tick()
         eq(check(R.full - 1, 'our offset'), 'custom:25')
         local follow = 0
-        for _, m in ipairs(spy.logs) do if m:find('(B40 after a scroll)', 1, true) and m:find('whole rows set', 1, true)
+        for _, m in ipairs(spy.logs) do if m:find('(after a scroll)', 1, true) and m:find('whole rows set', 1, true)
             then follow = follow + 1 end end
         eq(follow, 1, 'one line a Lua load')
     end,
-    -- B40 at the list's end (review of de823340: with the last row selected no click acted on the bottom 8 rows): past
+    -- At the list's end (review of de823340: with the last row selected no click acted on the bottom 8 rows): past
     -- the last item the engine back-fills the offset to the items less the rows its view holds, a part of a row. A
     -- click by layout reads the rows from both ends of the span RegionList.ROWS.bottom gives: the row under the pointer
     -- at both, else none. The middle of each of the bottom 8 rows reads its row for a view anywhere in the span, with
@@ -444,7 +447,7 @@ return run('region_list', {
                 r.under(x, mid(29))
                 Debug.on = false
                 eq(spy.logs[#spy.logs], ('region list: a click at %s,%s: row 29 of the list (custom:29) under the '
-                    .. 'offset 21.35 to 21.70, by layout (B40 after a scroll)'):format(tostring(x), tostring(mid(29))),
+                    .. 'offset 21.35 to 21.70, by layout (after a scroll)'):format(tostring(x), tostring(mid(29))),
                     what)
                 for _, s in ipairs({28, 25, 22}) do
                     lv.select(s) r.tick() r.tick()
@@ -455,15 +458,15 @@ return run('region_list', {
                 eq((r.under(x, mid(21)) or {}).id, 'custom:21', what .. ': back to whole rows') sweep('row 21 selected')
                 local lands = {}
                 for _, m in ipairs(spy.logs) do
-                    if m:find('(B40 at the end)', 1, true) then lands[#lands + 1] = m end
+                    if m:find('(at the end)', 1, true) then lands[#lands + 1] = m end
                 end
                 eq(#lands, 1, what .. ': one line a Lua load')
                 eq(lands[1], "region list: our offset 22 lands at the list's end (30 rows): 21.35 to 21.70; a click by "
-                    .. 'layout reads the rows from both (B40 at the end)', what)
+                    .. 'layout reads the rows from both (at the end)', what)
             end
         end
     end,
-    -- B40 after a scroll (review of de823340: SB's asset may give our ListView a fixed line offset): its three scroll
+    -- After a scroll (review of de823340: SB's asset may give our ListView a fixed line offset): its three scroll
     -- properties are logged once a Lua load. With bEnableFixedLineOffset our offset x lands at x less
     -- FixedLineScrollOffset: a click by layout reads the rows from there, at the list's end too.
     a_fixed_line_offset_moves_the_rows_a_click_reads = function()
@@ -504,9 +507,9 @@ return run('region_list', {
         for _, m in ipairs(spy.logs) do if m:find('our ListView reads', 1, true) then said[#said + 1] = m end end
         eq(#said, 1, 'one line a Lua load')
         eq(said[1], 'region list: our ListView reads bEnableFixedLineOffset true, FixedLineScrollOffset 0.25, '
-            .. 'bEnableScrollAnimation true (B40 after a scroll)')
+            .. 'bEnableScrollAnimation true (after a scroll)')
     end,
-    -- B40 round 4 (run36b 18:18:17: a click on the VIP Guard row wore it while SB's selection stayed on A_TK): the row a
+    -- Measured in game (a click on the VIP Guard row wore it while SB's selection stayed on A_TK): the row a
     -- click found (under) becomes the selection; the open's hold puts the open's row back no more after it.
     a_click_selects_its_row = function()
         F.reset()
@@ -518,7 +521,7 @@ return run('region_list', {
         r.open('custom', many, nil, p.lv, 'custom:1')
         local lv = p.overlay.children[2]
         eq(r.selected().id, 'custom:1', "the open's row")
-        r.tick() r.tick() -- B40 after a scroll: the list's offset set, then read back.
+        r.tick() r.tick() -- After a scroll: the list's offset set, then read back.
         local R = RegionList.ROWS
         local row = r.under(R.x + R.w / 2, R.y + 3 * R.pitch + (R.pitch - R.gap) / 2)
         eq(row.id, 'custom:3')
@@ -547,7 +550,7 @@ return run('region_list', {
         eq(items[7].Equiped, false, 'Eyes untouched') eq(items[1].Equiped, false, 'a header')
         r.mark('Face', nil) eq(items[2].Equiped, true, 'None worn') eq(items[4].Equiped, false)
     end,
-    -- B38 (run34: on the Nano Suit Custom list after Mai was worn SB's E marker stayed on the VIP Guard row and Mai's
+    -- Measured in game (on the Nano Suit Custom list after Mai was worn SB's E marker stayed on the VIP Guard row and Mai's
     -- row got none): SB's list entry draws Equiped when it is made, so a mark that changed a row makes the drawn
     -- entries again. A mark that changed nothing makes none.
     a_mark_that_moves_the_worn_row_draws_the_entries_again = function()
@@ -566,7 +569,7 @@ return run('region_list', {
         eq(items[2].Equiped, false) eq(items[3].Equiped, true)
         eq(F.count('RegenerateAllEntries'), n + 1, 'moved again: made again')
         local said = 0
-        for _, l in ipairs(spy.logs) do if l:find('(B38)', 1, true) then said = said + 1 end end
+        for _, l in ipairs(spy.logs) do if l:find('a wear moved the worn row: entries made again', 1, true) then said = said + 1 end end
         eq(said, 1, 'one line a Lua load')
     end,
     close_removes_it = function()
@@ -644,7 +647,7 @@ return run('region_list', {
         r.stop()
         eq(F.count('RemoveFromParent WB_Equip_InvenList_C'), 1) eq(r.shown(), false)
     end,
-    -- A row whose icon raises keeps its glyph (lazy icons, perf round), logged once; the next rows still read theirs.
+    -- A row whose icon raises keeps its glyph (lazy icons), logged once; the next rows still read theirs.
     -- The Presets page logs its row count at each fill (game check of b2183eca: only Save current look showed).
     a_row_that_raises_is_left_out_and_the_presets_count_logged = function()
         F.reset()
@@ -697,7 +700,7 @@ return run('region_list', {
         lv = p.overlay.children[2]
         eq(lv.sel, lv.items[2], 'the first tile') eq(lv.scrolled, nil, 'no scroll')
     end,
-    -- Game check of 0e3cff2c (B5b): sort back to Default put the cursor on row 1. Entries drawn a frame after the open
+    -- Game check of 0e3cff2c: sort back to Default put the cursor on row 1. Entries drawn a frame after the open
     -- under a pointer at rest are no mouse move: the open's row stays the row under the cursor.
     a_pointer_at_rest_over_new_entries_is_no_mouse_move = function()
         F.reset()
@@ -728,7 +731,7 @@ return run('region_list', {
         for _ = 1, 5 do r.tick() end
         lv.select(2) r.tick() eq(r.selected().id, 'Face:f2', 'later moves are the user\'s')
     end,
-    -- B15: once framing made a fit's square (or dropped its image), the shown page's rows of that fit take their new
+    -- Once framing made a fit's square (or dropped its image), the shown page's rows of that fit take their new
     -- icon (o.icon read again) and the entries are made again; unchanged icons make nothing again.
     reicon_puts_the_new_icons_on_a_shown_page = function()
         F.reset()
@@ -812,7 +815,7 @@ return run('region_list', {
         r.open('head', rows(), nil, p.lv) eq(p.header.t, 'head') r.forget()
         eq(p.header.t, 'Nano Suit', 'forget gives it back too') eq(name_ar.t, 'Nano Suit')
     end,
-    -- B10 (game check of 30fbada4): the Presets list header showed SB's sort key (up-arrow F) though presets never
+    -- Game check of 30fbada4: the Presets list header showed SB's sort key (up-arrow F) though presets never
     -- sort. On a page with no sort label the box holding Text_Sort is Hidden while it holds no other text of SB's list
     -- and not SB's ListView; SB showing it again hides it again; close gives SB's visibility back. A page with a sort
     -- keeps it. A box that holds the header too is kept (one line).
@@ -847,7 +850,7 @@ return run('region_list', {
         ok(kept, 'kept: said why')
         r.close()
     end,
-    -- B10 round 2: SB's key icon outside the sort label's box: the Image right beside the box is Hidden too and the
+    -- SB's key icon outside the sort label's box: the Image right beside the box is Hidden too and the
     -- line says so; an Image not beside it (a header background) is kept; close gives both back.
     a_sort_key_icon_beside_the_box_hides_too = function()
         F.reset()
@@ -1029,7 +1032,7 @@ return run('region_list', {
         e2.sel.t = 'B'
         r.tick() eq(F.count('SetText Text_Name_Selected'), 0)
     end,
-    -- B34 (game check of f629afd4: after Take picture on the Earrings Custom list the row's name was blank 1 to 3 s):
+    -- Game check of f629afd4: after Take picture on the Earrings Custom list the row's name was blank 1 to 3 s:
     -- a reicon makes the entries again. RegenerateAllEntries empties the drawn entries (Ghidra: FUN_143caffe0 sets
     -- the count +0x148 to 0), so the read right after it finds none. The entry drawn next is blank and gets the name at
     -- the read after, with no RENAME rest. One line.
@@ -1062,15 +1065,15 @@ return run('region_list', {
         eq(shown[1].sel.t, 'Bayonetta Earrings', 'the new entry named at the next read')
         local said = 0
         for _, l in ipairs(spy.logs) do
-            if l == 'region list: the selected entry named again after its entries were made again (B34)' then
+            if l == 'region list: the selected entry named again after its entries were made again' then
                 said = said + 1
             end
         end
         eq(said, 1, table.concat(spy.logs, ' | '))
     end,
-    -- B39 (run34: Mai's row on the Nano Suit Custom list showed the new picture only after the selection moved away):
+    -- Measured in game (Mai's row on the Nano Suit Custom list showed the new picture only after the selection moved away):
     -- Make preview's texture goes on the Images of the drawn entry that drew the old icon at once; no regen, so the
-    -- selected entry keeps its name (B34). A drawn entry with no such Image: the entries made again as before.
+    -- selected entry keeps its name. A drawn entry with no such Image: the entries made again as before.
     reicon_puts_the_new_picture_on_the_drawn_entry = function()
         F.reset()
         local p = F.page({})
@@ -1097,14 +1100,14 @@ return run('region_list', {
         eq(lv.items[1].IconAssetPath, "Texture2D'/G/custom:mai_new'")
         eq(F.count('RegenerateAllEntries'), n0, 'no regen')
         ok(spy.logs[#spy.logs]:find('region list: mai icon read again on 1 row(s): 1 drawn entry(ies), 1 Image(s) given '
-            .. 'the new picture, 0 with none (B39)', 1, true), spy.logs[#spy.logs])
+            .. 'the new picture, 0 with none', 1, true), spy.logs[#spy.logs])
         pic = 'newer'
         eq(r.reicon('mai', F.obj('Texture2D_Newer')), 1)
         eq(F.count('RegenerateAllEntries'), n0 + 1, 'no Image drew the old icon: made again')
     end,
-    -- B42 (run35: Mai's selected row on the Custom list drew her picture almost black): the selected entry's Images of
+    -- Measured in game (Mai's selected row on the Custom list drew her picture almost black): the selected entry's Images of
     -- our picture draw white again while SB's selected style comes (RegionList.LIT_FOR s after the change); the row
-    -- left behind keeps SB's unselected style (review of round 18: no dark colour given back); a glyph keeps SB's
+    -- left behind keeps SB's unselected style (review: no dark colour given back); a glyph keeps SB's
     -- style. Stars: each entry of ours hides its grade_<n>
     -- Image. With coop closet debug on the selected entry's tree is dumped once a Lua load.
     our_selected_picture_keeps_its_look_and_no_stars = function()
@@ -1154,15 +1157,14 @@ return run('region_list', {
         eq(i1.ColorAndOpacity.R, 1, 'the row left behind is not darkened')
         eq(i2.ColorAndOpacity.R, 0.1, "a glyph keeps SB's style")
         local log = table.concat(spy.logs, ' | ')
-        ok(log:find('equip: our picture on the selected entry drew ColorAndOpacity 0.10,0.10,0.10 (brush tint ?): white '
-            .. '(B42)', 1, true), log)
+        ok(log:find('equip: our picture on the selected entry drew ColorAndOpacity 0.10,0.10,0.10 (brush tint ?): white', 1, true), log)
         ok(log:find("region list: SB's grade stars hidden on our entries (1 Image(s) an entry)", 1, true), log)
         ok(log:find("region list: the entry our picture left keeps SB's style, no colour given back", 1, true), log)
         ok(log:find('equip: region list selected entry tree, 3 widget(s)', 1, true), log)
         ok(log:find('1 Image_Icon ? v0 c0.10,0.10,0.10,1.00 tint nil brush Texture2D', 1, true), log)
         Debug.on = false
     end,
-    -- B42b (run37: AiK : War Aegis before its picture and AiK Ocean String, selected, drew their hanger white on SB's
+    -- (AiK : War Aegis before its picture and AiK Ocean String, selected, drew their hanger white on SB's
     -- white highlight): a selected row whose icon is SB's outline (the framed square of an OutfitImage among SB's UI
     -- textures with no Make preview mark, or one of SB's DLC UI textures) keeps SB's selected style; a picture (Make
     -- preview's square, a pack's own image) is drawn white. One line a Lua load.
@@ -1216,17 +1218,17 @@ return run('region_list', {
                 eq(imgs[row.fit].ColorAndOpacity.R, want[row.fit], row.fit .. ' selected')
             end
             local said = 0
-            for _, m in ipairs(spy.logs) do if m:find('(B42b)', 1, true) then said = said + 1 end end
+            for _, m in ipairs(spy.logs) do if m:find('selected style, not made white', 1, true) then said = said + 1 end end
             eq(said, 1, 'one line a Lua load')
             local log = table.concat(spy.logs, ' | ')
             ok(log:find("equip: aegis's framed square is SB's outline (its OutfitImage /Game/Art/UI/Texture/Item/NanoSuit/"
                 .. "NanoSuit_Icon_BS_42.NanoSuit_Icon_BS_42, no Make preview): it keeps SB's selected style, not made "
-                .. 'white (B42b)', 1, true), log)
+                .. 'white', 1, true), log)
         end)
         Thumbs.fs.exists, List.thumbs = was, nil
         if not good then error(why, 0) end
     end,
-    -- B42 after a picture (run36b 18:18:42: Take picture on the selected A_TK row, a glyph until then, drew its new
+    -- After a picture (Take picture on the selected A_TK row, a glyph until then, drew its new
     -- picture dark until the selection moved): the selected entry's Images that took the picture draw white at once,
     -- then at the next tick (SB's style may come again); the row not selected keeps SB's style.
     a_new_picture_on_the_selected_entry_draws_white = function()
@@ -1271,7 +1273,7 @@ return run('region_list', {
         eq(i1.ColorAndOpacity.R, 1, 'white again at the next tick, a still one too')
         eq(i2.ColorAndOpacity.R, 0.1, 'not selected: left alone')
         local said = 0
-        for _, m in ipairs(spy.logs) do if m:find('(B42 after a picture)', 1, true) then said = said + 1 end end
+        for _, m in ipairs(spy.logs) do if m:find('(after a picture)', 1, true) then said = said + 1 end end
         eq(said, 1, 'one line a Lua load')
     end,
     -- Stars: an entry's first walk costs (2 to 4 ms in game, 3 ms a walk here): a tick stops at RegionList.BUDGET after
@@ -1310,7 +1312,7 @@ return run('region_list', {
         eq(hidden(), 5, 'every entry in the end (' .. ticks .. ' ticks)')
         ok(most <= 1, most .. ' entries walked in one tick')
     end,
-    -- Perf round 19 (review of round 18: the selected entry's name walk, our picture's walk and the stars' walks each
+    -- (review: the selected entry's name walk, our picture's walk and the stars' walks each
     -- had their own budget in one tick): a tick's entry walks share one RegionList.BUDGET from the tick's start, so with
     -- 3 ms walks one walk a tick. Our picture is still drawn white and every entry hides its stars in the end.
     a_ticks_entry_walks_share_one_budget = function()
@@ -1358,7 +1360,7 @@ return run('region_list', {
         ok(log:find("region list: a tick's entry walks (name, our picture, stars) share one RegionList.BUDGET", 1, true),
             log)
     end,
-    -- Perf round 18 (run35: region 0.1 KB a pass idle on the Custom list): our list's and ListView's full names are
+    -- Measured in game (region 0.1 KB a pass idle on the Custom list): our list's and ListView's full names are
     -- checked once a RegionList.NAMED s (1 s), not each tick.
     still_ticks_read_full_names_once_a_second = function()
         F.reset()
@@ -1401,10 +1403,10 @@ return run('region_list', {
         good, n = pcall(r.reicon, 'mai', F.obj('Texture2D_Newer'))
         eq(good, true, tostring(n)) eq(n, 1)
     end,
-    -- Perf round 9 (run23: region 11-22 ms a fill step): a fill step ends once its rows took BUDGET s (each clock
+    -- Measured in game (region 11-22 ms a fill step): a fill step ends once its rows took BUDGET s (each clock
     -- read here 0.5 ms later, about a row's cost in game), at least one row a step; the open's row further down is
     -- still selected when it comes.
-    -- Perf round 17 (run34: 'sort 9.0' in the pass that opened the Custom sort): the open's rows count the open's own
+    -- Measured in game ('sort 9.0' in the pass that opened the Custom sort): the open's rows count the open's own
     -- reads against their budget: a slow open puts its first row in, fill_step the rest.
     the_open_rows_count_the_open_reads = function()
         F.reset()
@@ -1437,7 +1439,7 @@ return run('region_list', {
         ok(most <= RegionList.BUDGET / 0.0005 + 1, most .. ' rows in one step')
         eq(#lv.items, 60, 'every row in') eq(lv.sel, lv.items[30], "the open's row selected")
     end,
-    -- Perf round 9 (run23: region 11-22 ms a read and 15.6 KB a pass on the Custom list of 238 rows): a steady read
+    -- Measured in game (region 11-22 ms a read and 15.6 KB a pass on the Custom list of 238 rows): a steady read
     -- walks none of the rows (GetListItems), reads a full name once a NAMED s, walks the selected entry's tree again
     -- only after RENAME s. seen() between two reads reads nothing.
     a_steady_read_of_238_rows_walks_nothing = function()
@@ -1459,7 +1461,7 @@ return run('region_list', {
         local e = F.obj('Entry', {item = lv.items[1], IsHovered = function() return false end,
             WidgetTree = F.obj('WidgetTree', {RootWidget = root})})
         function lv:GetDisplayedEntryWidgets() return {e} end
-        -- Perf round 19: the walk of the fake entries before (no TextBlock) rests RENAME s as one that named the row.
+        -- The walk of the fake entries before (no TextBlock) rests RENAME s as one that named the row.
         now = now + RegionList.RENAME; r.tick()
         local n = {}
         local function count(x, k)
@@ -1551,7 +1553,7 @@ return run('region_list', {
         local line = r.info()
         ok(line:find('up: Overlay_2 v0 o0.00 < Overlay_1 v0 o1.00 < WB_Equip_Inven v4 o0.50', 1, true), line)
     end,
-    -- Perf round, feature 3: the rows read their icons from the row the list opens on to two pages on; a scroll
+    -- The rows read their icons from the row the list opens on to two pages on; a scroll
     -- reads the next ones, once each.
     icons_load_around_the_drawn_rows = function()
         F.reset()
@@ -1560,7 +1562,7 @@ return run('region_list', {
         local many = {}
         for i = 1, 40 do many[i] = {id = 'r' .. i, text = 'R' .. i, fit = 'f' .. i} end
         r.open('head', many)
-        repeat r.tick() until not r.filling() -- Perf round 6: a chunk a tick.
+        repeat r.tick() until not r.filling() -- A chunk a tick.
         r.tick()
         local lv = ours(p).ListView_Inven
         eq(#lv.items, 40, 'every row in the list') eq(#spy.icons, 24, 'two pages of icons at the open')
@@ -1571,7 +1573,7 @@ return run('region_list', {
         r.tick()
         eq(#spy.icons, 40, 'once each')
     end,
-    -- Perf round 8 (run22: region 59 ms, 24 icon reads and RegenerateAllEntries in one tick): the icon reads stop at
+    -- Measured in game (region 59 ms, 24 icon reads and RegenerateAllEntries in one tick): the icon reads stop at
     -- closet/pace.lua's budget and go on at the next tick; the entries are made again in a tick with no read, once
     -- the drawn rows have their icons.
     icon_reads_stop_at_the_budget = function()
@@ -1597,7 +1599,7 @@ return run('region_list', {
         until drawn or ticks > 30
         ok(drawn, 'drawn')
     end,
-    -- Perf round 20 (run36b 18:17:57: region passes of 16 to 18 ms; the icon reads ran 3 to 4 ms, then one more read
+    -- Measured in game (region passes of 16 to 18 ms; the icon reads ran 3 to 4 ms, then one more read
     -- imported a preview picture for about 12 ms): a tick's reads after the first go on only while the tick is under
     -- RegionList.ICONS s from its start (its own reads before the icons count); icon_step reads one icon a call
     -- between ticks; the entries are made again at a tick once the drawn rows have theirs.
@@ -1630,11 +1632,11 @@ return run('region_list', {
         eq(calls, 24, 'two pages of icons') eq(r.icon_step(), false, 'none left in the window')
         eq(calls, 24)
         local said = 0
-        for _, m in ipairs(spy.logs) do if m:find('the frames between ticks one each (perf round 20)', 1, true) then
+        for _, m in ipairs(spy.logs) do if m:find('the frames between ticks one each', 1, true) then
             said = said + 1 end end
         eq(said, 1, 'one line a Lua load')
     end,
-    -- Perf round 6 (run19: the Custom sort's open of 238 rows took 31 ms): the open puts in RegionList.CHUNK rows;
+    -- Measured in game (the Custom sort's open of 238 rows took 31 ms): the open puts in RegionList.CHUNK rows;
     -- fill_step puts in a chunk a frame, the selection kept. Review of 45e465d3: the open's row further down is put in
     -- by the ticks, a chunk each and no draw, and selected once in; no other row is selected meanwhile.
     a_long_list_fills_a_chunk_a_frame = function()
@@ -1669,7 +1671,7 @@ return run('region_list', {
         r.open('custom', many, nil, p.lv, nil)
         lv = p.overlay.children[2]
         eq(#lv.items, RegionList.CHUNK, 'no open row: one chunk') eq(lv.sel, lv.items[1])
-        -- Perf round 6 (run20: region 22 ms, rows, icons and RegenerateAllEntries in one pass): each tick puts in at
+        -- Measured in game (region 22 ms, rows, icons and RegenerateAllEntries in one pass): each tick puts in at
         -- most a chunk or draws, never both; the first tick after the open draws.
         local ticks, both, most = 0, 0, 0
         repeat
@@ -1681,7 +1683,7 @@ return run('region_list', {
                 if F.calls[i] == 'AddItem' then adds = adds + 1 end
                 if F.calls[i] == 'RegenerateAllEntries' then regen = regen + 1 end
             end
-            -- Perf round 8: the icons are read in a tick of their own, the entries made again at the next.
+            -- The icons are read in a tick of their own, the entries made again at the next.
             if ticks == 1 then eq(adds, 0, 'tick 1: the icons, no row') eq(regen, 0, 'tick 1: not drawn yet') end
             if ticks == 2 then eq(adds, 0, 'tick 2: the first draw, no row') eq(regen, 1, 'tick 2: drawn') end
             if adds > 0 and regen > 0 then both = both + 1 end

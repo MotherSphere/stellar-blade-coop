@@ -43,7 +43,7 @@ local tests={
         same(Index.decode('{s="a(b\\"(",k={1,-2.5e+3,true,N}}'),{s='a(b"(',k={1,-2.5e+3,true,Json.null}},
             'brackets inside strings are text')
     end,
-    -- Perf round 19 (run36a: a large pack's index line made in one pass): encode_steps writes to its budget a call and
+    -- Measured in game (a large pack's index line made in one pass): encode_steps writes to its budget a call and
     -- gives encode's literal; put_steps keeps the rec as put does once its literal is made.
     a_literal_is_made_in_steps=function()
         local items={}
@@ -109,7 +109,7 @@ local tests={
         env.disk.I='garbage'
         eq(env.index('v1').open(),0,'no header: empty')
     end,
-    -- Perf round 18 (run35d 16:28:36: 'restore 40.0' on the title, the 1.3 MB file read and scanned in one pass):
+    -- Measured in game ('restore 40.0' on the title, the 1.3 MB file read and scanned in one pass):
     -- open_step reads CHUNK bytes a call (read's limit and offset); a line over two chunks reads whole. has answers
     -- with no decode.
     open_in_steps_reads_chunks=function()

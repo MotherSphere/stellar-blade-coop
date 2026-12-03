@@ -19,8 +19,8 @@
 --                           least one pack, then more while its time stays under budget s (checked before each). The
 --                           index file is opened in steps of its own first (closet/cache/index.lua's open_step). A
 --                           pack file to read and parse (not kept from the last read, not in the index) is the first
---                           of its step (perf round 18: a pack file a step); its decode goes on over steps; after a
---                           decode over steps its parse and its index line each start a step (perf round 19); the end (the index write) is a step
+--                           of its step (a pack file a step); its decode goes on over steps; after a
+--                           decode over steps its parse and its index line each start a step; the end (the index write) is a step
 --                           of its own. A pack that raises is left out of the catalogue and index.
 --   loader.busy()        -> whether a read in steps goes on
 --   report {packs = listed packs, reused = of them kept from the last read, indexed = of them from the index,
@@ -44,12 +44,12 @@ local Json = require('closet.json')
 local Packs = {}
 
 Packs.MAX_BYTES = 1 << 20 -- the DLL's kMaxCnsBytes (link/pak_list.h): a longer pack is skipped, not parsed cut
--- Perf round 19 (run36a 18:16:04-09: an install's new mod version made closet-index.txt another version's, 155 packs
+-- Measured in game (an install's new mod version made closet-index.txt another version's, 155 packs
 -- parsed again in passes of 16 to 51 ms): the format of what a pack's read gives (closet/json.lua's values,
 -- closet/cns_import.lua's items, this file's {items, why}), the version closet/wiring.lua keys the index by. Raise it
 -- with any change of that output: every pack is then parsed again once.
 Packs.FORMAT = 2 -- 2: closet/cns_import.lua's piece_slot reads the words outside brackets first
--- Perf round 18 (run35a 16:09:00-03: 'packs' passes of 16-67 ms for about 3 s after an install): every pack file to
+-- Measured in game ('packs' passes of 16-67 ms for about 3 s after an install): every pack file to
 -- parse starts a step (113 KB took 8.6 ms), so no step parses two. A step goes on with packs kept or in the index
 -- while under its budget.
 
@@ -109,15 +109,15 @@ function Packs.new(env)
     end
 
     local clock = env.clock or os.clock
-    -- Perf round 19 (run36a 18:16:04-09: 'packs' passes of 16 to 51 ms, each a pack file parsed whole; a 929 KB pack
+    -- Measured in game ('packs' passes of 16 to 51 ms, each a pack file parsed whole; a 929 KB pack
     -- decodes in about 156 ms and its index line takes about 66 ms): a pack's parse goes on over steps, to the budget
     -- left (left s) a step: its decode, then CnsImport.parse (it takes that decode: closet/json.lua keeps it), then its
     -- index line (the index's put_steps). p: read_pack's. true once p.rec is made and kept.
-    -- Round 19 review (a 679 KB pack with 2160 MaterialToggles: CnsImport.parse took 16 to 19 ms after its decode,
+    -- Review (a 679 KB pack with 2160 MaterialToggles: CnsImport.parse took 16 to 19 ms after its decode,
     -- the step that ended the decode 21 ms at a 4 ms budget): a decode that went over steps (p.long) used the budget of
     -- the step it ends in, so with a later step (left < math.huge) its parse starts a step of its own. So does the
     -- index line after it. A decode done in its first step took less than the budget: its parse goes on in that step
-    -- (a pack file a step, round 18).
+    -- (a pack file a step).
     local function parse_step(p, entry, stamp, left)
         local began, wait = clock(), left < math.huge
         if p.decode then
@@ -164,7 +164,7 @@ function Packs.new(env)
             spent = 0, checking = check and 1 or nil, quiet = quiet or nil, fresh = fresh or nil, unread = 0,
             opening = next(cache) == nil and env.index ~= nil or nil}
     end
-    -- Perf round 18 (run35d 16:28:36: 'restore 40.0' on the title, the index file read whole in one pass): one step of
+    -- Measured in game ('restore 40.0' on the title, the index file read whole in one pass): one step of
     -- the index's open; true once it is open and its packs are what was known before.
     local function open_one()
         local index = env.index
@@ -172,7 +172,7 @@ function Packs.new(env)
         if index.open_step then
             if not index.open_step() then return false end
             if job.opened > 1 then -- A file read over several steps (none: a step, quiet).
-                env.log(('closet index: opened in %d steps, %d pack(s) known (perf round 18)'):format(job.opened,
+                env.log(('closet index: opened in %d steps, %d pack(s) known'):format(job.opened,
                     index.count or 0))
             end
         else
@@ -247,7 +247,7 @@ function Packs.new(env)
         local line = Packs.line(report)
         if not report.why then env.log(line) elseif not quiet then say(line, line) end
         if longs then
-            env.log(('closet packs: %d pack(s) parsed in a step of their own (round 19 review), the longest parse '
+            env.log(('closet packs: %d pack(s) parsed in a step of their own, the longest parse '
                 .. '%.1f ms: %s'):format(longs, long_ms, long_path))
         end
         return catalogue, report

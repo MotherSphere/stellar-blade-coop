@@ -8,7 +8,7 @@
 -- then the full name). hide makes SB's other detail lines (its stats, skills, enhance level) Hidden while ours shows;
 -- give_back puts back the visibility of each one still Hidden (SB set its own on its next row: left alone). SB's
 -- detail lines use Collapsed and its visible kinds, so Hidden marks ours. show makes SB's widgets that hold our texts
--- SelfHitTestInvisible while ours shows (B5: SB collapsed its item box under its empty-slot message); give_back puts
+-- SelfHitTestInvisible while ours shows (SB collapsed its item box under its empty-slot message); give_back puts
 -- back the visibility of each one still SelfHitTestInvisible.
 -- Detail.new() -> {put(blocks, texts), hide(widgets) -> n, show(widgets) -> n, ours(w) -> bool, give_back(), forget()}: blocks
 -- {TextBlock|nil, ...}, texts {string|nil, ...} by place, widgets {widget, ...}; n the widgets whose visibility changed.
@@ -68,7 +68,7 @@ function Detail.new()
         end
     end
     function self.give_back()
-        -- Perf round 9: nothing kept, nothing made (three new tables each read off a list were garbage).
+        -- Nothing kept, nothing made (three new tables each read off a list were garbage).
         if next(kept)==nil and next(hidden)==nil and next(shown)==nil then return end
         for _,k in ipairs(kept) do
             pcall(function()

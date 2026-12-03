@@ -1,7 +1,7 @@
 -- Copyright (C) 2026 MotherSphere and the Stellar Blade Online contributors
 -- SPDX-License-Identifier: LicenseRef-SBO-1.0-or-later
 -- SBO License 1.0 or later, in LICENSE and at github.com/MotherSphere/stellar-blade-coop; NOTICE adds a permission.
--- The closet's per-pass timer (Schizo 1 Dec 2026, perf round: "the best native feeling performance it can have").
+-- The closet's per-pass timer (Schizo 1 Dec 2026: "the best native feeling performance it can have").
 -- main/frame.lua runs M.closet.tick under M.guarded, not M.peaked, so the minute's frame line never shows closet time.
 -- This timer wraps every part of one closet pass (closet/wiring.lua: the restore, then each tick part) and says a pass
 -- over BUDGET with its parts, once per cause (each time when over twice BUDGET): the slowest part, and its slowest lap when it has laps (the Equipment
@@ -24,19 +24,19 @@ Timer.SUMMARY = 10 -- s between two summary lines while up() holds.
 function Timer.new(o)
     local clock = o.clock or os.clock
     local budget = o.budget or Timer.BUDGET
-    -- Perf round 3 (run17: the heap grew 10-30 MB per 10 s; this timer made about 4 KB of tables a pass): this pass's
+    -- Measured in game (the heap grew 10-30 MB per 10 s; this timer made about 4 KB of tables a pass): this pass's
     -- parts and laps live in tables kept across passes, a part or lap is in this pass when its seen mark is the pass's
     -- number. part -> s, part -> seen, the parts in run order (n of them); per part: lap -> s, lap -> seen, laps in order.
     local pass_no = 1
     local p_time, p_seen, order, n_order = {}, {}, {}, 0
     local l_time, l_seen, l_order, l_n = {}, {}, {}, {}
-    -- Perf round 4 (run18: about 3.8 KB of garbage a pass idle on the grid): the Lua heap each part and lap grew by
+    -- Measured in game (about 3.8 KB of garbage a pass idle on the grid): the Lua heap each part and lap grew by
     -- (o.heap's KB; a collector step inside one counts as 0, never below), summed per pass like the times.
     local p_kb, l_kb = {}, {}
     local current, last, total = nil, 0, 0 -- the running part, its last lap's time, this pass's top-level time
     local top_began = nil -- the clock at which the running top-level part began (so_far)
     local last_kb = 0 -- the heap at the running part's start or its last lap
-    -- Perf round 5 (run19: the salon open went from 30 to 85 ms with no code change, the heap at 97-99 MB): a lap or a
+    -- Measured in game (the salon open went from 30 to 85 ms with no code change, the heap at 97-99 MB): a lap or a
     -- part with no laps whose heap went down ran a collector step. This pass's first such one (gc_in) and how many
     -- passes since the last summary had one (gc_passes).
     local gc_in, gc_passes = nil, 0
@@ -109,9 +109,9 @@ function Timer.new(o)
         last, last_kb = now, kb
     end
 
-    -- Perf round 5: this pass's time so far in its ended top-level parts (the icons wait on a busy pass).
+    -- This pass's time so far in its ended top-level parts (the icons wait on a busy pass).
     function self.spent() return total end
-    -- Perf round 17 (run34: list opens of 17-23 ms, an icon import or a studio wear on top of the open's reads): this
+    -- Measured in game (list opens of 17-23 ms, an icon import or a studio wear on top of the open's reads): this
     -- pass's time so far, the running top-level part's included, for a step that cannot be split inside a part.
     function self.so_far() return total + (current and top_began and clock() - top_began or 0) end
 
@@ -131,7 +131,7 @@ function Timer.new(o)
                 if not worst or l_time[top][n] > l_time[top][worst] then worst = n end
             end
             if worst then cause = top .. '/' .. worst end
-            -- Perf round 8 (run22: the 59 and 47 ms passes had no line, their cause said before): a pass over twice the
+            -- Measured in game (the 59 and 47 ms passes had no line, their cause said before): a pass over twice the
             -- budget (16 ms) is said each time.
             local first = not said[cause]
             if first or total > 2 * budget then

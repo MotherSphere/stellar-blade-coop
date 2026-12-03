@@ -36,19 +36,19 @@ local ComradeWorld={FIND=2,TRIES=4} -- s: the first wait between two walks; the 
 ComradeWorld.LIB='/Script/SB.Default__SBBlueprintLibrary' -- GetEquipLilyMeshAssetPath's class default object.
 ComradeWorld.CLASS='/Script/SB.SBCharacter'
 ComradeWorld.CANDIDATES=16 -- Candidates logged at most per map.
--- Perf round 9 (run23: lily world 0.3 KB a pass idle): s between two reads of its name, body mesh and parts while its
+-- Measured in game (lily world 0.3 KB a pass idle): s between two reads of its name, body mesh and parts while its
 -- choice, look, palette and options stay the same. SB dressing it again is seen within it.
--- Perf round 11 (run31: lily, adam and drone world 0.3 KB a pass each, in gameplay and in the menu): 1 s, not 0.1 s.
+-- Measured in game (lily, adam and drone world 0.3 KB a pass each, in gameplay and in the menu): 1 s, not 0.1 s.
 -- SB's equip of its costume (seek) reads at the next tick.
 ComradeWorld.READ=1
--- Perf round 10 (run30: 0.3 KB a pass each): s its full name is trusted while its address stays the same.
+-- Measured in game (0.3 KB a pass each): s its full name is trusted while its address stays the same.
 ComradeWorld.NAMED=1
 -- shortcut: costumes learnt at most per comrade (Adam has a handful); later ones are not kept. Raise it if one is missed.
 ComradeWorld.COSTUMES=16
--- Perf round 18 (run35d 16:29:36: 'lily world 72.0, adam world 25.0, drone world 6.0' in one 105 ms pass): s of
+-- Measured in game ('lily world 72.0, adam world 25.0, drone world 6.0' in one 105 ms pass): s of
 -- candidates read in a pass. A walk reads at least one, then more while under it; the rest at the next passes.
 ComradeWorld.BUDGET=0.002
--- Perf round 19 (run36a 18:16:56.79: 'restore 6.0, lily world 16.0' in a 22 ms pass, the wear and its paint in one
+-- Measured in game ('restore 6.0, lily world 16.0' in a 22 ms pass, the wear and its paint in one
 -- tick): the wear waits for a pass with room (o.room: closet/wiring.lua's, ROOM_WAIT passes at most), its paint comes at
 -- the next pass.
 ComradeWorld.ROOM_WAIT=30
@@ -81,7 +81,7 @@ function ComradeWorld.characters(pass)
         return list
     end
 end
--- Perf round 18: one comrade's search a pass. turn(kind) is true for the first kind that asks in a pass (pass as
+-- One comrade's search a pass. turn(kind) is true for the first kind that asks in a pass (pass as
 -- characters') and for that kind again in it. Another kind waits for a later pass. Outside a pass: always true.
 function ComradeWorld.turns(pass)
     local at,who=nil,nil
@@ -119,7 +119,7 @@ function ComradeWorld.new(o)
     local tries=0 -- Walks left for this seek.
     local timed=false -- The cost of a walk was logged.
     local on=nil -- The fit its dress wears now (nil: SB's own look).
-    -- Perf round 14 (run33: 'lily world 117 ms' at the first world pass after a load, its wear's loads 106 ms): the
+    -- Measured in game ('lily world 117 ms' at the first world pass after a load, its wear's loads 106 ms): the
     -- fit's meshes asked async first (o.preload, closet/wiring.lua's restore route); pre: {fit, step}, step true once
     -- it ended or no route ran.
     local pre,pre_said=nil,false
@@ -135,7 +135,7 @@ function ComradeWorld.new(o)
     end
     local read_at=-math.huge -- Until then a tick with nothing changed (held) reads nothing.
     local rested=false -- Its first rest was logged.
-    local room_waits,split_said=0,false -- Perf round 19: passes its wear waited for room; its line said.
+    local room_waits,split_said=0,false -- Passes its wear waited for room; its line said.
     local held={} -- The look, palette, options and catalogue the last complete paint covered.
     local learnt,learnt_set={},{} -- Adam's and the Drone's costume packages seen on the studio, in order.
     local function add(p)
@@ -216,7 +216,7 @@ function ComradeWorld.new(o)
         return nil,'no '..name..' costume path: '..tostring(why)
     end
     -- The world comrade and its body: a non-player SBCharacter with a MeshInfoList component on one of its costumes.
-    -- Perf round 18 (run35d: 'lily world 72.0' in one pass): the walk in steps, ComradeWorld.BUDGET s of candidates a
+    -- Measured in game ('lily world 72.0' in one pass): the walk in steps, ComradeWorld.BUDGET s of candidates a
     -- pass (at least one), over the list its first step took. false while it goes on; else the comrade and its body,
     -- or nil and why; then the s its steps took. A new player (a map change) starts it again.
     local walk=nil -- {chars, i, set, wants, why, me, t}: the walk going on.
@@ -274,19 +274,19 @@ function ComradeWorld.new(o)
             if actor then -- Gone with the map.
                 actor,named,comp,painted,seek=nil,nil,nil,nil,nil
                 new_dress()
-                -- Perf round 14 (review of 63d0962f): the next map's comrade asks her outfit async again (a map
+                -- (review of 63d0962f): the next map's comrade asks her outfit async again (a map
                 -- change can unload it). One line a Lua load.
                 if pre then
                     pre=nil
                     if not pre_said then
                         pre_said=true
-                        log(kind..": the world comrade's preload dropped with her (perf round 14)")
+                        log(kind..": the world comrade's preload dropped with her")
                     end
                 end
             end
             local words=wanted() or '' -- The kept words: no rebuild each frame while no comrade is found.
             if not want and words=='' then return end
-            -- Perf round 18 (run35a: 'lily: a world walk took 17.0 ms' on the title): no walk outside a world.
+            -- Measured in game ('lily: a world walk took 17.0 ms' on the title): no walk outside a world.
             if o.world and not o.world() then walk=nil; return end
             if not walk then
                 if now<check_at then return end
@@ -296,7 +296,7 @@ function ComradeWorld.new(o)
                 if key~=seek then seek,wait,find_at,tries=key,ComradeWorld.FIND,now,ComradeWorld.TRIES end -- Walk now.
                 if now<find_at or tries<=0 then return end
             end
-            -- Perf round 18: one comrade's walk a pass (ComradeWorld.turns); another one waits for a later pass.
+            -- One comrade's walk a pass (ComradeWorld.turns); another one waits for a later pass.
             if o.turn and not o.turn(kind) then return end
             if not walk then
                 tries=tries-1
@@ -308,7 +308,7 @@ function ComradeWorld.new(o)
             if a==false then return end -- The walk goes on at the next pass.
             if not timed and (a or path or learnt[1]) then
                 timed=true
-                log(('%s: a world walk took %.1f ms of candidates, in steps of %.1f ms a pass (perf round 18)')
+                log(('%s: a world walk took %.1f ms of candidates, in steps of %.1f ms a pass')
                     :format(kind,(took or 0)*1000,ComradeWorld.BUDGET*1000))
             end
             if not a then
@@ -337,7 +337,7 @@ function ComradeWorld.new(o)
                         local fine,step=pcall(o.preload,{fm,fm and Dress.SKELETONS[fm]})
                         pre={fit=want,step=fine and step or true}
                         if type(pre.step)=='function' then
-                            log(kind..': world '..want..' asked async before it is worn (perf round 14)')
+                            log(kind..': world '..want..' asked async before it is worn')
                         end
                     end
                     if type(pre.step)=='function' then
@@ -362,7 +362,7 @@ function ComradeWorld.new(o)
                 log(kind..': world '..want..' on '..Tints.full_name(comp))
                 if not split_said then
                     split_said=true
-                    log(kind..': world wear in a pass with room, its paint at the next pass (perf round 19)')
+                    log(kind..': world wear in a pass with room, its paint at the next pass')
                 end
                 return
             end
@@ -394,7 +394,7 @@ function ComradeWorld.new(o)
         read_at=now+ComradeWorld.READ
         if not rested then
             rested=true
-            log(('%s: world look rests %.1f s between reads (perf round 11)'):format(kind,ComradeWorld.READ))
+            log(('%s: world look rests %.1f s between reads'):format(kind,ComradeWorld.READ))
         end
     end
     -- SB equipped one of its costumes (closet/equip/page.lua): the walks start again at the next tick.

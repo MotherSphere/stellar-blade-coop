@@ -382,7 +382,7 @@ local function slot_of(row)
         or nil
 end
 
--- Stock.items in parts (perf round 18, run35d: 'the slowest unit 21 ms (items)', a 22 ms pass): a list of functions
+-- Stock.items in parts ('the slowest unit 21 ms (items)', a 22 ms pass): a list of functions
 -- (the ponytails and empty slots, then one a hair, earring or glasses row, by row name, then the eyes) and the tables
 -- they fill: run in order, they make Stock.items' answer. Stock.steps runs each as a unit of its own.
 function Stock.item_parts(rows)
@@ -552,7 +552,7 @@ local function say(env, line)
     pcall(env.log, line)
 end
 
--- Perf round 15 (run34, review of df6390bc): perf round 14 ran Stock.build in a coroutine, paused before a load. In
+-- Measured in game (review of df6390bc): ran Stock.build in a coroutine, paused before a load. In
 -- game UE4SS v4.0.0 refused each of its functions called there ("[process_lua_function] The lua state ... has no
 -- instance inside lua_instances", a stack traceback built each time: about 4 ms a call). Its first step (90 ms) was
 -- about 24 such refusals with the tables never read. Each later step (18 to 22 ms) was one of the cut hairs' 7
@@ -567,8 +567,8 @@ end
 --   has no time yet or the step's time and the slowest unit of that kind so far reach budget: a slow kind (a load)
 --   runs one a step, a new kind starts a step. A unit that raises raises out of step (Stock.build raised so too).
 --   stats = {steps, units, slowest = s, kind = the slowest unit's kind, what = its path or nil}.
--- Perf round 19 (run36a 18:16:53.8 to 55.9: 37 'Asset loaded' lines in the read, one a pass, its mesh units 22 to 27
--- ms, 939 finds where run35's reads made 199): paths the preload brought in were gone again when their units ran,
+-- Measured in game (to 55.9: 37 'Asset loaded' lines in the read, one a pass, its mesh units 22 to 27
+-- ms, 939 finds where's reads made 199): paths the preload brought in were gone again when their units ran,
 -- each loaded synchronously in its pass. A material or mesh whose env.load answers false (Stock.env's async ask: not in
 -- yet) answers Stock.WAIT: the step ends before that unit and runs it again at its next call.
 Stock.WAIT = {}
@@ -735,7 +735,7 @@ function Stock.steps(env, o)
         push('end', read_end)
     end
     local items, missing -- Stock.build's: the stock items and the lines of rows left out.
-    -- Perf round 18 (run35d: 'the slowest unit 21 ms (items)'): Stock.item_parts' parts each a unit of kind 'items',
+    -- Measured in game ('the slowest unit 21 ms (items)'): Stock.item_parts' parts each a unit of kind 'items',
     -- then the suits a unit of their own. A part that raises fails the read, as Stock.items did.
     local function item_unit(part)
         local ok, e = pcall(part)
@@ -761,7 +761,7 @@ function Stock.steps(env, o)
         items, missing = its, miss
         for _, part in ipairs(parts) do push('items', item_unit, part) end
         push('suits', suits_unit)
-        say(env, ('stock: the catalogue in %d unit(s), the suits in one of their own (perf round 18)'):format(#parts))
+        say(env, ('stock: the catalogue in %d unit(s), the suits in one of their own'):format(#parts))
     end
     -- The two cut hairs with the stock hairs' controls: their materials (and parents) loaded, then hair_controls.
     local cut, cut_mats, cut_why = nil, {}, nil
@@ -869,7 +869,7 @@ end
 -- find (review of 01c37afe: closet/wiring.lua gives core/unreal.lua's object_at, a name-hash find) -> the object in
 -- memory or nil, for the find, the load, the string tables and their libraries; nil: UE4SS's StaticFindObject, a walk
 -- of the object array, with the libraries found once a Lua load (core/unreal.lua's U.find).
--- async (perf round 19, closet/wiring.lua's read in steps): {ask = fn(path) (raises: no async route), loaded =
+-- async (closet/wiring.lua's read in steps): {ask = fn(path) (raises: no async route), loaded =
 -- fn(path) -> true | false | nil (nil: cannot be told), clock = fn -> s, wait = s}. load then asks a path not in memory
 -- async and answers false (its unit waits: Stock.WAIT) until it is in, for at most wait s. Then, or with no route, it
 -- loads as before.
@@ -925,7 +925,7 @@ end
 function Stock.read(env) return to_end(env, 'read') end
 function Stock.build(env) return to_end(env, 'build') end
 
--- Perf round 13 (run32: 'stock 5079 ms' in one closet pass at the first world, 178 synchronous LoadAsset calls of the
+-- Measured in game ('stock 5079 ms' in one closet pass at the first world, 178 synchronous LoadAsset calls of the
 -- hair, ponytail, accessory and eye materials and meshes with the game frozen): the paths Stock.build would load that
 -- are not in memory now, in its order, with nothing loaded and no line said. env.in_memory(path) -> the object while it
 -- is in memory (a find that walks nothing), else nil. closet/wiring.lua asks them async before Stock.build. nil and why
@@ -938,9 +938,9 @@ function Stock.wanted(env) return to_end(env, 'wanted') end
 -- the polls in order. step() answers true once Stock.build may run: every path in, the wait out, or no async route
 -- (the build then loads what is missing as before). One line at each end.
 -- o.what names its lines (default 'closet stock'; the restore's preload, closet/wiring.lua, is 'closet restore').
--- Perf round 15 (run34: 'probe 43 ms' in one pass, the stock's tables read whole with every name looked up): wanted
+-- Measured in game ('probe 43 ms' in one pass, the stock's tables read whole with every name looked up): wanted
 -- may answer false while its probe goes on in steps (Stock.steps' 'wanted' mode): the probe is then a step a call.
--- Review of round 21 (run37a 19:18:46.92: 'closet key icons: 5 of 5 path(s) not in after 5 s', 9 of 10 found 190 ms
+-- Review ('closet key icons: 5 of 5 path(s) not in after 5 s', 9 of 10 found 190 ms
 -- later: one path the game lacks held the poll): o.late(path, s) -> true for a path not in after its wait
 -- (closet/wiring.lua's look_preload: closet/equip/studio.lua's Studio.late, kept in Dress.LATE). The poll goes past
 -- such a path. At the wait's end each path left gets that verdict, a budget a step. Such paths are found once in and
@@ -964,8 +964,8 @@ function Stock.preload(o)
             if ok and p == false then return false end
             if not (ok and p) then return done(what .. ': no async preload: ' .. tostring(ok and why or p)) end
             paths = p
-            o.log(('%s: %d path(s) to load asked async before the read (perf round 13; probe %.0f ms in %d pass(es), '
-                .. 'perf round 15)'):format(what, #paths, probe_s * 1000, probes))
+            o.log(('%s: %d path(s) to load asked async before the read (probe %.0f ms in %d pass(es))')
+                :format(what, #paths, probe_s * 1000, probes))
             if #paths == 0 then return done() end
             stage = 'ask'
             return false
@@ -992,7 +992,7 @@ function Stock.preload(o)
             i = i + 1
             if o.clock() - began >= o.budget then break end
         end
-        local never = ': found once in, never loaded on the game thread (round 21)'
+        local never = ': found once in, never loaded on the game thread'
         if i > #paths and out then
             return done(('%s: %d of %d path(s) not in after %.0f s, %d of them still loading%s'):format(what,
                 late + loading, #paths, o.wait, loading, never))

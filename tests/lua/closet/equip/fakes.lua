@@ -156,7 +156,7 @@ end
 local LIB = F.obj('UserObjectListEntryLibrary', {GetListItemObject = function(_, e) return e.item end})
 -- SB's blank list entry class (closet/equip/list.lua List.EMPTY); F.blank() one such entry.
 F.EMPTY = F.obj('SBListViewEmptyItem')
--- Review of round 13: it has an SB row's name fields, so a check that took a blank for a row fails on the loop it
+-- Review: it has an SB row's name fields, so a check that took a blank for a row fails on the loop it
 -- makes, not on a nil read.
 function F.blank() return F.item({ItemName = '', ItemAlias = 'None', SlotType = 0, DataIndex = 0}, F.EMPTY) end
 local found_paths = {['/Script/UMG.Default__UserObjectListEntryLibrary'] = LIB, ['/Script/SB.SBListViewEmptyItem'] = F.EMPTY}
@@ -360,7 +360,7 @@ F.LIST_CLASS = F.class('WB_Equip_InvenList_C', function(w)
     function w.ListView_Inven:HasFocusedDescendants() return false end
 end)
 
--- Perf round 5 (run19: equip/frame 16 KB of garbage a pass while a plain-table fake made none): o seen as UE4SS
+-- Measured in game (equip/frame 16 KB of garbage a pass while a plain-table fake made none): o seen as UE4SS
 -- gives it. Each property read that is an object answers a new proxy (UE4SS pushes a new userdata), each engine method
 -- read a new function, GetFullName a new string longer than 40 bytes (Lua does not intern it). UE4SS's own methods
 -- (type, IsValid, GetAddress, GetFName, GetClass, IsA, GetOuter) are kept functions, as UE4SS's metatable holds them.

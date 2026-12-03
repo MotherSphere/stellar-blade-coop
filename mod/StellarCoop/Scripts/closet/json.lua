@@ -130,7 +130,7 @@ function Parser:key()
     return key
 end
 
--- Perf round 19 (run36a 18:16:04-09: 'packs' passes of 16 to 51 ms, a large pack decoded in one pass; a 929 KB pack
+-- Measured in game ('packs' passes of 16 to 51 ms, a large pack decoded in one pass; a 929 KB pack
 -- decodes in about 156 ms): the decode is a loop over its own stack of open containers (no recursion), so it can stop
 -- between two values and go on at its next call. Its state: depth, ts (the open tables), objs (whether each is an
 -- object), keys (each object's key), state ('value': one to read, 'put': self.v to place, 'next': after a value). run

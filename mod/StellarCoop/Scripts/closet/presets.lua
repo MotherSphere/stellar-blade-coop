@@ -404,7 +404,7 @@ function Presets.new(o)
         table.sort(out)
         return table.concat(out,'	')
     end
-    -- A snapshot without its head: no head choice, no values of a fit worn only there, no SB word of a head slot. B9
+    -- A snapshot without its head: no head choice, no values of a fit worn only there, no SB word of a head slot.
     -- (game check of 30fbada4): an older preset's keep=head leaves the worn head as it is, so it is no part of the
     -- look that preset compares.
     local function headless(s)
@@ -419,7 +419,7 @@ function Presets.new(o)
         return {look=look,opts=opts,colour=s.colour,shape=s.shape,sb=sb,keep=s.keep}
     end
     -- The presets EVE wears now: {[n]=true} for each n whose snapshot her look still equals, else nil (Schizo, 1 Dec
-    -- 2026: any change to her look leaves the loaded preset; the preset itself changes only by overwrite). B20: every
+    -- 2026: any change to her look leaves the loaded preset; the preset itself changes only by overwrite).: every
     -- match, so a preset saved from the look is marked next to an older keep=head one that matches on the body.
     function self.worn()
         if not ensure() then return nil end

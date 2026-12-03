@@ -30,7 +30,7 @@ local Json = require('closet.json')
 local Index = {}
 
 Index.HEADER = 'sbo-closet-index 1'
--- Perf round 18 (run35d 16:28:36: 'restore 40.0' on the title, the 1.3 MB file read and scanned in one pass): bytes
+-- Measured in game ('restore 40.0' on the title, the 1.3 MB file read and scanned in one pass): bytes
 -- of the file read at each open step.
 Index.CHUNK = 128 << 10
 Index.DEPTH = 40 -- deeper tables are no pack's (a cycle): such a rec is not written
@@ -39,7 +39,7 @@ Index.DEPTH = 40 -- deeper tables are no pack's (a cycle): such a rec is not wri
 -- byte as \ddd.
 local function q(s) return (('%q'):format(s):gsub('\\\n', '\\n')) end
 
--- Index.encode_steps(v) -> step(budget, clock): v as a Lua literal on one line, in steps (perf round 19: a 929 KB
+-- Index.encode_steps(v) -> step(budget, clock): v as a Lua literal on one line, in steps (a 929 KB
 -- pack's items took about 66 ms in one call). A loop over its own stack of open tables (no recursion), each table's
 -- keys in next's order (pairs'). Each call writes values until budget s went by (clock: default os.clock, read every
 -- Index.EVERY values) and answers false while values are left, else true and the literal, or nil and why (again at
@@ -211,7 +211,7 @@ function Index.new(o)
         return v
     end
 
-    -- put in steps (perf round 19): step(budget, clock) -> true once rec is kept as put keeps it (its literal made by
+    -- put in steps: step(budget, clock) -> true once rec is kept as put keeps it (its literal made by
     -- Index.encode_steps), false while its literal goes on.
     function self.put_steps(path, stamp, rec)
         local step = Index.encode_steps({items = rec.items, why = rec.why})

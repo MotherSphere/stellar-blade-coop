@@ -94,7 +94,7 @@ local function game(opt)
     function render:ReleaseRenderTarget2D(rt) call('release', rt) end
     function render:ReadRenderTargetPixel(w, rt, x, y) call('pixel', x, y); return {R = 9, G = 8, B = 7, A = 255} end
     local classes = {[CAPTURE] = obj({path = CAPTURE}), [SKINNED] = obj({path = SKINNED}), [RENDER] = render}
-    -- SB's GetDisplayGamma (B31): r.gamma, or a raise when r.gamma is 'fail'.
+    -- SB's GetDisplayGamma: r.gamma, or a raise when r.gamma is 'fail'.
     classes['/Script/SB.Default__SBBlueprintLibrary'] = obj({GetDisplayGamma = function()
         if r.gamma == 'fail' then error('no viewport', 0) end
         return r.gamma
@@ -114,7 +114,7 @@ local function game(opt)
     r.objects = {}
     StaticFindObject = function(p) return r.objects[p] end
     r.mesh, r.capture, r.actor, r.world = mesh, capture, actor, world
-    -- The canvas warm-up draw (B35) kept in r.warmed, out of r.calls: the real one is tested on frame_fake.
+    -- The canvas warm-up draw kept in r.warmed, out of r.calls: the real one is tested on frame_fake.
     r.warmed = {}
     Thumbs.frame_warm = function(w) r.warmed[#r.warmed + 1] = w; return true end
     r.thumbs = Thumbs.new({log = function(m) r.log[#r.log + 1] = m end, folder = 'M', fits = Fits,
@@ -166,7 +166,7 @@ local function cache(r, id)
     r.stamps[Thumbs.folder('M', id) .. '\\stamp.txt'] = Thumbs.stamp(Fits.get(id))
 end
 
--- Make preview's two frame halves (perf round 16) faked: fn(world, tex, dir, name, crop) answers the export; draws
+-- Make preview's two frame halves faked: fn(world, tex, dir, name, crop) answers the export; draws
 -- lists each draw {world, tex, crop}. Returns the function that puts the real ones back.
 local function fake_frame(fn, draws)
     local draw, export = Thumbs.frame_draw, Thumbs.frame_export
@@ -629,12 +629,12 @@ local tests = {
         ok(not good and line:find('camera', 1, true), 'no camera: ' .. tostring(line))
     end,
 
-    -- B30: the guide square as UV of the full view (SCREEN units over the screen's size).
+    -- The guide square as UV of the full view (SCREEN units over the screen's size).
     crop_is_the_box_over_the_screen = function()
         same(Thumbs.crop({x = 1520, y = 0, s = 2160}), {x = 1520 / 3840, y = 0, w = 2160 / 3840, h = 1})
         same(Thumbs.crop({x = 100, y = 50, s = 10}, {w = 200, h = 100}), {x = 0.5, y = 0.5, w = 0.05, h = 0.1})
     end,
-    -- B19: spot(mesh, region) projects the middle of region's bones on the studio's Mesh_Body (Thumbs.span) as make's
+    -- Spot(mesh, region) projects the middle of region's bones on the studio's Mesh_Body (Thumbs.span) as make's
     -- crop does: the head's middle and half span from Bip001-Head and Bip001-Neck, the body's from Bip001-Head and
     -- Bip001-L-Foot, in SCREEN units; nil and why with no controller or a point that does not project.
     spot_projects_her_head_or_body = function()
@@ -666,12 +666,12 @@ local tests = {
         none, why = r.thumbs.spot({}, 'head')
         eq(none, nil) ok(why ~= nil, 'a mesh with no bones: why')
     end,
-    -- make(fit, shot, box, done), B30 (game check of 43ebf5e7: every picture aimed higher than the guide): the studio
+    -- make(fit, shot, box, done), (game check of 43ebf5e7: every picture aimed higher than the guide): the studio
     -- camera's whole view captured (its place, its own rotation set on the capture component after the spawn, its
     -- FieldOfView), then the box cropped from it by UV into the fit's square icon; the capture and its target go; the
-    -- read back logged. B35 (game check of f629afd4: Take picture stalled the game 904 to 2357 ms): one capture into
+    -- read back logged. (game check of f629afd4: Take picture stalled the game 904 to 2357 ms): one capture into
     -- a view only as big as the square needs; the square is drawn MAKE_WAIT ticks later and written at the tick after
-    -- (perf round 16, run34: draw and export in one tick of 18-23 ms), done(true, file) at the tick after its export
+    -- (draw and export in one tick of 18-23 ms), done(true, file) at the tick after its export
     -- (review of 7b2611da: the answer's icon import and reicons 2 ms over the export); no pixel read and no last.png
     -- (coop closet debug off); the press's time logged with its draw, its export, last.png and the mark apart.
     make_crops_the_box_from_the_full_view = function()
@@ -691,21 +691,21 @@ local tests = {
         same(named(r, 'place capture')[1], {'place capture', shot.at, shot.rot, false, true}, "the camera's rotation")
         same(named(r, 'rt')[1], {'rt', 736, 414, 2, {R = 0, G = 0, B = 0, A = 1}, false}, 'the view the square needs')
         eq(r.capture.FOVAngle, 29.9, 'its FieldOfView')
-        same(named(r, 'capture'), {{'capture', true}}, 'one capture, a camera cut (B31)')
+        same(named(r, 'capture'), {{'capture', true}}, 'one capture, a camera cut')
         eq(#framed, 0, 'not framed on the press') eq(#answers, 0, 'no answer yet')
         for i = 1, Thumbs.MAKE_WAIT - 1 do r.thumbs.tick() end
         eq(#draws, 0, 'not drawn before MAKE_WAIT ticks') eq(#named(r, 'release'), 0, 'the target kept meanwhile')
         r.thumbs.tick()
-        eq(#draws, 1, 'drawn at MAKE_WAIT ticks') eq(#framed, 0, 'perf round 16: not written in the tick of its draw')
+        eq(#draws, 1, 'drawn at MAKE_WAIT ticks') eq(#framed, 0, ': not written in the tick of its draw')
         eq(#answers, 0, 'no answer yet') eq(#named(r, 'release'), 0, 'the capture kept until its export')
         r.thumbs.tick()
-        eq(#draws, 1, 'perf round 16: no draw in the tick of its export')
+        eq(#draws, 1, ': no draw in the tick of its export')
         eq(#named(r, 'export'), 0, 'no last.png') eq(#named(r, 'mkdir'), 0) eq(#named(r, 'pixel'), 0, 'no pixel read')
         eq(#framed, 1, 'framed once') eq(framed[1][1], r.rt, 'from the full view')
         same(framed[1][4], Thumbs.crop(box), 'the guide square cropped by UV')
         eq(framed[1][2], Thumbs.framed_folder('M')) eq(framed[1][3], Thumbs.key(MAID) .. '.png')
         eq(#answers, 0, 'review of 7b2611da: no answer in the tick of its export')
-        eq(r.stamps[Thumbs.made_file('M', MAID)], 'make', 'marked as a Make preview picture (B17)')
+        eq(r.stamps[Thumbs.made_file('M', MAID)], 'make', 'marked as a Make preview picture')
         eq(#named(r, 'release'), 1, 'the target released') eq(#named(r, 'destroy'), 1, 'the capture gone')
         ok(r.log[#r.log - 1]:find('preview view: capture at 300.0 0.0 100.0, pitch -3.0 yaw 180.0 roll 0.0, FOVAngle '
             .. '29.9; asked 300.0 0.0 100.0, pitch -3.0 yaw 180.0 roll 0.0, fov 29.9; controller camera ? fov ?', 1,
@@ -743,7 +743,7 @@ local tests = {
         bad, why = r.thumbs.make(MAID, nil, box)
         ok(not bad and why:find('camera', 1, true), tostring(why))
     end,
-    -- B35: the view is 16:9 in steps of 16 by 9, VIEW_SS capture pixels a pixel of the drawn square across the crop,
+    -- The view is 16:9 in steps of 16 by 9, VIEW_SS capture pixels a pixel of the drawn square across the crop,
     -- at most VIEW_W x VIEW_H.
     view_size_fits_the_square = function()
         same({Thumbs.view_size(Thumbs.crop({x = 0, y = 0, s = 2160}))}, {736, 414}, 'the full height')
@@ -751,10 +751,10 @@ local tests = {
         ok(w * 1000 / 3840 >= Thumbs.SIZE * Thumbs.INSET * Thumbs.VIEW_SS, 'the crop holds VIEW_SS pixels a pixel')
         same({Thumbs.view_size(Thumbs.crop({x = 0, y = 0, s = 300}))}, {Thumbs.VIEW_W, Thumbs.VIEW_H}, 'at most')
     end,
-    -- B35: last.png only while coop closet debug is on (closet/debug.lua), its folder made when the export did not
+    -- Last.png only while coop closet debug is on (closet/debug.lua), its folder made when the export did not
     -- make it; a second Make preview waits for the first's export; coop off drops a capture not yet written; a
     -- capture gone before its draw (a map change) answers false.
-    -- Perf round 16: coop off between the square's draw and its export lets the held square go (Thumbs.frame_drop); a
+    -- Coop off between the square's draw and its export lets the held square go (Thumbs.frame_drop); a
     -- canvas warm-up due while a square is held waits for the tick after its export.
     make_lets_a_held_square_go_at_coop_off = function()
         local r = game()
@@ -800,7 +800,7 @@ local tests = {
         Thumbs.frame_drop, Thumbs.framing_held = drop, held
         if not good then error(why, 0) end
     end,
-    -- Run35c review: Make preview never acts on a capture that went with its world. A pointer another object took
+    -- Review: Make preview never acts on a capture that went with its world. A pointer another object took
     -- (IsValid passes, its full name differs) is not drawn from; a capture gone between the draw and the export lets
     -- the held square go unwritten; a warm capture gone is neither released nor destroyed (its world took both).
     make_never_touches_a_capture_that_went = function()
@@ -842,7 +842,7 @@ local tests = {
         Thumbs.frame_drop = drop
         if not good then error(why, 0) end
     end,
-    -- Round 16 review: the 'preview made' line's export is frame_export's own figure (its fifth value), not the
+    -- Review: the 'preview made' line's export is frame_export's own figure (its fifth value), not the
     -- third part's whole time.
     make_logs_the_export_alone = function()
         local r = game()
@@ -888,7 +888,7 @@ local tests = {
         restore()
         eq(answers[1][1], false) ok(answers[1][2]:find('went before its draw', 1, true), tostring(answers[1][2]))
     end,
-    -- B35, review of e62c7514 (the framing's warm draw made a 33 ms tick): the canvas warms in the first tick after our
+    -- Review of e62c7514 (the framing's warm draw made a 33 ms tick): the canvas warms in the first tick after our
     -- HUD shows again (a save load, a map change) that has EVE, once a load. While the HUD is hidden nothing is asked.
     -- A warm-up that raises is said once, never tried again in that world.
     the_canvas_warms_in_the_first_ticks_after_a_load = function()
@@ -929,7 +929,7 @@ local tests = {
         for _, m in ipairs(r.log) do if m:find('canvas warm-up failed: boom', 1, true) then said = said + 1 end end
         eq(said, 1, 'one line')
     end,
-    -- Perf round 15 (run34: the warm-up's 30 ms in the pass of the stock probe's 43 ms): the canvas warm-up waits for
+    -- Measured in game (the warm-up's 30 ms in the pass of the stock probe's 43 ms): the canvas warm-up waits for
     -- a pass whose parts before it left room, Thumbs.ROOM_WAIT passes at most; one line says the passes it waited.
     the_canvas_warm_up_waits_for_a_pass_with_room = function()
         local r = game()
@@ -939,9 +939,9 @@ local tests = {
         r.room = true
         r.thumbs.tick()
         same(r.warmed, {r.world}, 'the first pass with room')
-        ok(logged(r, 'closet thumbs: canvas warm-up in a pass of its own after 3 busy pass(es) (perf round 15)'),
+        ok(logged(r, 'closet thumbs: canvas warm-up in a pass of its own after 3 busy pass(es)'),
             r.log[#r.log])
-        -- Busy for good: the warm-up after ROOM_WAIT passes all the same (once a world, B35).
+        -- Busy for good: the warm-up after ROOM_WAIT passes all the same (once a world).
         local world = r.world
         r.world, r.room = false, false
         r.thumbs.tick()
@@ -951,7 +951,7 @@ local tests = {
         r.thumbs.tick()
         eq(#r.warmed, 2, 'then warms')
     end,
-    -- B31, review of b4b0ceb5: the exposure curve counts only from a view state's 5th render (header). warm(shot)
+    -- Review of b4b0ceb5: the exposure curve counts only from a view state's 5th render (header). warm(shot)
     -- captures a small view at once (no camera cut), then each WARM_GAP ticks until WARM_N; make takes that capture
     -- (no new spawn) into a target the square needs, placed at the camera as it is then, its small target released.
     make_takes_the_warm_capture = function()
@@ -961,7 +961,7 @@ local tests = {
         local shot = {at = {X = 300, Y = 0, Z = 100}, look = {X = 0, Y = 0, Z = 100}, tanv = 0.15, fov = 29.9,
             rot = {Pitch = -3, Yaw = 180, Roll = 0}}
         r.thumbs.tick()
-        same(r.warmed, {r.world}, 'B35: the canvas warmed by the world\'s first tick, before the framing')
+        same(r.warmed, {r.world}, ': the canvas warmed by the world\'s first tick, before the framing')
         local good, why = r.thumbs.warm(shot)
         ok(good, tostring(why))
         local small = r.rt
@@ -974,7 +974,7 @@ local tests = {
         r.thumbs.tick() eq(#named(r, 'capture'), 2, 'the second after WARM_GAP ticks')
         for _ = 1, Thumbs.WARM_GAP * Thumbs.WARM_N do r.thumbs.tick() end
         eq(#named(r, 'capture'), Thumbs.WARM_N, 'WARM_N in all')
-        eq(#r.warmed, 1, 'B35, review of e62c7514: the framing draws no canvas (it made a 33 ms tick)')
+        eq(#r.warmed, 1, ', review of e62c7514: the framing draws no canvas (it made a 33 ms tick)')
         ok(logged(r, 'preview warm-up: 5 captures, the slowest 0 ms'))
         r.t = 0.25
         local moved = {at = {X = 310, Y = 0, Z = 100}, look = shot.look, tanv = 0.15, fov = 20,
@@ -1014,7 +1014,7 @@ local tests = {
         busy, why = r.thumbs.warm(shot)
         ok(not busy and why:find('being made', 1, true), tostring(why))
     end,
-    -- B31, review of b4b0ceb5: the look line names each exposure curve (the capture's, the camera's); while coop closet
+    -- Review of b4b0ceb5: the look line names each exposure curve (the capture's, the camera's); while coop closet
     -- debug is on, the world's PostProcessVolumes with a curve too.
     the_look_line_names_the_exposure_curves = function()
         local Debug = require('closet.debug')
@@ -1037,7 +1037,7 @@ local tests = {
         eq(line, '2 volume(s), 1 with a curve: CurveFloat /Game/Curves/Bias.Bias (override true), enabled true, '
             .. 'unbound true, weight 1, priority 0')
     end,
-    -- B31 (game check of 43ebf5e7: full-body pictures much darker than the screen): the capture takes the studio
+    -- Game check of 43ebf5e7: full-body pictures much darker than the screen: the capture takes the studio
     -- camera's PostProcessSettings, field by field (a struct field that does not take its value whole: its fields one
     -- by one) and its blend weight; its rendering state kept.
     make_gives_the_capture_the_cameras_look = function()
@@ -1069,7 +1069,7 @@ local tests = {
         ok(r.log[#r.log]:find('4 fields copied, 0 not; capture weight 1, method 1, bias 1.5', 1, true), r.log[#r.log])
         ok(r.log[#r.log]:find('camera weight 1, method 1, bias 1.5', 1, true), r.log[#r.log])
     end,
-    -- B31 (game check of ffff77e3: last.png, the capture as written, as dark as the square): a target's resource gives
+    -- Game check of ffff77e3: last.png, the capture as written, as dark as the square: a target's resource gives
     -- the tonemapper its owner's TargetGamma, else 1.0 under bForceLinearGamma (header). Each capture target (the
     -- warm-up's, make's, snap's, the bulk rig's) takes the screen's display gamma from SB's GetDisplayGamma, 2.2 when
     -- it does not answer; the gamma logged when it changes.
@@ -1091,14 +1091,14 @@ local tests = {
             if line:find('capture targets at display gamma', 1, true) then said = said + 1 end
         end
         eq(said, 1, 'said once while it holds')
-        ok(logged(r, 'closet thumbs: capture targets at display gamma 2.40, the screen\'s (B31: SB\'s GetDisplayGamma)'))
+        ok(logged(r, 'closet thumbs: capture targets at display gamma 2.40, the screen\'s (SB\'s GetDisplayGamma)'))
         -- The bulk rig: its target at the gamma of its spawn; a failed call: 2.2, said with why.
         r.actor.valid = true
         r.gamma = 'fail'
         ok(r.thumbs.run(false, MAID))
         r.thumbs.tick()
         eq(#named(r, 'spawn'), 3, 'the rig spawned') eq(r.rt.TargetGamma, Thumbs.GAMMA, 'the rig: 2.2')
-        ok(logged(r, 'capture targets at display gamma 2.20, the screen\'s (B31: SB\'s GetDisplayGamma failed: no '
+        ok(logged(r, 'capture targets at display gamma 2.20, the screen\'s (SB\'s GetDisplayGamma failed: no '
             .. 'viewport)'))
         r.thumbs.stop()
         -- No answer, or one at or under GetDisplayGamma's floor: 2.2 and why.
@@ -1223,7 +1223,7 @@ local tests = {
         eq(f.at.X, math.floor((256 - w) / 2)) eq(f.at.Y, math.floor((256 - h) / 2))
         ok(f.size.Y < 256, 'a pad above and below')
     end,
-    -- B30: a crop draws only that UV part (CoordinatePosition, CoordinateSize), its size from that part's pixels.
+    -- A crop draws only that UV part (CoordinatePosition, CoordinateSize), its size from that part's pixels.
     a_crop_draws_its_uv_part = function()
         local f
         f = frame_fake(function(_, _, rt, canvas, _, ctx) canvas.Canvas = f.canvas; ctx.RenderTarget = rt end)
@@ -1262,7 +1262,7 @@ local tests = {
         eq(f.said('warm-up'), 1, 'the first frame is said as the warm-up')
         eq(f.said('render target'), 1, 'its line names the parts')
     end,
-    -- B35 (game check of ffff77e3: the first Take picture of a Lua load drew 33 ms then wrote 11 ms in one tick; review
+    -- (game check of ffff77e3: the first Take picture of a Lua load drew 33 ms then wrote 11 ms in one tick; review
     -- of e62c7514): frame_warm begins and ends one draw into the kept target in a world without its canvas
     -- (UWorld.CanvasForRenderingToTarget, which the first begin draw makes), nothing drawn, nothing written; the next
     -- frame reuses the target. A world with its canvas draws nothing; a new world draws again. A failed warm-up turns
@@ -1297,7 +1297,7 @@ local tests = {
         eq(again, nil) ok(tostring(why):find('5 parameters', 1, true), tostring(why))
         ok(off, 'a failed warm-up turns framing off')
     end,
-    -- Perf round 16 (run34: Take picture's tick 18-23 ms, 'draw 9 ms, export 11 ms' in one tick): frame_draw draws the
+    -- Measured in game (Take picture's tick 18-23 ms, 'draw 9 ms, export 11 ms' in one tick): frame_draw draws the
     -- square into the kept target and writes nothing; it holds the target: a pack icon's frame waits ('later', no
     -- engine call) and the canvas warm-up says 'held'. frame_export reads the centre pixel (once a Lua load) and
     -- writes it, its time apart. frame_drop lets a held square go.
@@ -1365,7 +1365,7 @@ local tests = {
         f.done()
         eq(why, nil) eq(got, 'M\\closet-thumbs\\framed-alpha\\packed.png')
     end,
-    -- B12 (run14: 37 pack images that did not load, about 170 ms each, 6300 ms in one frame): a path that did not
+    -- Measured in game (37 pack images that did not load, about 170 ms each, 6300 ms in one frame): a path that did not
     -- load is marked in its .none file and never looked up again while the pack names the same path; one walk of the
     -- object array before LoadAsset, not two.
     a_pack_image_that_did_not_load_is_not_looked_up_again = function()
@@ -1384,7 +1384,7 @@ local tests = {
         StaticFindObject, LoadAsset = sfo, la
         f.done()
     end,
-    -- Review of 8a2c3e45 (B12): with a stage, one step a call. A failing path: the find, LoadAsset, the second find on
+    -- Review of 8a2c3e45: with a stage, one step a call. A failing path: the find, LoadAsset, the second find on
     -- three calls ('later', 'later', 'no texture'). A path found in memory is framed at the next call.
     a_staged_lookup_takes_one_step_a_call = function()
         local f
@@ -1411,7 +1411,7 @@ local tests = {
         Thumbs.find, LoadAsset = find, la
         f.done()
     end,
-    -- Run35c crash (the second Take picture of a session, ~100 s after the first: BeginDrawCanvasToRenderTarget on a
+    -- A crash in game (the second Take picture of a session, ~100 s after the first: BeginDrawCanvasToRenderTarget on a
     -- freed square target): the square target is made on the game instance (never a world) and held by a root-set
     -- UImage's brush, so a collection between two calls or between a draw and its export frees nothing we use. The
     -- old target lived only in a Lua table: the collection freed it while its pointer still passed IsValid.
@@ -1443,7 +1443,7 @@ local tests = {
         f.done()
         eq(none, nil) eq(why, 'no game instance') eq(f.count('rt'), 0)
     end,
-    -- Run35c review: a texture a staged lookup found is held by nothing of the engine until its frame at the next
+    -- Review: a texture a staged lookup found is held by nothing of the engine until its frame at the next
     -- call. A collection between the calls frees it (its pointer then names another object, IsValid still true): the
     -- lookup starts again, nothing is drawn from the stale pointer.
     a_staged_texture_that_went_is_looked_up_again = function()
@@ -1467,8 +1467,8 @@ local tests = {
         eq(third, nil) eq(got, Thumbs.framed_file('M', 'packed')) eq(f.drawn, fresh, 'the texture found again')
         eq(f.said('went between two calls'), 1, 'said')
     end,
-    -- Round 18 review of 4ee39db0: the engine's name of the found texture can differ from the pack's OutfitImage text
-    -- (run35's A2Special text 'icon.icon', a texture named 'icon.Icon'). The texture is checked by its own name: it is
+    -- Review of 4ee39db0: the engine's name of the found texture can differ from the pack's OutfitImage text
+    -- ('s A2Special text 'icon.icon', a texture named 'icon.Icon'). The texture is checked by its own name: it is
     -- framed at the second call, with no new find and no 'went' line.
     a_staged_texture_named_apart_from_its_text_is_framed = function()
         local f
@@ -1508,7 +1508,7 @@ frame_fake = function(begin)
     local function call(n) f.calls[#f.calls + 1] = n end
     function f.count(n) local k = 0 for _, c in ipairs(f.calls) do if c == n then k = k + 1 end end return k end
     function f.said(s) local k = 0 for _, l in ipairs(f.logs) do if l:find(s, 1, true) then k = k + 1 end end return k end
-    -- SB's game instance (UWorld.OwningGameInstance): the square target's world context (run35c crash).
+    -- SB's game instance (UWorld.OwningGameInstance): the square target's world context (crash).
     f.gi = obj({})
     f.world = obj({OwningGameInstance = f.gi})
     f.tex = obj({SizeX = 256, SizeY = 512, GetFullName = function() return 'Texture2D /Game/Pack/Icon.Icon' end})
@@ -1516,7 +1516,7 @@ frame_fake = function(begin)
     function f.canvas:K2_DrawTexture(tex, at, size, uv, uvs, color, blend)
         call('draw'); f.drawn, f.blend, f.at, f.size, f.uv, f.uvs = tex, blend, at, size, uv, uvs
     end
-    -- Run35c: the targets made (f.made) and the holders StaticConstructObject made (f.holders). f.gc() is the
+    -- The targets made (f.made) and the holders StaticConstructObject made (f.holders). f.gc() is the
     -- engine's collection: a target no root-set holder's brush holds is freed. Its pointer still passes IsValid (the
     -- game's: another object took it); an engine call on it is counted as 'freed' and raises.
     f.made, f.holders = {}, {}

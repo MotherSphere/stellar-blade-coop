@@ -494,7 +494,7 @@ run('presets', {
             r.shape.set('Breasts', 40) eq(r.p.worn(), nil, 'the shape')
         end)
     end,
-    -- B9 (game check of 30fbada4): Load of the installed converted preset (keep=colour, keep=head, keep=shape) showed
+    -- Game check of 30fbada4: Load of the installed converted preset (keep=colour, keep=head, keep=shape) showed
     -- no worn mark. Its compare held the worn head (the hair, SB's ponytail, SB's empty earring slot) the preset leaves
     -- as it is. A keep=head preset compares the look without the head; its own outfit still counts.
     a_loaded_older_preset_counts_as_worn = function()
@@ -518,7 +518,7 @@ run('presets', {
             eq(r.p.worn(), nil, 'its outfit changed')
         end)
     end,
-    -- B20 (sweep of 519a5db9): Save made Preset 4 from the look; only Preset 1 (keep=head, equal on the body) was
+    -- Sweep of 519a5db9: Save made Preset 4 from the look; only Preset 1 (keep=head, equal on the body) was
     -- marked worn. Every preset that equals the look is marked, the new one too.
     a_saved_preset_is_worn_next_to_an_older_match = function()
         with_suit(function()

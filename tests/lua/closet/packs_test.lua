@@ -212,7 +212,7 @@ local tests={
         eq(Packs.line({packs=0,reused=0,items=0,failed={},why='no pack list'}),
             'closet packs: no pack list (coop-cns-packs.txt: an older DLL or no start yet)')
     end,
-    -- Feature (1) of the perf round: a second game session takes each unchanged pack from the index, no read.
+    -- A second game session takes each unchanged pack from the index, no read.
     index_keeps_packs_across_sessions=function()
         local disk={}
         local function index()
@@ -263,7 +263,7 @@ local tests={
         ok(done,'the read ended') eq(cat.a,nil,'the raising pack left out') eq(cat.b.DisplayName,'B')
         ok(report.failed[A]:find('bad item'),'its why') eq(count(env.logs,'left out: '),1,'said once')
     end,
-    -- Review of 32806452: the index write is a step of its own. Perf round 18 (run35a 16:09:00-03: 'packs' passes of
+    -- Review of 32806452: the index write is a step of its own. Measured in game ('packs' passes of
     -- 16-67 ms after an install): any pack file to parse starts a step, however small, so no step parses two. Packs in
     -- the index go on in a step while it is under its budget.
     a_pack_file_to_parse_starts_a_step=function()
@@ -288,7 +288,7 @@ local tests={
         done,cat,report=env.loader.step(0.004)
         ok(done) eq(report.indexed,2) eq(report.steps,2)
     end,
-    -- Perf round 18 (run35d 16:28:36: 'restore 40.0' on the title, closet-index.txt read whole in one pass): the index
+    -- Measured in game ('restore 40.0' on the title, closet-index.txt read whole in one pass): the index
     -- file is opened in steps of closet/cache/index.lua's CHUNK bytes before the packs.
     the_index_opens_in_steps=function()
         local disk={}
@@ -315,12 +315,12 @@ local tests={
             ok(reads>2,'read in chunks: '..reads) ok(steps>2,'over several steps: '..steps)
             eq(env.reads[PAKS..'\\'..A],nil,'both packs from the index')
             eq(env.loader.catalogue().b.DisplayName,'B')
-            eq(count(env.logs,'steps, 2 pack(s) known (perf round 18)'),1,'its line')
+            eq(count(env.logs,'steps, 2 pack(s) known'),1,'its line')
         end)
         Index.CHUNK=chunk
         ok(good,why)
     end,
-    -- Perf round 19 (run36a 18:16:04-09: 'packs' passes of 16 to 51 ms, each a pack file parsed whole): a large pack's
+    -- Measured in game ('packs' passes of 16 to 51 ms, each a pack file parsed whole): a large pack's
     -- decode and its index line go on over steps to the budget; the file is read once; its catalogue is the scan's.
     a_large_pack_is_parsed_over_steps=function()
         local parts={}
@@ -344,7 +344,7 @@ local tests={
         local _,report=env.loader.scan()
         eq(report.indexed,2) eq(env.reads[PAKS..'\\'..A],nil,'no pack read')
     end,
-    -- Round 19 review (a 679 KB pack with 2160 MaterialToggles: CnsImport.parse took 16 to 19 ms in the step that ended
+    -- Review (a 679 KB pack with 2160 MaterialToggles: CnsImport.parse took 16 to 19 ms in the step that ended
     -- the decode, 21 ms at a 4 ms budget): the decode ends a step, the parse runs alone at the next one, the index
     -- line starts the one after.
     a_pack_with_many_toggles_parses_in_a_step_of_its_own=function()
@@ -390,7 +390,7 @@ local tests={
         eq(parses[1],ends[1]+1,'the parse starts the step after the decode ended')
         eq(puts[1],parses[1]+1,'the index line starts the step after the parse')
         eq(#cat.t1.PieceHints,12,'each toggle a hint') eq(cat.t1.PieceHints[1].Slot,'Outerwear','Jacket')
-        eq(count(env.logs,'closet packs: 1 pack(s) parsed in a step of their own (round 19 review), the longest parse '
+        eq(count(env.logs,'closet packs: 1 pack(s) parsed in a step of their own, the longest parse '
             ..'1.0 ms: '..A),1,'said at the end')
         local scan=fake(list,files)
         same(cat,scan.loader.scan(),"the scan's catalogue")

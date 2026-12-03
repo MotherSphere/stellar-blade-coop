@@ -53,7 +53,7 @@ local function make(p, ids)
 end
 
 return run('buttons', {
-    -- Perf round 12 (run31: buttons 0.3 KB and f_focus 3.4 KB a pass idle): a kept widget's full name (a new string)
+    -- Measured in game (buttons 0.3 KB and f_focus 3.4 KB a pass idle): a kept widget's full name (a new string)
     -- is checked at most once a second; its address and IsValid every pass.
     full_names_are_checked_once_a_second = function()
         ok(Buttons.NAMED >= 1, 'Buttons.NAMED ' .. Buttons.NAMED)
@@ -73,7 +73,7 @@ return run('buttons', {
         b.tick()
         eq(F.count('Create'), 1) eq(#vb.children, 7, "SB's six and our row")
     end,
-    -- Perf round 18 (run35: a build's first tick 13-17 ms): with no name of the tab a property, one walk of the tab's
+    -- Measured in game (a build's first tick 13-17 ms): with no name of the tab a property, one walk of the tab's
     -- own tree finds VerticalBox_0, the Comrades title and SB's seven tiles (a walk a name went through every SB tile's
     -- tree on its way); one line says what it found.
     the_tab_names_are_found_in_one_walk = function()
@@ -97,9 +97,9 @@ return run('buttons', {
         for _, m in ipairs(spy.logs) do if m:find('^equip buttons: one walk of') then line = m end end
         eq(line, 'equip buttons: one walk of WB_Equip_MainTab (16 widgets) found VerticalBox_0, WB_Equip_LookButton1, '
             .. 'WB_Equip_LookButton2, WB_Equip_LookButton3, WB_Equip_LookButton7, HB_Patrner_Title, '
-            .. 'WB_Equip_LookButton4, WB_Equip_LookButton5, WB_Equip_LookButton6 (perf round 18)')
+            .. 'WB_Equip_LookButton4, WB_Equip_LookButton5, WB_Equip_LookButton6')
     end,
-    -- Perf round 18 (run35: first tick 13-17 ms with the unlock and a walk for the Comrades title; SB's moves above
+    -- Measured in game (first tick 13-17 ms with the unlock and a walk for the Comrades title; SB's moves above
     -- 11.0 ms with another): the first tick reads no SB tile's tree. A build reads LookButton1's tree twice: its inner
     -- Buttons (its unlock, a step after the first tick) and its Images (the icon name).
     the_first_tick_reads_no_sb_tile_tree = function()
@@ -185,7 +185,7 @@ return run('buttons', {
     head_has_no_hair_or_earring = function()
         same(Buttons.slots('head', Slots), {'Face', 'Eyes', 'Glasses', 'Headwear', 'Mask'})
     end,
-    -- Perf round 3 (run17: buttons 199 ms in one pass): a build makes at most one tile a tick, in id order, and ends
+    -- Measured in game (buttons 199 ms in one pass): a build makes at most one tile a tick, in id order, and ends
     -- with the same tiles, rows and moves as a build in one tick. building() answers while it runs.
     a_build_is_spread_one_tile_a_tick = function()
         local ids = {'presets', 'head', 'torso', 'arms', 'legs', 'body'}
@@ -207,8 +207,8 @@ return run('buttons', {
                 b.tick()
                 ticks = ticks + 1
                 most = math.max(most, F.count('Create') - before)
-                -- Perf round 8 (run22: our moves 41 ms in one step): our moves one tile a tick (ticks 33 to 38, perf
-                -- round 18: after the icon name, SB's seven tiles unlocked one a tick, each tile over three ticks, SB's
+                -- Measured in game (our moves 41 ms in one step): our moves one tile a tick (ticks 33 to 38, perf
+                -- After the icon name, SB's seven tiles unlocked one a tick, each tile over three ticks, SB's
                 -- rows around ours, then SB's moves one SB tile a tick, two above and two below); a tile has 4 moves at
                 -- most (no inner Button in the fakes).
                 if ticks >= 33 and ticks <= 38 then
@@ -217,8 +217,8 @@ return run('buttons', {
                     ours_most = math.max(ours_most, n)
                     if n > 0 then ours_ticks = ours_ticks + 1 end
                 end
-                -- Perf round 6 (run20: Comrades moves 135 ms in one step): after SB's moves and ours (tick 38) and the
-                -- Comrades rows read (tick 39, perf round 9), one Comrades move a tick: its tile and its inner Buttons.
+                -- Measured in game (Comrades moves 135 ms in one step): after SB's moves and ours (tick 38) and the
+                -- Comrades rows read (tick 39), one Comrades move a tick: its tile and its inner Buttons.
                 if ticks == 39 then
                     for i = calls + 1, #F.calls do ok(not F.calls[i]:find('explicit$'), 'the rows read: no move') end
                 end
@@ -227,7 +227,7 @@ return run('buttons', {
                     for i = calls + 1, #F.calls do if F.calls[i]:find('explicit$') then n = n + 1 end end
                     moves = math.max(moves, n)
                 end
-                -- B15: the first tick takes SB's Comrades rows out and puts them back after ours (the finds and our
+                -- The first tick takes SB's Comrades rows out and puts them back after ours (the finds and our
                 -- rows), as the build in one tick did; no tile yet.
                 if ticks == 1 then
                     local out = 0
@@ -258,11 +258,11 @@ return run('buttons', {
         Buttons.SPREAD = false
         if not good then error(why, 0) end
     end,
-    -- Perf round 9 (run23: tile steps 11-14 ms, the first Comrades step 80 ms): over a clock that charges each engine
-    -- call (Create 7 ms and SetBrushFromTexture 3, run23's tile step split as guessed; SetNavigationRuleExplicit 1.1,
-    -- run22's 41 ms for our six tiles' moves; any other logged call 0.1), every tick of a spread build stays under
-    -- 8 ms. Perf round 18 (run35: 'slowest step tile 1 glyph 13.0 ms'): the glyph's texture (o.glyph, a 256x256 PNG
-    -- import the first time a Lua load, run35's 96 framed icons in 387 ms) charged 5 ms: its own step.
+    -- Measured in game (tile steps 11-14 ms, the first Comrades step 80 ms): over a clock that charges each engine
+    -- call (Create 7 ms and SetBrushFromTexture 3,'s tile step split as guessed; SetNavigationRuleExplicit 1.1,
+    -- 's 41 ms for our six tiles' moves; any other logged call 0.1), every tick of a spread build stays under
+    -- 8 ms. Measured in game ('slowest step tile 1 glyph 13.0 ms'): the glyph's texture (o.glyph, a 256x256 PNG
+    -- import the first time a Lua load,'s 96 framed icons in 387 ms) charged 5 ms: its own step.
     a_spread_build_tick_stays_under_8_ms = function()
         local ids = {'presets', 'head', 'torso', 'arms', 'legs', 'body'}
         Buttons.SPREAD = true
@@ -292,8 +292,8 @@ return run('buttons', {
         F.reset()
         if not good then error(why, 0) end
     end,
-    -- Perf round 6 (run19: the first build's moves step took 21 ms): SB's tiles' moves and ours are steps of their
-    -- own. Perf round 18 (run35's second launch: SB's moves above 11.0 ms): one SB tile a step, with its inner Buttons.
+    -- Measured in game (the first build's moves step took 21 ms): SB's tiles' moves and ours are steps of their
+    -- own. Measured in game ('s second launch: SB's moves above 11.0 ms): one SB tile a step, with its inner Buttons.
     sbs_moves_one_tile_a_step_then_ours = function()
         local ids = {'presets', 'head', 'torso', 'arms', 'legs', 'body'}
         Buttons.SPREAD = true
@@ -383,7 +383,7 @@ return run('buttons', {
         box.children[2].focus = true
         eq(b.focus_seen(nil), 'body', 'a move onto ours seen')
         tiles = 0
-        -- Perf round 14 (run33: f_focus 0.5 KB a pass idle with our tile focused): no row read while it keeps it.
+        -- Measured in game (f_focus 0.5 KB a pass idle with our tile focused): no row read while it keeps it.
         local row_reads, has = 0, box.HasFocusedDescendants
         box.HasFocusedDescendants = function(...) row_reads = row_reads + 1; return has(...) end
         eq(b.focus_seen('body'), 'body', 'kept') eq(tiles, 1, 'one tile read while it keeps the focus')
@@ -468,7 +468,7 @@ return run('buttons', {
         b.stop()
         eq(b.sb_tile(), nil, 'stop')
     end,
-    -- Perf round 9 (run23: f_focus 0.9 KB a pass idle): focused() reads our rows first, no tile while the focus is on
+    -- Measured in game (f_focus 0.9 KB a pass idle): focused() reads our rows first, no tile while the focus is on
     -- SB's tiles; a tile of ours focused is still found.
     focused_reads_no_tile_while_sb_has_the_focus = function()
         F.reset()
@@ -804,7 +804,7 @@ return run('buttons', {
     -- Game check of 53f7a686: Right from Drone stayed there when Lily was locked. FUN_141dd0f00 sets
     -- bLocked through FUN_141dafb90 [V Ghidra 26123051]; FUN_143d036b0 then rejects the nav target.
     -- A later tick (the tiles already built) still clears the lock, because SB may set it again.
-    -- B15 (review of 0dacf10f): SB's Comrades tiles whose icon texture changed while our rows took their rows out and
+    -- Review of 0dacf10f: SB's Comrades tiles whose icon texture changed while our rows took their rows out and
     -- put them back get their own texture again; a texture that changes a frame later (the next step) too. The build
     -- says the counts; with no change it says so and sets no brush.
     comrades_icons_changed_by_our_rows_are_put_back = function()
@@ -897,7 +897,7 @@ return run('buttons', {
         lily.bLocked = true
         lily.enabled = false
         b.tick()
-        eq(lily.bLocked, true, 'perf round: not read again within Buttons.UNLOCK s')
+        eq(lily.bLocked, true, 'not read again within Buttons.UNLOCK s')
         now = now + Buttons.UNLOCK
         b.tick()
         eq(lily.bLocked, false, 'cleared again while the tiles stay') eq(lily.enabled, true)
@@ -907,7 +907,7 @@ return run('buttons', {
         end
         eq(said, 1, 'one line a Lua load')
     end,
-    -- Perf round 13 (run32: buttons 0.3 KB a pass idle on the top screen): a still read (the page's: no input) does
+    -- Measured in game (buttons 0.3 KB a pass idle on the top screen): a still read (the page's: no input) does
     -- not unlock SB's tiles again; the next read with input does.
     a_still_tick_unlocks_nothing = function()
         F.reset()
@@ -924,7 +924,7 @@ return run('buttons', {
         now = now + 0.1; b.tick(false)
         eq(lily.bLocked, false, 'unlocked at the next read with input')
     end,
-    -- Perf round 8 (run22: buttons 0.3 KB a pass idle): the master by full name at most once a Buttons.NAMED s.
+    -- Measured in game (buttons 0.3 KB a pass idle): the master by full name at most once a Buttons.NAMED s.
     a_quiet_tick_names_the_master_once_a_span = function()
         F.reset()
         local p = F.page({})
@@ -941,7 +941,7 @@ return run('buttons', {
         b.tick() eq(n, 1, 'once after it')
         eq(F.count('Create'), 1, 'no tile made again')
     end,
-    -- Perf round 10 (run30: buttons 0.3 KB a pass idle): the main tab is kept by the master's address for a
+    -- Measured in game (buttons 0.3 KB a pass idle): the main tab is kept by the master's address for a
     -- Buttons.NAMED s; a quiet tick reads no WB_Equip_Set and allocates next to nothing.
     a_quiet_tick_keeps_the_main_tab = function()
         F.reset()
@@ -971,7 +971,7 @@ return run('buttons', {
         now = now + Buttons.NAMED
         b.tick() eq(reads, 1, 'read again after it')
     end,
-    -- Perf round: a tick with the same tiles walks no widget tree and sets no move again; a new Comrades row does.
+    -- A tick with the same tiles walks no widget tree and sets no move again; a new Comrades row does.
     a_quiet_tick_walks_nothing = function()
         F.reset()
         local p = F.page({})
@@ -993,8 +993,8 @@ return run('buttons', {
         b.tick()
         ok((counted.moves or 0) > 0, 'a new Comrades row: its moves set')
     end,
-    -- Perf round: a kept button is checked once a closet pass (o.pass), however often focused and hovered ask. Perf
-    -- round 4: by its address and IsValid; its full name at most once a Buttons.NAMED s.
+    -- A kept button is checked once a closet pass (o.pass), however often focused and hovered ask. Perf
+    -- By its address and IsValid; its full name at most once a Buttons.NAMED s.
     a_button_is_checked_once_a_pass = function()
         F.reset()
         local p = F.page({})
@@ -1011,7 +1011,7 @@ return run('buttons', {
         at = 2
         for _ = 1, 3 do b.focused() b.hovered() end
         eq(reads, 1, 'one read in a pass')
-        -- Perf round 9: focused() asks the tiles only while a row of ours holds the focus; hovered() asks each.
+        -- Focused() asks the tiles only while a row of ours holds the focus; hovered() asks each.
         at = 3
         b.hovered()
         eq(reads, 1, 'a new pass inside NAMED s: the address only')

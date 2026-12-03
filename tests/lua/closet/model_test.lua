@@ -322,7 +322,7 @@ local tests = {
         local m = new({installed = function(f) asked = asked + 1; return f == CH27 end})
         local t = m.tiles('Chest')
         eq(#t, 3, 'tiles')
-        eq(asked, 0, 'perf round: counting tiles loads no mesh (locked read on first use)')
+        eq(asked, 0, 'counting tiles loads no mesh (locked read on first use)')
         same(t[1], {none = true}, 'none')
         eq(t[2].fit, CH27) eq(t[2].name, 'Maid top') eq(t[2].outfit, 'Ocean Maid') eq(t[2].pack, 'AiK')
         eq(t[2].locked, false) eq(t[3].fit, CH46) eq(t[3].locked, true)

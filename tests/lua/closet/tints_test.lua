@@ -55,7 +55,7 @@ end
 local function last(w) return w.paints[#w.paints] end
 
 run('tints_test', {
-    -- Round 21 (run37a 19:18:29.48: 'restore 14.0, packs 1.0, world tint 4.0, lily world 2.0' in a 21 ms pass at a
+    -- Measured in game ('restore 14.0, packs 1.0, world tint 4.0, lily world 2.0' in a 21 ms pass at a
     -- world entry): a new suit's read and first paint wait for a pass with room (o.room), Tints.ROOM_WAIT passes at most.
     a_new_suit_waits_for_a_pass_with_room = function()
         local has = false
@@ -66,7 +66,7 @@ run('tints_test', {
         has = true
         w.tints.tick()
         eq(#w.paints, 1, 'a pass with room: read and painted')
-        eq(w.log[1], 'closet world tint: a new suit read and painted in a pass with room (round 21)')
+        eq(w.log[1], 'closet world tint: a new suit read and painted in a pass with room')
         has = false
         w.tints.tick()
         eq(#w.paints, 2, 'the same suit: its paint needs no room')
@@ -76,7 +76,7 @@ run('tints_test', {
         w.tints.tick()
         eq(#w.paints, 3, 'after ROOM_WAIT passes: read with no room') eq(last(w).parts[1].mesh, OTHER)
     end,
-    -- Perf round 7: inside a closet/pace.lua span a tint read stops at the budget (nil) and goes on at the next call;
+    -- Inside a closet/pace.lua span a tint read stops at the budget (nil) and goes on at the next call;
     -- the parts it ends with are the ones a read run through gives.
     a_paced_tint_read_goes_on_over_calls = function()
         world()
@@ -149,7 +149,7 @@ run('tints_test', {
         ok(w.log[2]:find('-> skin: /Game/Art/Character/PC/CH_P_EVE_09/MI_EVE_09_Skin', 1, true), 'skin in the name')
         ok(w.log[2]:find('-> skin or hair: /Game/Art/Character/Common/MA_Skin_EVE', 1, true), 'a skin parent')
     end,
-    -- Perf round 8 (run22: 'eve steps: tinted 21.0', one slot's read on a new material instance): an asset parent's
+    -- Measured in game ('eve steps: tinted 21.0', one slot's read on a new material instance): an asset parent's
     -- parameter names are read once a Lua load; a second material on the same parents reads only its own arrays. The
     -- names, their order and the parent chain stay as a full read gives them.
     an_asset_parents_params_are_read_once = function()
@@ -233,7 +233,7 @@ run('tints_test', {
         w.tints.stop()
         eq(#w.paints, n, 'nothing left to give back')
     end,
-    -- Perf round 4 (run18: about 3.8 KB of garbage a closet pass idle on the grid): a tick on the same body and mesh
+    -- Measured in game (about 3.8 KB of garbage a closet pass idle on the grid): a tick on the same body and mesh
     -- reads no path, builds no key, string or table; a closet body skips the dress's parts.
     an_unchanged_suit_tick_allocates_nothing = function()
         local w = world(true)

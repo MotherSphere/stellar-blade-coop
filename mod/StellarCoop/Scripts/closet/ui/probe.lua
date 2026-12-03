@@ -835,7 +835,7 @@ Probe.TESTS['10']={timeout=60,steps={
 -- (InputSettings), the loaded data tables whose name or row struct reads like an input or icon table (their
 -- rows), every loaded Texture2D under /Game/Art/UI/Texture/Interaction/ and which KeyIcon_DualSense_<key> textures
 -- load for the engine's gamepad key names (EKeys; the DualSense_Item folder names its two seen textures that way:
--- KeyIcon_DualSense_Gamepad_DPad_Left and _Right, game logs user39 and run44). A miss is logged, never assumed. It
+-- KeyIcon_DualSense_Gamepad_DPad_Left and _Right, game logs user39 and). A miss is logged, never assumed. It
 -- writes nothing.
 local HINT='/Game/Art/UI/Widget/GameMenu/Common/Indicator/WB_Common_IndicatorBtnDefault.WB_Common_IndicatorBtnDefault_C'
 local INTERACTION='/Game/Art/UI/Texture/Interaction/'

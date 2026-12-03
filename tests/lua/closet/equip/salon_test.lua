@@ -35,7 +35,7 @@ local function make(g, o)
 end
 
 return run('salon', {
-    -- Perf round 12: a tick over the same tiles at the same places keeps the last split's tables (15.9 KB a tick over
+    -- A tick over the same tiles at the same places keeps the last split's tables (15.9 KB a tick over
     -- these fakes before, 11.5 after); SB's rebuild (other tiles) splits and fills again.
     an_unchanged_grid_keeps_its_split = function()
         local clock, t = Salon.clock, 0
@@ -62,7 +62,7 @@ return run('salon', {
         collectgarbage('restart')
         if not good then error(why, 0) end
     end,
-    -- Perf round 12 (salon passes 17-27 ms in the game check of 43ebf5e7): an idle tick reads SB's tile names once a
+    -- (salon passes 17-27 ms in the game check of 43ebf5e7): an idle tick reads SB's tile names once a
     -- Salon.NAMES s (a new set of tiles at once) and checks our tiles by address, no full name a tile.
     an_idle_salon_tick_rests_names_and_full_names = function()
         local clock, t = Salon.clock, 0
@@ -96,7 +96,7 @@ return run('salon', {
         Salon.clock = clock
         if not good then error(why, 0) end
     end,
-    -- Perf round 3 (run17: salon 73 ms at its open): a fill adds at most CHUNK tiles a step, in order, read intact
+    -- Measured in game (salon 73 ms at its open): a fill adds at most CHUNK tiles a step, in order, read intact
     -- meanwhile; one line at its end; aim waits for the whole fill.
     a_fill_adds_chunk_tiles_a_step = function()
         Salon.CHUNK = CHUNK
@@ -164,7 +164,7 @@ return run('salon', {
         local grid = F.obj('WB_HairSalonGridList_C', {GetOuter = function() return tree end})
         tv.GetOuter = function() return grid end
         eq(s.master(), master)
-        -- Perf round 5: kept by its address while it lives (no outer walk a frame); a freed one is walked for again.
+        -- Kept by its address while it lives (no outer walk a frame); a freed one is walked for again.
         local outers = 0
         tv.GetOuter = function() outers = outers + 1; return nil end
         eq(s.master(), master, 'kept') eq(outers, 0, 'no walk')
@@ -362,7 +362,7 @@ return run('salon', {
         g.TileView_ItemList.select(3)
         eq(s.selected(), nil)
     end,
-    -- Perf round 5 (run19: the salon frames 37 ms, the heap at 97-99 MB): the selection read each frame reads no tile
+    -- Measured in game (the salon frames 37 ms, the heap at 97-99 MB): the selection read each frame reads no tile
     -- list (SB's tile count from the last tick); the thumb fit writes our brushes again only when a drawn entry, its
     -- item or the selection changed.
     the_salon_reads_little_each_frame = function()
@@ -510,7 +510,7 @@ return run('salon', {
         s.tick() s.aim('a')
         eq(tv.items[4].Equiped, true, 'SB\'s equip stays') eq(s.worn_alias(), 'HR_3')
     end,
-    -- B14 (game check of 03602efe): after Apply the E badge moves at once. A closet hair worn: our tile marked, SB's
+    -- Game check of 03602efe: after Apply the E badge moves at once. A closet hair worn: our tile marked, SB's
     -- old badge off, the drawn entries made again. SB's hair worn (the closet hair off): our tile unmarked, made again.
     the_worn_badge_moves_at_apply = function()
         F.reset()
@@ -593,7 +593,7 @@ return run('salon', {
         local tv = g.TileView_ItemList
         local s = make({now = g}, {rows = function() return {{id = 'pack:a', fit = 'a'}} end})
         s.tick() s.aim('a')
-        eq(items[4].Equiped, false, 'B14: off under the closet hair')
+        eq(items[4].Equiped, false, ': off under the closet hair')
         s.mark('Equiped', function() return false end) -- Apply on SB's HR_3 tile: our tile a off.
         s.aim('SB.HR_3')
         eq(items[4].Equiped, true, 'HR_3 shows E') eq(tv.items[13].Equiped, false)
@@ -661,7 +661,7 @@ return run('salon', {
         for _, l in ipairs(spy.logs) do if l:find('salon: tile brush after', 1, true) then said = said + 1 end end
         eq(said, 1, 'once a Lua load')
     end,
-    -- Perf round 16 (run34: salon 0.1 KB a pass idle on the top screen): with no salon a list read made the forget's six
+    -- Measured in game (salon 0.1 KB a pass idle on the top screen): with no salon a list read made the forget's six
     -- tables each time. Forget runs once a salon goes; reads with no salon make nothing.
     no_salon_reads_make_no_tables = function()
         F.reset()
@@ -680,13 +680,13 @@ return run('salon', {
         collectgarbage('restart')
         ok(kb < 0.01, ('%.3f KB a read with no salon'):format(kb))
         local said = 0
-        for _, l in ipairs(spy.logs) do if l:find('no tables made at reads with none (perf round 16)', 1, true) then said = said + 1 end end
+        for _, l in ipairs(spy.logs) do if l:find('no tables made at reads with none', 1, true) then said = said + 1 end end
         eq(said, 1, 'said once')
         g.now = g
         s.tick()
         eq(s.shown(), true, 'back when it shows again')
     end,
-    -- B39 (run34: after Take picture the list rows kept the old picture; the salon tile's thumb took it): any other
+    -- Measured in game (after Take picture the list rows kept the old picture; the salon tile's thumb took it): any other
     -- Image of the shown tile that still drew the tile's old icon takes the new picture too; one line a Lua load.
     a_new_picture_goes_on_every_image_of_its_tile = function()
         F.reset()
@@ -714,7 +714,7 @@ return run('salon', {
         ok(thumb.tex == tex, 'its thumb') ok(focus.tex == tex, 'its other Image that drew the old icon')
         eq(focus.match, false) eq(frame.tex, nil, 'its frame left alone')
         local said = 0
-        for _, l in ipairs(spy.logs) do if l:find('drew the old icon: given the new one (B39)', 1, true) then said = said + 1 end end
+        for _, l in ipairs(spy.logs) do if l:find('drew the old icon: given the new one', 1, true) then said = said + 1 end end
         eq(said, 1)
     end,
     -- Our pack icons take SB's brush size and no render scale: SetRenderScale on the tile's Image (0904b09c) left every
@@ -766,7 +766,7 @@ return run('salon', {
         eq(Salon.find(), nil, 'the Equipment page')
         bar.IndicatorType = 'HairSalon_Back'
         eq(Salon.find(), g)
-        -- B37 casing: an FName's text is its name entry's first spelling; the type is compared without case.
+        -- Casing: an FName's text is its name entry's first spelling; the type is compared without case.
         bar.IndicatorType = 'Hairsalon_back'
         eq(Salon.find(), g, 'another spelling of the same name')
         bar.IndicatorType = 'HairSalon'

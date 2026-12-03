@@ -732,7 +732,7 @@ local tests = {
         ok(good, why)
     end,
 
-    -- Review of round 21: an AnimBP class in Dress.LATE (closet/equip/studio.lua's warm: not in after its async wait) is
+    -- Review: an AnimBP class in Dress.LATE (closet/equip/studio.lua's warm: not in after its async wait) is
     -- found once it is in, never loaded: not in, the hair is not worn, said as before; in, it is worn with no load.
     a_late_animbp_is_found_never_loaded = function()
         local w = world()
@@ -751,7 +751,7 @@ local tests = {
         assets[ph_anim.at_path] = nil
     end,
 
-    -- Round 21: an AnimBP whose Blueprint is in Dress.GONE (Dress.resolve's load found nothing) is neither looked up nor
+    -- An AnimBP whose Blueprint is in Dress.GONE (Dress.resolve's load found nothing) is neither looked up nor
     -- loaded: the hair is not worn, said as before.
     a_gone_animbp_is_never_loaded = function()
         local w = world()
@@ -896,7 +896,7 @@ local tests = {
         eq(#calls, n)
     end,
 
-    -- Perf round 15 (run34 12:44:08: 57 ms before the head restore's line after a save load): the line's EVE is found
+    -- Measured in game (57 ms before the head restore's line after a save load): the line's EVE is found
     -- as the EVE of now by her path, never by a StaticFindObject of the kept path (a walk of the object array for an
     -- EVE a load took away). An EVE of another path: nothing given back, said once in the line.
     the_restore_finds_her_by_path_with_no_walk = function()
@@ -917,7 +917,7 @@ local tests = {
             Head.new({log = function(m) logs[#logs + 1] = m end, fits = fits}).restore(line)
             for _, p in ipairs(asked) do ok(not p:find('EVE_0', 1, true), 'no find of the gone EVE: ' .. p) end
             ok(logs[1]:find('^head: restore from coop%-closet%.txt: the EVE of the line is gone %(a load%), no walk for '
-                .. 'her %(perf round 15%); SBHair: nothing to give back'), logs[1])
+                .. 'her; SBHair: nothing to give back'), logs[1])
             eq(w.eve.hair.SkeletalMesh, h07, 'the new EVE keeps what she wears')
         end)
         StaticFindObject = find
@@ -986,7 +986,7 @@ local tests = {
         ok(w.head.line():find('|SBHair;;' .. nier.at_path, 1, true), w.head.line())
     end,
 
-    -- Perf round 15 (run34 12:44:10.6: about 90 ms of the head's re-wear after a save load): with a preload route the
+    -- Measured in game (about 90 ms of the head's re-wear after a save load): with a preload route the
     -- watchdog asks the changed pieces' meshes async first, polled each frame, then wears them again at the frame after
     -- it ended. No route: at once (the_game_hair_comes_back_after_two_seconds).
     the_game_hair_comes_back_after_an_async_preload = function()
@@ -1003,15 +1003,15 @@ local tests = {
         w.tick(1) w.tick(1)
         same(asked, {paths = {fits.get('SB.Hair_001').Mesh}, what = 'closet head again'}, "the hair's mesh asked")
         eq(w.eve.hair.SkeletalMesh, nier, 'not worn while it loads')
-        ok(w.last():find("head: the pieces' meshes asked async first, worn again at a frame after they are in (perf "
-            .. 'round 15)', 1, true), w.last())
+        ok(w.last():find("head: the pieces' meshes asked async first, worn again at a frame after they are in", 1,
+            true), w.last())
         w.head.tick() w.head.tick()
         eq(steps, 2, 'a step a frame') eq(w.eve.hair.SkeletalMesh, nier, 'ended: worn at the next frame')
         w.head.tick()
         eq(w.eve.hair.SkeletalMesh, h07, 'worn again')
         ok(w.last():find('the game changed her head', 1, true), w.last())
     end,
-    -- Review of round 16 (78010ada's re-wear: head 6, options 4 and colour 6 in one frame): with o.frame the head part
+    -- Review (78010ada's re-wear: head 6, options 4 and colour 6 in one frame): with o.frame the head part
     -- holds the paint layers in the frame its watchdog wore the pieces again (closet/wiring.lua reads held).
     the_watchdog_rewear_holds_the_paint_layers_a_frame = function()
         local w = world()
@@ -1026,11 +1026,11 @@ local tests = {
         ok(not w.head.held(), 'nothing worn again yet')
         frame = 2 w.tick(1)
         eq(w.eve.hair.SkeletalMesh, h07, 'worn again') ok(w.head.held(), 'held in that frame')
-        ok(w.last():find('. The paint layers at the next frame (perf round 18)', 1, true), w.last())
+        ok(w.last():find('. The paint layers at the next frame', 1, true), w.last())
         frame = 3
         ok(not w.head.held(), 'the paint layers at the frame after')
     end,
-    -- Review of round 16: a new wear drops the watchdog's re-wear preload. Its old step is not polled again. An ended
+    -- Review: a new wear drops the watchdog's re-wear preload. Its old step is not polled again. An ended
     -- one does not skip the next re-wear's own ask.
     a_new_wear_drops_the_rewear_preload = function()
         local w = world()
@@ -1216,7 +1216,7 @@ local tests = {
         ok(w.file:find('|SBHair;+;', 1, true) and w.file:find('|SBPonytail;+;', 1, true), w.file)
         ok(w.file:find('|SBPonytailShort;-;', 1, true), 'hidden by the closet: ' .. w.file)
     end,
-    -- Perf round 18 (run35: the restore's body frame 'head 14-15' right after its head-pieces frame wore the same list):
+    -- Measured in game (the restore's body frame 'head 14-15' right after its head-pieces frame wore the same list):
     -- the same list again with each piece on finds no asset. The game's change of one piece is found and put back.
     the_same_list_again_finds_no_asset = function()
         local w = world()
@@ -1234,7 +1234,7 @@ local tests = {
         StaticFindObject = find
         ok(good, why)
     end,
-    -- Perf round 18 (run35: the restore's head-pieces frame 17 ms): a wear over Dress.SLOW names its phases; a fast
+    -- Measured in game (the restore's head-pieces frame 17 ms): a wear over Dress.SLOW names its phases; a fast
     -- one says nothing more.
     a_slow_head_wear_names_its_phases = function()
         local w = world()
@@ -1336,7 +1336,7 @@ local tests = {
         ok(since(0):find('Mesh_Face material 7 MI_Face_7|save$'), since(0))
     end,
 
-    -- B16 (game log b15: 'Mesh_Face shown back', then 'face no mesh'): the face component read with no mesh gave back
+    -- A game log: 'Mesh_Face shown back', then 'face no mesh': the face component read with no mesh gave back
     -- none, a black face. Face: None puts SB's face back (the one read before any closet face, else
     -- closet/head/stock.lua's FACE_MESH), never an empty component, on each round trip.
     face_none_puts_sbs_face_back = function()
@@ -1585,7 +1585,7 @@ local tests = {
         for _, l in ipairs(w.logs) do if l:find('not worn: SB.Eyes_Own', 1, true) then count = count + 1 end end
         eq(count, 1, 'said once: ' .. table.concat(w.logs, ' / '))
     end,
-    -- Round 21 (run37a 19:18:42.22: 'plan 7.0' in the restore's head frame, the hair's parts read in it): prepare reads
+    -- Measured in game ('plan 7.0' in the restore's head frame, the hair's parts read in it): prepare reads
     -- the parts of a list's hair (read_parts) for a wear at a later frame; no other slot is read, nothing is worn.
     prepare_reads_the_hairs_parts = function()
         local w = world()

@@ -153,7 +153,7 @@ Cam.TURN=90
 -- the detail text) [V camera.lua facts: TargetSplineProgress clamped 0..1, the zoom in is up]. shortcut: a value seen
 -- in game, to tune; frame() logs the camera's place.
 Cam.HEAD=0.85
--- B26 (game check of 43ebf5e7): on our Presets tile the camera showed SB's close-up of a slot (her chest, head cut
+-- Game check of 43ebf5e7: on our Presets tile the camera showed SB's close-up of a slot (her chest, head cut
 -- off). SB's tile focus handler FUN_141dd1d00 is bound to its own 13 tiles only (FUN_141dd08a0 in FUN_141dcffd0). It
 -- writes the tile's SlotType (+0xb4) into the BP's SlotType, CurrSlotType (FUN_141dd2b30) and EnumSlotType
 -- (FUN_141dc49e0) [V Ghidra 2 Dec 2026]. Our copy has no such binding, so SB's last camera stays. top_view() frames her
@@ -166,7 +166,7 @@ Cam.TOP=0
 -- [V P3 log:100,112]). SB's studio tick (FUN_1424c3960) re-poses through FUN_1424c5380(studio, &LastSplineComponentTag
 -- +0x818, progress), which finds the spline by that tag (FUN_1424c51d0: component by tag) and does nothing for None,
 -- LastSplineProgress (+0x814) left as is [V Ghidra 1 Dec 2026]. On the slot grid and our pages the tag is None (game
--- log b15: 'spline None', 'progress 1.000 last 0.000'), so a framing names it until LastSplineProgress reaches it.
+-- log: 'spline None', 'progress 1.000 last 0.000'), so a framing names it until LastSplineProgress reaches it.
 Cam.SPLINE='Spline_Eve'
 -- A zoom step from the tag None (SB's top view is not on Spline_Eve) starts from SB's view, not from
 -- TargetSplineProgress: the progress of the Spline_Eve point nearest the CineCamera. SB poses the camera at the world
@@ -184,7 +184,7 @@ Cam.SPLINE_CLASS='/Script/Engine.SplineComponent'
 -- never writes None back once a spline is named. With the tag None no turn, zoom or pan of ours moves the camera. So
 -- the first turn, zoom, pan, reset or kept yaw of ours on the tag None names Spline_Eve from SB's view (Last and Target
 -- the view's progress) and the tag stays named: no read of the view each frame, no tag put back. The entries that
--- worked came after SB's list had named its spline (the 04:56 entry of run44, after the suit list at 04:55:32). The
+-- worked came after SB's list had named its spline (the 04:56 log entry, after the suit list at 04:55:32). The
 -- kept yaw: the yaw of our last turn (camera mode, the keys, a drag, a region page's stick) or of SB's own right stick
 -- on its list holds on every menu. SB's camera set of a list open or close (FUN_141dbeed0 from FUN_141dc0110 and
 -- FUN_141db6680) and of a studio show (FUN_1424bfaa0) call FUN_1424c3ee0 (0x141dbefcd, 0x1424bfc46), which turns the
@@ -213,7 +213,7 @@ Cam.REACH_N=300 -- applies (frames) a framing may take before one 'not reached' 
 -- s after a Head page row's probe line (probe) that the second line reads the studio again: SB's damping has moved it.
 Cam.PROBE_T=1
 -- The studio's face component the probe names the mesh of: Mesh_Face_Jali, not EVE's Mesh_Face [R closet/equip/
--- studio.lua NAMES; game log b14: BP_Studio_GameMenu_2.Mesh_Face_Jali]; its class [R closet/head/wear.lua].
+-- studio.lua NAMES; a game log: BP_Studio_GameMenu_2.Mesh_Face_Jali]; its class [R closet/head/wear.lua].
 local FACE,SKINNED='Mesh_Face_Jali','/Script/Engine.SkeletalMeshComponent'
 -- Moving the light around her (the pivot, camera mode only): SPIN degrees a Left or Right arrow, RAISE cm a Page Up or
 -- Page Down; SPIN_RATE degrees and LIFT_RATE cm a second with Square held and the right stick at full; MSPIN degrees
@@ -279,7 +279,7 @@ function Cam.new(o)
     -- A framing (on or off) or the top view until LastSplineProgress reaches it: {goal, n applies, done (reached
     -- said)}.
     local want=nil
-    local top=false -- B26: the whole-body view due (top_view()).
+    local top=false -- The whole-body view due (top_view()).
     local kept=nil -- The kept yaw (Cam.SNAP's note), nil before our first turn and after a reset.
     local named_said,kept_said=false,false -- The spline named, the kept yaw put back: one line each a Lua load.
     local took_said=false -- A yaw of SB's taken as the kept one: one line a Lua load.
@@ -302,7 +302,7 @@ function Cam.new(o)
     local l3,lt,rt=0,false,false -- The last L3 bit and trigger presses.
     local px,py=nil,nil -- The mouse at the last tick while a drag button was held.
     local down,dragging=nil,false -- Where the left press started; past DRAG from there (a pan, no click).
-    local wheel_n=0 -- The wheel notches the last tick read (perf round 13: the page counts one as input).
+    local wheel_n=0 -- The wheel notches the last tick read (the page counts one as input).
     local spin,lift=0,0 -- The light pivot's yaw (degrees) and height (cm) from SB's place.
     local said=false -- An engine error logged.
     local square=false -- Square seen held in this camera mode session (logged).
@@ -317,7 +317,7 @@ function Cam.new(o)
     local function studio()
         local a=U.valid(o.studio and o.studio())
         if not a then return nil end
-        -- Perf round 4: the studio's own object kept (closet/equip/studio.lua checks its full name once a pass), so the
+        -- The studio's own object kept (closet/equip/studio.lua checks its full name once a pass), so the
         -- same object is the same studio; a new one is read by its full name.
         if at and rawequal(at.a,a) then return at end
         local name=full(a)
@@ -480,7 +480,7 @@ function Cam.new(o)
         return p
     end
     -- The writes due on the studio; base: SB's own values back (carrier and lights) and our lights off.
-    -- apply's engine writes, made once (perf round 4: a function made each frame was garbage).
+    -- apply's engine writes, made once (a function made each frame was garbage).
     local function apply_writes(s,base)
             local a=s.a
             local tsp=nudged and saved or a.TargetSplineProgress -- The live progress, the nudge left out.
@@ -574,7 +574,7 @@ function Cam.new(o)
                 tsp=clamp(tsp+dzoom,0,1) -- From SB's view on the tag None (own): no jump at the first step.
                 a.TargetSplineProgress=tsp
             elseif top and framed==nil then
-                -- B26: SB damps from the view (Cam.SPLINE_CLASS) to TOP. A view already at TOP starts a nudge off it:
+                -- SB damps from the view (Cam.SPLINE_CLASS) to TOP. A view already at TOP starts a nudge off it:
                 -- SB re-poses only while LastSplineProgress differs from the target.
                 local read,p=pcall(view_progress,a)
                 if not read then fail(p); p=nil end
@@ -582,7 +582,7 @@ function Cam.new(o)
                 if math.abs(p-Cam.TOP)<=0.001 then
                     p=Cam.TOP+(Cam.TOP+Cam.NUDGE_BY>1 and -Cam.NUDGE_BY or Cam.NUDGE_BY)
                 end
-                log(('camera: top view on our Presets tile (B26): progress %.3f to %.3f'):format(p,Cam.TOP))
+                log(('camera: top view on our Presets tile: progress %.3f to %.3f'):format(p,Cam.TOP))
                 a.LastSplineProgress=p
                 tsp=Cam.TOP
                 a.TargetSplineProgress=tsp
@@ -743,7 +743,7 @@ function Cam.new(o)
     end
 
     -- top: SB's top Equipment screen (no list, no closet page): there a left drag pans and the wheel zooms outside the
-    -- camera mode too (on a list they are SB's: a click, its scroll). Perf round 14 (run33: f_cam 0.5-0.6 KB a pass
+    -- camera mode too (on a list they are SB's: a click, its scroll). Measured in game (f_cam 0.5-0.6 KB a pass
     -- idle on a region page, its pointer read each frame): top may be a function answering it, asked only when the
     -- left mouse button is held or the wheel turned.
     -- view: a region page: outside the camera mode the right stick's x turns (TURN) and LT and RT zoom (ZRATE).
@@ -863,7 +863,7 @@ function Cam.new(o)
             local at,f=U.value_of(c:K2_GetComponentLocation()),U.value_of(c:GetForwardVector())
             local read,ratio=pcall(function() local b=c.Filmback; return b.SensorHeight/b.SensorWidth end)
             if not (read and type(ratio)=='number' and ratio>0 and ratio<math.huge) then ratio=Cam.SENSOR end
-            -- B30: rot, its own rotation (K2_GetComponentRotation, native entry 0x14664bb40 [R closet/thumbs.lua]),
+            -- Rot, its own rotation (K2_GetComponentRotation, native entry 0x14664bb40 [R closet/thumbs.lua]),
             -- and cam, the component (Make preview copies its look: closet/thumbs.lua's make).
             local r=U.value_of(c:K2_GetComponentRotation())
             return {at={X=at.X,Y=at.Y,Z=at.Z},look={X=at.X+f.X*Cam.LOOK,Y=at.Y+f.Y*Cam.LOOK,Z=at.Z+f.Z*Cam.LOOK},
@@ -874,7 +874,7 @@ function Cam.new(o)
         if not said then said=true; log('camera: '..tostring(got)) end
         return nil
     end
-    -- EVE's body in the studio: its MeshBody (+0x358, Mesh_Body [V pass2]), for Make preview's guide place (B19).
+    -- EVE's body in the studio: its MeshBody (+0x358, Mesh_Body [V pass2]), for Make preview's guide place.
     function self.body()
         local ran,m=pcall(function() local a=U.valid(o.studio and o.studio()); return a and U.valid(a.MeshBody) end)
         return ran and m or nil
@@ -903,13 +903,13 @@ function Cam.new(o)
         if not ran then fail(why) end
         apply()
     end
-    -- B26: her whole body on the top screen (Cam.TOP), as a zoom step reaches it; nothing while the Head page frames.
+    -- Her whole body on the top screen (Cam.TOP), as a zoom step reaches it; nothing while the Head page frames.
     function self.top_view()
         if not loaded then load() end
         top=true
         apply()
     end
-    -- One line of the studio as it frames her now (B6b, game check of 0e3cff2c: the 'Face: None' row moved the framing
+    -- One line of the studio as it frames her now (game check of 0e3cff2c: the 'Face: None' row moved the framing
     -- with no zoom or yaw change): the camera's place and front (shot), TargetSplineProgress, LastSplineProgress,
     -- TargetCameraRotationYaw, LastCameraRotationYaw and LastSplineComponentTag (ASBStudioActor +0x810, +0x814, +0x820,
     -- +0x824, +0x818 [V pass2]; names read in Ghidra 1 Dec 2026: 0x145efdf20, 0x145efdf08), every Spline_Root's

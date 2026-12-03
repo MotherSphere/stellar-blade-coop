@@ -7,7 +7,7 @@
 -- row data, its list entries and its detail texts, never its tables or the save.
 --
 -- o: {log, text=fn(key) -> string|nil (default closet/head/stock.lua's env text)}
--- B13 (sweep of a6b17da6): a description reads a wrapped key too (<Item_FaceAccessory_Bayonetta_002_Content>). A text
+-- Sweep of a6b17da6: a description reads a wrapped key too (<Item_FaceAccessory_Bayonetta_002_Content>). A text
 -- that is a whole wrapped key gets its string table entry, else an empty line: key words are no description.
 -- Names.new(o) -> {words(t) -> words|nil (nil: t is no key), item(x) -> bool (x.ItemName set to its words),
 --     block(w) -> bool (a TextBlock's text set to its words), tree(w) -> how many blocks of w's widget tree took words,
@@ -18,7 +18,7 @@ local U=require('core.unreal')
 local Stock=require('closet.head.stock')
 local Names={}
 Names.MAX=200 -- Widgets read in one tree walk at most.
--- Perf round 17 (run34: the collector ran in l_names and l_detail at list opens, 39-79 ms passes; a walk made about
+-- Measured in game (the collector ran in l_names and l_detail at list opens, 39-79 ms passes; a walk made about
 -- 0.5 KB a widget, four closures each): a walk's engine reads go through these functions under pcall, no closure a
 -- widget.
 local function text_of(w) return U.text(w:GetText()) end
@@ -59,14 +59,14 @@ function Names.new(o)
         if Stock.loc_key(t) then return self.words(t) end
         local key=t:match('^<([%w_]+)>$')
         if key then return entry(key) end
-        -- B13 regression (run34): SB's description is FText::Format of its DescFullFormat entry [V Ghidra 26123051:
+        -- Regression: SB's description is FText::Format of its DescFullFormat entry [V Ghidra 26123051:
         -- FUN_142633cc0], so its key sits inside a longer text. Only Item_ keys: SB's rich text tags stay.
         if not t:find('<Item_',1,true) then return nil end
         local out,n=t:gsub('<(Item_[%w_]+)>',function(k) return Stock.loc_key(k) and self.words(k) or entry(k) end)
         if n==0 then return nil end
         if not said_inside then
             said_inside=true
-            log(("closet names: a description key inside SB's text '%s': the key read, the rest kept (B13)"):format(t))
+            log(("closet names: a description key inside SB's text '%s': the key read, the rest kept"):format(t))
         end
         return out
     end
@@ -93,7 +93,7 @@ function Names.new(o)
         local n,seen=0,0
         if not Names.walk_said then
             Names.walk_said=true
-            log('closet names: tree walks read through named functions, no closure a widget (perf round 17)')
+            log('closet names: tree walks read through named functions, no closure a widget')
         end
         local function go(v)
             v=U.valid(v)
