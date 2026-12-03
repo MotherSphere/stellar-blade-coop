@@ -839,6 +839,63 @@ return run('region_list', {
         eq(r.reicon('mai', F.obj('Texture2D_Newer')), 1)
         eq(F.count('RegenerateAllEntries'), n0 + 1, 'no Image drew the old icon: made again')
     end,
+    -- B42 (run35: Mai's selected row on the Custom list drew her picture almost black): the selected entry's Images of
+    -- our picture draw white again while SB's selected style comes (RegionList.LIT_FOR s after the change), the colour
+    -- goes back when the selection moves on; a glyph keeps SB's style. Stars: each entry of ours hides its grade_<n>
+    -- Image. With coop closet debug on the selected entry's tree is dumped once a Lua load.
+    our_selected_picture_keeps_its_look_and_no_stars = function()
+        F.reset()
+        local Debug = require('closet.debug')
+        Debug.on, RegionList.dumped, List.lit_said = true, nil, nil
+        local p = F.page({})
+        local now = 0
+        local spy = {logs = {}}
+        local r = RegionList.new({master = function() return p.master end, class = function() return F.LIST_CLASS end,
+            make_row = List.make_row, row_class = function() return F.CLASS end, controller = function() return PC end,
+            icon = function(row) return "Texture2D'/G/" .. row.id .. "'" end,
+            placeholder = function(row) return row.id == 'custom:g' and "Texture2D'/G/custom:g'" or "Texture2D'/G/glyph'" end,
+            clock = function() return now end, log = function(m) spy.logs[#spy.logs + 1] = m end})
+        r.open('custom', {{id = 'custom:mai', text = 'Mai', fit = 'mai'}, {id = 'custom:g', text = 'G', fit = 'g'}})
+        local lv = ours(p).ListView_Inven
+        local function entry(item, path)
+            local img, grade = F.panel('Image_Icon'), F.panel('Image_Grade')
+            img.Brush = {ResourceObject = F.obj('Texture2D', {GetFullName = function() return 'Texture2D ' .. path end})}
+            img.ColorAndOpacity = {R = 0.1, G = 0.1, B = 0.1, A = 1}
+            function img:SetColorAndOpacity(c) F.call('SetColorAndOpacity'); self.ColorAndOpacity = c end
+            grade.Brush = {ResourceObject = F.obj('grade_3')}
+            local root = F.panel('Overlay')
+            root:AddChild(img) root:AddChild(grade)
+            return F.obj('Entry', {item = item, IsHovered = function() return false end,
+                WidgetTree = F.obj('WidgetTree', {RootWidget = root})}), img, grade
+        end
+        local e1, i1, g1 = entry(lv.items[1], '/G/custom:mai')
+        local e2, i2, g2 = entry(lv.items[2], '/G/custom:g')
+        function lv:GetDisplayedEntryWidgets() return {e1, e2} end
+        lv.select(0)
+        for _ = 1, 3 do now = now + 0.05; r.tick() end
+        same(i1.ColorAndOpacity, {R = 1, G = 1, B = 1, A = 1}, 'our selected picture drawn white')
+        eq(i2.ColorAndOpacity.R, 0.1, 'not selected: left alone')
+        eq(g1.vis, 2, 'its stars Hidden') eq(g2.vis, 2)
+        i1.ColorAndOpacity = {R = 0.2, G = 0.2, B = 0.2, A = 1} -- SB's style a frame later.
+        now = now + 0.05; r.tick()
+        eq(i1.ColorAndOpacity.R, 1, 'white again within LIT_FOR')
+        now = now + RegionList.LIT_FOR
+        r.tick()
+        i1.ColorAndOpacity = {R = 0.3, G = 0.3, B = 0.3, A = 1}
+        now = now + 0.05; r.tick()
+        eq(i1.ColorAndOpacity.R, 0.3, 'no write past LIT_FOR with the same selection')
+        lv.select(1) -- The glyph row.
+        for _ = 1, 3 do now = now + 0.05; r.tick() end
+        eq(i1.ColorAndOpacity.R, 0.1, 'the colour read first given back')
+        eq(i2.ColorAndOpacity.R, 0.1, "a glyph keeps SB's style")
+        local log = table.concat(spy.logs, ' | ')
+        ok(log:find('equip: our picture on the selected entry drew ColorAndOpacity 0.10,0.10,0.10 (brush tint ?): white '
+            .. '(B42)', 1, true), log)
+        ok(log:find("region list: SB's grade stars hidden on our entries (1 Image(s) an entry)", 1, true), log)
+        ok(log:find('equip: region list selected entry tree, 3 widget(s)', 1, true), log)
+        ok(log:find('1 Image_Icon ? v0 c0.10,0.10,0.10,1.00 tint nil brush Texture2D', 1, true), log)
+        Debug.on = false
+    end,
     -- Perf round 18 (run35: region 0.1 KB a pass idle on the Custom list): our list's and ListView's full names are
     -- checked once a RegionList.NAMED s (1 s), not each tick.
     still_ticks_read_full_names_once_a_second = function()

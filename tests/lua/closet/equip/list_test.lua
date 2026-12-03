@@ -1700,6 +1700,69 @@ return run('list', {
         List.clock, List.BUDGET = clock, math.huge
         if not good then error(why, 0) end
     end,
+    -- B42 (run35: Lily - FFXV Cindy selected on Lily's list drew its picture almost black): our selected row's entry
+    -- draws our picture white (List.lit) and gives the colour back when the selection moves to SB's row; no read on
+    -- still reads. Stars: our row's entry hides its grade_<n> Image, SB's rows keep theirs, an entry of ours that
+    -- comes back with SB's row shows them again.
+    our_selected_picture_keeps_its_look_on_sbs_list = function()
+        local clock, t, pass = List.clock, 0, 0
+        List.clock = function() return t end
+        local good, why = pcall(function()
+            F.reset()
+            List.lit_said, List.stars_said, List.stars_none_said = nil, nil, nil
+            local p = F.page({items = sb(2, 9), focused = 5})
+            local spy = {logs = {}}
+            local l = List.new({master = function() return p.master end, log = function(m) spy.logs[#spy.logs + 1] = m end,
+                pass = function() return pass end, rows = function() return {{id = 'custom:cindy', text = 'Cindy'}} end,
+                icon = function(row) return "Texture2D'/G/" .. row.id .. "'" end,
+                placeholder = function() return "Texture2D'/G/glyph'" end})
+            local function read(n, still) for _ = 1, n do pass = pass + 1; t = t + 0.05; l.tick(still) end end
+            read(3)
+            eq(ours(p.lv), 1)
+            local function entry(item, path)
+                local img, grade = F.panel('Image_Icon'), F.panel('Image_Grade')
+                img.Brush = {ResourceObject = F.obj('Texture2D', {GetFullName = function() return 'Texture2D ' .. path end})}
+                img.ColorAndOpacity = {R = 0.1, G = 0.1, B = 0.1, A = 1}
+                function img:SetColorAndOpacity(c) F.call('SetColorAndOpacity'); self.ColorAndOpacity = c end
+                grade.Brush = {ResourceObject = F.obj('grade_3')}
+                local root = F.panel('Overlay')
+                root:AddChild(img) root:AddChild(grade)
+                return F.obj('Entry', {item = item, IsHovered = function() return false end,
+                    WidgetTree = F.obj('WidgetTree', {RootWidget = root})}), img, grade
+            end
+            local e1, i1, g1 = entry(p.lv.items[1], '/Game/I0.I0')
+            local e3, i3, g3 = entry(p.lv.items[3], '/G/custom:cindy')
+            local shown = {e1, e3}
+            function p.lv:GetDisplayedEntryWidgets() return shown end
+            read(2)
+            eq(p.lv.items[3].IconAssetPath, "Texture2D'/G/custom:cindy'", 'our row read its picture')
+            p.lv.select(2)
+            read(1)
+            same(i3.ColorAndOpacity, {R = 1, G = 1, B = 1, A = 1}, 'our selected picture drawn white')
+            eq(i1.ColorAndOpacity.R, 0.1, "SB's row left alone")
+            eq(g3.vis, 2, "our row's stars Hidden") eq(g1.vis, 0, "SB's row keeps its stars")
+            local walks = 0
+            local get = e3.WidgetTree
+            e3.WidgetTree = setmetatable({}, {__index = function(_, k) if k == 'RootWidget' then walks = walks + 1 end
+                return get[k] end})
+            i3.ColorAndOpacity = {R = 0.2, G = 0.2, B = 0.2, A = 1}
+            read(5, true)
+            eq(i3.ColorAndOpacity.R, 0.2, 'no read on still reads') eq(walks, 0)
+            e3.WidgetTree = get
+            p.lv.select(0) -- SB's row.
+            read(1)
+            eq(i3.ColorAndOpacity.R, 0.1, 'the colour read first given back')
+            e3.item = p.lv.items[1] -- SB's list draws SB's row in the entry that drew ours.
+            shown = {e3, e1}
+            read(1)
+            eq(g3.vis, 0, "SB's row in our old entry: its stars back")
+            local log = table.concat(spy.logs, ' | ')
+            ok(log:find("equip: SB's grade stars hidden on our rows' entries (1 Image(s) an entry)", 1, true), log)
+            ok(log:find('(B42)', 1, true), log)
+        end)
+        List.clock = clock
+        if not good then error(why, 0) end
+    end,
     -- B19 (world comrades check of 111755e4): Lily's Clothes opened on SB's Rainy Day (its Equipped badge, the studio
     -- on it) while the closet dressed Lily in Cindy; Space on a CNS row did not move the badge. The comrade's closet
     -- outfit is the worn one: our row badged, SB's badge off, the list opens on our row (once a list open); a mark

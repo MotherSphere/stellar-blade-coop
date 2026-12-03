@@ -112,6 +112,8 @@ RegionList.SETTLE=5
 -- of the open's reads): the first icon read of a tick waits for a pass with room (o.room), RegionList.ROOM_WAIT ticks
 -- in a row at most, so a busy page still gets its icons.
 RegionList.ROOM_WAIT=30
+-- B42: s after a change of the selected row in which its picture is made white again at each tick.
+RegionList.LIT_FOR=1
 
 local function full(x) return U.text(x:GetFullName()) end
 local function address_of(x) local ok,a=pcall(U.address,x); return ok and a or nil end
@@ -872,6 +874,53 @@ function RegionList.new(o)
         end
         done()
     end
+    -- B42 (closet/equip/list.lua List.lit): the selected entry of ours whose row's icon is a picture draws it white, at
+    -- each change of the selected row, its entry or the drawn entries (cur.gen), then at each tick for
+    -- RegionList.LIT_FOR s (SB's selected style may come over a few frames). The last entry's Images given back first.
+    -- With coop closet debug on the first selected entry's tree is dumped once a Lua load (List.dump).
+    local function icon_of(x) return U.text(x.IconAssetPath) end
+    local function light(lv)
+        local lk=cur.lk
+        if not lk then lk={lit={},gen=-1,till=-math.huge}; cur.lk=lk end
+        local now=clock()
+        local sel=U.valid(lv:BP_GetSelectedItem())
+        local at=sel and address_of(sel)
+        if lk.at==at and lk.gen==cur.gen and now>=lk.till then return end
+        local entry=nil
+        local found,lib=pcall(U.find,ENTRY_LIB)
+        if at~=nil and found and lib then
+            for _,e in ipairs(displayed(lv)) do
+                local ok,it=pcall(item_of,lib,e)
+                if ok and it and address_of(it)==at then entry=e end
+            end
+        end
+        local eat=entry and address_of(entry)
+        if lk.at~=at or lk.gen~=cur.gen or lk.e~=eat then
+            List.unlit(lk)
+            lk.at,lk.gen,lk.e,lk.till=at,cur.gen,eat,now+RegionList.LIT_FOR
+        end
+        if not entry then return end
+        if Debug.on and not RegionList.dumped then RegionList.dumped=true; List.dump(entry,'region list',log) end
+        local i=tonumber(lv:GetIndexForItem(sel)) or -1
+        local k=i>=0 and cur.kept[i+1]
+        local ok,icon=pcall(icon_of,sel)
+        if k and ok and List.picture(icon,placeholder(k.row)) then List.lit(entry,icon,lk,log) end
+    end
+    -- Stars (closet/equip/list.lua List.stars): each drawn entry of our list hides SB's grade stars once a set of drawn
+    -- entries (cur.gen); one line a Lua load says how many star Images an entry had.
+    local function unstar(lv)
+        cur.starred=cur.starred or {}
+        for _,e in ipairs(displayed(lv)) do
+            local at=address_of(e)
+            if at~=nil and cur.starred[at]~=cur.gen then
+                cur.starred[at]=cur.gen
+                local _,found=List.stars(e,true)
+                once(found>0 and ("region list: SB's grade stars hidden on our entries (%d Image(s) an entry)"):format(
+                    found) or "region list: no grade_<n> Image in our entry: SB's stars stay (coop closet debug on "..
+                    'dumps it)')
+            end
+        end
+    end
     -- Rows put in once our ListView exists; the row under the cursor in SB's detail panel. After a scroll the entry
     -- widgets SB's list reuses drew the old row's text over the new one (game check of 1f93a90): a scroll makes them
     -- again (RegenerateAllEntries), once a scroll.
@@ -989,6 +1038,10 @@ function RegionList.new(o)
         if lv then
             local fine,e=pcall(name_selected,lv)
             if not fine then once('region list: the selected entry not named: '..tostring(e)) end
+            fine,e=pcall(light,lv)
+            if not fine then once('region list: our picture not lit on the selected entry: '..tostring(e)) end
+            fine,e=pcall(unstar,lv)
+            if not fine then once("region list: SB's stars not hidden: "..tostring(e)) end
         end
         local row=self.selected()
         if last_hover==false then cur.calm=false end -- No entry drawn yet: the next tick reads them.

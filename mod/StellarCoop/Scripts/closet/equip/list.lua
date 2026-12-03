@@ -156,6 +156,9 @@ local function child(w,name)
     return ok and U.valid(y) or nil
 end
 local function ours(it) return tonumber(it.DataIndex)==List.MARK end
+local function item_of(lib,e) return U.valid(lib:GetListItemObject(e)) end
+local function icon_of(x) return U.text(x.IconAssetPath) end
+List.LIT_FOR=1 -- B42: s after a change of the selection in which our picture is made white again at each read.
 -- The list's items in order, as a Lua list.
 local function items_of(lv)
     local out={}
@@ -383,31 +386,180 @@ end
 -- was (an IconAssetPath, Texture2D'<path>') takes tex (UImage.SetBrushFromTexture, its size kept). How many took it.
 List.REBRUSH_CAP=200
 local IMAGE='/Script/UMG.Image'
-function List.rebrush(e,was,tex)
-    local path=type(was)=='string' and (was:match("^%w+'(.*)'$") or was) or nil
+local HIDDEN=2 -- ESlateVisibility Hidden.
+-- Each widget of entry e's tree in tree order (nested user widgets too, at most List.REBRUSH_CAP widgets): fn(v, depth,
+-- image), image true for a UImage (its children not walked). The reads go through named functions under pcall: no
+-- closure a widget.
+local function is_a(v,c) return v:IsA(c) end
+local function kids_n(v) return tonumber(v:GetChildrenCount()) or 0 end
+local function kid_at(v,i) return v:GetChildAt(i) end
+local function root_in(v) return v.WidgetTree.RootWidget end
+local function each_widget(e,fn)
     local found,cls=pcall(U.find,IMAGE)
-    if not (path and path~='' and tex and found and cls) then return 0 end
-    local n,seen=0,0
-    local function go(v)
+    cls=found and cls or nil
+    local seen=0
+    local function go(v,depth)
         v=U.valid(v)
         if not v or seen>=List.REBRUSH_CAP then return end
         seen=seen+1
-        local is=false
-        pcall(function() is=v:IsA(cls) end)
-        if is then
-            local ok,res=pcall(function() return full(U.valid(v.Brush.ResourceObject)) end)
-            if ok and res and res:match('^%S+ (.+)$')==path and pcall(function() v:SetBrushFromTexture(tex,false) end) then
-                n=n+1
-            end
-            return
+        local img=false
+        if cls then
+            local ok,yes=pcall(is_a,v,cls)
+            img=ok and yes==true
         end
-        local c=0
-        pcall(function() c=tonumber(v:GetChildrenCount()) or 0 end)
-        for i=0,c-1 do go(v:GetChildAt(i)) end
-        pcall(function() go(v.WidgetTree.RootWidget) end) -- A user widget inside the entry.
+        fn(v,depth,img)
+        if img then return end
+        local okc,n=pcall(kids_n,v)
+        for i=0,(okc and n or 0)-1 do
+            local okk,c=pcall(kid_at,v,i)
+            if okk then go(c,depth+1) end
+        end
+        local okr,r=pcall(root_in,v) -- A user widget inside the entry.
+        if okr then go(r,depth+1) end
     end
-    pcall(function() go(e.WidgetTree.RootWidget) end)
+    local okr,r=pcall(root_in,e)
+    if okr then go(r,0) end
+end
+-- The object path of the texture Image v draws ('Texture2D /G/x' -> '/G/x'), or nil.
+local function res_full(v) return full(U.valid(v.Brush.ResourceObject)) end
+local function path_of(v)
+    local ok,res=pcall(res_full,v)
+    return ok and res and res:match('^%S+ (.+)$') or nil
+end
+local function set_tex(v,tex) v:SetBrushFromTexture(tex,false) end
+function List.rebrush(e,was,tex)
+    local path=type(was)=='string' and (was:match("^%w+'(.*)'$") or was) or nil
+    if not (path and path~='' and tex) then return 0 end
+    local n=0
+    each_widget(e,function(v,_,img)
+        if img and path_of(v)==path and pcall(set_tex,v,tex) then n=n+1 end
+    end)
     return n
+end
+-- B42 (run35: the selected row of ours drew its picture almost black, Mai on the Custom list, Lily - FFXV Cindy on
+-- Lily's list; the same picture drew lit with the row not selected): SB's selected style darkens the row's icon (its
+-- white glyphs turn dark on the white highlight). Which widget and property SB's Blueprint changes is not in the exe
+-- (List.dump names them with coop closet debug on). A picture: an icon (IconAssetPath) that is not the row's glyph
+-- (placeholder) nor one of SB's UI textures (/Game/Art/UI/, as closet/equip/icons.lua's stock rule). Glyphs keep SB's
+-- style.
+function List.picture(icon,glyph)
+    return type(icon)=='string' and icon~='' and icon~=glyph and not icon:find('/Game/Art/UI/',1,true)
+end
+-- Each Image of entry e that draws the picture at icon (an IconAssetPath) with a ColorAndOpacity that is not white
+-- takes white (its alpha kept). UImage.SetColorAndOpacity(FLinearColor) writes ColorAndOpacity at +0x1d0 [V Ghidra
+-- 26123051: exec 0x143d46db0 (native pair 0x1461e9ec0, name 0x1461df248), MOVUPS [RDI+0x1d0] at 0x143d46e6c; its
+-- param InColorAndOpacity, record 0x1461fb218, is an FLinearColor (0x142bb0340) at 0; the property ColorAndOpacity,
+-- record 0x1461ea198, an FLinearColor at +0x1d0]. st: {imgs (the Images found by the first call's walk; later calls
+-- read only them), lit ([Image address] = {w, was}: the ones changed, List.unlit gives them back)}. say: one line a
+-- Lua load with the colour read and the brush tint (FSlateBrush.TintColor, an FSlateColor at +0x20, record
+-- 0x145fe2008; its SpecifiedColor an FLinearColor at 0, record 0x145fe1f60). How many changed.
+local function rgba(c) return tonumber(c.R),tonumber(c.G),tonumber(c.B),tonumber(c.A) end
+local function color_of(v) return rgba(v.ColorAndOpacity) end
+local function tint_of(v) return rgba(v.Brush.TintColor.SpecifiedColor) end
+local function set_color(v,c) v:SetColorAndOpacity(c) end
+local function lit_now(r,g,b) return r~=nil and g~=nil and b~=nil and r>=0.99 and g>=0.99 and b>=0.99 end
+function List.lit(e,icon,st,say)
+    if not st.imgs then
+        local path=type(icon)=='string' and (icon:match("^%w+'(.*)'$") or icon) or nil
+        st.imgs={}
+        if path then each_widget(e,function(v,_,img) if img and path_of(v)==path then st.imgs[#st.imgs+1]=v end end) end
+    end
+    local n=0
+    for _,v in ipairs(st.imgs) do
+        local ok,r,g,b,a=pcall(color_of,v)
+        if ok and r~=nil and not lit_now(r,g,b) and U.valid(v) then
+            local at=id_of(v)
+            if st.lit[at]==nil then st.lit[at]={w=v,was={R=r,G=g,B=b,A=a or 1}} end
+            if pcall(set_color,v,{R=1,G=1,B=1,A=a or 1}) then n=n+1 end
+            if say and not List.lit_said then
+                List.lit_said=true
+                local okt,tr,tg,tb=pcall(tint_of,v)
+                say(('equip: our picture on the selected entry drew ColorAndOpacity %.2f,%.2f,%.2f (brush tint %s): '..
+                    'white (B42)'):format(r,g,b,okt and tr and ('%.2f,%.2f,%.2f'):format(tr,tg or 0,tb or 0) or '?'))
+            end
+        end
+    end
+    return n
+end
+-- The colours List.lit changed given back on the Images that still live; st's Images and changes dropped.
+function List.unlit(st)
+    for at,k in pairs(st.lit) do
+        if U.valid(k.w) then pcall(set_color,k.w,k.was) end
+        st.lit[at]=nil
+    end
+    st.imgs=nil
+end
+-- Stars (run35: each row of ours drew SB's three stars, as SB's rows): the Images of entry e whose brush draws SB's
+-- grade texture, grade_<n> (the detail panel's 'grade' Image draws grade_3 [V run35 log 16:31:03, WB_DetailSelect
+-- tree]; the entry's own star widget is Blueprint data, its name not read: List.dump names it), Hidden on an entry of
+-- ours (hide) and given back on SB's row. An entry's tree is walked on its first row of ours, once while its Images
+-- live (List.GRADES by its address); hid ([Image address] = its visibility, List.STARS by default) keeps what was
+-- Hidden. How many changed and how many grade Images the entry has.
+List.GRADE='^grade_%d+$'
+List.GRADES={}
+List.STARS={} -- The Images Hidden by List.stars for every list: an entry moves between rows.
+local function res_name(v) return U.text(U.valid(v.Brush.ResourceObject):GetFName()) end
+local function vis(v) return v:GetVisibility() end
+local function set_vis(v,x) v:SetVisibility(x) end
+function List.stars(e,hide,hid)
+    hid=hid or List.STARS
+    local at=id_of(e)
+    local g=at~=nil and List.GRADES[at] or nil
+    for _,w in ipairs(g or {}) do if not U.valid(w) then g=nil; break end end
+    if not (g or hide) then return 0,0 end -- Never hidden here: nothing to give back.
+    if not g then
+        g={}
+        each_widget(e,function(v,_,img)
+            if not img then return end
+            local ok,name=pcall(res_name,v)
+            if ok and type(name)=='string' and name:find(List.GRADE) then g[#g+1]=v end
+        end)
+        if at~=nil then List.GRADES[at]=g end
+    end
+    local n=0
+    for _,w in ipairs(g) do
+        local wa=id_of(w)
+        local ok,v=pcall(vis,w)
+        if ok and hide and v~=HIDDEN and pcall(set_vis,w,HIDDEN) then
+            hid[wa]=v; n=n+1
+        elseif ok and not hide and v==HIDDEN and hid[wa]~=nil and pcall(set_vis,w,hid[wa]) then
+            hid[wa]=nil; n=n+1
+        end
+    end
+    return n,#g
+end
+-- B42 and the stars (coop closet debug on): entry e's widget tree in lines of 25 through say, each widget's depth,
+-- name, class, visibility, ColorAndOpacity, a Border's ContentColorAndOpacity, an Image's brush tint and texture.
+local function name_of_w(v) return U.text(v:GetFName()) end
+local function class_name(v) return U.text(v:GetClass():GetFName()) end
+local function content_of(v) return rgba(v.ContentColorAndOpacity) end
+local function colour(f,v)
+    local ok,r,g,b,a=pcall(f,v)
+    return ok and r and ('%.2f,%.2f,%.2f,%.2f'):format(r,g or 0,b or 0,a or 1) or nil
+end
+function List.dump(e,what,say)
+    local parts={}
+    each_widget(e,function(v,depth,img)
+        local okn,name=pcall(name_of_w,v)
+        local okc,cls=pcall(class_name,v)
+        local okv,vv=pcall(vis,v)
+        local s=('%d %s %s v%s'):format(depth,okn and tostring(name) or '?',okc and tostring(cls) or '?',
+            okv and tostring(vv) or '?')
+        local c,k=colour(color_of,v),colour(content_of,v)
+        if c then s=s..' c'..c end
+        if k then s=s..' content '..k end
+        if img then
+            local okr,res=pcall(res_name,v)
+            s=s..' tint '..tostring(colour(tint_of,v))..' brush '..tostring(okr and res or '?')
+        end
+        parts[#parts+1]=s
+    end)
+    say(('equip: %s selected entry tree, %d widget(s) (debug, B42 and stars): depth name class visibility colour'):format(
+        what,#parts))
+    for i=1,#parts,25 do
+        local j=math.min(#parts,i+24)
+        say(('equip: %s entry %d-%d: %s'):format(what,i,j,table.concat(parts,'; ',i,j)))
+    end
 end
 
 function List.new(o)
@@ -457,6 +609,9 @@ function List.new(o)
     -- pass (p, at: the pass and the list's address; e: the valid entries), shared by name_rows and hovered.
     local de={e={}}
     local function each_entry(_,e) e=U.valid(e); if e then de.e[#de.e+1]=e end end
+    -- B42 (light below): List.lit's state {lit, imgs, s (the selection's index), e (its entry's address), till}; due: the
+    -- drawn entries changed since.
+    local lk,lit_due={lit={},till=-math.huge},false
     local pass=o.pass or function() return nil end
     -- Perf round 10: closet/timer.lua's lap, the open list read's parts (l_split, l_names, l_hover, l_detail).
     local lap=o.lap or function() end
@@ -505,6 +660,25 @@ function List.new(o)
                         'the rest next pass (perf rounds 11, 18)'):format(n,List.BUDGET*1000))
                 end
                 return
+            end
+        end
+    end
+    -- Stars (List.stars): on a new set of drawn entries each entry of our row hides SB's grade stars and each entry of
+    -- SB's row gets back what was Hidden there. One line a Lua load says how many star Images our entry had.
+    local function star_entries(shown)
+        local found,lib=pcall(U.find,ENTRY_LIB)
+        if not (found and lib) then return end
+        for _,e in ipairs(shown) do
+            local ok,it=pcall(item_of,lib,e)
+            if ok and it then
+                local mine=ours(it)
+                local _,n=List.stars(e,mine)
+                local said=n>0 and 'stars_said' or 'stars_none_said'
+                if mine and not List[said] then
+                    List[said]=true
+                    log(n>0 and ("equip: SB's grade stars hidden on our rows' entries (%d Image(s) an entry)"):format(n)
+                        or "equip: no grade_<n> Image in our row's entry: SB's stars stay (coop closet debug on dumps it)")
+                end
             end
         end
     end
@@ -563,6 +737,9 @@ function List.new(o)
             if filled and icons_left then icons_ahead(lv,shown) end -- The reads a budget stopped go on.
             return
         end
+        lit_due=true -- B42: the selected entry looked at again.
+        local fine,e=pcall(star_entries,shown)
+        if not fine and not List.stars_failed then List.stars_failed=true; log("equip: SB's stars: "..tostring(e)) end
         if keyed[k or false] then
             walk_q,walk_i={},1
             for i,e in ipairs(shown) do walk_q[i]=e end
@@ -757,6 +934,8 @@ function List.new(o)
     local function off(set)
         up,aimed=false,false
         show_detail(set)
+        if next(lk.lit) then List.unlit(lk) end -- B42: SB's entries get their colours back off the list.
+        lk.s,lk.e=nil,nil
         return nil
     end
     -- The focused SB LookButton (only WB_Equip_LookButton1..7 by name), noted off a list.
@@ -1182,6 +1361,36 @@ function List.new(o)
             gone and (", SB's "..gone..' badge off') or ''))
         return took
     end
+    -- B42 (List.lit): the selected entry of our row whose icon is a picture draws it white, at each change of the
+    -- selection or of the drawn entries (name_rows), then at each read for List.LIT_FOR s (SB's selected style may come
+    -- over a few frames). The last entry's Images are given back first. A still list reads nothing. With coop closet
+    -- debug on the first selected entry of ours is dumped once a Lua load (List.dump).
+    local function light(lv)
+        local now=List.clock()
+        if still_read or lk.s==last_sel and not lit_due and now>=lk.till then return end
+        lit_due=false
+        local s=last_sel or -1
+        local n=self.native()
+        local k=s>=n and kept[s-n+1] or nil
+        local x=k and U.valid(k.o)
+        local entry=nil
+        local found,lib=pcall(U.find,ENTRY_LIB)
+        if x and found and lib then
+            for _,e in ipairs(displayed(lv)) do
+                local ok,it=pcall(item_of,lib,e)
+                if ok and it and id_of(it)==k.at then entry=e end
+            end
+        end
+        local eat=entry and id_of(entry)
+        if lk.s~=s or lk.e~=eat then
+            List.unlit(lk)
+            lk.s,lk.e,lk.till=s,eat,now+List.LIT_FOR
+        end
+        if not entry then return end
+        if Debug.on and not List.dumped then List.dumped=true; List.dump(entry,tostring(kind)..' list',log) end
+        local ok,icon=pcall(icon_of,x)
+        if ok and List.picture(icon,placeholder(k.row)) then List.lit(entry,icon,lk,log) end
+    end
     -- On an open Nano Suit, comrade Clothes, Earring or Face Decorations list: our rows added when missing (none on
     -- Face Decorations), the detail panel written on ours; the kind.
     -- still (closet/equip/page.lua: no input for its SENSE s, the pointer and the wheel still): perf round 13 (run32:
@@ -1255,6 +1464,13 @@ function List.new(o)
             log("equip: a fill step's budget counts the list tick's reads before it (perf round 17)")
         end
         local row=not hide and self.hovered(still_read) or nil
+        if not hide then
+            local fine,e=pcall(light,lv)
+            if not fine and not List.light_said then
+                List.light_said=true
+                log('equip: our picture not lit on the selected entry: '..tostring(e))
+            end
+        end
         lap('l_hover')
         local d=not hide and child(set,'WB_DetailSelect') or nil
         -- No write under a closet page: it hid the panel (page.lua) and our selected row would show it again.
@@ -1355,6 +1571,7 @@ function List.new(o)
         hv,sl,nm_memo={},{},nil
         aimed,marked,gone=false,false,nil
         sel_id,rf=nil,{n=0,at=-math.huge}
+        lk,lit_due={lit={},till=-math.huge},false -- No engine call: the master and its entries may be freed.
     end
     -- Our rows out of SB's live list, its detail panel's visibility back, then forget.
     function self.stop()
@@ -1366,6 +1583,7 @@ function List.new(o)
             end
         end
         if set then show_detail(set) end
+        List.unlit(lk)
         self.forget()
     end
     return self
