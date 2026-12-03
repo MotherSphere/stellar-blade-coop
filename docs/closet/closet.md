@@ -672,6 +672,9 @@ The Lua tests are in `tests/lua/closet/`. All but `off_test.lua` and `closet_tes
   refuses while SBO's own state holds EVE's body, read through its modules' exports. It checks the Equipment page's
   gates, the pack catalogue read at the page's first show, the list and salon pace, the Closet row and that no
   `closet_menu` or `closet_tab` export is left.
+- `native_test.lua` runs `native.lua` over a fake DLL: the pad, key, arrow and click reads, the holds, the open on
+  Equipment and the read of SB's equipped items. Each export gets the count of arguments the native part expects. An
+  older DLL without an export gives nil and one log line.
 - `slots_test.lua` checks the slot list: unique ids, the apply order by layer, each slot's kind and menu, the
   ghost-part rule, the adult menu, the menu lists, the left and right pairs and each slot's glyph PNG.
 - `fits_test.lua` checks the fit maps: each names every material slot of its mesh once, in known slots and regions;
