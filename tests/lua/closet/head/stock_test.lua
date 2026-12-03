@@ -470,14 +470,51 @@ local tests = {
         ok(Stock.items(r)['SB.Hair_001'], 'the hair stays, no raise')
     end,
 
+    -- Perf round 18: the catalogue in parts (Stock.item_parts): its making or one part that raises fails the read.
     a_raising_catalogue_is_a_failed_read = function()
         local env = live()
-        local items_was = Stock.items
-        Stock.items = function() error('bad row', 0) end
+        local parts_was = Stock.item_parts
+        Stock.item_parts = function() error('bad row', 0) end
         local items, why = Stock.build(env)
-        Stock.items = items_was
+        Stock.item_parts = function(rows)
+            local parts, its, miss = parts_was(rows)
+            parts[2] = function() error('bad part', 0) end
+            return parts, its, miss
+        end
+        local items2, why2 = Stock.build(live())
+        Stock.item_parts = parts_was
         eq(why, 'stock: bad row', 'why')
         ok(items['SB.Hair_024'] and items['SB.Hair_025'] and not items['SB.Hair_001'], 'the cut hairs only')
+        eq(why2, 'stock: bad part', 'a part that raises')
+        ok(items2['SB.Hair_024'] and not items2['SB.Hair_001'], 'the cut hairs only again')
+    end,
+    -- Perf round 18 (run35d: 'the slowest unit 21 ms (items)', a 22 ms pass): the catalogue runs a unit a row (kind
+    -- items), the suits a unit of their own (kind suits); a step stops between them at its budget.
+    the_catalogue_runs_in_units_a_row = function()
+        local env = live()
+        local now = 0
+        local parts_was = Stock.item_parts
+        local made = 0
+        Stock.item_parts = function(rows)
+            local parts, its, miss = parts_was(rows)
+            made = #parts
+            for i, f in ipairs(parts) do parts[i] = function() now = now + 0.003; return f() end end
+            return parts, its, miss
+        end
+        local good, why = pcall(function()
+            local step = Stock.steps(env, {clock = function() return now end})
+            local most, steps = 0, 0
+            repeat
+                local t = now
+                local done = step(0.004)
+                most = math.max(most, now - t)
+                steps = steps + 1
+            until done or steps > 200
+            ok(made > 2, 'parts: ' .. made)
+            ok(most < 0.007, ('no step ran two parts of 3 ms: %.3f s'):format(most))
+        end)
+        Stock.item_parts = parts_was
+        ok(good, why)
     end,
 
     a_throwing_table_is_a_why = function()
@@ -520,6 +557,12 @@ local tests = {
         local items = assert(Stock.build(env))
         ok(items['SB.Hair_001'] and items['SB.Ponytail_None'] and items['SB.Hair_024'] and items['SB.Hair_025'],
             'stock and cut')
+        -- Perf round 18's line (said once a Lua load: an earlier check may have said it).
+        for i = #log, 1, -1 do
+            if log[i]:find('^stock: the catalogue in %d+ unit%(s%), the suits in one of their own %(perf round 18%)$') then
+                table.remove(log, i)
+            end
+        end
         same(log, {'stock: Earring_001: no equipment row Earring_001',
             'stock: Ponytail_Long: no equipment row Hair_Default_Part2',
             'stock: Ponytail_Short: no equipment row Hair_Default_Part2_Short'}, 'rows left out are said')

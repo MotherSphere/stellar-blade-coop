@@ -382,7 +382,10 @@ local function slot_of(row)
         or nil
 end
 
-function Stock.items(rows)
+-- Stock.items in parts (perf round 18, run35d: 'the slowest unit 21 ms (items)', a 22 ms pass): a list of functions
+-- (the ponytails and empty slots, then one a hair, earring or glasses row, by row name, then the eyes) and the tables
+-- they fill: run in order, they make Stock.items' answer. Stock.steps runs each as a unit of its own.
+function Stock.item_parts(rows)
     local items, missing = {}, {}
     local equipment = rows.equipment or {}
     local names = rows.names or {}
@@ -391,8 +394,10 @@ function Stock.items(rows)
         local line = row .. ': ' .. why
         if not said[line] then said[line] = true missing[#missing + 1] = line end
     end
+    local parts = {}
 
     local have_long = false
+    parts[1] = function()
     for _, p in ipairs(PONYTAILS) do
         local eq = equipment[p.alias]
         if eq and plain(eq.MountingResourcePath) then
@@ -416,8 +421,13 @@ function Stock.items(rows)
             HidePonytail = false, Mesh = '', Unlisted = true,
             Variants = {{Mesh = '', Materials = {}, UserConfigs = empty}}, UserConfigs = empty, PieceHints = {}}
     end
+    end
 
-    for row, it in pairs(rows.items or {}) do
+    local order = {}
+    for row, it in pairs(rows.items or {}) do if slot_of(it) then order[#order + 1] = row end end
+    table.sort(order)
+    for _, row in ipairs(order) do parts[#parts + 1] = function()
+        local it = rows.items[row]
         local slot = slot_of(it)
         local alias = slot and plain(it.EquipmentAlias)
         if slot and not alias then
@@ -442,14 +452,22 @@ function Stock.items(rows)
                 end
             end
         end
-    end
+    end end
 
     -- EVE's own eyes: no mesh swap, colours on Mesh_Face's slots 4 and 7 (the menu locks the row for another face).
+    parts[#parts + 1] = function()
     local configs = eyes_controls(rows, function(why) lost('Eyes_Own', why) end)
     items[Stock.EYES_ID] = {UniqueFitID = Stock.EYES_ID, Slot = 'Eyes', Origin = 'original',
         DisplayName = names[Stock.EYES_ID] or 'Eyes_Own', HidePonytail = false, Mesh = '',
         Variants = {{Mesh = '', Materials = {}, UserConfigs = configs}}, UserConfigs = configs, PieceHints = {}}
     table.sort(missing)
+    end
+    return parts, items, missing
+end
+
+function Stock.items(rows)
+    local parts, items, missing = Stock.item_parts(rows)
+    for _, f in ipairs(parts) do f() end
     return items, missing
 end
 
@@ -710,23 +728,33 @@ function Stock.steps(env, o)
         push('end', read_end)
     end
     local items, missing -- Stock.build's: the stock items and the lines of rows left out.
-    function items_unit()
-        local ok, why
-        ok, items, missing = pcall(Stock.items, rows)
-        if not ok then why = 'stock: ' .. tostring(items) end
+    -- Perf round 18 (run35d: 'the slowest unit 21 ms (items)'): Stock.item_parts' parts each a unit of kind 'items',
+    -- then the suits a unit of their own. A part that raises fails the read, as Stock.items did.
+    local function item_unit(part)
+        local ok, e = pcall(part)
+        if not ok then fail('stock: ' .. tostring(e)) end
+    end
+    local function suits_unit()
         -- The suits on their own pcall: a raise there leaves the suits out, the head items stay. Required here:
         -- closet/suits.lua requires this file.
         local fine, suits, gone = pcall(function() return require('closet.suits').items(rows) end)
         if not fine then
             say(env, 'stock: suits left out: ' .. tostring(suits))
-        elseif ok then
+        else
             for id, it in pairs(suits) do items[id] = it end
             table.move(gone, 1, #gone, #missing + 1, missing)
             table.sort(missing)
         end
-        if not ok then return fail(why) end
         for _, line in ipairs(missing) do say(env, 'stock: ' .. line) end
         push('cut', cut_unit)
+    end
+    function items_unit()
+        local ok, parts, its, miss = pcall(Stock.item_parts, rows)
+        if not ok then return fail('stock: ' .. tostring(parts)) end
+        items, missing = its, miss
+        for _, part in ipairs(parts) do push('items', item_unit, part) end
+        push('suits', suits_unit)
+        say(env, ('stock: the catalogue in %d unit(s), the suits in one of their own (perf round 18)'):format(#parts))
     end
     -- The two cut hairs with the stock hairs' controls: their materials (and parents) loaded, then hair_controls.
     local cut, cut_mats, cut_why = nil, {}, nil
