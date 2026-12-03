@@ -161,30 +161,19 @@ constexpr char kModeKey[] = "sbo_mode", kStateKey[] = "sbo_state", kMapKey[] = "
 constexpr char kRoomKey[] = "sbo_room", kHallKey[] = "sbo_hall";
 // A mode: its name in kModeKey, the players its round needs at least, and its map until stage 4 adds arenas. The score
 // attack's and the Doro race's map word is lobby: their rounds play in the room the members wait in
-// (online/modes/scoreattack/, online/modes/race/match/). Survival Protocol's map word is lobby too
-// (online/modes/sp/). Its lobby holds 2 players. The others hold kMatchMembers (mode_cap).
+// (online/modes/scoreattack/, online/modes/race/match/).
 struct Mode {
   const char *name;
   uint32_t min;
   const char *map;
 };
-constexpr Mode kModes[] = {{"ffa", 2, "NK_Boss_Scarlet"},
-                           {"scoreattack", 2, "lobby"},
-                           {"race", 2, "lobby"},
-                           {"sp", 2, "lobby"}};
+constexpr Mode kModes[] = {{"ffa", 2, "NK_Boss_Scarlet"}, {"scoreattack", 2, "lobby"}, {"race", 2, "lobby"}};
 // The mode of that name, or null when unknown.
 inline const Mode *find_mode(std::string_view name) {
   for (const Mode &m : kModes)
     if (name == m.name)
       return &m;
   return nullptr;
-}
-// Members a match lobby of that mode holds. Survival Protocol holds 2. Every other mode holds kMatchMembers.
-// An unknown name holds kMatchMembers too.
-inline uint32_t mode_cap(std::string_view name) {
-  if (name == "sp")
-    return 2;
-  return static_cast<uint32_t>(kMatchMembers);
 }
 
 // The session list's rows (Find a session): the owner of a Public or Friends only online session writes these keys
