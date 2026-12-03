@@ -45,6 +45,10 @@ local function component(name)
     function c:SetSkeletalMesh(m,reset) assert(reset==true); self.SkeletalMesh=m; self.sets=self.sets+1 end
     function c:SetPhysicsAsset(p,reinit) assert(reinit==true); self.PhysicsAssetOverride=p end
     function c:SetHiddenInGame(h,children) assert(children==false); self.bHiddenInGame=h end
+    function c:SetAnimClass(cls) self.AnimClass=cls end
+    function c:K2_SetRelativeRotation(r,sweep,hit,teleport)
+        assert(sweep==false and teleport==false); self.RelativeRotation={Pitch=r.Pitch,Yaw=r.Yaw,Roll=r.Roll}
+    end
     c.OverrideMaterials={}
     function c:SetMaterial(i,m) self.OverrideMaterials[i+1]=m or false end
     function c:CreateDynamicMaterialInstance(i,parent,name)
@@ -78,7 +82,11 @@ local function world()
     w.memory={}
     StaticFindObject=function(path) return w.memory[path] end
     w.loads=0
-    LoadAsset=function(path) w.loads=w.loads+1; w.memory[path]=w.assets[path]; return w.assets[path] end
+    -- A Blueprint's package loaded brings its generated class (<path>_C) in too.
+    LoadAsset=function(path)
+        w.loads=w.loads+1; w.memory[path]=w.assets[path]; w.memory[path..'_C']=w.assets[path..'_C']
+        return w.assets[path]
+    end
     package.loaded['core.unreal']=nil
     local U=require('core.unreal')
     U.her=function(pawn) return pawn and pawn.is_eve and pawn or nil end
@@ -111,7 +119,9 @@ end
 local function wears(w,row,eve)
     eve=eve or w.eve
     assert(path(eve.Mesh)==row.body and path(eve.Mesh_Face)==row.face,'EVE wears '..row.id)
-    for _,n in ipairs(HAIRS) do assert(eve[n].bHiddenInGame==true,n..' hidden') end
+    for _,n in ipairs(HAIRS) do
+        assert(eve[n].bHiddenInGame==(n~='SBHair' or not row.hair),n..(row.hair and n=='SBHair' and ' shown' or ' hidden'))
+    end
 end
 local function tick(w,s) w.now=w.now+(s or 0.25); w.c.tick() end
 
@@ -418,6 +428,24 @@ local fake=dofile('tests/lua/characters/skeleton_fake.lua')
 local KAYA=Roster.get('kaya')
 assert(KAYA and KAYA.resize and KAYA.hide_hair,'Kaya keeps her size and hides EVE\'s hair')
 local roster_get=Roster.get
+-- EVE's own hair as the game wears it on SBHair: real EVE_HR_01 paths of build 26123051's pak index; the physics
+-- asset is a made-up override, to see it kept and given back.
+local OWN_HAIR='/Game/Art/Character/PC/00_HR/EVE_HR_01/EVE_HR_01.EVE_HR_01'
+local OWN_HAIR_ANIM='/Game/Art/Character/PC/00_HR/EVE_HR_01/EVE_HR_01_AnimBP.EVE_HR_01_AnimBP_C'
+local OWN_HAIR_PHYSICS=OWN_PHYSICS
+local function own_hair(w)
+    local hair=w.eve.SBHair
+    return path(hair)==OWN_HAIR and hair.AnimClass==w.assets[OWN_HAIR_ANIM]
+        and hair.PhysicsAssetOverride==w.assets[OWN_HAIR_PHYSICS] and hair.RelativeRotation.Pitch==90
+        and hair.RelativeRotation.Yaw==180 and hair.RelativeRotation.Roll==90 and hair.bHiddenInGame==false
+end
+local function kaya_hair(w)
+    local hair=w.eve.SBHair
+    return path(hair)==KAYA.hair.mesh and hair.AnimClass==w.assets[KAYA.hair.anim]
+        and hair.PhysicsAssetOverride==nil and hair.RelativeRotation.Pitch==-90 and hair.RelativeRotation.Yaw==0
+        and hair.RelativeRotation.Roll==-90 and hair.bHiddenInGame==false
+        and w.eve.SBPonytail.bHiddenInGame==true and w.eve.SBPonytailShort.bHiddenInGame==true
+end
 -- A second resized row on the same skeleton, made up: Kaya is the only one in the roster yet.
 local LILY={id='lily',name='Lily',body='/Game/Art/Character/SBO/Lily/Lily_Body.Lily_Body',face=TACHY.face,
     resize=true,hide_hair=true}
@@ -436,6 +464,15 @@ local function sized_world(path)
     w.assets[LILY.body]=obj(LILY.body)
     w.assets[LILY.body].Skeleton=w.f.skeleton
     for k,v in pairs(w.f.body) do w.eve.Mesh[k]=v end
+    -- Kaya's hair and the NieR hair AnimBP (its Blueprint and generated class); EVE's own hair on SBHair.
+    w.assets[KAYA.hair.mesh]=obj(KAYA.hair.mesh)
+    w.assets[KAYA.hair.anim:sub(1,-3)]=obj(KAYA.hair.anim:sub(1,-3))
+    w.assets[KAYA.hair.anim]=obj(KAYA.hair.anim)
+    for _,x in ipairs({OWN_HAIR,OWN_HAIR_ANIM,OWN_HAIR_PHYSICS}) do w.assets[x]=obj(x); w.memory[x]=w.assets[x] end
+    local hair=w.eve.SBHair
+    hair.SkeletalMesh,hair.AnimClass,hair.PhysicsAssetOverride=w.assets[OWN_HAIR],w.assets[OWN_HAIR_ANIM],
+        w.assets[OWN_HAIR_PHYSICS]
+    hair.RelativeRotation={Pitch=90,Yaw=180,Roll=90}
     return w
 end
 local function scaled(w)
@@ -510,6 +547,90 @@ assert(not ok and line=='EVE could not play as Kaya: boom',line)
 assert(unscaled(w) and count(w,'kaya failed: boom; EVE\'s own look not given back: boom; real size off')==1)
 Roster.get=roster_get
 Roster.list[#Roster.list]=nil
+
+-- Kaya's own hair (the roster's hair field) on SBHair: her mesh, the NieR hair AnimBP class, no physics asset, the
+-- row's rotation, shown while the ponytails stay hidden. EVE's own SBHair (mesh, class, physics asset, rotation, hidden
+-- state) is kept, saved in the file and given back by off, coop off, a cutscene, a foreign body and a failed put.
+w=sized_world()
+ok,line=w.c.put('kaya')
+assert(ok,line)
+assert(kaya_hair(w),'Kaya wears her hair on SBHair')
+local tail='\t001\t\t'..OWN_HAIR..'\t'..OWN_HAIR_ANIM..'\t'..OWN_HAIR_PHYSICS..'\t90,180,90'
+assert(w.file:sub(-#tail)==tail,'The file keeps EVE\'s hair: '..tostring(w.file))
+w.c.off()
+own_look(w)
+assert(own_hair(w),"off gives EVE's hair back exactly")
+-- coop off.
+w=sized_world()
+w.c.put('kaya')
+w.c.stop()
+assert(own_hair(w),"coop off gives EVE's hair back")
+-- A cutscene: EVE's hair back; Kaya's hair again after it.
+w=sized_world()
+w.c.put('kaya')
+w.status='theater=DED04_Sequence'
+tick(w)
+assert(own_hair(w),"A cutscene gives EVE's hair back")
+w.status='theater=none'
+tick(w)
+assert(kaya_hair(w),'Kaya\'s hair again after the cutscene')
+-- A foreign body (a suit from SB's menu): EVE's hair back with her face, the suit left.
+w.eve.Mesh.SkeletalMesh=w.assets[SUIT]
+tick(w)
+assert(path(w.eve.Mesh)==SUIT and own_hair(w),"A foreign body: EVE's hair back")
+-- A failed put: EVE's hair back exactly, the ponytails shown again.
+w=sized_world()
+w.eve.SBHair.SetAnimClass=function(c,cls)
+    if cls==w.assets[KAYA.hair.anim] then error('boom',0) end
+    c.AnimClass=cls
+end
+ok,line=w.c.put('kaya')
+assert(not ok and line=='EVE could not play as Kaya: boom',line)
+own_look(w)
+assert(own_hair(w) and w.file==nil,"A failed put gives EVE's hair back")
+-- Tachy in Kaya's place: EVE's hair back on SBHair under Tachy's hide_hair; off shows it again.
+w=sized_world()
+w.c.put('kaya')
+ok,line=w.c.put('tachy')
+assert(ok,line)
+wears(w,TACHY)
+assert(path(w.eve.SBHair)==OWN_HAIR and w.eve.SBHair.AnimClass==w.assets[OWN_HAIR_ANIM]
+    and w.eve.SBHair.RelativeRotation.Pitch==90,"Tachy: EVE's hair on SBHair, hidden")
+w.c.off()
+assert(own_hair(w))
+-- A Lua reload with Kaya on: the file's kept hair is what off gives back.
+w=sized_world()
+w.c.put('kaya')
+w.c=w.new()
+ok,line=w.c.off()
+assert(ok and own_hair(w),"After a Lua reload off gives EVE's hair back: "..line)
+-- A Lua reload under Tachy (no hair in the file), then Kaya: EVE's hair read from SBHair, off gives it back.
+w=sized_world()
+w.c.put('tachy')
+w.c=w.new()
+assert(w.c.put('kaya'))
+assert(kaya_hair(w))
+w.c.off()
+assert(own_hair(w),"EVE's hair back after Tachy's file")
+-- The hair missing on this PC: refused, SBHair untouched.
+w=sized_world()
+w.assets[KAYA.hair.mesh]=nil
+ok,line=w.c.put('kaya')
+assert(not ok and line=='SBO_Kaya_Hair is missing on this PC',line)
+assert(own_hair(w) and w.eve.SBHair.sets==0 and w.file==nil)
+-- The NieR hair AnimBP missing: refused the same way.
+w=sized_world()
+w.assets[KAYA.hair.anim]=nil
+ok,line=w.c.put('kaya')
+assert(not ok and line=='EVE_HR_Nier_03_AnimBP_C is missing on this PC',line)
+assert(own_hair(w) and w.file==nil)
+-- EVE's SBHair hidden before: shown under Kaya, hidden again after off.
+w=sized_world()
+w.eve.SBHair.bHiddenInGame=true
+w.c.put('kaya')
+assert(w.eve.SBHair.bHiddenInGame==false)
+w.c.off()
+assert(w.eve.SBHair.bHiddenInGame==true and path(w.eve.SBHair)==OWN_HAIR)
 
 -- The wiring: M.characters with the link, none without; the late reads of the closet and coop wear.
 local made

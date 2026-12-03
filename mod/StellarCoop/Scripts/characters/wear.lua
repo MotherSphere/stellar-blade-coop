@@ -3,12 +3,13 @@
 -- SBO License 1.0 or later, in LICENSE and at github.com/MotherSphere/stellar-blade-coop; NOTICE adds a permission.
 -- coop character's wear: a characters/roster.lua row on EVE's own components. Her body component (Mesh, CharacterMesh0)
 -- gets the row's body and Mesh_Face its face. The body gets the row's physics asset when it has one. Her hair
--- components SBHair, SBPonytail and SBPonytailShort are hidden in game (the row's hair is in its body). Her AnimBP
--- stays, so she keeps EVE's moves. Mesh_Face, SBHair, SBPonytail and SBPonytailShort are object properties of
--- CH_P_EVE_01_Blueprint_C (its pak data, build 26123051). Display only: nothing of the game's state is written. Before
--- the first change, EVE's look (body and face paths, the body's physics asset override, the hidden state of each hair
--- component) is kept with the id in coop-character.txt (link.store), so coop character off, coop off and a Lua reload
--- give it back. The file's id goes on again at the first tick with EVE in the world. The tick (250 ms, main/pass.lua):
+-- components SBHair, SBPonytail and SBPonytailShort are hidden in game under hide_hair. A row with hair wears it on
+-- SBHair (mesh, AnimBP class, physics asset, RelativeRotation), shown. Her body's AnimBP stays, so she keeps EVE's
+-- moves. Mesh_Face, SBHair, SBPonytail and SBPonytailShort are object properties of CH_P_EVE_01_Blueprint_C (its pak
+-- data, build 26123051). Display only: nothing of the game's state is written. Before the first change, EVE's look
+-- (body and face paths, the body's physics asset override, the hidden state of each hair component, SBHair's mesh,
+-- AnimBP class, physics asset override and RelativeRotation) is kept with the id in coop-character.txt (link.store),
+-- so coop character off, coop off and a Lua reload give it back. The file's id goes on again at the first tick with EVE in the world. The tick (250 ms, main/pass.lua):
 -- a new EVE (a map load, a respawn) gets the character again. A cutscene (the status line's theater= field other than
 -- none or fault) gives EVE's look back; the character returns after it. A body the game puts on sends her aside, logged
 -- once: EVE's own body back (the end of Tachy Mode) brings her back, any other body (a suit from SB's menu, coop wear,
@@ -24,6 +25,7 @@ local Size=require('characters.size')
 local valid,text,each=U.valid,U.text,U.each
 local Wear={}
 Wear.HAIRS={'SBHair','SBPonytail','SBPonytailShort'}
+local HAIR='SBHair' -- The component a row's hair goes on.
 Wear.FIGHT={puts=5,within=15}
 -- A new EVE (a load, a respawn) is dressed by the game in steps after she appears (seen on 2026-12-03: two suits
 -- within 2 s of the load). The character waits until her body path has not changed for SETTLE seconds. A body
@@ -50,6 +52,34 @@ local function load(path)
     end)
     return ok and valid(got) or nil
 end
+-- An AnimBP class by its path (..._C): in memory, else its Blueprint's package loaded, whose class then shows (copy of
+-- eve/wear.lua's class_of). nil when it is not on this PC.
+local function class_of(path)
+    if path==nil or path=='' then return nil end
+    return valid(StaticFindObject(path)) or (load(path:sub(1,-3)) and valid(StaticFindObject(path))) or nil
+end
+-- SBHair's look: {mesh=, anim=, physics= (paths, '' for none), rotation={Pitch=, Yaw=, Roll=}}.
+local function read_hair(c)
+    local anim,physics,r=valid(c.AnimClass),valid(c.PhysicsAssetOverride),U.value_of(c.RelativeRotation)
+    return {mesh=mesh_path(c) or '',anim=anim and path_of(anim) or '',physics=physics and path_of(physics) or '',
+        rotation=r and {Pitch=r.Pitch,Yaw=r.Yaw,Roll=r.Roll} or nil}
+end
+local function is_roster_hair(path)
+    for _,id in ipairs(Roster.list) do
+        local h=Roster.get(id).hair
+        if h and h.mesh==path then return true end
+    end
+    return false
+end
+-- SBHair's kept look h back, only while it wears a roster row's hair: a hair the game put on since stays. Raises when
+-- a call fails or a kept asset does not load. SetPhysicsAsset(nil) clears the override, SetAnimClass(nil) the class.
+local function hair_back(c,h)
+    if not (c and h and is_roster_hair(mesh_path(c))) then return end
+    c:SetSkeletalMesh(h.mesh~='' and assert(load(h.mesh),name_of(h.mesh)..' cannot be loaded') or nil,true)
+    c:SetAnimClass(h.anim~='' and assert(class_of(h.anim),name_of(h.anim)..' cannot be loaded') or nil)
+    c:SetPhysicsAsset(load(h.physics),true)
+    if h.rotation then c:K2_SetRelativeRotation(h.rotation,false,{},false) end
+end
 -- EVE's components ({body=, face=, hairs={<name>=<component>}}), or nil with no EVE in the world.
 local function parts()
     local eve=U.her(valid(UE.GetPlayer()))
@@ -59,7 +89,7 @@ local function parts()
     for _,n in ipairs(Wear.HAIRS) do hairs[n]=valid(eve[n]) end
     return {body=body,face=face,hairs=hairs}
 end
--- EVE's look on p: {body=, face=, physics=<path or ''>, hidden={<hair name>=bool}}.
+-- EVE's look on p: {body=, face=, physics=<path or ''>, hidden={<hair name>=bool}, hair=<read_hair of SBHair>}.
 -- The body's material overrides as the game set them for EVE's suit: some suits (the TypeB variants) are overrides on
 -- the component. SetSkeletalMesh keeps them, so they would land on the character's slots by number (seen in game on
 -- 2026-12-03: Tachy's body wore CH_P_EVE_46_TypeB's materials). overrides gives the 0-based slots that hold one now.
@@ -140,6 +170,7 @@ local function read(p)
     local k={body=mesh_path(p.body),face=mesh_path(p.face),physics=physics and path_of(physics) or '',hidden={},
         mats=snapshot(p.body)}
     for n,c in pairs(p.hairs) do k.hidden[n]=c.bHiddenInGame==true end
+    if p.hairs[HAIR] then k.hair=read_hair(p.hairs[HAIR]) end
     return k
 end
 -- The kept look on p; with_body false leaves the body the game put on with the physics asset it set for it
@@ -153,6 +184,7 @@ local function give_back(p,k,with_body)
         if not k.mixed then pcall(put_back,p.body,k.mats) end
     end
     p.face:SetSkeletalMesh(assert(load(k.face),name_of(k.face)..' cannot be loaded'),true)
+    hair_back(p.hairs[HAIR],k.hair)
     for n,c in pairs(p.hairs) do c:SetHiddenInGame(k.hidden[n]==true,false) end
 end
 
@@ -160,7 +192,8 @@ end
 -- closet_worn (Stellar Closet has a look on EVE), wear_worn (a coop wear suit is on her body), clock (seconds), size
 -- (characters/size.lua's object, made here when nil).
 -- coop-character.txt: the id, EVE's body path, face path, physics asset path ('' for none) and one 0 or 1 per hair
--- component in Wear.HAIRS order (1: hidden), tab-separated.
+-- component in Wear.HAIRS order (1: hidden), 'mix' or '', then for a row with hair SBHair's kept mesh, AnimBP class,
+-- physics asset ('' for none) and rotation (Pitch,Yaw,Roll), tab-separated.
 function Wear.new(o)
     local log=o.log
     local store=o.store or {save=function() return true end,load=function() end,clear=function() end}
@@ -180,7 +213,13 @@ function Wear.new(o)
     local function line(id,k)
         local bits={}
         for i,n in ipairs(Wear.HAIRS) do bits[i]=k.hidden[n] and '1' or '0' end
-        return table.concat({id,k.body or '',k.face or '',k.physics,table.concat(bits),mixed and 'mix' or ''},'\t')
+        local f={id,k.body or '',k.face or '',k.physics,table.concat(bits),mixed and 'mix' or ''}
+        local h=Roster.get(id).hair and k.hair
+        if h then
+            local r=h.rotation
+            for _,x in ipairs({h.mesh,h.anim,h.physics,r and (r.Pitch..','..r.Yaw..','..r.Roll) or ''}) do f[#f+1]=x end
+        end
+        return table.concat(f,'\t')
     end
     -- The file's id and kept look, once a Lua load.
     local function restore()
@@ -197,6 +236,11 @@ function Wear.new(o)
         choice,kept=f[1],{body=f[2],face=f[3],physics=f[4] or '',hidden={}}
         for i,n in ipairs(Wear.HAIRS) do kept.hidden[n]=(f[5] or ''):sub(i,i)=='1' end
         mixed=f[6]=='mix'
+        if (f[7] or '')~='' then
+            local pitch,yaw,roll=(f[10] or ''):match('^([^,]+),([^,]+),([^,]+)$')
+            kept.hair={mesh=f[7],anim=f[8] or '',physics=f[9] or '',rotation=pitch
+                and {Pitch=tonumber(pitch),Yaw=tonumber(yaw),Roll=tonumber(roll)} or nil}
+        end
         log('coop-character.txt: '..choice..' goes on again once EVE is in the world')
     end
     local function theater()
@@ -211,10 +255,14 @@ function Wear.new(o)
     -- shows a character from an earlier Lua load (the file's kept look then). Every asset is loaded and the file
     -- written before anything changes. A failing call gives EVE's look back. Returns ok, why.
     local function wear(p,row)
-        local a={body=load(row.body),face=load(row.face),physics=load(row.physics)}
-        for _,key in ipairs({'body','face','physics'}) do
-            if row[key] and not a[key] then return false,name_of(row[key])..' is missing on this PC' end
+        local h=row.hair or {}
+        local a={body=load(row.body),face=load(row.face),physics=load(row.physics),hair=load(h.mesh),
+            anim=class_of(h.anim),hair_physics=load(h.physics)}
+        for _,x in ipairs({{row.body,a.body},{row.face,a.face},{row.physics,a.physics},{h.mesh,a.hair},{h.anim,a.anim},
+                {h.physics,a.hair_physics}}) do
+            if x[1] and not x[2] then return false,name_of(x[1])..' is missing on this PC' end
         end
+        if row.hair and not p.hairs[HAIR] then return false,'EVE has no '..HAIR..' for '..row.name.."'s hair" end
         local was,sized,said=size.on()
         if row.resize then sized,said=size.apply(valid(a.body.Skeleton))
         else sized,said=size.restore() end
@@ -223,6 +271,10 @@ function Wear.new(o)
         local addr=U.address(p.body)
         local k=kept
         if at~=addr and not (kept and is_roster_body(mesh_path(p.body))) then k=read(p) end
+        -- A file of a row without hair (a Lua reload under Tachy, then Kaya): SBHair still shows EVE's own.
+        if not k.hair and p.hairs[HAIR] and not is_roster_hair(mesh_path(p.hairs[HAIR])) then
+            k.hair=read_hair(p.hairs[HAIR])
+        end
         local saved,why=store.save(line(row.id,k))
         if saved==false then
             -- The size as it was before this call: on for a resized character still worn, off for EVE.
@@ -239,7 +291,18 @@ function Wear.new(o)
             if not mixed then for _,slot in ipairs(overrides(p.body)) do p.body:SetMaterial(slot,nil) end end
             p.face:SetSkeletalMesh(a.face,true)
             p.body:SetPhysicsAsset(a.physics or load(k.physics),true)
-            for n,c in pairs(p.hairs) do c:SetHiddenInGame(row.hide_hair or k.hidden[n]==true,false) end
+            local c=p.hairs[HAIR]
+            if row.hair then
+                c:SetSkeletalMesh(a.hair,true)
+                c:SetAnimClass(a.anim)
+                c:SetPhysicsAsset(a.hair_physics,true) -- nil: none, as the row's hair has.
+                c:K2_SetRelativeRotation(row.hair.rotation,false,{},false)
+            else hair_back(c,k.hair) end -- Another row's hair (Kaya, then Tachy): EVE's own back.
+            for n,c in pairs(p.hairs) do
+                local hide=row.hide_hair or k.hidden[n]==true
+                if n==HAIR and row.hair then hide=false end
+                c:SetHiddenInGame(hide,false)
+            end
         end)
         if not ok then
             local back,missed=pcall(give_back,p,k)

@@ -4,7 +4,9 @@
 -- The characters EVE can play as (coop character <id>), in the order coop character list names them. Each row: id
 -- (the command word), name, body (the mesh put on EVE's CharacterMesh0), face (the mesh put on her Mesh_Face),
 -- physics (a PhysicsAsset set on the body, or nil to keep the body's own), resize (whether the character keeps her
--- own size) and hide_hair (whether EVE's hair components SBHair, SBPonytail and SBPonytailShort are hidden). Every
+-- own size), hide_hair (whether EVE's hair components SBHair, SBPonytail and SBPonytailShort are hidden) and hair (nil,
+-- or the character's own hair worn on SBHair, shown under hide_hair: mesh, anim the AnimBP class set on SBHair,
+-- physics a PhysicsAsset or nil for none, rotation SBHair's RelativeRotation). Every
 -- path under /Game/Art/Character/SBO/ is in SBO's pak zSBO_Characters_P, read in its retoc listing. Every other path is
 -- a game path of build 26123051, read in its pak index (SB/Content/X is /Game/X).
 local Roster={}
@@ -24,11 +26,24 @@ local ROWS={
         physics='/Game/Art/Character/Monster/CH_M_NA_53/CH_M_NA_53_Physics.CH_M_NA_53_Physics',
         resize=false,hide_hair=true},
     {id='kaya',name='Kaya',
-        -- Kaya's NPC body (CH_NPC_Kaya_Body) rebuilt on EVE's skeleton with her own joint positions, her hair in it
-        -- on Bip001-Head. SBO's pak zSBO_Characters_P (tools/characters/), not the game's paks.
+        -- Kaya's NPC body (CH_NPC_Kaya_Body) rebuilt on EVE's skeleton with her own joint positions, her hair slot
+        -- cut out (it is the hair below). SBO's pak zSBO_Characters_P (tools/characters/), not the game's paks.
         body='/Game/Art/Character/SBO/Kaya/SBO_Kaya_Body.SBO_Kaya_Body',
         -- Kaya's NPC face (CH_NPC_Kaya_Facial) rebuilt on EVE's skeleton, her JALI morphs kept. Same pak.
         face='/Game/Art/Character/SBO/Kaya/SBO_Kaya_Face.SBO_Kaya_Face',
+        hair={
+            -- Her own hair (CH_NPC_Kaya_Body's MI_CH_NPC_Kaya_Hair slot) rebound on the skeleton of SB's NieR hair
+            -- EVE_HR_Nier_03 (DLC_1, EVE_HR_Nier_03_Skeleton, referenced and not shipped). Same pak.
+            mesh='/Game/Art/Character/SBO/Kaya/SBO_Kaya_Hair.SBO_Kaya_Hair',
+            -- The AnimAssetPath of SB's NieR 3 hair row in SB/Content/Local/Data/EquipmentTable.uasset: its 20
+            -- KawaiiPhysics chains (six of 10 bones, 60 to 64 cm) move her hair. SB's own class, no AnimBP shipped.
+            anim='/Game/DLC_1/Art/Character/PC/00_HR/EVE_HR_Nier_03/EVE_HR_Nier_03_AnimBP.EVE_HR_Nier_03_AnimBP_C',
+            -- No physics asset: that row names none and EVE_HR_Nier_03's mesh has an empty PhysicsAsset (both read
+            -- in its pak data). SetPhysicsAsset(nil) leaves SBHair with none.
+            physics=nil,
+            -- That row's RelativeRotation (Pitch -90, Yaw 0, Roll -90), not the Blueprint default (90, 180, 90):
+            -- her hair was built in that frame (tools/characters/maps/kaya_hair.json).
+            rotation={Pitch=-90,Yaw=0,Roll=-90}},
         resize=true,hide_hair=true}}
 local BY_ID={}
 Roster.list={}

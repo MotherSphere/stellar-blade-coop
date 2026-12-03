@@ -15,6 +15,10 @@ local kaya=Roster.get('kaya')
 assert(kaya.name=='Kaya' and kaya.resize==true and kaya.hide_hair==true and kaya.physics==nil,'Kaya row')
 assert(kaya.body=='/Game/Art/Character/SBO/Kaya/SBO_Kaya_Body.SBO_Kaya_Body'
     and kaya.face=='/Game/Art/Character/SBO/Kaya/SBO_Kaya_Face.SBO_Kaya_Face','Kaya paths')
+assert(kaya.hair.mesh=='/Game/Art/Character/SBO/Kaya/SBO_Kaya_Hair.SBO_Kaya_Hair'
+    and kaya.hair.anim=='/Game/DLC_1/Art/Character/PC/00_HR/EVE_HR_Nier_03/EVE_HR_Nier_03_AnimBP.EVE_HR_Nier_03_AnimBP_C'
+    and kaya.hair.physics==nil and kaya.hair.rotation.Pitch==-90 and kaya.hair.rotation.Yaw==0
+    and kaya.hair.rotation.Roll==-90,'Kaya hair: her mesh on the NieR 3 hair rig, its AnimBP, no physics asset')
 assert(not Roster.get('tachy').resize and not Roster.get('raven').resize,'Tachy and Raven have EVE\'s rig')
 for _,id in ipairs(Roster.list) do
     local row=Roster.get(id)
