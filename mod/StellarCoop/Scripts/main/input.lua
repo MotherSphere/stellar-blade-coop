@@ -79,8 +79,7 @@ end
 -- menu (View held 1 s, the native part's event 7):
 -- - nothing open, in a world with our HUD shown: in the lobby world near a seat SB's chairs left to menu_key, or while
 --   EVE sits, it sits her down or stands her up (lobby_key, when seat_hint has a word); elsewhere it does nothing;
--- - the SBO menu open on its Closet tab: the Preview picture (the keyboard's P); on another tab it closes the menu;
---   while the menu waits for a key it does nothing;
+-- - the SBO menu open, on any tab: it closes the menu; while the menu waits for a key it does nothing;
 -- - the Sessions or Create a session screen open: it closes it; an open lobby screen (its question, C, B): it closes
 --   B or C to the room;
 -- - the chat box open: nothing.
