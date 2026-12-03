@@ -344,6 +344,54 @@ local tests={
         local _,report=env.loader.scan()
         eq(report.indexed,2) eq(env.reads[PAKS..'\\'..A],nil,'no pack read')
     end,
+    -- Round 19 review (a 679 KB pack with 2160 MaterialToggles: CnsImport.parse took 16 to 19 ms in the step that ended
+    -- the decode, 21 ms at a 4 ms budget): the decode ends a step, the parse runs alone at the next one, the index
+    -- line starts the one after.
+    a_pack_with_many_toggles_parses_in_a_step_of_its_own=function()
+        local Json=require('closet.json')
+        local CnsImport=require('closet.cns_import')
+        local words={'Jacket','Pants','Top','Cape','Gloves','Boots','Belt','Skirt','Hood','Vest','Strap','Glow'}
+        local parts={}
+        for i=1,40 do
+            local toggles={}
+            for j=1,12 do
+                toggles[j]=('{"DisplayName":"%s %d","MaterialIndex":%d,"Value":true}'):format(words[j],i,j)
+            end
+            parts[i]=pack('t'..i,'Toggles '..i,',"FitMeshType":"Body","UserConfigs":{"MaterialToggles":['
+                ..table.concat(toggles,',')..']}'):sub(2,-2)
+        end
+        local list,files='1 1 '..A..'\n',{[A]='['..table.concat(parts,',')..']'}
+        local step,ends,parses,puts=0,{},{},{}
+        local steps,parse=Json.steps,CnsImport.parse
+        Json.steps=function(text)
+            local decode=steps(text)
+            return function(...)
+                local done,v,why=decode(...)
+                if done then ends[#ends+1]=step end
+                return done,v,why
+            end
+        end
+        CnsImport.parse=function(...) parses[#parses+1]=step; return parse(...) end
+        local ix=Index.new({file='I',version='v1',read=function() return nil end,write=function() return true end,
+            log=function() end})
+        local put_steps=ix.put_steps
+        ix.put_steps=function(...) puts[#puts+1]=step; return put_steps(...) end
+        local now=0
+        local env=fake(list,files,nil,{index=ix,clock=function() now=now+0.001; return now end})
+        local good,done,cat=pcall(function()
+            local d,c
+            repeat step=step+1; d,c=env.loader.step(0.004) until d or step>1000
+            return d,c
+        end)
+        Json.steps,CnsImport.parse=steps,parse
+        ok(good,tostring(done)) ok(done,'it ends')
+        ok(ends[1]>2,'the decode went on over steps: it ended at step '..tostring(ends[1]))
+        same({#ends,#parses,#puts},{1,1,1},'one decode, one parse, one index line')
+        eq(parses[1],ends[1]+1,'the parse starts the step after the decode ended')
+        eq(puts[1],parses[1]+1,'the index line starts the step after the parse')
+        eq(#cat.t1.PieceHints,12,'each toggle a hint') eq(cat.t1.PieceHints[1].Slot,'Outerwear','Jacket')
+        same(cat,fake(list,files).loader.scan(),"the scan's catalogue")
+    end,
     load_check_drops_a_gone_pack_and_reads_a_resized_one=function()
         local sizes={}
         local files={[A]=pack('a','A'),[B]=pack('b','B')}

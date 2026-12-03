@@ -18,8 +18,9 @@
 --                           least one pack, then more while its time stays under budget s (checked before each). The
 --                           index file is opened in steps of its own first (closet/cache/index.lua's open_step). A
 --                           pack file to read and parse (not kept from the last read, not in the index) is the first
---                           of its step (perf round 18: a pack file a step); the end (the index write) is a step of
---                           its own. A pack that raises is left out of the catalogue and index.
+--                           of its step (perf round 18: a pack file a step); its decode goes on over steps; after a
+--                           decode over steps its parse and its index line each start a step (perf round 19); the end (the index write) is a step
+--                           of its own. A pack that raises is left out of the catalogue and index.
 --   loader.busy()        -> whether a read in steps goes on
 --   report {packs = listed packs, reused = of them kept from the last read, indexed = of them from the index,
 --           read = of them read and parsed, new, changed, removed = against what the last read or the index knew,
@@ -109,15 +110,24 @@ function Packs.new(env)
     -- decodes in about 156 ms and its index line takes about 66 ms): a pack's parse goes on over steps, to the budget
     -- left (left s) a step: its decode, then CnsImport.parse (it takes that decode: closet/json.lua keeps it), then its
     -- index line (the index's put_steps). p: read_pack's. true once p.rec is made and kept.
+    -- Round 19 review (a 679 KB pack with 2160 MaterialToggles: CnsImport.parse took 16 to 19 ms after its decode,
+    -- the step that ended the decode 21 ms at a 4 ms budget): a decode that went over steps (p.long) used the budget of
+    -- the step it ends in, so with a later step (left < math.huge) its parse starts a step of its own. So does the
+    -- index line after it. A decode done in its first step took less than the budget: its parse goes on in that step
+    -- (a pack file a step, round 18).
     local function parse_step(p, entry, stamp, left)
-        local began = clock()
+        local began, wait = clock(), left < math.huge
         if p.decode then
-            if not p.decode(left, clock) then return false end
+            if not p.decode(left, clock) then p.long = true; return false end
             p.decode = nil
+            if wait and p.long then return false end
+        end
+        if p.text then
             local out = CnsImport.parse(p.text, entry.path)
             p.text = nil
             for _, line in ipairs(out.errors) do say(stamp .. ' ' .. line, line) end
             p.rec = {stamp = stamp, items = out.items, why = #out.items == 0 and out.errors[1] or nil}
+            if wait and p.long and env.index then return false end
         end
         if env.index and p.put == nil then
             if env.index.put_steps then p.put = env.index.put_steps(entry.path, stamp, p.rec)
