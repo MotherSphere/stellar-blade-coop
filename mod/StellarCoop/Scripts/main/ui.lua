@@ -40,8 +40,9 @@ if M.settings then
     M.menu=require('ui.kit.menu').new({kit=M.kit,link=M.link,settings=M.settings,look=M.look,
         puppet=require('main.loader').view(M,'puppet'),run=M.run,log=log,version=M.VERSION,
         chat=require('main.loader').view(M,'box'),code=require('main.loader').view(M,'code_box'),guide=M.guide,
-        -- Survival Protocol's row under MODES while online.modes.sp is on.
-        sp=function() return not M.off_modules['online.modes.sp'] end,
+        -- Survival Protocol's page under MODES (online/modes/sp/ui/page.lua): no title while SP has no SBO mode, or
+        -- the module is off (the loader's stub), so no row.
+        sp=function() return M.sp_page end,
         -- The modules' TEST TOOLS pages, read at each draw: an off module's stub gives no title, so no row.
         pages=function()
             local list={}

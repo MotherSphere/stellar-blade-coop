@@ -8,6 +8,10 @@
 -- Find a session, which opens the Sessions screen and hands it the keys, the pad and the mouse; Host a session, which
 -- opens the Create a session screen the same way.
 dofile('tests/lua/main/fixture.lua')
+-- The menu main/ui.lua builds and what it got, for toggle(at,p) and Survival Protocol's page.
+local Menu=require('ui.kit.menu')
+local menu_new,the_menu,menu_o=Menu.new,nil,nil
+Menu.new=function(o) menu_o=o; the_menu=menu_new(o); return the_menu end
 -- The co-op menu (ui/kit/menu.lua, ui/kit/model.lua and ui/text.lua for real; the kit faked). menu_key opens it in a
 -- world only, with its root up and the game not paused; its keys move, wrap over headers, select and go back; Host
 -- closes it and, while the Create a session screen cannot open, hosts at once (the Steam overlay takes the focus); the
@@ -42,11 +46,10 @@ key('F5')
 assert(kit_said('show true') and kit_said('input true') and kit_sounds[#kit_sounds]=='open')
 assert(lv.o.blocked()==true,'coop leviathan\'s free camera reads no key while the menu is open')
 assert(screen()=='SESSION||disabled\nHost a session||focus\nFind a session||normal\nJoin with a code||normal\n'
-    ..'MODES||disabled\nSurvival Protocol||normal\n'
     ..'SETTINGS||disabled\n'
     ..'Options||normal\nTEST TOOLS||disabled\nEVE\'s cut moves||normal\nDeveloper menu||normal\nCut models||normal\n'
     ..'HELP||disabled\nGuide||normal\n'
-    ..'Write a bug report||normal',screen())
+    ..'Write a bug report||normal\nClose||normal',screen())
 assert(menu_view.title.s=='CO-OP' and menu_view.status.s=='Co-op: not in a session.' and menu_view.note.s==''
     and menu_view.hints[1].s=='Move' and menu_view.hints[3].s=='Back')
 assert(menu_view.hints.keys=='move enter escape','The menu moves on W, A, S, D (Z, Q on AZERTY) and the arrows')
@@ -80,18 +83,36 @@ loops[1].f(); assert(#kit_calls==n,'Once')
 key('DOWN_ARROW'); assert(#kit_calls==n,'Closed: the navigation keys do nothing')
 local asks=input_asks
 quarter(); assert(input_asks==asks+1,'Closed: asked again each 250 ms (still due after a map change)')
--- Survival Protocol: the MODES row sets Players to 2 and hosts with Who can join (public here).
-key('F5')
-key('S'); key('S'); key('S')
-assert(focus()=='Survival Protocol',tostring(focus()))
+-- Survival Protocol: the MODES row shows only while SP's SBO mode is installed (sbo-catalogue.txt with an sbo= line
+-- in SP's folder, read at most every 2 s). It opens SP's page: off a co-op save, one row says why, then the online
+-- rows. Host hosts 2 players with Who can join (public here) and leaves Players as set. Back comes back to the row.
+local CATALOGUE='mod/StellarCoop\\..\\RoguelikeMode\\sbo-catalogue.txt'
+disk.files[CATALOGUE]='version=1\ntier=1|1|Stage_a|One\n'
+clock=clock+2.5
+key('F5'); assert(not screen():find('Survival Protocol',1,true),'A catalogue with no sbo= line: no row'); key('F5')
+disk.files[CATALOGUE]='version=1\nsbo=1\ntier=1|1|Stage_a|One\n'
+clock=clock+2.5
+key('F5'); to('Survival Protocol')
+assert(screen():find('Join with a code||normal\nMODES||disabled\nSurvival Protocol||focus\nSETTINGS',1,true),screen())
 key('RETURN')
+assert(menu_view.title.s=='Survival Protocol' and screen()=='Runs||disabled\nNot available now||focus\n'
+    ..'Online||disabled\nHost (2 players)||normal\nJoin a friend||normal',screen())
+key('RETURN'); assert(menu_view.note.s:find('co-op save',1,true),menu_view.note.s)
+key('DOWN_ARROW'); key('RETURN')
 assert(asked[#asked]=='host public 2',asked[#asked])
-assert(settings_text:find('max_players=2',1,true),settings_text)
--- Put Players back to 4. The rest of this test hosts with that default.
-key('F5'); to('Options'); key('RETURN'); to('Players')
-key('RIGHT_ARROW'); key('RIGHT_ARROW')
-assert(select(2,focus())=='4',select(2,focus()))
-key('ESCAPE'); key('ESCAPE')
+assert(not settings_text:find('max_players',1,true),'Players stays as set')
+key('ESCAPE'); assert(menu_view.title.s=='CO-OP' and focus()=='Survival Protocol','Back: on its row')
+key('ESCAPE'); assert(kit_calls[#kit_calls]=='show false')
+-- toggle(at,p): the menu opens on that page, as Select on its row opens it.
+clock=clock+1
+the_menu.toggle(nil,menu_o.sp())
+assert(menu_view.title.s=='Survival Protocol' and focus()=='Not available now',focus())
+key('ESCAPE'); assert(focus()=='Survival Protocol'); key('ESCAPE')
+-- Without SP (no catalogue), the row goes.
+disk.files[CATALOGUE]=nil
+clock=clock+2.5
+key('F5'); assert(not screen():find('MODES',1,true),screen()); key('F5')
+clock=clock+1
 -- Hosting: Leave asks for a second Select within 3 s; Invite closes it; F5 and Esc close it too.
 link_mode='host'
 key('F5'); assert(focus()=='Leave the session' and screen():find('Invite a friend (Steam)|',1,true))

@@ -614,6 +614,13 @@ for name in pairs(R.TEXT) do
     for _,k in ipairs({'nothing','leviathan','gardener','tendril','mann','nier','orcal','enya'}) do
         fits(name..'.tools.viewer.'..k,w.tools.viewer[k],VALUE)
     end
+    -- Survival Protocol's page (online/modes/sp/ui/page.lua): headings and row labels, values, notes.
+    local sp=w.spmenu
+    for _,k in ipairs({'runs','online','shop','back','host','join','unavailable','seeds','tier','restart'}) do
+        fits(name..'.spmenu.'..k,fill(sp[k]),LABEL)
+    end
+    for _,k in ipairs({'open','locked','price','owned','no_sale','needs'}) do fits(name..'.spmenu.'..k,fill(sp[k]),VALUE) end
+    for _,k in ipairs({'locked_why','confirm','bought'}) do fits(name..'.spmenu.'..k,fill(sp[k]),78) end
 end
 local n=0
 for _ in pairs(T.en.emote.names) do n=n+1 end

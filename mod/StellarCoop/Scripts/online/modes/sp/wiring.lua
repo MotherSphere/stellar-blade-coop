@@ -6,9 +6,10 @@
 -- main/pass.lua ticks M.sp every 250 ms. The run env is empty until a run script passes one to tick.
 -- The economy (economy/economy.lua) pays SP's runs in Beta Seeds and sells SP's rewards. The run (run/run.lua) ticks
 -- after the bridge and runs the economy's payout while no trip is on.
+-- The page (ui/page.lua, export sp_page) is SP's row under MODES in the co-op menu (main/ui.lua hands it over).
 return {
 uses={'online.modes.nightop','online.lobby'},
-exports={'sp'},
+exports={'sp','sp_page'},
 new=function(M)
 local print=M.print
 local log=function(m) print('[StellarCoop][SP] '..tostring(m)..'\n') end
@@ -49,6 +50,16 @@ M.sp=require('online.modes.sp.coop').new({
     log=log,
     clock=os.clock,
     after=function() run.tick() end,
+})
+-- SP's page: its rows run the coop sp words through M.run (the console's checks and log line).
+M.sp_page=require('online.modes.sp.ui.page').new({
+    installed=economy.installed,
+    list=economy.list,
+    state=run.state,
+    mode=function() return M.link and M.link.mode() end,
+    who=function() return M.settings and M.settings.who_can_join end,
+    run=function(...) return M.run(...) end,
+    clock=os.clock,
 })
 return require('online.modes.sp.commands').new({sp=M.sp,economy=economy,run=run})
 end,

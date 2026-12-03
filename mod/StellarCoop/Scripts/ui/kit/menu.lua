@@ -49,7 +49,7 @@ for _,row in ipairs(M.OPTIONS) do if row.key then ROW[row.key]=row end end
 -- run=function(name, arg) -> ok, message (main.lua's: the console's checks and log line), log=, version=,
 -- chat=online/session/chat.lua's view or nil, code=online/session/join.lua's code box, guide=ui/kit/guide.lua's,
 -- sessions=online/session/ui/sessions.lua's, pages=function() -> the module pages (ui/kit/model.lua says their
--- shape)}.
+-- shape), sp=function() -> Survival Protocol's page or nil (its row under MODES while its title is not nil)}.
 function Menu.new(o)
     local kit,link,settings=o.kit,o.link,o.settings
     local self,open,world,model,capturing,note,top,page,back_at={},false,false,nil,nil,nil,0,nil,nil
@@ -81,8 +81,9 @@ function Menu.new(o)
         local code=link.code()
         local pages={}
         for _,p in ipairs(o.pages and o.pages() or {}) do if p.title(words) then pages[#pages+1]=p end end
+        local sp=o.sp and o.sp()
         return {mode=link.mode(),chat=o.chat~=nil and o.chat.can(),code=code,stranger=link.stranger(),values=values,
-            members=link.members(),pages=pages,sp=o.sp and o.sp() or false,words=words}
+            members=link.members(),pages=pages,sp=sp and sp.title(words) and sp or false,words=words}
     end
     local function stranger(ctx) return Join.name(ctx.stranger.name) or words.ask.someone end
     -- The co-op line's state: free (no session), open (hosting, no friend linked or her connection lost), linked (her
@@ -229,8 +230,9 @@ function Menu.new(o)
     function self.capturing() return open and capturing~=nil end
     -- menu_key: open, or close; when it cannot open, false, why for the log, the same for the screen in the menu's
     -- words and in English (the kit off when it took the game's input: the menu would be open unseen). at: the camp
-    -- phone booth within reach (booth.near's {id, class, d}), which opens the co-op line; nil, the main page.
-    function self.toggle(at)
+    -- phone booth within reach (booth.near's {id, class, d}), which opens the co-op line; nil, the main page. p: a
+    -- module page (o.pages' entry or o.sp's), opened as Select on its row opens it.
+    function self.toggle(at,p)
         if open then return self.close() end
         if o.guide and o.guide.is_open() then return end -- Its keys are the guide's.
         local culture=kit.language()
@@ -250,6 +252,13 @@ function Menu.new(o)
         if kit.off() then self.close(); return false,OFF,words.refused.off,T.en.refused.off end
         kit.show('line_hint',false)
         if at then o.log(string.format('line: booth %s (%s) at %.1f m',at.id,at.class,at.d)) end
+        local ctx=p and context()
+        for _,row in ipairs(p and model.rows(ctx) or {}) do -- A page no longer listed: the main page.
+            if row.page==p or row.id=='sp' and ctx.sp==p then
+                model.point(ctx,row)
+                model.select(ctx,os.clock(),values)
+            end
+        end
         kit.sound('open')
         draw()
     end
@@ -327,14 +336,6 @@ function Menu.new(o)
             elseif action=='host' or action=='invite' then
                 self.close()
                 return o.run(action)
-            elseif action=='sp' then
-                -- Survival Protocol: 2 players, then coop sp host (friends, or the Who can join word).
-                local ok,message=self.set('max_players','2')
-                if not ok then note=message; draw(); return end
-                self.close()
-                local who=values.who_can_join
-                if who=='public' or who=='invitation' or who=='closed' then return o.run('sp','host',who) end
-                return o.run('sp','host')
             elseif action=='leave' or action=='report' or action=='copy' then
                 local ok,message=o.run(action)
                 if not ok then note=message elseif action=='report' then note=words.report end

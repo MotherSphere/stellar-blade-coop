@@ -616,4 +616,11 @@ return {
         plate_resident_b='Habitante',plate_resident_b_hello='On est descendus quand l\'escalier a été fini.'},
     spseeds={paid='Survival Protocol : +%d Beta Seeds, %d au total.',
         unpaid="Survival Protocol : les Beta Seeds n'ont pas pu être enregistrées. UE4SS.log dit pourquoi."},
+    -- English until translated (online/modes/sp/ui/page.lua).
+    spmenu={runs='Runs',online='Online',shop='Shop',open='Open',locked='Locked',
+        locked_why='This tier is locked: clear the one before it in Survival Protocol.',back='Leave the run',
+        host='Host (2 players)',join='Join a friend',unavailable='Not available now',seeds='Beta Seeds: %d',
+        tier='Tier %d',price='%d Beta Seeds',owned='Owned',no_sale='Not for sale',needs='Needs another reward',
+        confirm='Select again within 3 s to buy for %d Beta Seeds.',bought='Bought. It shows after a game restart.',
+        restart='Outfits show after a game restart'},
 }

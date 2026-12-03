@@ -533,4 +533,11 @@ return {
         plate_resident_b='주민',plate_resident_b_hello='계단이 다 지어졌을 때 내려왔어.'},
     spseeds={paid='Survival Protocol: +%d Beta Seeds, 합계 %d.',
         unpaid='Survival Protocol: Beta Seeds를 저장하지 못했습니다. 이유는 UE4SS.log에서 확인.'},
+    -- English until translated (online/modes/sp/ui/page.lua).
+    spmenu={runs='Runs',online='Online',shop='Shop',open='Open',locked='Locked',
+        locked_why='This tier is locked: clear the one before it in Survival Protocol.',back='Leave the run',
+        host='Host (2 players)',join='Join a friend',unavailable='Not available now',seeds='Beta Seeds: %d',
+        tier='Tier %d',price='%d Beta Seeds',owned='Owned',no_sale='Not for sale',needs='Needs another reward',
+        confirm='Select again within 3 s to buy for %d Beta Seeds.',bought='Bought. It shows after a game restart.',
+        restart='Outfits show after a game restart'},
 }
