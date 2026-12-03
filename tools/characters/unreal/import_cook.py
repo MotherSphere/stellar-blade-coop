@@ -15,11 +15,12 @@
 # the cooked meshes.
 #
 # Inside the editor it makes stand-ins for what the meshes reference but the game already has: one material instance
-# per material path and EVE's skeleton at /Game/Art/Character/PC/CH_P_EVE_01/CH_P_EVE_01_Skeleton (the first FBX
-# imported without a skeleton under that folder). The project's DefaultGame.ini never cooks /Game/Art/Character/PC or
-# /Game/Art/Character/NPC, so only the paths of the stand-ins reach the cooked meshes. Each mesh is imported on that
-# skeleton into the manifest's dest folder with its own ref pose, morph targets and vertex colours. Its material slots
-# are set from the manifest.
+# per material path and each skeleton a part names (the manifest's, EVE's /Game/Art/Character/PC/CH_P_EVE_01/
+# CH_P_EVE_01_Skeleton, unless the part names its own): the first FBX on that skeleton, imported without a skeleton
+# into the skeleton's folder under the skeleton's name less "_Skeleton". DefaultGame.ini, written on every run, never
+# cooks /Game/Art/Character/PC, /Game/Art/Character/NPC or a stand-in's folder, so only the paths of the stand-ins
+# reach the cooked meshes. Each mesh is imported on its skeleton into the manifest's dest folder with its own ref pose,
+# morph targets and vertex colours. Its material slots are set from the manifest.
 import os, sys, json, time, signal, shutil, subprocess
 
 try:
@@ -28,7 +29,12 @@ except ImportError:
     unreal = None
 
 DONE = 'IMPORT_COOK_STEP_DONE'
-SKEL = '/Game/Art/Character/PC/CH_P_EVE_01/CH_P_EVE_01_Skeleton'
+
+def skeletons(man):
+    """{skeleton path: the first part on it}, in part order."""
+    out = {}
+    for part in man['parts'].values(): out.setdefault(part.get('skeleton', man['skeleton']), part)
+    return out
 
 def in_editor():
     man = json.load(open(os.environ['SBO_CHAR_MANIFEST']))
@@ -67,21 +73,25 @@ def in_editor():
             at.import_asset_tasks([t])
             return list(t.get_editor_property('imported_object_paths'))
 
-        # a reimport over an old mesh would add its slots again; the stand-in is made again from this run's armature
-        folder = SKEL.rsplit('/', 1)[0]
-        for old in [man['dest'] + '/' + p['asset'] for p in man['parts'].values()] + [folder + '/CH_P_EVE_01', SKEL]:
+        # a reimport over an old mesh would add its slots again; each stand-in is made again from this run's armature
+        for old in [man['dest'] + '/' + p['asset'] for p in man['parts'].values()]:
             if eal.does_asset_exist(old): eal.delete_asset(old); log('deleted old', old)
-        first = list(man['parts'].values())[0]
-        log('stand-in skeleton from', first['fbx'], task(first['fbx'], folder, 'CH_P_EVE_01', None))
-        skel = unreal.load_asset(SKEL)
-        if skel is None: raise Exception('the stand-in skeleton was not made at ' + SKEL)
-        eal.save_directory(folder, only_if_is_dirty=False, recursive=True)
+        skel = {}
+        for path, first in skeletons(man).items():
+            folder, name = path.rsplit('/', 1)
+            if not name.endswith('_Skeleton'): raise Exception('a skeleton name must end in _Skeleton: ' + path)
+            for old in (folder + '/' + name[:-9], path):
+                if eal.does_asset_exist(old): eal.delete_asset(old); log('deleted old', old)
+            log('stand-in skeleton from', first['fbx'], task(first['fbx'], folder, name[:-9], None))
+            skel[path] = unreal.load_asset(path)
+            if skel[path] is None: raise Exception('the stand-in skeleton was not made at ' + path)
+            eal.save_directory(folder, only_if_is_dirty=False, recursive=True)
         for key, part in man['parts'].items():
-            dest = man['dest'] + '/' + part['asset']
-            log('import', key, part['fbx'], task(part['fbx'], man['dest'], part['asset'], skel))
+            dest = man['dest'] + '/' + part['asset']; sp = part.get('skeleton', man['skeleton'])
+            log('import', key, part['fbx'], task(part['fbx'], man['dest'], part['asset'], skel[sp]))
             mesh = unreal.load_asset(dest)
             if mesh is None: raise Exception('import failed: ' + dest)
-            if mesh.get_editor_property('skeleton') != skel: raise Exception(dest + ' is not on ' + SKEL)
+            if mesh.get_editor_property('skeleton') != skel[sp]: raise Exception(dest + ' is not on ' + sp)
             mats = list(mesh.get_editor_property('materials'))
             got = [str(m.get_editor_property('material_slot_name')) for m in mats]
             want = [s for s, _ in part['slots']]
@@ -93,7 +103,8 @@ def in_editor():
             morphs = mesh.get_editor_property('morph_targets')
             log('mesh', dest, 'slots', want, 'morph targets', len(morphs))
         eal.save_directory(man['dest'], only_if_is_dirty=False, recursive=True)
-        if not eal.does_asset_exist(SKEL): raise Exception('the stand-in skeleton is not on disk: ' + SKEL)
+        for path in skel:
+            if not eal.does_asset_exist(path): raise Exception('the stand-in skeleton is not on disk: ' + path)
         log(DONE)
     except Exception:
         import traceback; log('ERROR', traceback.format_exc())
@@ -117,10 +128,13 @@ def driver():
             '[/Script/HardwareTargeting.HardwareTargetingSettings]\nTargetedHardwareClass=Desktop\nAppliedTargetedHardwareClass=Desktop\n'
             'DefaultGraphicsPerformance=Maximum\nAppliedDefaultGraphicsPerformance=Maximum\n\n'
             '[/Script/LinuxTargetPlatform.LinuxTargetSettings]\n!TargetedRHIs=ClearArray\n')
-        open(os.path.join(project, 'Config/DefaultGame.ini'), 'w').write(
-            '[/Script/UnrealEd.ProjectPackagingSettings]\n'
-            '+DirectoriesToNeverCook=(Path="/Game/Art/Character/PC")\n+DirectoriesToNeverCook=(Path="/Game/Art/Character/NPC")\n')
         print('made project', up)
+    never = ['/Game/Art/Character/PC', '/Game/Art/Character/NPC']
+    for f in sorted({p.rsplit('/', 1)[0] for p in skeletons(man)} | {m.rsplit('/', 1)[0] for part in man['parts'].values() for _, m in part['slots']}):
+        if not any((f + '/').startswith(n + '/') for n in never): never.append(f)
+    open(os.path.join(project, 'Config/DefaultGame.ini'), 'w').write(
+        '[/Script/UnrealEd.ProjectPackagingSettings]\n' + ''.join('+DirectoriesToNeverCook=(Path="%s")\n' % n for n in never))
+    print('never cooked:', never)
 
     def guard():
         if subprocess.run(['pgrep', '-x', 'UE4Editor'], capture_output=True).stdout or \
@@ -176,7 +190,7 @@ def driver():
     if leaked: sys.exit('stand-ins were cooked: %s' % leaked)
     sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
     import refpatch
-    for part in man['parts'].values(): refpatch.patch(os.path.join(cooked, part['asset'] + '.uasset'), man['bones'])
+    for part in man['parts'].values(): refpatch.patch(os.path.join(cooked, part['asset'] + '.uasset'), part.get('bones', man['bones']))
     print('COOK OK', cooked)
 
 if unreal is not None and os.environ.get('SBO_CHAR_MANIFEST'): in_editor()

@@ -1,7 +1,8 @@
 # Copyright (C) 2026 MotherSphere and the Stellar Blade Online contributors
 # SPDX-License-Identifier: LicenseRef-SBO-1.0-or-later
 # SBO License 1.0 or later, in LICENSE and at github.com/MotherSphere/stellar-blade-coop; NOTICE adds a permission.
-# refpatch.py - writes the manifest's local bone transforms into the RefSkeleton of each cooked mesh, in place.
+# refpatch.py - writes the manifest's local bone transforms (a part's own bones when it has them) into the
+# RefSkeleton of each cooked mesh, in place.
 #
 #   python3 -I refpatch.py --manifest <rebind out>/manifest.json --cooked <project>/Saved/Cooked/LinuxNoEditor
 #
@@ -67,7 +68,7 @@ def main(a):
     man = json.load(open(arg('--manifest')))
     folder = os.path.join(arg('--cooked'), man['dest'].replace('/Game/', 'SB/Content/', 1).lstrip('/'))
     for part in man['parts'].values():
-        patch(os.path.join(folder, part['asset'] + '.uasset'), man['bones'])
+        patch(os.path.join(folder, part['asset'] + '.uasset'), part.get('bones', man['bones']))
 
 if __name__ == '__main__':
     main(sys.argv[1:])

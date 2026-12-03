@@ -9,9 +9,12 @@
 #     --cooked <project>/Saved/Cooked/LinuxNoEditor --pak-index <list of the game's pak files> --work <folder>
 #
 # It mounts a view of the game's base containers plus ours under ~mods (symbolic links in --work), reads each mesh
-# back with eve-extract (json and glb) and checks: skeleton path, bone names and parents against EVE's skeleton, each
-# bone's local transform against the manifest (rotation, mirror, breast bones, character positions), morph names,
-# material slots, vertex, triangle and colour data, the container's package list, package flags and imports.
+# back with eve-extract (json and glb) and checks: skeleton path, bone names and parents against the manifest and
+# against the game's own skeleton (read from the game's paks in the same run), each bone's local transform against
+# the manifest (rotation, mirror, breast bones, character positions), the local transform of each bone the manifest
+# took from the skeleton against the game's skeleton, morph names, material slots, vertex, triangle and colour data,
+# the container's package list, package flags and imports. A part with its own skeleton and bones (the hair) is
+# checked against those.
 # Exit 1 on any failure.
 import os, sys, json, struct, subprocess, tempfile, re, collections
 import numpy as np
@@ -75,14 +78,15 @@ def main(a):
         os.symlink(os.path.join(pakdir, name + '.' + ext), os.path.join(view, '~mods', name + '.' + ext))
     check_dir = tempfile.mkdtemp(prefix='check-', dir=work)
     assets = [man['dest'].replace('/Game/', 'SB/Content/', 1) + '/' + p['asset'] for p in man['parts'].values()]
+    skels = sorted({p.get('skeleton', man['skeleton']) for p in man['parts'].values()})
     base = [arg('--eve-extract'), '--paks', view, '--usmap', arg('--usmap'), '--oodle', arg('--oodle'), '--out', check_dir]
-    for mode in ('json', 'export'):
-        r = subprocess.run(base + [mode] + assets, capture_output=True, text=True)
+    for mode, more in (('json', [x.replace('/Game/', 'SB/Content/', 1) for x in skels]), ('export', [])):
+        r = subprocess.run(base + [mode] + assets + more, capture_output=True, text=True)
         print(r.stdout.strip()[-2000:]); check(r.returncode == 0, f'eve-extract {mode} exit {r.returncode}')
 
-    sk = man['skeleton']; bones = {b['name']: b for b in man['bones']}
     for key, part in man['parts'].items():
-        asset = part['asset']; print(f'--- {key}: {man["dest"]}/{asset}.{asset}')
+        sk = part.get('skeleton', man['skeleton']); bones = {b['name']: b for b in part.get('bones', man['bones'])}
+        asset = part['asset']; print(f'--- {key}: {man["dest"]}/{asset}.{asset} on {sk}')
         jf = os.path.join(check_dir, 'json', asset + '.json')
         gf = os.path.join(check_dir, 'export', man['dest'].replace('/Game/', 'SB/Content/', 1).lstrip('/'), asset + '.glb')
         if not (os.path.exists(jf) and os.path.exists(gf)): check(False, f'{key}: re-extracted files missing ({jf}, {gf})'); continue
@@ -94,7 +98,23 @@ def main(a):
         g = read_glb(gf); loc, W = glb_bones(g)
         check(set(loc) == set(bones), f'{key} 2: {len(loc)} bones, manifest {len(bones)}, missing {sorted(set(bones) - set(loc))[:5]} extra {sorted(set(loc) - set(bones))[:5]}')
         badp = [n for n, (pn, _) in loc.items() if n in bones and pn != bones[n]['parent']]
-        check(not badp, f'{key} 2: parents equal EVE skeleton parents (bad: {badp[:5]})')
+        check(not badp, f'{key} 2: parents equal the manifest parents (bad: {badp[:5]})')
+        gsf = os.path.join(check_dir, 'json', sk.rsplit('/', 1)[1] + '.json')
+        if not os.path.exists(gsf): check(False, f'{key} 2: the game skeleton {sk} was not read'); continue
+        gs = [e for e in json.load(open(gsf)) if e.get('Type') == 'Skeleton'][0]['ReferenceSkeleton']
+        GN = [b['Name'] for b in gs['FinalRefBoneInfo']]; GI = {n: i for i, n in enumerate(GN)}
+        gpar = {n: GN[b['ParentIndex']] if b['ParentIndex'] >= 0 else None for n, b in zip(GN, gs['FinalRefBoneInfo'])}
+        check(set(loc) <= set(GN), f'{key} 2: bone names in the game skeleton ({len(loc)} of {len(GN)}; not in it: {sorted(set(loc) - set(GN))[:5]})')
+        badg = [n for n, (pn, _) in loc.items() if n in gpar and pn != gpar[n]]
+        check(not badg, f'{key} 2: parents equal the game skeleton parents (bad: {badg[:5]})')
+        worst_g = (0, '')
+        for n, (pn, L) in loc.items():
+            if n in GI and bones.get(n, {}).get('source') == 'skeleton':
+                gp = gs['FinalRefBonePose'][GI[n]]; r, sc = gp['Rotation'], gp['Scale3D']
+                G = qmat(r['X'], r['Y'], r['Z'], r['W']) @ np.diag([sc['X'], sc['Y'], sc['Z']])
+                if np.abs(L[:3, :3] - G).max() > worst_g[0]: worst_g = (np.abs(L[:3, :3] - G).max(), n)
+        nsk = sum(1 for n in loc if bones.get(n, {}).get('source') == 'skeleton')
+        check(worst_g[0] < 1e-3, f'{key} 3: local rotation and scale of the {nsk} bones taken from the skeleton vs the game skeleton, worst {worst_g[0]:.5f} on {worst_g[1]}')
         worst_r, worst_t, worst_k, worst_s = (0, ''), (0, ''), (0, ''), (0, '')
         for n, (pn, L) in loc.items():
             if n not in bones: continue
@@ -112,13 +132,14 @@ def main(a):
         check(worst_s[0] < 1e-3, f'{key} 3: local scale vs manifest, worst {worst_s[0]:.5f} on {worst_s[1]}')
         mir = ['Dm-R-Breast-Point', 'Dm-R-Breast', 'Ab-R-Breast-Link', 'Ab-R-Breast']
         dets = {n: round(float(np.linalg.det(W[n][:3, :3])), 3) for n in mir if n in W}
-        check(all(d < 0 for d in dets.values()) and len(dets) == 4, f'{key} 4: mirrored world frames {dets}')
+        if any(n in bones for n in mir): check(all(d < 0 for d in dets.values()) and len(dets) == 4, f'{key} 4: mirrored world frames {dets}')
         if 'Dm-R-Breast-Point' in loc:
             s = np.linalg.norm(loc['Dm-R-Breast-Point'][1][:3, :3], axis=0) * np.sign(np.linalg.det(loc['Dm-R-Breast-Point'][1][:3, :3]))
             check(np.linalg.det(loc['Dm-R-Breast-Point'][1][:3, :3]) < 0, f'{key} 4: Dm-R-Breast-Point local determinant negative (scale {np.round(s, 3)})')
         brs = [n for n in bones if bones[n]['rule'].startswith('mode Skeleton')]
-        bt = max(np.linalg.norm(loc[n][1][:3, 3] - np.array(bones[n]['t'])) for n in brs) if brs else 99
-        check(bt < 0.01, f'{key} 5: the {len(brs)} breast bones keep EVE translation, worst {bt:.4f} cm')
+        if brs:
+            bt = max(np.linalg.norm(loc[n][1][:3, 3] - np.array(bones[n]['t'])) for n in brs)
+            check(bt < 0.01, f'{key} 5: the {len(brs)} breast bones keep EVE translation, worst {bt:.4f} cm')
         check(worst_t[0] < 0.01, f'{key} 5: local translation vs manifest, worst {worst_t[0]:.4f} cm on {worst_t[1]}')
         check(worst_k[0] < 0.1, f'{key} 5: mapped bones at the character position, worst {worst_k[0]:.4f} cm on {worst_k[1]}')
         # 6 morphs
@@ -143,14 +164,17 @@ def main(a):
         if col is not None:
             key_of = lambda p: [tuple(r) for r in np.round(p * 1000).astype(np.int64)]   # glb metres -> 0.1 mm grid
             sp, scol = raw(sg, 'POSITION').astype(float), raw(sg, 'COLOR_0')
+            if 'source_to_mesh' in part:   # glb m (X, Z, Y) -> UE cm -> this mesh's space -> glb
+                M = np.array(part['source_to_mesh']); ue = sp[:, [0, 2, 1]] * 100.0
+                sp = ((ue @ M[:3, :3].T + M[:3, 3]) / 100.0)[:, [0, 2, 1]]
             src = collections.defaultdict(set)
             for k, c in zip(key_of(sp), map(tuple, scol)): src[k].add(c)
             far = 0.0; miss_col = 0; npos = raw(g, 'POSITION').astype(float)
             for i, (k, c) in enumerate(zip(key_of(npos), map(tuple, col))):
-                if k not in src:   # off the 0.1 mm grid cell: nearest source vertex by brute force
-                    d = np.linalg.norm(sp - npos[i], axis=1); j = int(d.argmin()); far = max(far, d[j] * 100)
-                    miss_col += tuple(scol[j]) != c
-                elif c not in src[k]: miss_col += 1
+                if k in src and c in src[k]: continue
+                # off its 0.1 mm grid cell, or rounded into a neighbour's cell: nearest source vertex by brute force
+                d = np.linalg.norm(sp - npos[i], axis=1); j = int(d.argmin()); far = max(far, d[j] * 100)
+                miss_col += tuple(scol[j]) != c
             check(far < 0.01, f'{key} 8: every vertex sits on a source vertex, farthest {far:.5f} cm')
             check(miss_col == 0, f'{key} 8: every vertex keeps its source colour bytes (changed: {miss_col})')
 

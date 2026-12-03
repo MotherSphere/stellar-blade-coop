@@ -7,14 +7,19 @@
 #   blender -b --factory-startup --python-exit-code 1 -P rebind.py -- --body <glb> --face <glb>
 #     --eve-skeleton <CH_P_EVE_01_Skeleton.json> --eve-body <CH_P_EVE_08.glb> --eve-ref <CH_P_EVE_01_Body.glb>
 #     --map <maps/<id>.json> --sbfbx <folder holding io_scene_fbx of sbfbx_5> --out <folder>
+#     [--hair <maps/<id>_hair.json> --hair-skeleton <the hair rig's skeleton json>]
 #
 # The glb and JSON inputs are eve-extract exports of the game's paks (export and json modes). Bones keep EVE's names,
 # parents and local rotations (CH_P_EVE_08's mesh ref pose, else the skeleton's). Joint positions are the character's
 # (variant A): a bone mapped from the character sits at her world position, the 8 breast bones of mode Skeleton keep
 # EVE's local translation, any other EVE bone keeps EVE's local offset scaled by her limb ratio. Weights move by bone
 # name and the map. EVE's breast and hip spring weights are copied from EVE's reference body, morphed onto her joints.
+# With --hair, the hair map's slot leaves the body and becomes a third mesh on an SB hair rig's skeleton, worn on
+# EVE's SBHair at the map's socket and rotation. Its bones keep the rig's names, parents and local rotations. Each of
+# her hair chains is laid on one rig chain: the rig bones sit on her strand at equal arc lengths. A weight on her bone
+# goes to the rig bones by the share of her bone's span each one covers. Her root bone's weight goes to the rig root.
 # The script ends with a self-check and exits 1 when it fails.
-import bpy, sys, os, json, struct, importlib.util, collections
+import bpy, bmesh, sys, os, json, struct, importlib.util, collections
 import numpy as np
 from mathutils import Matrix, Vector
 from mathutils.kdtree import KDTree
@@ -29,6 +34,7 @@ LOG = open(os.path.join(OUT, 'rebind.log'), 'w')
 def log(*a):
     s = ' '.join(str(x) for x in a); print(s); LOG.write(s + '\n'); LOG.flush()
 MAP = json.load(open(arg('--map')))
+HAIR = json.load(open(arg('--hair'))) if '--hair' in A else None
 FAIL = []
 
 # ---- glb and UE helpers (UE: cm, Z up; glb: m, Y up, (X, Z, Y); Blender: m, (X, -Y, Z)) ----
@@ -98,9 +104,10 @@ ref = sk['ReferenceSkeleton']
 EN = [b['Name'] for b in ref['FinalRefBoneInfo']]; EP = [b['ParentIndex'] for b in ref['FinalRefBoneInfo']]
 EI = {n: i for i, n in enumerate(EN)}
 MODE = [str(b.get('TranslationRetargetingMode', 'Animation')) for b in sk['Properties']['BoneTree']]
-def sk_local(i):
-    p = ref['FinalRefBonePose'][i]; r, t, s = p['Rotation'], p['Translation'], p['Scale3D']
+def ref_local(rs, i):
+    p = rs['FinalRefBonePose'][i]; r, t, s = p['Rotation'], p['Translation'], p['Scale3D']
     return (np.array([t['X'], t['Y'], t['Z']]), (r['X'], r['Y'], r['Z'], r['W']), np.array([s['X'], s['Y'], s['Z']]))
+def sk_local(i): return ref_local(ref, i)
 E08, _, _ = glb_joints(arg('--eve-body'))
 E01, E01W, E01G = glb_joints(arg('--eve-ref'))
 KB, KBW, KBG = glb_joints(arg('--body'))
@@ -252,12 +259,107 @@ for vi, v in enumerate(body.data.vertices):
     BW[vi] = new
 log('spring weights copied:', dict(got), 'peak', {g: round(w, 3) for g, w in peak.items()})
 
+# ---- hair (--hair): the map's slot leaves the body and becomes its own mesh on an SB hair rig's skeleton ----
+SPEC = {p: dict(MAP[p]) for p in ('body', 'face')}
+ROWS = {'body': np.arange(len(BW)), 'face': np.arange(len(FW))}   # glb vertex of each mesh vertex
+def keep_only(ob, keep, rows, part):
+    bm = bmesh.new(); bm.from_mesh(ob.data)
+    bmesh.ops.delete(bm, geom=[v for v in bm.verts if not keep[v.index]], context='VERTS')
+    bm.to_mesh(ob.data); bm.free()
+    co = np.zeros(len(ob.data.vertices) * 3); ob.data.vertices.foreach_get('co', co)
+    if len(co) != 3 * len(rows) or np.abs(co.reshape(-1, 3) - raw_co(KBG)[rows]).max() > 1e-6:
+        FAIL.append(f'{part}: the cut changed the vertex order')
+def ue_rotator(pitch, yaw, roll):
+    """FRotationTranslationMatrix (UE 4.26 RotationTranslationMatrix.h), turned into the column form used here."""
+    p, y, r = np.radians([pitch, yaw, roll]); SP, CP, SY, CY, SR, CR = np.sin(p), np.cos(p), np.sin(y), np.cos(y), np.sin(r), np.cos(r)
+    M = np.eye(4); M[:3, :3] = np.array([[CP * CY, CP * SY, SP], [SR * SP * CY - CR * SY, SR * SP * SY + CR * CY, -SR * CP],
+                                         [-(CR * SP * CY + SR * SY), CY * SR - CR * SP * SY, CR * CP]]).T
+    return M
+if HAIR:
+    bslot = [s for s, _ in MAP['body']['slots']]; hs = bslot.index(HAIR['from']); hm = BVS == hs
+    hair = body.copy(); hair.data = body.data.copy(); bpy.context.scene.collection.objects.link(hair)
+    ROWS['body'], ROWS['hair'] = np.nonzero(~hm)[0], np.nonzero(hm)[0]
+    keep_only(body, ~hm, ROWS['body'], 'body'); keep_only(hair, hm, ROWS['hair'], 'hair')
+    BW = [BW[i] for i in ROWS['body']]
+    body.data.materials.pop(index=hs)   # faces of later slots move down one slot
+    for i in reversed(range(len(bslot))):
+        if i != hs: hair.data.materials.pop(index=i)
+    SPEC['body']['slots'] = [s for s in MAP['body']['slots'] if s[0] != HAIR['from']]
+    SPEC['hair'] = {'asset': HAIR['asset'], 'slots': HAIR['slots'], 'uv_sets': HAIR['uv_sets']}
+    log(f'hair: slot {HAIR["from"]} cut out of the body, {len(ROWS["hair"])} vertices')
+
+    hj = [e for e in json.load(open(arg('--hair-skeleton'))) if e.get('Type') == 'Skeleton'][0]['ReferenceSkeleton']
+    HN = [b['Name'] for b in hj['FinalRefBoneInfo']]; HPI = [b['ParentIndex'] for b in hj['FinalRefBoneInfo']]; HI = {n: i for i, n in enumerate(HN)}
+    T = np.linalg.inv(NW[HAIR['socket']] @ ue_rotator(*HAIR['rotation']))   # body space -> hair component space
+    kkids, hkids = collections.defaultdict(list), collections.defaultdict(list)
+    for k, (pn, _) in KB.items():
+        if pn: kkids[pn].append(k)
+    for i, p in enumerate(HPI):
+        if p >= 0: hkids[HN[p]].append(HN[i])   # bone index order: the first child is the one KawaiiPhysics aims at
+    target, share = {}, {k: {v: 1.0} for k, v in HAIR['root'].items()}
+    for kr, nr in HAIR['chains'].items():
+        if kr not in KB or nr not in HI: FAIL.append(f'hair: chain {kr} -> {nr} names a missing bone'); continue
+        kp, npth = [kr], [nr]
+        while kkids[kp[-1]]:
+            if len(kkids[kp[-1]]) > 1: FAIL.append(f'hair: {kp[-1]} branches'); break
+            kp.append(kkids[kp[-1]][0])
+        while hkids[npth[-1]]: npth.append(hkids[npth[-1]][0])
+        if HPI[HI[nr]] < 0 or HN[HPI[HI[nr]]] not in HAIR['root'].values(): FAIL.append(f'hair: {nr} does not hang from the root bone')
+        if len(npth) < 2 or len(kp) < 2: FAIL.append(f'hair: {kr} or {nr} is a single bone'); continue
+        pts = np.array([(T @ np.append(KBW[k][:3, 3], 1.0))[:3] for k in kp])
+        s = np.concatenate([[0.0], np.cumsum(np.linalg.norm(np.diff(pts, axis=0), axis=1))])
+        t = s[-1] * np.arange(len(npth)) / (len(npth) - 1)
+        for j, n in enumerate(npth): target[n] = np.array([np.interp(t[j], s, pts[:, a]) for a in range(3)])
+        for i, k in enumerate(kp):
+            if i == len(kp) - 1: share[k] = {npth[-1]: 1.0}; continue
+            a, b = s[i], s[i + 1]; sh = {}
+            for j, n in enumerate(npth):
+                lo, hi = max(a, t[j]), min(b, t[j + 1] if j + 1 < len(npth) else np.inf)
+                if hi > lo: sh[n] = (hi - lo) / (b - a)
+            share[k] = sh or {npth[int(np.searchsorted(t, a, 'right')) - 1]: 1.0}
+        log(f'hair: {kr} ({len(kp)} bones, {s[-1]:.1f} cm) on {nr} ({len(npth)} bones)')
+    RW = raw_weights(KBG); HWT = []; bad = collections.Counter()
+    for vi in ROWS['hair']:
+        acc = collections.defaultdict(float)
+        for k, w in RW[vi]:
+            if k not in share: bad[k] += 1; continue
+            for n, f in share[k].items(): acc[n] += w * f
+        HWT.append(dict(acc))
+    for k, c in bad.items(): FAIL.append(f'hair: {c} weights on {k}, which no chain or root of the hair map holds')
+    HW, HBONES = {}, []
+    for i, n in enumerate(HN):   # rotations and scales stay the rig's; chain bones move onto her strands
+        t, q, s = ref_local(hj, i); pn = HN[HPI[i]] if HPI[i] >= 0 else None
+        if n in target: t = (np.linalg.inv(HW[pn]) @ np.append(target[n], 1.0))[:3]
+        HW[n] = (HW[pn] if pn else np.eye(4)) @ trs(t, q, s)
+        HBONES.append({'name': n, 'parent': pn, 't': [float(x) for x in t], 'q': [float(x) for x in q], 's': [float(x) for x in s],
+                       'source': 'skeleton', 'rule': 'character position' if n in target else 'skeleton',
+                       'world': [float(x) for x in HW[n][:3, 3]], 'kaya': [float(x) for x in target[n]] if n in target else None})
+    log('hair bones', len(HN), '; on her strands', len(target))
+    me = hair.data; R = C3 @ T[:3, :3] @ C3; Mb = Matrix.Identity(4)
+    for r in range(3):
+        for c in range(3): Mb[r][c] = R[r, c]
+    Mb.translation = Vector(C3 @ T[:3, 3] / 100.0)
+    n0 = np.zeros(len(me.loops) * 3); me.corner_normals.foreach_get('vector', n0)
+    me.transform(Mb)
+    n1 = np.zeros(len(me.loops) * 3); me.corner_normals.foreach_get('vector', n1)
+    dn = float(np.abs(n1.reshape(-1, 3) - n0.reshape(-1, 3) @ R.T).max())
+    log(f'hair: moved into the hair component space, largest normal error {dn:.6f}')
+    if dn > 1e-3: FAIL.append(f'hair: normals did not turn with the mesh ({dn})')
+    harm = bpy.data.objects.new('HairArmature', bpy.data.armatures.new('HairArmature'))
+    bpy.context.scene.collection.objects.link(harm); bpy.context.view_layer.objects.active = harm
+    bpy.ops.object.mode_set(mode='EDIT'); eb = {}
+    for i, n in enumerate(HN):   # bone index order keeps each bone's first child first in the FBX and the import
+        b = harm.data.edit_bones.new(n); b.length = 0.02
+        if HPI[i] >= 0: b.parent = eb[HN[HPI[i]]]
+        b.matrix = bl_matrix(HW[n]); eb[n] = b
+    bpy.ops.object.mode_set(mode='OBJECT')
+
 # ---- write the meshes ----
-def finish(ob, ws, part, g):
-    me = ob.data; slots = MAP[part]['slots']
+def finish(ob, ws, part, g, armature):
+    me = ob.data; slots = SPEC[part]['slots']
     for mo in list(ob.modifiers): ob.modifiers.remove(mo)
-    ob.parent = arm; ob.matrix_world = Matrix.Identity(4)
-    mo = ob.modifiers.new('Armature', 'ARMATURE'); mo.object = arm
+    ob.parent = armature; ob.matrix_world = Matrix.Identity(4)
+    mo = ob.modifiers.new('Armature', 'ARMATURE'); mo.object = armature
     ob.vertex_groups.clear(); vg = {}
     for vi, w in enumerate(ws):
         top = sorted(w.items(), key=lambda x: -x[1])[:4]; tot = sum(x for _, x in top)
@@ -265,40 +367,41 @@ def finish(ob, ws, part, g):
             if b not in vg: vg[b] = ob.vertex_groups.new(name=b)
             vg[b].add([vi], x / tot, 'REPLACE')
     # vertex colours straight from the glb bytes: UE stores uint8(255 * value), so value = (byte + 0.5) / 255
-    cols = raw(g, 'COLOR_0').astype(float)
+    cols = raw(g, 'COLOR_0').astype(float)[ROWS[part]]
     if len(cols) != len(me.vertices): FAIL.append(f'{part}: {len(cols)} glb colours for {len(me.vertices)} vertices')
     for c in list(me.color_attributes): me.color_attributes.remove(c)
     ca = me.color_attributes.new('Col', 'FLOAT_COLOR', 'POINT')
     ca.data.foreach_set('color', ((cols + 0.5) / 255.0).ravel())
-    while len(me.uv_layers) > MAP[part]['uv_sets']: me.uv_layers.remove(me.uv_layers[-1])
+    while len(me.uv_layers) > SPEC[part]['uv_sets']: me.uv_layers.remove(me.uv_layers[-1])
     for m in list(me.materials):
         if m: m.name = '_glb_' + m.name
     for i, (slot, _) in enumerate(slots):
         m = bpy.data.materials.get(slot) or bpy.data.materials.new(slot); me.materials[i] = m
-    ob.name = me.name = MAP[part]['asset']
+    ob.name = me.name = SPEC[part]['asset']
     tri = collections.Counter(p.material_index for p in me.polygons)
     return {'verts': len(me.vertices), 'tris': len(me.polygons), 'tris_per_slot': [tri.get(i, 0) for i in range(len(slots))],
             'colors_unique': int(len(np.unique(cols, axis=0)))}
-stats = {'body': finish(body, BW, 'body', KBG), 'face': finish(face, FW, 'face', KFG)}
+stats = {'body': finish(body, BW, 'body', KBG, arm), 'face': finish(face, FW, 'face', KFG, arm)}
+OBJ = {'body': (body, arm, set(EN)), 'face': (face, arm, set(EN))}
+if HAIR: stats['hair'] = finish(hair, HWT, 'hair', KBG, harm); OBJ['hair'] = (hair, harm, set(HN))
 for o in body_arms + face_arms: bpy.data.objects.remove(o)
 
 # ---- self-check ----
-eve_names = set(EN)
-for part, ob in (('body', body), ('face', face)):
+for part, (ob, am, skel_names) in OBJ.items():
     me = ob.data; names = [g.name for g in ob.vertex_groups]
     for n in names:
-        if n not in eve_names or n not in arm_data.bones: FAIL.append(f'{part}: group {n} is not an EVE skeleton bone of the armature')
+        if n not in skel_names or n not in am.data.bones: FAIL.append(f'{part}: group {n} is not a bone of its skeleton and armature')
     for v in me.vertices:
         s = sum(g.weight for g in v.groups)
         if abs(s - 1) > 1e-4 or len(v.groups) > 4: FAIL.append(f'{part}: vertex {v.index} sum {s:.5f} with {len(v.groups)} influences'); break
-    if [m.name for m in me.materials] != [s for s, _ in MAP[part]['slots']]: FAIL.append(f'{part}: material slots {[m.name for m in me.materials]}')
-    if len(me.uv_layers) != MAP[part]['uv_sets']: FAIL.append(f'{part}: {len(me.uv_layers)} UV sets')
+    if [m.name for m in me.materials] != [s for s, _ in SPEC[part]['slots']]: FAIL.append(f'{part}: material slots {[m.name for m in me.materials]}')
+    if len(me.uv_layers) != SPEC[part]['uv_sets']: FAIL.append(f'{part}: {len(me.uv_layers)} UV sets')
     if not me.color_attributes: FAIL.append(f'{part}: no vertex colours')
 keys = [k.name for k in face.data.shape_keys.key_blocks][1:] if face.data.shape_keys else []
 tn = KFG[0]['meshes'][0].get('extras', {}).get('targetNames') or []
 ntg = len(KFG[0]['meshes'][0]['primitives'][0].get('targets', []))
 if len(keys) != ntg or (tn and keys != tn): FAIL.append(f'face: {len(keys)} shape keys, glb has {ntg}')
-stats['face']['shape_keys'] = keys; stats['body']['shape_keys'] = []
+for p in stats: stats[p]['shape_keys'] = keys if p == 'face' else []
 
 # ---- FBX export (sbfbx_5, the settings gun mode uses) ----
 sbd = os.path.join(arg('--sbfbx'), 'io_scene_fbx')
@@ -312,29 +415,40 @@ class Ctx:
     def __getattr__(self, k): return getattr(bpy.context, k)
 bpy.ops.wm.save_as_mainfile(filepath=os.path.join(OUT, 'rebind.blend'))
 scn = bpy.context.scene; scn.unit_settings.scale_length = 0.01
-arm.scale = (100, 100, 100)   # the meshes are its children: they follow, a scale on them too would make them 100x
+sel = list(dict.fromkeys(o for part in OBJ.values() for o in part[:2]))   # each object once: a repeat crashes transform_apply
+for o in {am for _, am, _ in OBJ.values()}: o.scale = (100, 100, 100)   # meshes are children: they follow, a scale on them too would make them 100x
 bpy.context.view_layer.update()
-with bpy.context.temp_override(selected_objects=[arm, body, face], selected_editable_objects=[arm, body, face], active_object=arm, object=arm):
+with bpy.context.temp_override(selected_objects=sel, selected_editable_objects=sel, active_object=arm, object=arm):
     bpy.ops.object.transform_apply(location=True, rotation=True, scale=True)
-for part, ob in (('body', body), ('face', face)):
-    top = max((ob.matrix_world @ v.co).z for v in ob.data.vertices); head = arm.data.bones['Bip001-Head'].head_local.z
+for part, (ob, am, _) in OBJ.items():
+    zs = [(ob.matrix_world @ v.co).z for v in ob.data.vertices]
+    if am is not arm:
+        log(f'{part}: height {max(zs) - min(zs):.2f} cm after the x100')
+        if not 10 < max(zs) - min(zs) < 200: FAIL.append(f'{part}: wrong scale after x100 (height {max(zs) - min(zs)})')
+        continue
+    top = max(zs); head = arm.data.bones['Bip001-Head'].head_local.z
     log(f'{part}: top {top:.2f} cm, Bip001-Head {head:.2f} cm after the x100')
     if not (50 < top < 300 and 50 < head < 300): FAIL.append(f'{part}: wrong scale after x100 (top {top}, head {head})')
 gm = axis_conversion(to_forward='-Z', to_up='Y').to_4x4()
 manifest = {'character': MAP['character'], 'dest': MAP['dest'], 'skeleton': '/Game/Art/Character/PC/CH_P_EVE_01/CH_P_EVE_01_Skeleton',
             'bones': BONES, 'parts': {}}
-for part, ob in (('body', body), ('face', face)):
-    path = os.path.join(OUT, MAP[part]['asset'] + '.fbx')
-    export_fbx_bin.save(Op(), Ctx([arm, ob]), filepath=path, use_selection=True, global_matrix=gm,
+for part, (ob, am, _) in OBJ.items():
+    path = os.path.join(OUT, SPEC[part]['asset'] + '.fbx')
+    for o in {a for _, a, _ in OBJ.values()} - {am}: o.name = 'Unused_' + o.data.name
+    am.name = 'Armature'   # UE 4.26 drops a Blender null named Armature, so no extra root bone
+    export_fbx_bin.save(Op(), Ctx([am, ob]), filepath=path, use_selection=True, global_matrix=gm,
         apply_unit_scale=True, global_scale=1.0, apply_scale_options='FBX_SCALE_NONE', axis_up='Y', axis_forward='-Z',
         object_types={'ARMATURE', 'MESH'}, use_mesh_modifiers=False, add_leaf_bones=False, primary_bone_axis='Y',
         secondary_bone_axis='X', use_armature_deform_only=False, armature_nodetype='NULL', path_mode='AUTO',
         embed_textures=False, bake_anim=False, mesh_smooth_type='FACE', use_tspace=True, use_custom_props=False,
         colors_type='LINEAR', prioritize_active_color=False,
-        stellar_blade_fix=True, stellar_blade_skeleton='EVE', stellar_blade_show_log=False)
+        stellar_blade_fix=am is arm, stellar_blade_skeleton='EVE', stellar_blade_show_log=False)   # sbfbx_5 knows EVE's mirrored bones only
     log('fbx', path, os.path.getsize(path))
-    manifest['parts'][part] = dict(stats[part], asset=MAP[part]['asset'], fbx=path, slots=MAP[part]['slots'], uv_sets=MAP[part]['uv_sets'],
-                                   source=arg('--' + part))
+    manifest['parts'][part] = dict(stats[part], asset=SPEC[part]['asset'], fbx=path, slots=SPEC[part]['slots'], uv_sets=SPEC[part]['uv_sets'],
+                                   source=arg('--face' if part == 'face' else '--body'))
+    if am is not arm:   # its own skeleton and bones; source_to_mesh takes a source vertex (UE cm) into this mesh
+        manifest['parts'][part].update(skeleton=HAIR['skeleton'], bones=HBONES, source_to_mesh=T.tolist(), socket=HAIR['socket'],
+                                       rotation=HAIR['rotation'], anim_class=HAIR.get('anim_class'))
 json.dump(manifest, open(os.path.join(OUT, 'manifest.json'), 'w'), indent=1)
 log('stats', {p: {k: v for k, v in s.items() if k != 'shape_keys'} for p, s in stats.items()}, 'face shape keys', len(keys))
 if FAIL:
