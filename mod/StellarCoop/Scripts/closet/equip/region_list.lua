@@ -1087,7 +1087,7 @@ function RegionList.new(o)
         local i=tonumber(lv:GetIndexForItem(sel)) or -1
         local k=i>=0 and cur.kept[i+1]
         local ok,icon=pcall(icon_of,sel)
-        if not (k and ok and List.picture(icon,placeholder(k.row))) then return end
+        if not (k and ok and List.picture(icon,placeholder(k.row),k.row,log)) then return end
         -- Perf round 19: the entry's first walk shares the tick's budget (room); one that waits is due at the next
         -- tick (true: no rest).
         local walk=not lk.imgs and not List.known(entry,log)

@@ -1040,6 +1040,70 @@ return run('region_list', {
         ok(log:find('1 Image_Icon ? v0 c0.10,0.10,0.10,1.00 tint nil brush Texture2D', 1, true), log)
         Debug.on = false
     end,
+    -- B42b (run37: AiK : War Aegis before its picture and AiK Ocean String, selected, drew their hanger white on SB's
+    -- white highlight): a selected row whose icon is SB's outline (the framed square of an OutfitImage among SB's UI
+    -- textures with no Make preview mark, or one of SB's DLC UI textures) keeps SB's selected style; a picture (Make
+    -- preview's square, a pack's own image) is drawn white. One line a Lua load.
+    a_selected_outline_keeps_sbs_style = function()
+        F.reset()
+        require('closet.debug').on = false
+        package.loaded.UEHelpers = package.loaded.UEHelpers or {GetPlayer = function() return nil end}
+        local Thumbs = require('closet.thumbs')
+        local was, files, root = Thumbs.fs.exists, {}, List.FOLDER
+        files[Thumbs.framed_file(root, 'aegis')] = true -- Framed from SB's outline, no picture made.
+        files[Thumbs.framed_file(root, 'mai')], files[Thumbs.made_file(root, 'mai')] = true, true -- Make preview's.
+        Thumbs.fs.exists = function(f) return files[f] == true end
+        List.thumbs, Thumbs.REV, List.outline_said = Thumbs, Thumbs.REV + 1, nil
+        local good, why = pcall(function()
+            local p = F.page({})
+            local now = 0
+            local spy = {logs = {}}
+            local DLC = '/Game/DLC_2/Art/UI/Texture/Item/Nanosuit/NanoSuit_Icon_BS_Nikke_06.NanoSuit_Icon_BS_Nikke_06'
+            local function path(row) return row.fit == 'dlc' and DLC or '/Engine/Transient.Texture2D_' .. row.fit end
+            local r = RegionList.new({master = function() return p.master end, class = function() return F.LIST_CLASS end,
+                make_row = List.make_row, row_class = function() return F.CLASS end, controller = function() return PC end,
+                icon = function(row) return "Texture2D'" .. path(row) .. "'" end,
+                placeholder = function() return "Texture2D'/G/glyph'" end,
+                clock = function() return now end, log = function(m) spy.logs[#spy.logs + 1] = m end})
+            local rows = {
+                {id = 'custom:aegis', text = 'War Aegis', fit = 'aegis',
+                    icon = '/Game/Art/UI/Texture/Item/NanoSuit/NanoSuit_Icon_BS_42.NanoSuit_Icon_BS_42'},
+                {id = 'custom:mai', text = 'Mai', fit = 'mai',
+                    icon = '/Game/Art/UI/Texture/Item/LillyCostume/Deco_Icon_LilyCostume_003.Deco_Icon_LilyCostume_003'},
+                {id = 'custom:own', text = 'Own', fit = 'own', icon = '/Game/OutfitMods/Own/own.own'},
+                {id = 'custom:dlc', text = 'DLC', fit = 'dlc'}}
+            r.open('custom', rows)
+            local lv = ours(p).ListView_Inven
+            local shown, imgs = {}, {}
+            for i, row in ipairs(rows) do
+                local img = F.panel('Image_Icon')
+                img.Brush = {ResourceObject = F.obj('Texture2D', {GetFullName = function() return 'Texture2D ' .. path(row) end})}
+                img.ColorAndOpacity = {R = 0.1, G = 0.1, B = 0.1, A = 1} -- SB's selected style.
+                function img:SetColorAndOpacity(c) self.ColorAndOpacity = c end
+                local root = F.panel('Overlay')
+                root:AddChild(img)
+                shown[i] = F.obj('Entry', {item = lv.items[i], IsHovered = function() return false end,
+                    WidgetTree = F.obj('WidgetTree', {RootWidget = root})})
+                imgs[row.fit] = img
+            end
+            function lv:GetDisplayedEntryWidgets() return shown end
+            local want = {aegis = 0.1, mai = 1, own = 1, dlc = 0.1}
+            for i, row in ipairs(rows) do
+                lv.select(i - 1)
+                for _ = 1, 3 do now = now + 0.05; r.tick() end
+                eq(imgs[row.fit].ColorAndOpacity.R, want[row.fit], row.fit .. ' selected')
+            end
+            local said = 0
+            for _, m in ipairs(spy.logs) do if m:find('(B42b)', 1, true) then said = said + 1 end end
+            eq(said, 1, 'one line a Lua load')
+            local log = table.concat(spy.logs, ' | ')
+            ok(log:find("equip: aegis's framed square is SB's outline (its OutfitImage /Game/Art/UI/Texture/Item/NanoSuit/"
+                .. "NanoSuit_Icon_BS_42.NanoSuit_Icon_BS_42, no Make preview): it keeps SB's selected style, not made "
+                .. 'white (B42b)', 1, true), log)
+        end)
+        Thumbs.fs.exists, List.thumbs = was, nil
+        if not good then error(why, 0) end
+    end,
     -- B42 after a picture (run36b 18:18:42: Take picture on the selected A_TK row, a glyph until then, drew its new
     -- picture dark until the selection moved): the selected entry's Images that took the picture draw white at once,
     -- then at the next tick (SB's style may come again); the row not selected keeps SB's style.

@@ -489,8 +489,44 @@ end
 -- (List.dump names them with coop closet debug on). A picture: an icon (IconAssetPath) that is not the row's glyph
 -- (placeholder) nor one of SB's UI textures (/Game/Art/UI/, as closet/equip/icons.lua's stock rule). Glyphs keep SB's
 -- style.
-function List.picture(icon,glyph)
-    return type(icon)=='string' and icon~='' and icon~=glyph and not icon:find('/Game/Art/UI/',1,true)
+-- B42b (run37: AiK : War Aegis before its picture and AiK Ocean String, selected, drew their hanger white on SB's white
+-- highlight, invisible): an outfit pack whose OutfitImage (row.icon) is one of SB's UI textures shows a framed square
+-- of it (closet/equip/icons.lua frames it for an outfit: run37's 'closet icons: AiK_CH58_9788 (FullOutfit): framed',
+-- OutfitImage NanoSuit_Icon_BS_42). That square is SB's outline: it keeps SB's style as a glyph, unless Make preview
+-- made it (its .made mark, closet/thumbs.lua Thumbs.made_file). SB's DLC UI textures (/Game/DLC_2/Art/UI/, run37's
+-- CustomiableCoolingSuit_P) count as SB's UI textures too. The files are looked for under the mod's folder (main.lua's
+-- M.folder, read from this file's path, List.FOLDER); a fit's answer is kept while Thumbs.REV stays (a mark written
+-- bumps it). List.thumbs: closet/thumbs.lua, required at the first look (its load reads the game's UEHelpers); false
+-- when it did not load. row: the row of icon (nil: no square checked). say(line): one line a Lua load.
+local UI_ART='/Art/UI/'
+local here=package.searchpath and package.searchpath('closet.equip.list',package.path)
+List.FOLDER=here and here:match('^(.*)[\\/]Scripts[\\/]') or nil
+List.thumbs=nil
+local outlines={} -- [fit] = {rev, yes}
+local function outline(row,say)
+    local img=row and row.fit and type(row.icon)=='string' and row.icon or ''
+    if not (List.FOLDER and img:find(UI_ART,1,true)) then return false end
+    if List.thumbs==nil then
+        local ok,t=pcall(require,'closet.thumbs')
+        List.thumbs=ok and t or false
+    end
+    local T=List.thumbs
+    if not T then return false end
+    local k=outlines[row.fit]
+    if k and k.rev==T.REV then return k.yes end
+    local root=List.FOLDER
+    local yes=T.fs.exists(T.framed_file(root,row.fit)) and not T.fs.exists(T.made_file(root,row.fit))
+    outlines[row.fit]={rev=T.REV,yes=yes}
+    if yes and say and not List.outline_said then
+        List.outline_said=true
+        say(("equip: %s's framed square is SB's outline (its OutfitImage %s, no Make preview): it keeps SB's "..
+            'selected style, not made white (B42b)'):format(tostring(row.fit),img))
+    end
+    return yes
+end
+function List.picture(icon,glyph,row,say)
+    return type(icon)=='string' and icon~='' and icon~=glyph and not icon:find(UI_ART,1,true)
+        and not outline(row,say)
 end
 -- Each Image of entry e that draws the picture at icon (an IconAssetPath) with a ColorAndOpacity that is not white
 -- takes white (its alpha kept). UImage.SetColorAndOpacity(FLinearColor) writes ColorAndOpacity at +0x1d0 [V Ghidra
@@ -1491,7 +1527,7 @@ function List.new(o)
         if not entry then return end
         if Debug.on and not List.dumped then List.dumped=true; List.dump(entry,tostring(kind)..' list',log) end
         local ok,icon=pcall(icon_of,x)
-        if not (ok and List.picture(icon,placeholder(k.row))) then return end
+        if not (ok and List.picture(icon,placeholder(k.row),k.row,log)) then return end
         -- Perf round 19: the entry's first walk shares the tick's budget (walk_room); one that waits is due at the
         -- next read, a still one too.
         local walk=not lk.imgs and not List.known(entry,log)
