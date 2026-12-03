@@ -390,7 +390,11 @@ local tests={
         eq(parses[1],ends[1]+1,'the parse starts the step after the decode ended')
         eq(puts[1],parses[1]+1,'the index line starts the step after the parse')
         eq(#cat.t1.PieceHints,12,'each toggle a hint') eq(cat.t1.PieceHints[1].Slot,'Outerwear','Jacket')
-        same(cat,fake(list,files).loader.scan(),"the scan's catalogue")
+        eq(count(env.logs,'closet packs: 1 pack(s) parsed in a step of their own (round 19 review), the longest parse '
+            ..'1.0 ms: '..A),1,'said at the end')
+        local scan=fake(list,files)
+        same(cat,scan.loader.scan(),"the scan's catalogue")
+        eq(count(scan.logs,'in a step of their own'),0,'a scan parses in its one call: no line')
     end,
     load_check_drops_a_gone_pack_and_reads_a_resized_one=function()
         local sizes={}

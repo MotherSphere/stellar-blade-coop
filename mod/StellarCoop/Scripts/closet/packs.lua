@@ -123,7 +123,9 @@ function Packs.new(env)
             if wait and p.long then return false end
         end
         if p.text then
+            local t = p.long and clock()
             local out = CnsImport.parse(p.text, entry.path)
+            if t then p.ms = (clock() - t) * 1000 end -- The parse's own step: its time for the read's log line.
             p.text = nil
             for _, line in ipairs(out.errors) do say(stamp .. ' ' .. line, line) end
             p.rec = {stamp = stamp, items = out.items, why = #out.items == 0 and out.errors[1] or nil}
@@ -139,7 +141,8 @@ function Packs.new(env)
         end
         return true
     end
-    local job = nil -- the read in steps: {entries, i, catalogue, seen, report, before, spent, checking, quiet}
+    -- the read in steps: {entries, i, catalogue, seen, report, before, spent, checking, quiet, longs, long_ms, long_path}
+    local job = nil
     local function begin(check, quiet)
         local report = {packs = 0, reused = 0, indexed = 0, read = 0, new = 0, changed = 0, removed = 0, items = 0,
             failed = {}, steps = 0, check = check or nil}
@@ -204,7 +207,12 @@ function Packs.new(env)
             else
                 job.parse = job.parse or read_pack(entry, stamp)
                 if not parse_step(job.parse, entry, stamp, left or math.huge) then return false end
-                known, job.parse = job.parse.rec, nil
+                local p = job.parse
+                known, job.parse = p.rec, nil
+                if p.ms then
+                    job.longs = (job.longs or 0) + 1
+                    if p.ms > (job.long_ms or -1) then job.long_ms, job.long_path = p.ms, entry.path end
+                end
                 report.read = report.read + 1
             end
             cache[entry.path] = known
@@ -229,10 +237,14 @@ function Packs.new(env)
         for _ in pairs(catalogue) do report.items = report.items + 1 end
         current = catalogue
         report.ms = job.spent * 1000
-        local quiet = job.quiet
+        local quiet, longs, long_ms, long_path = job.quiet, job.longs, job.long_ms, job.long_path
         job = nil
         local line = Packs.line(report)
         if not report.why then env.log(line) elseif not quiet then say(line, line) end
+        if longs then
+            env.log(('closet packs: %d pack(s) parsed in a step of their own (round 19 review), the longest parse '
+                .. '%.1f ms: %s'):format(longs, long_ms, long_path))
+        end
         return catalogue, report
     end
 
