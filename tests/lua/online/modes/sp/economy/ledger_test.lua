@@ -105,4 +105,14 @@ v,why=f.ledger.pay('r1',40)
 assert(v==nil and why=='not written' and f.files.L=='pay r1 40 10 pending\n')
 f.refuse,f.moved=nil,nil
 assert(f.ledger.settle()==1 and f.wallet==50 and f.files.L=='pay r1 40 10 done\n')
+
+-- a new change waits while another line is pending: settle first, refuse while one stays pending
+f=fake(10,'pay r1 40 10 pending\n')
+f.refuse='screen is open'
+v,why=f.ledger.buy('x',15)
+assert(v==nil and why=='ledger busy' and f.wallet==10 and f.files.B==nil)
+assert(f.files.L=='pay r1 40 10 pending\n',f.files.L)
+f.refuse=nil
+assert(f.ledger.buy('x',15)==35 and f.wallet==35 and C.bought(f.files.B).x)
+assert(f.files.L=='pay r1 40 10 done\nbuy x 15 50 done\n',f.files.L)
 print('ledger_test ok')

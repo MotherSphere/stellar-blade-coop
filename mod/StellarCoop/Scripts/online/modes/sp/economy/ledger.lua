@@ -57,6 +57,12 @@ function Ledger.new(io)
                 return nil,kind=='pay' and 'already paid' or 'already bought'
             end
         end
+        -- settle() reads a pending line by the wallet alone: a second change while one is pending makes it unclear.
+        self.settle()
+        list=load()
+        for _,e in ipairs(list) do
+            if e.state=='pending' then return nil,'ledger busy' end
+        end
         local before,why=io.points()
         if not before then return nil,why end
         local e={kind=kind,key=key,amount=amount,before=before,state='pending'}
