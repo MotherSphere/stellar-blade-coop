@@ -955,6 +955,17 @@ loops[1].f()
 assert(wr.restores==wr.r+1 and wr.ticks==wr.t+1,'Both each frame')
 assert(last()=='[StellarCoop] STOP: coop wear stopped on an error: x\n',last())
 wr.says=nil
+-- coop character: its words to characters/wear.lua, coop-character.txt and the status line through the link; its
+-- tick in the 250 ms pass.
+assert(ch.o.store=='store coop-character.txt' and ch.o.log and ch.o.status and ch.o.closet_worn and ch.o.wear_worn,
+    'coop-character.txt through the link')
+ch.o.log('put tachy: CH_NPC_TachyNPC_Body')
+assert(last()=='[StellarCoop][CH] put tachy: CH_NPC_TachyNPC_Body\n',last())
+coop('character','raven')
+assert(last()=='[StellarCoop] OK: ch put raven\n',last())
+ch.t=ch.ticks
+loops[2].f()
+assert(ch.ticks==ch.t+1,'Its tick in the 250 ms pass')
 -- coop scene: a scene's name on a co-op save only, the list and stop on any (an extra word reaches it, to be refused
 -- there); each frame its restore (done once, inside it) and its tick, whose message is reported.
 sc.o.log('play: CreateSBZoneEvent(6, LYC02GO_E_Theater_002) called')
@@ -1182,6 +1193,7 @@ assert(gd.stops==1,'off ends what coop gardener fight does')
 assert(td.stops==1,'off ends what coop tendril fight does')
 assert(mx.stops==1,'off ends what coop mxiii does')
 assert(wr.stops==1,'off gives EVE the game\'s meshes back')
+assert(ch.stops==1,'off gives EVE her own look back from a coop character')
 assert(sc.stops==1,'off stops a scene')
 assert(ln.stops==1,'off ends the cut scene lines')
 assert(gl.stops==1,'off puts bGlide back')
@@ -1223,6 +1235,7 @@ assert(#asked==before and #printed==lines+4 and printed[lines+1]=='[StellarCoop]
 coop('status'); assert(last():find('OK: mod=v',1,true),'status still answers')
 local drawn,probed,recruited=notice_ticks,probe_ticks,rc_ticks
 dr.t,ra.t,ra.s,lv.t,li.t,wr.t,sc.t,ln.t=dr.ticks,ra.ticks,ra.steers,lv.ticks,li.ticks,wr.ticks,sc.ticks,ln.ticks
+ch.t=ch.ticks
 gl.t,em.t,gd.t,td.t,mx.t=gl.ticks,em.ticks,gd.ticks,td.ticks,mx.ticks
 loops[1].f(); assert(ticks==23 and notice_ticks==drawn,'No native tick and nothing drawn after coop off')
 assert(mx.ticks==mx.t,'No coop mxiii tick after coop off')
@@ -1232,6 +1245,7 @@ assert(li.ticks==li.t,'No Lion tick after coop off')
 assert(gd.ticks==gd.t,'No Gardener tick after coop off')
 assert(td.ticks==td.t,'No Tendril tick after coop off')
 assert(wr.ticks==wr.t,'No coop wear tick after coop off')
+assert(ch.ticks==ch.t,'No coop character tick after coop off')
 assert(sc.ticks==sc.t,'No coop scene tick after coop off')
 assert(ln.ticks==ln.t,'No coop lines tick after coop off')
 assert(gl.ticks==gl.t,'No coop glide tick after coop off')

@@ -556,6 +556,15 @@ package.loaded['closet.dress']={USE='Use: coop closet wear',parse=function(w) re
         restore=function() cl.restores=cl.restores+1 end,tick=function() cl.ticks=cl.ticks+1 end,
         stop=function() cl.stops=cl.stops+1 end,status=function() return 'closet: nothing worn' end}
 end}
+-- coop character's wear (characters/wear.lua; characters/wear_test tests it): what new got, its ticks and stops. No
+-- character is worn. It never runs: link.store here gives a name, not a file.
+ch={ticks=0,stops=0}
+package.loaded['characters.wear']={new=function(o)
+    ch.o=o
+    return {put=function(id) return true,'ch put '..id end,off=function() return true,'ch off' end,
+        status=function() return true,'ch status' end,worn=function() end,
+        tick=function() ch.ticks=ch.ticks+1 end,stop=function() ch.stops=ch.stops+1 end}
+end}
 -- The closet menu's camera (closet/ui/camera.lua; closet/camera_test tests it, closet/menu_test its wiring): what new
 -- got. It never runs: link.store here gives a name, not a file.
 cc={}

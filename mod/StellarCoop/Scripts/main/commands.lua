@@ -70,6 +70,10 @@ for _,list in ipairs({{
         if not stopped then log('wear: '..tostring(e)) end
         stopped,e=pcall(M.closet.stop) -- Her own look back from a coop closet mix.
         if not stopped then log('closet: '..tostring(e)) end
+        if M.characters then -- Her own look back from a coop character.
+            stopped,e=pcall(M.characters.stop)
+            if not stopped then log('characters: '..tostring(e)) end
+        end
         if M.roxanne then -- Her two choices back before the native part stops taking requests.
             stopped,e=pcall(M.roxanne.stop)
             if not stopped then log('roxanne: '..tostring(e)) end

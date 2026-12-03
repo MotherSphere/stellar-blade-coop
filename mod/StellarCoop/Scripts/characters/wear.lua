@@ -1,0 +1,248 @@
+-- Copyright (C) 2026 MotherSphere and the Stellar Blade Online contributors
+-- SPDX-License-Identifier: LicenseRef-SBO-1.0-or-later
+-- SBO License 1.0 or later, in LICENSE and at github.com/MotherSphere/stellar-blade-coop; NOTICE adds a permission.
+-- coop character's wear: a characters/roster.lua row on EVE's own components. Her body component (Mesh, CharacterMesh0)
+-- gets the row's body and Mesh_Face its face. The body gets the row's physics asset when it has one. Her hair
+-- components SBHair, SBPonytail and SBPonytailShort are hidden in game (the row's hair is in its body). Her AnimBP
+-- stays, so she keeps EVE's moves. Mesh_Face, SBHair, SBPonytail and SBPonytailShort are object properties of
+-- CH_P_EVE_01_Blueprint_C (its pak data, build 26123051). Display only: nothing of the game's state is written. Before
+-- the first change, EVE's look (body and face paths, the body's physics asset override, the hidden state of each hair
+-- component) is kept with the id in coop-character.txt (link.store), so coop character off, coop off and a Lua reload
+-- give it back. The file's id goes on again at the first tick with EVE in the world. The tick (250 ms, main/pass.lua):
+-- a new EVE (a map load, a respawn) gets the character again. A cutscene (the status line's theater= field other than
+-- none or fault) gives EVE's look back; the character returns after it. A body the game puts on sends her aside, logged
+-- once: EVE's own body back (the end of Tachy Mode) brings her back, any other body (a suit from SB's menu, coop wear,
+-- a closet mix) keeps her aside until coop character <id> is typed again. FIGHT, copy of closet/head/wear.lua's
+-- Head.FIGHT: five re-puts within 15 s stop it until the next coop character.
+local UE=require('UEHelpers')
+local U=require('core.unreal')
+local Roster=require('characters.roster')
+local valid,text=U.valid,U.text
+local Wear={}
+Wear.HAIRS={'SBHair','SBPonytail','SBPonytailShort'}
+Wear.FIGHT={puts=5,within=15}
+
+local function path_of(o) return text(o:GetFullName()):match('^%S+ (.+)$') end
+local function name_of(path) return tostring(path):match('[^.]+$') end
+local function mesh_path(c) local m=valid(c.SkeletalMesh); return m and path_of(m) or nil end
+-- An asset by its game path: in memory, else loaded from the paks; nil when '' or not on this PC.
+local function load(path)
+    if path==nil or path=='' then return nil end
+    local a=valid(StaticFindObject(path))
+    if a then return a end
+    local ok,loaded=pcall(LoadAsset,path)
+    return ok and valid(loaded) or nil
+end
+-- EVE's components ({body=, face=, hairs={<name>=<component>}}), or nil with no EVE in the world.
+local function parts()
+    local eve=U.her(valid(UE.GetPlayer()))
+    local body,face=eve and valid(eve.Mesh),eve and valid(eve.Mesh_Face)
+    if not (body and face) then return nil end
+    local hairs={}
+    for _,n in ipairs(Wear.HAIRS) do hairs[n]=valid(eve[n]) end
+    return {body=body,face=face,hairs=hairs}
+end
+-- EVE's look on p: {body=, face=, physics=<path or ''>, hidden={<hair name>=bool}}.
+local function read(p)
+    local physics=valid(p.body.PhysicsAssetOverride)
+    local k={body=mesh_path(p.body),face=mesh_path(p.face),physics=physics and path_of(physics) or '',hidden={}}
+    for n,c in pairs(p.hairs) do k.hidden[n]=c.bHiddenInGame==true end
+    return k
+end
+-- The kept look on p; with_body false leaves the body the game put on. Raises when a call fails.
+local function give_back(p,k,with_body)
+    if with_body~=false then p.body:SetSkeletalMesh(assert(load(k.body),name_of(k.body)..' cannot be loaded'),true) end
+    p.face:SetSkeletalMesh(assert(load(k.face),name_of(k.face)..' cannot be loaded'),true)
+    p.body:SetPhysicsAsset(load(k.physics),true) -- nil clears the override: the body's own physics asset.
+    for n,c in pairs(p.hairs) do c:SetHiddenInGame(k.hidden[n]==true,false) end
+end
+
+-- o: log (the [CH] lines), store (coop-character.txt through link.store), status (the link's status line),
+-- closet_worn (Stellar Closet has a look on EVE), wear_worn (a coop wear suit is on her body), clock (seconds).
+-- coop-character.txt: the id, EVE's body path, face path, physics asset path ('' for none) and one 0 or 1 per hair
+-- component in Wear.HAIRS order (1: hidden), tab-separated.
+function Wear.new(o)
+    local log=o.log
+    local store=o.store or {save=function() return true end,load=function() end,clear=function() end}
+    local clock=o.clock or os.clock
+    local status=o.status or function() end
+    local closet_worn=o.closet_worn or function() end
+    local wear_worn=o.wear_worn or function() end
+    local self={}
+    local choice -- The roster id chosen, nil for none.
+    local kept -- EVE's look while a character is chosen.
+    local at -- The address of the body component that wears the character; nil while she is not on.
+    local aside,foreign -- Why she is not on: 'cutscene', 'game' (foreign: the body it put) or 'outside'.
+    local fights,stopped,restored={},false,false
+    local function line(id,k)
+        local bits={}
+        for i,n in ipairs(Wear.HAIRS) do bits[i]=k.hidden[n] and '1' or '0' end
+        return table.concat({id,k.body or '',k.face or '',k.physics,table.concat(bits)},'\t')
+    end
+    -- The file's id and kept look, once a Lua load.
+    local function restore()
+        if restored then return end
+        restored=true
+        local f={}
+        for x in ((store.load() or '')..'\t'):gmatch('([^\t]*)\t') do f[#f+1]=x end
+        if (f[1] or '')=='' then return end
+        if not Roster.get(f[1]) then
+            store.clear()
+            log('coop-character.txt: unknown character '..f[1]..', dropped')
+            return
+        end
+        choice,kept=f[1],{body=f[2],face=f[3],physics=f[4] or '',hidden={}}
+        for i,n in ipairs(Wear.HAIRS) do kept.hidden[n]=(f[5] or ''):sub(i,i)=='1' end
+        log('coop-character.txt: '..choice..' goes on again once EVE is in the world')
+    end
+    local function theater()
+        local f=(status() or ''):match('theater=(%S+)')
+        return f and f~='none' and f~='fault' and f or nil
+    end
+    local function is_roster_body(path)
+        for _,id in ipairs(Roster.list) do if Roster.get(id).body==path then return true end end
+        return false
+    end
+    -- row on p. EVE's look is read first, unless the character is on these components already or their body still
+    -- shows a character from an earlier Lua load (the file's kept look then). Every asset is loaded and the file
+    -- written before anything changes. A failing call gives EVE's look back. Returns ok, why.
+    local function wear(p,row)
+        local a={body=load(row.body),face=load(row.face),physics=load(row.physics)}
+        for _,key in ipairs({'body','face','physics'}) do
+            if row[key] and not a[key] then return false,name_of(row[key])..' is missing on this PC' end
+        end
+        local addr=U.address(p.body)
+        local k=kept
+        if at~=addr and not (kept and is_roster_body(mesh_path(p.body))) then k=read(p) end
+        local saved,why=store.save(line(row.id,k))
+        if saved==false then return false,'coop-character.txt not written ('..tostring(why)..')' end
+        local ok,e=pcall(function()
+            p.body:SetSkeletalMesh(a.body,true)
+            p.face:SetSkeletalMesh(a.face,true)
+            p.body:SetPhysicsAsset(a.physics or load(k.physics),true)
+            for n,c in pairs(p.hairs) do c:SetHiddenInGame(row.hide_hair or k.hidden[n]==true,false) end
+        end)
+        if not ok then
+            local back,missed=pcall(give_back,p,k)
+            choice,kept,at,aside=nil,nil,nil,nil
+            if back then store.clear() end -- Else the next Lua load tries again.
+            log(string.format('%s failed: %s; %s',row.id,tostring(e),back and "EVE's own look back"
+                or "EVE's own look not given back: "..tostring(missed)))
+            return false,'EVE could not play as '..row.name..': '..tostring(e)
+        end
+        choice,kept,at,aside,foreign=row.id,k,addr,nil,nil
+        return true
+    end
+    function self.put(id)
+        restore()
+        local row=Roster.get(id)
+        if not row then return false,'no character '..tostring(id) end
+        if closet_worn() then
+            return false,'Stellar Closet has a look on EVE: coop closet off gives her own look back first'
+        end
+        if wear_worn() then return false,"a coop wear suit is on: coop wear off suit gives the game's back first" end
+        if theater() then return false,'a cutscene plays: coop character works again after it' end
+        local p=parts()
+        if not p then return false,'no EVE in the world' end
+        local ok,why=wear(p,row)
+        if not ok then log('put '..id..' refused: '..why); return false,why end
+        stopped,fights=false,{}
+        log(string.format('put %s: %s, %s (was %s)',id,name_of(row.body),name_of(row.face),name_of(kept.body)))
+        return true,'EVE plays as '..row.name..'. coop character off gives her own look back.'
+    end
+    -- EVE's kept look back when her body still shows the character; the file goes once it is.
+    function self.off()
+        restore()
+        if not choice then return true,'No character is worn.' end
+        local row=Roster.get(choice)
+        local p=parts()
+        local said,ok,why='nothing to give back',true,nil
+        if p and kept and mesh_path(p.body)==row.body then
+            ok,why=pcall(give_back,p,kept)
+            said=ok and "EVE's own look back" or 'not given back: '..tostring(why)
+        end
+        log('off '..choice..': '..said)
+        if not ok then return false,row.name..' is off: EVE\'s own look not given back: '..tostring(why) end
+        store.clear()
+        choice,kept,at,aside,foreign,stopped=nil,nil,nil,nil,nil,false
+        return true,row.name.." is off: EVE's own look is back."
+    end
+    function self.tick()
+        restore()
+        if not choice or stopped then return end
+        local p=parts()
+        if not p then return end -- A load or the title: she waits for EVE.
+        local row=Roster.get(choice)
+        local addr,body=U.address(p.body),mesh_path(p.body)
+        local scene=theater()
+        if scene then
+            if body==row.body then give_back(p,kept) end
+            at=nil
+            if aside~='cutscene' then aside='cutscene'; log('aside for a cutscene ('..scene..')') end
+            return
+        end
+        local why
+        if at==addr then
+            if body==row.body then return end
+            at=nil
+            give_back(p,kept,false) -- The game put a body on: hers stays.
+            if body~=kept.body then
+                foreign=body
+                if closet_worn() or wear_worn() then
+                    aside='outside'
+                    log('aside until coop character '..choice..': EVE wears '..name_of(body))
+                else
+                    aside='game'
+                    log('aside: the game put '..name_of(body)..' on EVE; '..choice
+                        .." comes back when EVE's own body does")
+                end
+                return
+            end
+            why="EVE's own body is back"
+        elseif aside=='game' then
+            if body==foreign then return end
+            if body~=kept.body then
+                aside='outside'
+                log('aside until coop character '..choice..': EVE wears '..name_of(body))
+                return
+            end
+            why="EVE's own body is back"
+        elseif aside=='outside' then return
+        elseif aside=='cutscene' then why='the cutscene ended'
+        else why=at and 'a new EVE' or 'coop-character.txt' end
+        local now=clock()
+        fights[#fights+1]=now
+        while now-fights[1]>Wear.FIGHT.within do table.remove(fights,1) end
+        if #fights>=Wear.FIGHT.puts then
+            stopped,at,fights=true,nil,{}
+            log('something outside keeps changing her body: '..choice..' stops until coop character '..choice)
+            return
+        end
+        if closet_worn() or wear_worn() then
+            aside,at='outside',nil
+            log('aside until coop character '..choice..': EVE wears '..tostring(name_of(body)))
+            return
+        end
+        local ok,e=wear(p,row)
+        if ok then log(choice..' on again ('..why..')')
+        elseif choice then aside,at='outside',nil; log(choice..' not on again ('..why..'): '..tostring(e)) end
+    end
+    -- coop off: off under a guard.
+    function self.stop()
+        local ok,e=pcall(self.off)
+        if not ok then log('stop: '..tostring(e)) end
+    end
+    function self.status()
+        restore()
+        if not choice then return true,'coop character: none. coop character list names the characters.' end
+        local state=at and 'worn' or stopped and 'stopped: something outside kept changing her body'
+            or aside=='cutscene' and 'aside for a cutscene'
+            or aside=='game' and 'aside while the game shows '..name_of(foreign)
+            or aside=='outside' and 'aside until coop character '..choice or 'waiting for EVE in the world'
+        return true,'coop character: '..choice..', '..state
+    end
+    -- The id worn on EVE now, or nil.
+    function self.worn() return at and choice or nil end
+    return self
+end
+return Wear

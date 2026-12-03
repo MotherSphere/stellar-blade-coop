@@ -1,0 +1,333 @@
+-- Copyright (C) 2026 MotherSphere and the Stellar Blade Online contributors
+-- SPDX-License-Identifier: LicenseRef-SBO-1.0-or-later
+-- SBO License 1.0 or later, in LICENSE and at github.com/MotherSphere/stellar-blade-coop; NOTICE adds a permission.
+-- coop character's wear (characters/wear.lua) over fake UE4SS objects: an EVE with Mesh, Mesh_Face, SBHair, SBPonytail
+-- and SBPonytailShort. put loads the row's meshes. It refuses with a line, EVE untouched, when one is missing, a closet
+-- mix or a coop wear suit is on, or no EVE is in the world; it keeps her look and the hidden state of her hair
+-- components, puts the meshes and the physics asset on, hides the hair and saves the id. off gives back exactly what
+-- was kept and clears the file. The tick: a new EVE gets the character again once; a cutscene gives EVE's look back and
+-- the character returns after it; a body the game puts on sends her aside once, logged; EVE's own body back (the end of
+-- Tachy Mode) brings her back; any other body keeps her aside until the next coop character; five re-puts in 15 s stop
+-- it. stop (coop off) is off under a guard. An id in the file is put on again at the first tick in the world, with the
+-- file's kept look when the body still shows the character (a Lua reload). Then the wiring.
+package.path='mod/StellarCoop/Scripts/?.lua;'..package.path
+package.loaded.UEHelpers={GetPlayer=function() return nil end}
+local Roster=require('characters.roster')
+local TACHY,RAVEN=Roster.get('tachy'),Roster.get('raven')
+local OWN='/Game/Art/Character/PC/CH_P_EVE_08/CH_P_EVE_08.CH_P_EVE_08'
+local FACE='/Game/Art/Character/PC/CH_P_EVE_Face/CH_P_EVE_Face_Jali3.CH_P_EVE_Face_Jali3'
+local MODE='/Game/Art/Character/PC/CH_P_EVE_10/CH_P_EVE_10.CH_P_EVE_10'
+local SUIT='/Game/Art/Character/PC/CH_P_EVE_03/CH_P_EVE_03_Body.CH_P_EVE_03_Body'
+local OWN_PHYSICS='/Game/Art/Character/PC/CH_P_EVE_01/EVE_Override_Physics.EVE_Override_Physics'
+local HAIRS={'SBHair','SBPonytail','SBPonytailShort'}
+
+local function obj(path)
+    local o={path=path,alive=true}
+    o.type=function() return 'UObject' end
+    function o:IsValid() return self.alive end
+    function o:GetFullName() return 'Class '..self.path end
+    return o
+end
+local addresses=0
+local function component(name)
+    local c=obj('/Game/Maps/World.World:PersistentLevel.EVE.'..name)
+    addresses=addresses+1
+    c.addr,c.sets,c.bHiddenInGame=addresses,0,false
+    function c:GetAddress() return self.addr end
+    function c:SetSkeletalMesh(m,reset) assert(reset==true); self.SkeletalMesh=m; self.sets=self.sets+1 end
+    function c:SetPhysicsAsset(p,reinit) assert(reinit==true); self.PhysicsAssetOverride=p end
+    function c:SetHiddenInGame(h,children) assert(children==false); self.bHiddenInGame=h end
+    return c
+end
+local function world()
+    local w={assets={},log={},file=nil,now=100,status='theater=none',closet=false,wear=false}
+    for _,p in ipairs({OWN,FACE,MODE,SUIT,OWN_PHYSICS,TACHY.body,TACHY.face,RAVEN.body,RAVEN.face,RAVEN.physics}) do
+        w.assets[p]=obj(p)
+    end
+    function w.eve_new(short_hidden)
+        local eve=obj('/Game/Maps/World.World:PersistentLevel.EVE_'..(addresses+1))
+        eve.is_eve=true
+        eve.Mesh,eve.Mesh_Face=component('CharacterMesh0'),component('Mesh_Face')
+        for _,n in ipairs(HAIRS) do eve[n]=component(n) end
+        eve.Mesh.SkeletalMesh,eve.Mesh_Face.SkeletalMesh=w.assets[OWN],w.assets[FACE]
+        eve.SBPonytailShort.bHiddenInGame=short_hidden~=false -- EVE wears the long ponytail: the short one is hidden.
+        w.eve=eve
+        return eve
+    end
+    w.eve_new()
+    package.loaded.UEHelpers={GetPlayer=function() return w.eve end}
+    -- Only what is loaded is in memory: LoadAsset brings a path in, as the pak is installed or not.
+    w.memory={}
+    StaticFindObject=function(path) return w.memory[path] end
+    w.loads=0
+    LoadAsset=function(path) w.loads=w.loads+1; w.memory[path]=w.assets[path]; return w.assets[path] end
+    package.loaded['core.unreal']=nil
+    local U=require('core.unreal')
+    U.her=function(pawn) return pawn and pawn.is_eve and pawn or nil end
+    package.loaded['characters.wear']=nil
+    w.Wear=require('characters.wear')
+    w.store={save=function(line) w.file=line; return true end,load=function() return w.file end,
+        clear=function() w.file=nil end}
+    w.new=function()
+        return w.Wear.new({log=function(m) w.log[#w.log+1]=m end,store=w.store,clock=function() return w.now end,
+            status=function() return w.status end,closet_worn=function() return w.closet end,
+            wear_worn=function() return w.wear end})
+    end
+    w.c=w.new()
+    return w
+end
+local function count(w,needle)
+    local n=0
+    for _,line in ipairs(w.log) do if line:find(needle,1,true) then n=n+1 end end
+    return n
+end
+local function path(c) return c.SkeletalMesh and c.SkeletalMesh.path end
+local function own_look(w,eve,short_hidden)
+    eve=eve or w.eve
+    assert(path(eve.Mesh)==OWN and path(eve.Mesh_Face)==FACE,'EVE wears her own body and face')
+    assert(eve.SBHair.bHiddenInGame==false and eve.SBPonytail.bHiddenInGame==false,'Her hair shows')
+    assert(eve.SBPonytailShort.bHiddenInGame==(short_hidden~=false),'The short ponytail as it was')
+end
+local function wears(w,row,eve)
+    eve=eve or w.eve
+    assert(path(eve.Mesh)==row.body and path(eve.Mesh_Face)==row.face,'EVE wears '..row.id)
+    for _,n in ipairs(HAIRS) do assert(eve[n].bHiddenInGame==true,n..' hidden') end
+end
+local function tick(w,s) w.now=w.now+(s or 0.25); w.c.tick() end
+
+-- put: Tachy on, EVE's look kept, the id and the kept look saved.
+local w=world()
+local ok,line=w.c.put('tachy')
+assert(ok and line=="EVE plays as Tachy. coop character off gives her own look back.",line)
+wears(w,TACHY)
+assert(w.eve.Mesh.PhysicsAssetOverride==nil,'Tachy has no physics asset of her own: none set')
+assert(w.file=='tachy\t'..OWN..'\t'..FACE..'\t\t001',tostring(w.file))
+assert(w.c.worn()=='tachy')
+ok,line=w.c.status()
+assert(ok and line=='coop character: tachy, worn',line)
+-- off gives back exactly what was kept: body, face, the hair shown, the short ponytail still hidden; the file goes.
+ok,line=w.c.off()
+assert(ok and line=="Tachy is off: EVE's own look is back.",line)
+own_look(w)
+assert(w.file==nil and w.c.worn()==nil)
+ok,line=w.c.off()
+assert(ok and line=='No character is worn.',line)
+ok,line=w.c.status()
+assert(ok and line=='coop character: none. coop character list names the characters.',line)
+
+-- Raven: her physics asset on the body; a physics asset EVE had is kept and given back; a hidden SBHair stays hidden.
+w=world()
+w.eve.Mesh.PhysicsAssetOverride=w.assets[OWN_PHYSICS]
+w.memory[OWN_PHYSICS]=w.assets[OWN_PHYSICS]
+w.eve.SBHair.bHiddenInGame=true
+ok,line=w.c.put('raven')
+assert(ok,line)
+wears(w,RAVEN)
+assert(w.eve.Mesh.PhysicsAssetOverride==w.assets[RAVEN.physics],'Raven physics asset set')
+-- Tachy in her place: the look kept from before Raven, EVE's physics asset back on the body.
+ok,line=w.c.put('tachy')
+assert(ok,line)
+wears(w,TACHY)
+assert(w.eve.Mesh.PhysicsAssetOverride==w.assets[OWN_PHYSICS],"EVE's physics asset back under Tachy")
+assert(w.file=='tachy\t'..OWN..'\t'..FACE..'\t'..OWN_PHYSICS..'\t101',tostring(w.file))
+w.c.off()
+assert(path(w.eve.Mesh)==OWN and path(w.eve.Mesh_Face)==FACE and w.eve.SBHair.bHiddenInGame==true
+    and w.eve.SBPonytail.bHiddenInGame==false and w.eve.SBPonytailShort.bHiddenInGame==true,'Exactly as kept')
+assert(w.eve.Mesh.PhysicsAssetOverride==w.assets[OWN_PHYSICS],"EVE's physics asset back")
+-- Raven off when EVE had none: the override cleared.
+w=world()
+w.c.put('raven')
+w.c.off()
+assert(w.eve.Mesh.PhysicsAssetOverride==nil,'No physics override left')
+own_look(w)
+
+-- Refusals: EVE untouched, nothing saved (Review focus 4).
+for _,case in ipairs({
+    {RAVEN.physics,'CH_M_NA_53_Physics is missing on this PC'},
+    {TACHY.face,'CH_NPC_TachyNPC_Face_Jali2 is missing on this PC'},
+    {TACHY.body,'CH_NPC_TachyNPC_Body is missing on this PC'}}) do
+    w=world()
+    w.assets[case[1]]=nil
+    local id=case[1]==RAVEN.physics and 'raven' or 'tachy'
+    ok,line=w.c.put(id)
+    assert(not ok and line==case[2],line)
+    own_look(w)
+    assert(w.file==nil and w.c.worn()==nil and w.eve.Mesh.sets==0 and w.eve.Mesh_Face.sets==0)
+end
+w=world()
+w.closet=true
+ok,line=w.c.put('tachy')
+assert(not ok and line=='Stellar Closet has a look on EVE: coop closet off gives her own look back first',line)
+w.closet,w.wear=false,true
+ok,line=w.c.put('tachy')
+assert(not ok and line=="a coop wear suit is on: coop wear off suit gives the game's back first",line)
+w.wear,w.status=false,'theater=DED04_Sequence'
+ok,line=w.c.put('tachy')
+assert(not ok and line=='a cutscene plays: coop character works again after it',line)
+w.status='theater=fault'
+w.eve=nil
+ok,line=w.c.put('tachy')
+assert(not ok and line=='no EVE in the world',line)
+w.eve_new()
+own_look(w)
+assert(w.file==nil and w.eve.Mesh.sets==0)
+-- A file that cannot be written: nothing changes.
+w.store.save=function() return false,'disk full' end
+ok,line=w.c.put('tachy')
+assert(not ok and line=='coop-character.txt not written (disk full)',line)
+own_look(w)
+
+-- Review focus 1: a map load builds a new EVE. The tick waits while none is in the world, then puts Tachy on the new
+-- one once; later ticks change nothing.
+w=world()
+w.c.put('tachy')
+local old=w.eve
+w.eve=nil
+tick(w)
+w.eve_new()
+tick(w)
+wears(w,TACHY)
+assert(w.eve.Mesh.sets==1 and w.eve.Mesh_Face.sets==1,'Put on the new EVE once')
+for _=1,8 do tick(w) end
+assert(w.eve.Mesh.sets==1,'No fight loop')
+assert(count(w,'tachy on again (a new EVE)')==1)
+assert(old.Mesh.sets==1,'The old EVE is never called again')
+w.c.off()
+own_look(w)
+
+-- Review focus 2: a cutscene gives EVE's look back, logged once; Tachy returns after it.
+w=world()
+w.c.put('tachy')
+w.status='theater=DED04_Sequence'
+tick(w); tick(w)
+own_look(w)
+assert(count(w,'aside for a cutscene (DED04_Sequence)')==1 and w.c.worn()==nil)
+ok,line=w.c.status()
+assert(line=='coop character: tachy, aside for a cutscene',line)
+w.status='theater=none'
+tick(w)
+wears(w,TACHY)
+assert(count(w,'tachy on again (the cutscene ended)')==1)
+-- Tachy Mode: the game puts its suit on; Tachy steps aside (face and hair given back, the suit left), logged once.
+w.eve.Mesh.SkeletalMesh=w.assets[MODE]
+tick(w); tick(w)
+assert(path(w.eve.Mesh)==MODE and path(w.eve.Mesh_Face)==FACE and w.eve.SBHair.bHiddenInGame==false,'Aside')
+assert(count(w,'aside: the game put CH_P_EVE_10 on EVE')==1)
+ok,line=w.c.status()
+assert(line=='coop character: tachy, aside while the game shows CH_P_EVE_10',line)
+-- Tachy Mode ends: EVE's own body back, Tachy back on.
+w.eve.Mesh.SkeletalMesh=w.assets[OWN]
+tick(w)
+wears(w,TACHY)
+assert(count(w,"tachy on again (EVE's own body is back)")==1)
+-- The game puts EVE's own body back by itself (its wardrobe closed): Tachy on again at once.
+w.eve.Mesh.SkeletalMesh=w.assets[OWN]
+tick(w)
+wears(w,TACHY)
+-- A suit from SB's menu after Tachy Mode: aside for good, until coop character is typed again.
+w.eve.Mesh.SkeletalMesh=w.assets[MODE]
+tick(w)
+w.eve.Mesh.SkeletalMesh=w.assets[SUIT]
+tick(w)
+assert(count(w,'aside until coop character tachy: EVE wears CH_P_EVE_03_Body')==1)
+w.eve.Mesh.SkeletalMesh=w.assets[OWN]
+for _=1,4 do tick(w) end
+own_look(w)
+ok,line=w.c.status()
+assert(line=='coop character: tachy, aside until coop character tachy',line)
+ok=w.c.put('tachy')
+assert(ok)
+wears(w,TACHY)
+-- coop wear puts a suit on her body: aside for good at once.
+w.wear=true
+w.eve.Mesh.SkeletalMesh=w.assets[SUIT]
+tick(w)
+assert(count(w,'aside until coop character tachy: EVE wears CH_P_EVE_03_Body')==2)
+assert(path(w.eve.Mesh_Face)==FACE)
+w.wear=false
+-- A new EVE while aside for good: nothing put on.
+w.eve_new()
+tick(w)
+own_look(w)
+-- off while aside: nothing to give back, the file goes.
+ok,line=w.c.off()
+assert(ok and line=="Tachy is off: EVE's own look is back.",line)
+assert(w.file==nil)
+
+-- The fight: something sets EVE's own body each time. Five re-puts within 15 s, then it stops, logged once.
+w=world()
+w.c.put('tachy')
+for _=1,7 do w.eve.Mesh.SkeletalMesh=w.assets[OWN]; tick(w,1) end
+assert(count(w,"tachy on again (EVE's own body is back)")==4,'Four re-puts')
+assert(count(w,'something outside keeps changing her body: tachy stops until coop character tachy')==1)
+own_look(w)
+ok,line=w.c.status()
+assert(line=='coop character: tachy, stopped: something outside kept changing her body',line)
+-- Spread over time it is no fight.
+w=world()
+w.c.put('tachy')
+for _=1,7 do w.eve.Mesh.SkeletalMesh=w.assets[OWN]; tick(w,4) end
+wears(w,TACHY)
+assert(count(w,'something outside')==0)
+
+-- Review focus 3: stop (coop off) gives EVE back exactly; one that raises is caught and logged.
+w=world()
+w.c.put('raven')
+w.c.stop()
+own_look(w)
+assert(w.eve.Mesh.PhysicsAssetOverride==nil and w.file==nil)
+w.c.put('raven')
+w.eve.Mesh_Face.SetSkeletalMesh=function() error('boom',0) end
+w.c.stop()
+assert(count(w,'not given back: boom')==1)
+
+-- The file: an id saved by an earlier Lua load goes on again at the first tick in the world.
+w=world()
+w.file='raven\t'..OWN..'\t'..FACE..'\t\t001'
+w.eve=nil
+tick(w)
+w.eve_new()
+tick(w)
+wears(w,RAVEN)
+assert(count(w,'coop-character.txt: raven goes on again once EVE is in the world')==1)
+-- A Lua reload with Raven still on EVE: the look kept in the file is what off gives back.
+local file=w.file
+local eve=w.eve
+w.c=w.new()
+w.file=file
+tick(w)
+wears(w,RAVEN,eve)
+w.c.off()
+own_look(w)
+-- off before any tick, Raven still on from the earlier load: given back too.
+w.c.put('raven')
+file=w.file
+w.c=w.new()
+ok,line=w.c.off()
+assert(ok and line=="Raven is off: EVE's own look is back.",line)
+own_look(w)
+-- An unknown id in the file is dropped.
+w=world()
+w.file='nobody\tx\ty\t\t000'
+tick(w)
+assert(w.file==nil and count(w,'coop-character.txt: unknown character nobody, dropped')==1)
+own_look(w)
+
+-- The wiring: M.characters with the link, none without; the late reads of the closet and coop wear.
+local made
+package.loaded['characters.wear']={new=function(o) made=o; return {put=function(id) return true,'put '..id end} end}
+package.loaded['characters.wiring']=nil
+local M={print=function() end,closet={worn=function() return 'mix' end},wear={worn=function() return 'suit' end},
+    link={store=function(name) return 'store '..name end,status=function() return 'theater=none' end}}
+local cmd=require('characters.wiring').new(M)
+assert(made.store=='store coop-character.txt' and made.status()=='theater=none')
+assert(made.closet_worn()=='mix' and made.wear_worn()=='suit')
+ok,line=cmd.character('tachy')
+assert(ok and line=='put tachy',line)
+made=nil
+local bare={print=function() end}
+cmd=require('characters.wiring').new(bare)
+assert(made==nil and bare.characters==nil)
+ok,line=cmd.character('tachy')
+assert(not ok and line=='coop character needs the Steam link and the native part',line)
+print('characters_wear_test ok')
