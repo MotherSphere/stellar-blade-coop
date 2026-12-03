@@ -9,8 +9,8 @@ local T=require('ui.text').en
 
 local R,L,B,Q='S\\sbo-result.txt','F\\coop-sp-ledger-7656-2.txt','F\\coop-sp-bought-7656.txt','F\\coop-sp-request.txt'
 local P='F\\coop-sp-player.txt'
-local CATALOGUE='version=1\ncleared=1:2\nitem=col1|1|colour|0|-|Dusk\nitem=acc1|1|accessory|1|-|Visor\n'
-    ..'item=trk2|2|track|0|-|Night Drive\n'
+local CATALOGUE='version=1\ncleared=1:2\nitem=col1|1|colour|0|-|Colour 1\nitem=acc1|1|accessory|1|-|Accessory 1\n'
+    ..'item=trk2|2|track|0|-|Track 1\n'
 
 -- Files by full path, a wallet behind a fake seeds export, the notices told (in English) and the log.
 -- f.refuse makes change refuse with that why and f.mark; f.fail makes every write fail; f.export=nil is Night
@@ -141,7 +141,7 @@ assert(f.files[L]==nil and #f.told==0)
 f=fake()
 f.files['S\\sbo-catalogue.txt']=CATALOGUE
 ok,said=f.e.shop()
-assert(ok and said=='1 Dusk (tier 1) 15\n2 Visor (tier 1) 25 owned\n3 Night Drive (tier 2) 22 locked',said)
+assert(ok and said=='1 Colour 1 (tier 1) 15\n2 Accessory 1 (tier 1) 25 owned\n3 Track 1 (tier 2) 22 locked',said)
 ok,said=f.e.buy(1)
 assert(ok and f.wallet==35 and f.files[B]=='col1\n',said)
 ok,said=f.e.buy(1)

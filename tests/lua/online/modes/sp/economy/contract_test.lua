@@ -26,11 +26,11 @@ bad(nil,'nil')
 bad('run=a\nversion=1\n','version not first')
 
 -- catalogue
-local cat='version=1\ncleared=1:3\ncleared=4:1\nitem=c1|1|colour|0|-|Red\nitem=a2|2|accessory|0|a,b,c,d|Hat\nitem=t3|3|track|1|-|Song\nitem=p4|4|prime|0|c1|Name | with bar\nitem=bad|9|colour|0|-|Nope\n'
+local cat='version=1\ncleared=1:3\ncleared=4:1\nitem=c1|1|colour|0|-|Colour 1\nitem=a2|2|accessory|0|a,b,c,d|Accessory 1\nitem=t3|3|track|1|-|Track 1\nitem=p4|4|prime|0|c1|Name | with bar\nitem=bad|9|colour|0|-|Nope\n'
 local k=assert(C.catalogue(cat))
 assert(k.cleared[1]==3 and k.cleared[4]==1 and k.cleared[2]==nil)
 assert(#k.items==4 and k.skipped==1,#k.items)
-assert(k.items[1].id=='c1' and k.items[1].tier==1 and k.items[1].kind=='colour' and k.items[1].owned==false and #k.items[1].needs==0 and k.items[1].name=='Red')
+assert(k.items[1].id=='c1' and k.items[1].tier==1 and k.items[1].kind=='colour' and k.items[1].owned==false and #k.items[1].needs==0 and k.items[1].name=='Colour 1')
 assert(#k.items[2].needs==4 and k.items[2].needs[4]=='d')
 assert(k.items[3].owned==true)
 assert(k.items[4].name=='Name | with bar' and k.items[4].needs[1]=='c1')
