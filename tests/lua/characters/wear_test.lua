@@ -11,7 +11,8 @@
 -- it. The character's body handed back by coop wear or the closet brings her back. The game's body keeps its physics
 -- asset. A failing call in put gives EVE's look back. stop (coop off) is off under a guard. An id in the file is put on again at the first tick in the world, with the
 -- file's kept look when the body still shows the character (a Lua reload). A row with resize=true puts the real size
--- on before anything changes and takes it off at off, stop and a row without resize in its place. Then the wiring.
+-- on before anything changes and takes it off at off, stop and a row without resize in its place. A put refused at the
+-- save leaves the size as it was. Then the wiring.
 package.path='mod/StellarCoop/Scripts/?.lua;'..package.path
 package.loaded.UEHelpers={GetPlayer=function() return nil end}
 local Roster=require('characters.roster')
@@ -403,14 +404,20 @@ local fake=dofile('tests/lua/characters/skeleton_fake.lua')
 local KAYA={id='kaya',name='Kaya',body='/Game/Art/Character/SBO/Kaya/Kaya_Body.Kaya_Body',face=TACHY.face,
     resize=true,hide_hair=true}
 local roster_get=Roster.get
-Roster.get=function(id) if id=='kaya' then return KAYA end return roster_get(id) end
+-- A second made-up resized row on the same skeleton.
+local LILY={id='lily',name='Lily',body='/Game/Art/Character/SBO/Lily/Lily_Body.Lily_Body',face=TACHY.face,
+    resize=true,hide_hair=true}
+Roster.get=function(id) if id=='kaya' then return KAYA elseif id=='lily' then return LILY end return roster_get(id) end
 Roster.list[#Roster.list+1]='kaya'
+Roster.list[#Roster.list+1]='lily'
 local function sized_world(path)
     local w=world()
     w.f=fake(path)
     w.before=w.f.modes()
     w.assets[KAYA.body]=obj(KAYA.body)
     w.assets[KAYA.body].Skeleton=w.f.skeleton
+    w.assets[LILY.body]=obj(LILY.body)
+    w.assets[LILY.body].Skeleton=w.f.skeleton
     for k,v in pairs(w.f.body) do w.eve.Mesh[k]=v end
     return w
 end
@@ -466,6 +473,18 @@ w.store.save=function() return false,'disk full' end
 ok,line=w.c.put('kaya')
 assert(not ok and line=='coop-character.txt not written (disk full)',line)
 assert(unscaled(w))
+-- The file not written while a resized character is worn: she stays worn with her size, for a resized row
+-- (the size already on) and for a row without resize (the size taken off before the save goes back on).
+for _,id in ipairs({'lily','tachy'}) do
+    w=sized_world()
+    assert(w.c.put('kaya'))
+    w.store.save=function() return false,'disk full' end
+    ok,line=w.c.put(id)
+    assert(not ok and line=='coop-character.txt not written (disk full)',line)
+    wears(w,KAYA)
+    assert(scaled(w),'Kaya keeps her size after a refused '..id)
+    assert(w.c.worn()=='kaya')
+end
 -- A call that fails in put: the size comes off with EVE's look.
 w=sized_world()
 w.eve.Mesh_Face.SetSkeletalMesh=function() error('boom',0) end
@@ -473,6 +492,7 @@ ok,line=w.c.put('kaya')
 assert(not ok and line=='EVE could not play as Kaya: boom',line)
 assert(unscaled(w) and count(w,'kaya failed: boom; EVE\'s own look not given back: boom; real size off')==1)
 Roster.get=roster_get
+Roster.list[#Roster.list]=nil
 Roster.list[#Roster.list]=nil
 
 -- The wiring: M.characters with the link, none without; the late reads of the closet and coop wear.

@@ -121,7 +121,7 @@ function Wear.new(o)
         for _,key in ipairs({'body','face','physics'}) do
             if row[key] and not a[key] then return false,name_of(row[key])..' is missing on this PC' end
         end
-        local sized,said
+        local was,sized,said=size.on()
         if row.resize then sized,said=size.apply(valid(a.body.Skeleton),p.body)
         else sized,said=size.restore() end
         if not sized then return false,row.name..': '..said end
@@ -131,7 +131,11 @@ function Wear.new(o)
         if at~=addr and not (kept and is_roster_body(mesh_path(p.body))) then k=read(p) end
         local saved,why=store.save(line(row.id,k))
         if saved==false then
-            if row.resize and choice~=row.id then size.restore() end -- Put on by this call: EVE untouched.
+            -- The size as it was before this call: on for a resized character still worn, off for EVE.
+            if was and not size.on() then
+                local back,line=size.apply(was,p.body)
+                if not back then log(row.id..': real size not put back: '..line) end
+            elseif not was and size.on() then size.restore() end
             return false,'coop-character.txt not written ('..tostring(why)..')'
         end
         local ok,e=pcall(function()

@@ -3,9 +3,11 @@
 -- SBO License 1.0 or later, in LICENSE and at github.com/MotherSphere/stellar-blade-coop; NOTICE adds a permission.
 -- coop character's real size (characters/size.lua) over a fake BoneTree: apply sets AnimationScaled (2) on Bip001 and
 -- the bones under it whose byte is Animation, minus Hair, Skirt, Cape and Tail names. The rest keep their byte. restore
--- puts every byte back. A skeleton other than EVE's is refused, a body whose bone order is not the skeleton's too, both
--- with no byte changed. A 2 left by an earlier Lua load is kept as Animation; the first restore of a Lua load with
--- nothing kept takes such bytes off. A failed write puts back what was written. Wear's use is in wear_test.lua.
+-- puts every byte back. A skeleton other than EVE's is refused, a body whose bone order is not the skeleton's too
+-- (a Skeleton byte off a Breast name, an AnimationRelative byte off Bip001-Prop1), both with no byte changed. A 2 left
+-- by an earlier Lua load is kept as Animation; the first restore of a Lua load with nothing kept takes such bytes off.
+-- A failed write puts back what was written. A new skeleton object gets the size after the old one has its bytes back.
+-- Wear's use is in wear_test.lua.
 package.path='mod/StellarCoop/Scripts/?.lua;'..package.path
 local fake=dofile('tests/lua/characters/skeleton_fake.lua')
 StaticFindObject=function() return nil end
@@ -52,6 +54,12 @@ f.order[5],f.order[7]=f.order[7],f.order[5]
 ok,line=Size.new().apply(f.skeleton,f.body)
 assert(not ok and line=="the body's bone order is not the skeleton's (HBN_Hair01 at 4)",line)
 assert(same(f.modes(),before))
+-- AnimationRelative on a bone other than Bip001-Prop1: refused.
+for i,b in ipairs(f.bones) do f.order[i]=b.name end
+f.order[9],f.order[10]=f.order[10],f.order[9]
+ok,line=Size.new().apply(f.skeleton,f.body)
+assert(not ok and line=="the body's bone order is not the skeleton's (Link_Camera at 8)",line)
+assert(same(f.modes(),before))
 f.order=nil
 -- A body too short to name a check bone: refused.
 f.count=6
@@ -90,6 +98,17 @@ assert(not ok and line=='AnimationScaled not written: write failed',line)
 f.fail_at=nil
 assert(same(f.modes(),before),'Nothing left at 2')
 
+-- A new skeleton object of the same path (EVE's skeleton loaded again): the old one gets its bytes back first.
+local f1,f2=fake(),fake()
+local before1=f1.modes()
+s=Size.new()
+assert(s.apply(f1.skeleton,f1.body) and s.on()==f1.skeleton)
+ok,line=s.apply(f2.skeleton,f2.body)
+assert(ok and line=='real size on 4 bones',line)
+assert(same(f1.modes(),before1),'The first skeleton back')
+assert(s.on()==f2.skeleton)
+s.restore()
+assert(s.on()==nil)
 -- The skeleton gone before restore: nothing to write.
 f=fake()
 s=Size.new()

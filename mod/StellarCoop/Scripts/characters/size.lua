@@ -122,6 +122,8 @@ function Size.new()
         local done,e=write(sk,bytes)
         return done,done and 'real size off' or 'real size not taken off: '..tostring(e)
     end
+    -- The skeleton the size is on, or nil.
+    function self.on() return skeleton end
     return self
 end
 return Size
