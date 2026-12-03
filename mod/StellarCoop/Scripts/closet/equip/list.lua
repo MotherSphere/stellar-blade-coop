@@ -60,6 +60,7 @@
 local U=require('core.unreal')
 local Fits=require('closet.fits')
 local Detail=require('closet.equip.detail')
+local Layout=require('closet.equip.layout')
 local Names=require('closet.equip.names')
 local Comrades=require('closet.equip.comrades')
 local Debug=require('closet.debug')
@@ -212,6 +213,7 @@ function List.detail(d,detail,row,shown,kind,say)
     end
     local lines={}
     for _,name in ipairs(List.SB_LINES) do lines[#lines+1]=child(d,name) end
+    for _,w in ipairs(Layout.stars(d,say)) do lines[#lines+1]=w end -- B37 stars (closet/equip/layout.lua).
     detail.hide(lines)
     local blocks={child(d,'Text_ItemName'),child(d,'Text_Desc')}
     detail.put(blocks,{row.text or '',List.line(row)})

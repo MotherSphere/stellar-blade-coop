@@ -905,12 +905,17 @@ return run('list', {
             lines[i] = F.widget(name, i == 3 and 1 or 4) -- WB_EnhanceLevel Collapsed by SB, the others shown.
             p.detail[name] = lines[i]
         end
+        -- B37 stars (run35's dump): SB's stars Overlays hide with the other lines (closet/equip/layout.lua finds them).
+        local grade, grade_ar = F.widget('OR_Grade', 4), F.widget('OR_Grade_Ar', 4)
+        p.detail.OR_Grade, p.detail.OR_Grade_Ar = grade, grade_ar
         local l = make(p, {rows = function() return {{id = 'custom:c1', text = 'Ours 1'}} end})
         l.tick()
         p.lv.select(48) l.tick()
         for i, w in ipairs(lines) do eq(w.vis, 2, List.SB_LINES[i] .. ' hidden on our row') end
+        eq(grade.vis, 2, "SB's stars hidden on our row") eq(grade_ar.vis, 2, "SB's Arabic stars hidden on our row")
         p.lv.select(2) l.tick()
         eq(lines[1].vis, 4, 'back on an SB row') eq(lines[3].vis, 1, 'Collapsed as SB had it')
+        eq(grade.vis, 4, "SB's stars back on an SB row")
         p.lv.select(48) l.tick()
         lines[2].vis = 1 -- SB's next row collapsed it itself.
         p.lv.select(3) l.tick()
