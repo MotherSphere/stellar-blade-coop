@@ -176,6 +176,8 @@ def main(a):
         if col is not None:
             key_of = lambda p: [tuple(r) for r in np.round(p * 1000).astype(np.int64)]   # glb metres -> 0.1 mm grid
             sp, scol = raw(sg, 'POSITION').astype(float), raw(sg, 'COLOR_0')
+            if 'bind_positions' in part:   # variant B: the source posed onto the new joints (UE cm, glb order) -> glb
+                sp = (np.load(part['bind_positions']) / 100.0)[:, [0, 2, 1]]
             if 'source_to_mesh' in part:   # glb m (X, Z, Y) -> UE cm -> this mesh's space -> glb
                 M = np.array(part['source_to_mesh']); ue = sp[:, [0, 2, 1]] * 100.0
                 sp = ((ue @ M[:3, :3].T + M[:3, 3]) / 100.0)[:, [0, 2, 1]]

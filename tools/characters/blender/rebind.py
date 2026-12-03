@@ -371,6 +371,10 @@ if VB:
     json.dump({k: {'R': R.tolist(), 'from': K.tolist(), 'to': N.tolist()} for k, (R, K, N) in DELTA.items()},
               open(os.path.join(OUT, 'rest.json'), 'w'), indent=1)
     pose_mesh(body, KBG, 'body'); pose_mesh(face, KFG, 'face')
+    BIND = {}   # posed glb vertex positions (UE cm, glb order): verify.py checks the cooked vertices against them
+    for part, ob in (('body', body), ('face', face)):
+        co = np.zeros(len(ob.data.vertices) * 3); ob.data.vertices.foreach_get('co', co)
+        BIND[part] = os.path.join(OUT, f'{part}.bind.npy'); np.save(BIND[part], co.reshape(-1, 3) @ C3 * 100.0)
 
 # ---- spring weights: EVE's reference body morphed onto the new joints, then copied by proximity ----
 SP = MAP['spring']; groups = SP['groups']
@@ -647,6 +651,7 @@ for part, (ob, am, _) in OBJ.items():
     log('fbx', path, os.path.getsize(path))
     manifest['parts'][part] = dict(stats[part], asset=SPEC[part]['asset'], fbx=path, slots=SPEC[part]['slots'], uv_sets=SPEC[part]['uv_sets'],
                                    source=arg('--face' if part == 'face' else '--body'))
+    if VB and part in BIND: manifest['parts'][part]['bind_positions'] = BIND[part]
     if am is not arm:   # its own skeleton and bones; source_to_mesh takes a source vertex (UE cm) into this mesh
         manifest['parts'][part].update(skeleton=HAIR['skeleton'], bones=HBONES, source_to_mesh=(T @ D4).tolist(), socket=HAIR['socket'],
                                        rotation=HAIR['rotation'], anim_class=HAIR.get('anim_class'))
