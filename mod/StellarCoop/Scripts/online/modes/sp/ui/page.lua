@@ -48,7 +48,7 @@ function Page.new(o)
                 return o.run('sp','start',tostring(t.tier))
             end))
         end
-        if ok and #v.tiers==0 and #v.offers==0 then why='no tier in the catalogue' end
+        if ok and #v.tiers==0 and #v.offers==0 then why=s.no_tier end
         if why then add(rows,'none',s.unavailable,'',once(function() return false,why end)) end
         close(rows)
         local mode=o.mode()

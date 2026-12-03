@@ -172,7 +172,7 @@ f=fake()
 f.view.tiers,f.view.offers,f.mode={},{},nil
 rows=f.page.rows(W)
 assert(usable(rows) and row(f,'none'),ids(rows))
-assert(select(2,row(f,'none').select())=='no tier in the catalogue')
+assert(select(2,row(f,'none').select())==W.spmenu.no_tier)
 -- No tier listed: no Runs heading over nothing.
 f=fake()
 f.view.tiers={}

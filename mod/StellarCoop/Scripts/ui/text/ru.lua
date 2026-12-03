@@ -606,5 +606,5 @@ return {
         tier='Tier %d',price='%d Beta Seeds',owned='Owned',no_sale='Not for sale',needs='Needs another reward',
         confirm='Select again within 3 s to buy for %d Beta Seeds.',bought='Bought. It shows after a game restart.',
         restart='Outfits show after a game restart',
-        cabinet='Survival Protocol',vending='Beta Seeds shop'},
+        cabinet='Survival Protocol',vending='Beta Seeds shop',no_tier='Survival Protocol lists no tier'},
 }
