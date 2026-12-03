@@ -696,6 +696,7 @@ local tests = {
         for _, k in ipairs({'lily', 'adam', 'drone'}) do
             local w = given.worlds[k]
             eq(w.worn(), k .. '.fit', k .. ': the studio choice') eq(w.colour, given.studio.colours[k], k .. ': its palette')
+            eq(w.room(), true, k .. ': the room gate of the closet pass (perf round 19)')
             eq(w.characters(), 'one walk a pass', k .. ': the shared walk')
             eq(w.turn(), 'one comrade a pass', k .. ': perf round 18: the shared turn')
             M.hud_shown = false

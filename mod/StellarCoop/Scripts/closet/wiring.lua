@@ -174,13 +174,14 @@ local world_characters=ComradeWorld.characters(closet_pass)
 -- none outside a world (run35a: 'lily: a world walk took 17.0 ms' on the title).
 local world_turn=ComradeWorld.turns(closet_pass)
 local world_parts={} -- {timer part, guard name, comrade world} in Comrades.KINDS order (no string made a pass).
+local room -- Below (perf round 17). Perf round 19: a world comrade's wear waits for a pass with room too.
 for _,k in ipairs(Comrades.KINDS) do
     comrade_worlds[k]=ComradeWorld.new({kind=k,log=function(m) print('[StellarCoop][CL] '..tostring(m)..'\n') end,
         fits=require('closet.fits'),packs=function(wait) return M.closet_packs.once(wait) end,toggles=options.toggles,
         preload=function(paths) if look_preload then return look_preload(paths) end end, -- Perf round 14.
         options=options,colour=comrade_colours[k],worn=function() return studio.comrade_worn(k) end,
         store=k~='lily' and M.link and M.link.store(Comrades[k].world) or nil,characters=world_characters,
-        turn=world_turn,world=in_world})
+        turn=world_turn,world=in_world,room=function() return room() end})
     world_parts[#world_parts+1]={k..' world','closet '..k..' world',comrade_worlds[k]}
 end
 -- Our rows in SB's Nano Suit and Earring lists (closet/equip/list.lua) and our tiles in its Hair Salon grid
@@ -245,7 +246,7 @@ local icons=require('closet.equip.icons').new({log=log,folder=M.folder})
 -- that cannot be split inside the Equipment page's part (an icon read, the rested row's studio wear) waits for a pass
 -- whose time so far (closet/timer.lua's so_far, the running part's included) is under ROOM s.
 local ROOM=0.004
-local function room() return timer.so_far()<ROOM end
+room=function() return timer.so_far()<ROOM end
 local list=require('closet.equip.list').new({log=log,master=menu_up,rows=rows_of,icon=icons.row,
     pass=function() return in_pass and pass_n or nil end, -- One read of SB's items a closet pass.
     lap=timer.lap,room=room,

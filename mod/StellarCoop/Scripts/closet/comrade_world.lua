@@ -48,6 +48,10 @@ ComradeWorld.COSTUMES=16
 -- Perf round 18 (run35d 16:29:36: 'lily world 72.0, adam world 25.0, drone world 6.0' in one 105 ms pass): s of
 -- candidates read in a pass. A walk reads at least one, then more while under it; the rest at the next passes.
 ComradeWorld.BUDGET=0.002
+-- Perf round 19 (run36a 18:16:56.79: 'restore 6.0, lily world 16.0' in a 22 ms pass, the wear and its paint in one
+-- tick): the wear waits for a pass with room (o.room: closet/wiring.lua's, ROOM_WAIT passes at most), its paint comes at
+-- the next pass.
+ComradeWorld.ROOM_WAIT=30
 
 -- A path's package ('/Game/X/Y.Y' and "SkeletalMesh'/Game/X/Y.Y'" -> '/Game/X/Y'), nil for none.
 local function package_of(p)
@@ -124,6 +128,7 @@ function ComradeWorld.new(o)
     local dress
     local read_at=-math.huge -- Until then a tick with nothing changed (held) reads nothing.
     local rested=false -- Its first rest was logged.
+    local room_waits,split_said=0,false -- Perf round 19: passes its wear waited for room; its line said.
     local held={} -- The look, palette, options and catalogue the last complete paint covered.
     local learnt,learnt_set={},{} -- Adam's and the Drone's costume packages seen on the studio, in order.
     local function add(p)
@@ -334,6 +339,11 @@ function ComradeWorld.new(o)
                         return -- Worn at the next pass: the preload's last step and the wear in a pass each.
                     end
                 end
+                if o.room and not o.room() and room_waits<ComradeWorld.ROOM_WAIT then
+                    room_waits=room_waits+1
+                    return
+                end
+                room_waits=0
                 local ok,why=dress.wear({{fit=want}})
                 if not ok then
                     find_at=clock()+ComradeWorld.FIND
@@ -342,6 +352,11 @@ function ComradeWorld.new(o)
                 end
                 on,said=want,nil
                 log(kind..': world '..want..' on '..Tints.full_name(comp))
+                if not split_said then
+                    split_said=true
+                    log(kind..': world wear in a pass with room, its paint at the next pass (perf round 19)')
+                end
+                return
             end
         elseif on then
             local plan=dress.plan()

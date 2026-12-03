@@ -114,7 +114,7 @@ local function world(o)
         toggles = function() end, packs = function() end, worn = function() return w.worn end,
         clock = function() return w.now end, player = function() return w.eve end,
         path = not o.kind and function() return w.path end or nil, kind = o.kind, store = o.store,
-        characters = function() return w.chars end, preload = o.preload, world = o.world, turn = o.turn})
+        characters = function() return w.chars end, preload = o.preload, world = o.world, turn = o.turn, room = o.room})
     return w
 end
 local function path(c) return c.SkeletalMesh and c.SkeletalMesh.path end
@@ -191,9 +191,32 @@ run('comrade_world_test', {
         eq(path(w.lily.body), LSUIT, 'her closet outfit on her body')
         eq(path(w.eve.body), EVE_SUIT, 'EVE is never dressed') eq(path(w.npc.body), NPC)
         eq(count(w, 'lily: world l.suit on Class ' .. LEVEL .. 'Lily.Body'), 1)
+        -- Perf round 19 (run36a: 'lily world 16.0', her wear and paint in one tick): her paint at the next pass.
+        eq(#colours(w), 0, 'no paint in the pass of her wear')
+        w.L.tick()
         local c = colours(w)
         eq(c[#c].parts[1].c, w.lily.body, 'her own palette paints her')
         eq(path(w.adam.body), ADAM_OWN, 'Adam untouched by her choice')
+    end),
+    -- Perf round 19 (run36a 18:16:56.79: 'restore 6.0, lily world 16.0' in a 22 ms pass): her wear waits for a pass
+    -- with room (ROOM_WAIT passes at most) and her paint comes at the pass after it; one line says it.
+    her_wear_waits_for_a_pass_with_room = done(function()
+        local room = false
+        local w = world({worn = 'l.suit', room = function() return room end})
+        w.L.tick()
+        eq(path(w.lily.body), LILY_OWN, 'no room: not worn')
+        room = true
+        w.L.tick()
+        eq(path(w.lily.body), LSUIT, 'worn in a pass with room') eq(#colours(w), 0, 'no paint in it')
+        w.L.tick()
+        ok(#colours(w) > 0, 'painted at the next pass')
+        eq(count(w, 'lily: world wear in a pass with room, its paint at the next pass (perf round 19)'), 1)
+        room = false
+        w = world({worn = 'l.suit', room = function() return room end})
+        for _ = 1, require('closet.comrade_world').ROOM_WAIT do w.L.tick() end
+        eq(path(w.lily.body), LILY_OWN, 'it waits ROOM_WAIT passes')
+        w.L.tick()
+        eq(path(w.lily.body), LSUIT, 'then it is worn')
     end),
     the_candidates_are_logged_once = done(function()
         local w = world({worn = 'l.suit'})
@@ -357,7 +380,7 @@ run('comrade_world_test', {
     end),
     stop_gives_sbs_lily_back = done(function()
         local w = world({worn = 'l.suit'})
-        w.L.tick()
+        w.L.tick() w.L.tick() -- Her wear, then her paint (perf round 19).
         w.L.stop()
         eq(path(w.lily.body), LILY_OWN, "SB's costume back")
         local c = colours(w)
@@ -388,6 +411,7 @@ run('comrade_world_test', {
         eq(path(w.lily.body), LILY_OWN, 'Lily untouched') eq(path(w.eve.body), EVE_SUIT, 'EVE never dressed')
         eq(count(w, 'adam: world Adam Class ' .. LEVEL .. 'Adam, body Class ' .. LEVEL .. 'Adam.Body'), 1)
         eq(count(w, 'adam: world a.suit on Class ' .. LEVEL .. 'Adam.Body'), 1)
+        w.L.tick() -- Perf round 19: his paint at the pass after his wear.
         local c = colours(w)
         eq(c[#c].parts[1].c, w.adam.body, 'his own palette paints him')
     end),
