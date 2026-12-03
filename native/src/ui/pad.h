@@ -6,10 +6,12 @@
 // PadSlots (the fallback), steps Pad at each poll and hands Lua one event per coop_pad call.
 // The menu and the co-op saves' question take the game's input (UIOnly), so the game ignores the pad then, and UE4SS
 // binds only keyboard keys: this is the pad's only way in. In play, a tap of D-pad Left makes the closet event only
-// while Lua asks closet on (SB binds the tap to CrossKey_Left). View held opens nothing outside our screens. D-pad
-// Right held opens the function wheel. D-pad Left held opens the emote wheel. Both wheels read the right stick's
-// direction and whether their D-pad button is still held (dpad_held) from the last step. The closet reads X, L3 and R3,
-// the right stick and the triggers (closet/keys.h). tests/native/ui/pad_test.cpp checks this file on the build machine.
+// while Lua asks closet on (SB binds the tap to CrossKey_Left). main/pass.lua always asks closet off: the path is kept
+// unused on purpose until the maintainer decides on it. Do not wire the tap to anything again. View held opens
+// nothing outside our screens. D-pad Right held opens the function wheel. D-pad Left held opens the emote wheel. Both
+// wheels read the right stick's direction and whether their D-pad button is still held (dpad_held) from the last step.
+// The closet reads X, L3 and R3, the right stick and the triggers (closet/keys.h). tests/native/ui/pad_test.cpp checks
+// this file on the build machine.
 #pragma once
 
 #include <algorithm>

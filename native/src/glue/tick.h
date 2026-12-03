@@ -383,6 +383,7 @@ void ask_pause_tab(bool on);
 void ask_popups(bool on);
 // The closet's pad tap (ui/pad_game.inc, ui/pad.h's kCloset), worker thread. Lua's closet on or off (Command::closet,
 // main/pass.lua): a tap of D-pad Left makes its event only while on (off until Lua says on). A change is logged.
+// main/pass.lua always asks off, so the event is never made today (ui/pad.h says why the path is kept).
 void ask_pad_closet(bool on);
 // Every pass: the save slots swapped once a run, the game thread's want from linked (a peer past the handshake), its
 // changes and refusals logged, the slots back once nothing is forced after coop off or a fault.
