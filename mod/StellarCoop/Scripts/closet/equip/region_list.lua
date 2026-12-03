@@ -97,8 +97,10 @@ RegionList.TEXTS={Text_ListName=true,Text_ListName_ar=true,Text_Sort=false,Text_
 RegionList.SORTS={Text_Sort=true,Text_Sort_ar=true} -- SB's sort labels: their box is SB's sort mark (B10).
 local WALK_CAP=500 -- Widgets read at most by one walk of SB's list's tree.
 -- Perf round 9 (run23: region 11-22 ms a read, 15.6 KB a pass on the Custom list): a widget checked live once is
--- known by its address; its full name is read again at most once a RegionList.NAMED s.
-RegionList.NAMED=0.25
+-- known by its address; its full name is read again at most once a RegionList.NAMED s. Perf round 18 (run35: region
+-- 0.1 KB a pass idle on the Custom list; over engine-like fakes most of it the full names of our list and ListView
+-- each tick checks): 1 s, as closet/equip/list.lua's List.NAMED (was 0.25).
+RegionList.NAMED=1
 -- s a selected entry's name, once seen or written, rests before its entry is walked again (SB redrawing it).
 RegionList.RENAME=0.5
 -- Perf round 13 (run32: region 6.0 KB a pass idle on the Earrings Custom page, about 60 KB a read: three reads of the

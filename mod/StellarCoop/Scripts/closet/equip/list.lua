@@ -487,18 +487,22 @@ function List.new(o)
     local keyed,said_words={},{}
     -- Perf round 11 (run31: l_names 22-27 ms in the pass of a sort change, the drawn entries made again): the drawn
     -- entries' walks run as a queue (walk_q, from walk_i) of List.BUDGET s a pass, at least one entry a pass.
+    -- Perf round 18 (run35b 16:11:17: 'l_names 6.0', two entries of about 3 ms walked in one pass): the next entry
+    -- waits for the next pass once the time so far and the last entry's walk reach List.BUDGET.
     local walk_q,walk_i,walk_said={},1,false
     local function walk_step()
         local t0=List.clock()
         local n=0
         while walk_i<=#walk_q do
+            local t1=List.clock()
             names.tree(walk_q[walk_i])
+            local now=List.clock()
             walk_i,n=walk_i+1,n+1
-            if walk_i<=#walk_q and List.clock()-t0>=List.BUDGET then
+            if walk_i<=#walk_q and now-t0+(now-t1)>=List.BUDGET then
                 if not walk_said then
                     walk_said=true
-                    log(('equip: drawn entries walked %d a pass over List.BUDGET %.1f ms, the rest next pass '..
-                        '(perf round 11)'):format(n,List.BUDGET*1000))
+                    log(('equip: drawn entries walked %d a pass over List.BUDGET %.1f ms with the last walk counted, '..
+                        'the rest next pass (perf rounds 11, 18)'):format(n,List.BUDGET*1000))
                 end
                 return
             end
@@ -662,6 +666,22 @@ function List.new(o)
     -- Perf round 16 (run34: l_split 0.4 KB a pass on the idle Nano Suit Custom list, about one items read a list
     -- read): under a closet page (hiding) SB's hidden list takes none of the user's input (our page has it), so its
     -- reads rest as still reads do. A rest that fails there names its check once a Lua load (the next game check).
+    -- Perf round 18 (run35: l_split 0.4 KB a pass on the idle Custom list, 0.1 on SB's shown lists): under a closet
+    -- page the two place reads of the rest (GetIndexForItem, a new engine function each read) come once a List.QUIET
+    -- s; each pass reads SB's count and SortIndex and checks that both first rows still live (IsValid: no garbage).
+    local function placed(lv,m,hid)
+        local now=List.clock()
+        if not (hid and m.qt and now<m.qt) then
+            m.qt=now+List.QUIET
+            return same_rows(lv,m)
+        end
+        if not List.place_said then
+            List.place_said=true
+            log("equip: SB's hidden list's first rows' places read once a List.QUIET s under a closet page (perf round 18)")
+        end
+        return tonumber(lv:GetNumItems())==#m.all and (m.sb[1]==nil or U.valid(m.sb[1].o)~=nil)
+            and (m.mine[1]==nil or U.valid(m.mine[1].o)~=nil)
+    end
     local function rests(lv,at)
         local m=memo
         if not (m.all and m.at==at and List.clock()<m.till) then return false end
@@ -673,7 +693,7 @@ function List.new(o)
             end
             return false
         end
-        local ok,same=pcall(same_rows,lv,m)
+        local ok,same=pcall(placed,lv,m,hid)
         local si=ok and same and sort_now()
         if not (ok and same and si==m.si) then
             if hid and not List.hid_said then

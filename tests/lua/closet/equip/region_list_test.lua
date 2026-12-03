@@ -823,6 +823,24 @@ return run('region_list', {
         eq(r.reicon('mai', F.obj('Texture2D_Newer')), 1)
         eq(F.count('RegenerateAllEntries'), n0 + 1, 'no Image drew the old icon: made again')
     end,
+    -- Perf round 18 (run35: region 0.1 KB a pass idle on the Custom list): our list's and ListView's full names are
+    -- checked once a RegionList.NAMED s (1 s), not each tick.
+    still_ticks_read_full_names_once_a_second = function()
+        F.reset()
+        local p = F.page({})
+        local now = 0
+        local r = make(p, {clock = function() return now end})
+        r.open('custom', {{id = 'custom:a', text = 'A', fit = 'a'}})
+        for _ = 1, 20 do now = now + 0.05; r.tick() end
+        eq(RegionList.NAMED, 1)
+        local w, lv, names = ours(p), ours(p).ListView_Inven, 0
+        for _, x in ipairs({w, lv}) do
+            local f = x.GetFullName
+            x.GetFullName = function(...) names = names + 1; return f(...) end
+        end
+        for _ = 1, 40 do now = now + 0.05; r.tick(true) end -- 2 s.
+        ok(names <= 2 * 3, names .. ' full names in 2 s')
+    end,
     -- Review of 526fbea2: the drawn entries and their items are read under pcall (as list.reicon), so a raise there
     -- leaves the page's answer whole; the rows still take the new icon.
     reicon_reads_the_drawn_entries_under_pcall = function()
