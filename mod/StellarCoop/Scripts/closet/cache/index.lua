@@ -106,11 +106,14 @@ function Index.encode(v)
     return lit, why
 end
 
--- A literal of encode back as its value, or nil and why. No globals: only N (Json.null). A text with a '(' outside its
--- strings is refused before it runs: without one no function can be called or made, so an edited line cannot hang
--- the game thread or take its memory.
+-- A literal of encode back as its value, or nil and why. No globals: only N (Json.null). Outside its double-quoted
+-- strings (the only kind encode writes) a text may hold only names, numbers, '{}[]=,' and spaces, with no '--',
+-- '[[' or '[='. Anything else is refused before it runs: without a '(' no function can be called or made. Without
+-- another kind of string or a comment no '(' can hide from this check. So an edited line cannot hang the game
+-- thread or take its memory.
 function Index.decode(text)
-    if text:find('(', 1, true) and text:gsub('\\.', ''):gsub('"[^"]*"', ''):find('(', 1, true) then
+    local rest = text:gsub('\\.', ''):gsub('"[^"]*"', '')
+    if rest:find('[^%w%s_.,=+%-{}%[%]]') or rest:find('--', 1, true) or rest:find('%[[%[=]') then
         return nil, 'not a literal: a call'
     end
     local f, why = load('return ' .. text, '=closet index', 't', {N = Json.null})

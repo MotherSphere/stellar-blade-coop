@@ -40,6 +40,13 @@ local tests={
         eq(v,nil,'refused') ok(tostring(why):find('not a literal',1,true),tostring(why))
         ok(not Index.decode('{f=function() while true do end end}'),'a function refused')
         ok(not Index.decode('{s="a(b"}..("x"):rep(9)'),'a call after a string refused')
+        v,why=Index.decode([[{a='"',b=("x"):rep(3),c='"'}]])
+        eq(v,nil,'a call between single-quoted strings refused') ok(tostring(why):find('not a literal',1,true),tostring(why))
+        ok(not Index.decode('{a=[["]],b=("x"):rep(3),c=[["]]}'),'a call between long strings refused')
+        ok(not Index.decode('{a=[=["]=],b=("x"):rep(3),c=[=["]=]}'),'a call between level long strings refused')
+        ok(not Index.decode('{a=1 --"\n,b=("x"):rep(3) --"\n}'),'a call between comments refused')
+        same(Index.decode('{ ["k"] = {1, -2, 1e+20, false}, [2] = "x" }'),{k={1,-2,1e+20,false},[2]='x'},
+            'spaces, keys and numbers pass')
         same(Index.decode('{s="a(b\\"(",k={1,-2.5e+3,true,N}}'),{s='a(b"(',k={1,-2.5e+3,true,Json.null}},
             'brackets inside strings are text')
     end,
