@@ -89,7 +89,10 @@ private:
     return nullptr;
   }
 
+  // Her SBO name from her proof in a Public lobby (proofs.inc), else her Steam name.
   std::string name_of(uint64_t id) const {
+    if (const auto it = sbo_names_.find(id); proofs_ && it != sbo_names_.end())
+      return it->second;
     const char *name = api_.friend_persona(friends_, id);
     return clean(name ? name : "", kMaxName);
   }

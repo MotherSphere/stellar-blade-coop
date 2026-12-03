@@ -31,7 +31,7 @@ to 0.10.0, use protocol 19, for Matrix XIII's world rows, and do not link with 0
 PvP test and the match lobbies. It does not link with 0.10.0 or older. 0.12.0 and 0.12.1 use protocol 29, for the
 shared world, story together, sessions of up to 4 players, the score attack, the travel to the host, the fishing
 tournament, Doro races in matches, the ghost's drone, sounds, effects and faces, then spectate, the first-press
-finisher and the QTE owner in boss fights. They do not link with 0.11.0 or older. This version uses protocol 33, for
+finisher and the QTE owner in boss fights. They do not link with 0.11.0 or older. This version uses protocol 34, for
 the weather calendar and the hour a private match pins, then ghosts of up to 32 parts and the SBO sign-in's proofs in
 Public lobbies. It does not link with 0.12.1 or older: every player has to update.
 

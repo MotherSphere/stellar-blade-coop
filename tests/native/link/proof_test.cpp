@@ -250,6 +250,45 @@ int main() {
     assert(s.find("\nlist=friends done 1\n") != std::string::npos && s.find("\nsession=7100 ") != std::string::npos);
   }
 
+  // sbo_names: with the glue's reader of a proof's SBO name, the host of a Public online session writes her SBO name
+  // in sbo_host. Each side shows the other's SBO name from the proof that passed. The Public tab shows a row's SBO
+  // name from its proof. A Friends only session keeps Steam names and writes the host's Steam name.
+  {
+    const auto nam = [](const std::string &proof) {
+      return proof == fake_proof(kPlayer[0])   ? std::string("Lyra")
+             : proof == fake_proof(kPlayer[1]) ? std::string("Ana Lia")
+             : proof == fake_proof(kPlayer[3]) ? std::string("Kaya")
+                                               : std::string();
+    };
+    reset();
+    Mesh m(2);
+    m[0].set_proof_name(nam);
+    m[1].set_proof_name(nam);
+    const uint64_t L = host(m, 0, "public");
+    m.tick(1, "join " + id(L));
+    assert(m.settle(2) && F.data[L][kHostKey] == "Lyra");
+    assert(m.status(0).find("\nmember=" + id(kPlayer[1]) + " ") != std::string::npos &&
+           m.status(0).find(" Ana Lia\n") != std::string::npos);
+    assert(m.status(1).find("peer=" + id(kPlayer[0]) + " name=Lyra ") != std::string::npos);
+    reset();
+    Mesh f(2);
+    f[0].set_proof_name(nam);
+    f[1].set_proof_name(nam);
+    const uint64_t P = host(f, 0, "friends");
+    f.tick(1, "join " + id(P));
+    // The fake Steam's own persona is "Me".
+    assert(f.settle(2) && F.data[P][kHostKey] == "Me" && f.status(1).find(" name=P1 ") != std::string::npos);
+    reset();
+    Mesh l(1);
+    l[0].set_proof_name(nam);
+    auto good = rows(kPlayer[3]);
+    good[kProofKey] = fake_proof(kPlayer[3]);
+    lobby_of(7000, kPlayer[3], kPublic, 2, good);
+    l.tick(0, "list public");
+    l.round();
+    assert(l.status(0).find("\nsession=7000 ") != std::string::npos && l.status(0).find(" Kaya\n") != std::string::npos);
+  }
+
   // quick_match_skips_bad_host: quick match leaves a Public match lobby whose owner's proof fails, skips it and
   // searches again.
   reset();

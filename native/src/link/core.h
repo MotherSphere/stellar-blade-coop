@@ -382,5 +382,8 @@ private:
   std::string proof_;
   std::function<ProofCheck(uint64_t, const std::string &)> proof_check_;
   ProofCounts proof_counts_;
+  // The glue's reader of a proof's SBO name and the SBO names of this lobby's players whose proof passed.
+  std::function<std::string(const std::string &)> proof_name_;
+  std::map<uint64_t, std::string> sbo_names_;
 };
 } // namespace coop

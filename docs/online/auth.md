@@ -50,7 +50,7 @@ A sign-in gives two credentials, both signed by the server with ES256 and valid 
 
 - the API token (audience `sbo-api`), for calls to the server. This version makes none. The token never goes to
   another player;
-- the peer proof (audience `sbo-peer`), at most 440 bytes, which other players check. It names your SteamID. It gives
+- the peer proof (audience `sbo-peer`), at most 512 bytes, which other players check. It names your SteamID. It gives
   no right on the server, so a copied proof lets nobody act as you there.
 
 Both stay in the game's memory. They never go into a file, a log line, `coop-status.txt` or Lua.
@@ -164,7 +164,15 @@ The module is `online.auth` (see [Structure](../dev/structure.md)):
 The headers under `native/src/online/auth/` make no Windows call and build on Linux for their tests. The link carries
 proofs as opaque text and asks the glue's checker, which answers pass, fail or wait. With no checker set, every proof
 fails. The hello's sixth field and `sbo_proof` came with protocol 33 (see
-[The Steam link: Handshake](steam-link-internals.md#handshake)).
+[The Steam link: Handshake](steam-link-internals.md#handshake)). Protocol 34 raised a proof's cap from 440 to 512
+characters, as SBO-Server's `docs/api.md` sets it: a proof carries her SBO name in its `nam` claim, 433 characters with
+a name of 48 bytes. A hello may then be 577 bytes (`kMaxHello`), every other message 512.
+
+In a Public lobby the link shows the SBO name of a proof that passed in place of the Steam name: the host sees each
+joiner's, a joiner sees the host's, every member of a Public match lobby sees the others'. A guest of a Public online
+session holds no other guest's proof, so she sees the other guests' Steam names. The host of a Public online session
+writes her SBO name in `sbo_host`. The Public tab of Find a session shows the name from each row's proof. Friends only
+and Invitation sessions keep Steam names.
 
 The native part writes one line to `coop-status.txt`:
 

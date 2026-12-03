@@ -1209,7 +1209,7 @@ and `tools/install.py` names its program after that path (`tests/native/game/cod
   lines (places within 10,000,000 cm, a yaw within 360, the six reasons) and the `rest` line (a zone alias, a SteamID
   other than 0) with a fuzz seed each, Lua's `spot?`, `spot`, `rest` and `travel spot` requests,
   `spectate on|off|status|test` and nothing else, a player's life from her vitals (life state 2 read as Coma before
-  the 0 HP rule), then protocol 33 refusing a protocol-29, protocol-30, protocol-31 or protocol-32 lobby and line;
+  the 0 HP rule), then protocol 34 refusing a protocol-29 to protocol-33 lobby and line;
 - `link_core_test`: the link against the shared fake Steam, and two links through it with the handshake both ways,
   channel 1 and channel 2 with their checks, the photo line, the chat and vitals lines, Night Operation's night line, a
   mode line before the handshake that never reaches Lua, an
@@ -2292,7 +2292,7 @@ outside the gate: `tools/install.py` does not run it.
 
 ## Grouped game test: travel, camp rests and solo areas
 
-These rows need the game on two or more PCs. Every PC runs this build (protocol 33). A PC on a protocol-32 build is
+These rows need the game on two or more PCs. Every PC runs this build (protocol 34). A PC on a protocol-33 build is
 refused at the hello. Read `UE4SS.log` and `coop-link.log` on every PC after each row. None of these rows has run yet.
 
 1. Same map, over 150 m apart: the offer shows. F7 puts the guest on the host's last ground point after the game's

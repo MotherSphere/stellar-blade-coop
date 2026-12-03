@@ -989,6 +989,10 @@ bool step() {
           api, STELLARCOOP_VERSION, event,
           [](size_t slot, const uint8_t *d, size_t n) { coop::pose::peer_receive(slot, d, n); });
       link->set_proof_check(peer_proof);
+      link->set_proof_name([](const std::string &jwt) { // A Public lobby shows the SBO name of a proof that passed.
+        coop::auth::Proof p;
+        return coop::auth::parse_proof(jwt, p) ? p.nam : std::string();
+      });
       link->paks(game_paks.count, game_paks.hash, game_mods);
       bool exists = false; // The block list, kept across game runs; no file yet is an empty list.
       const std::wstring blocked = folder + L"coop-blocked.txt";

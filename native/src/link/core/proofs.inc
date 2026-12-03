@@ -6,13 +6,17 @@
 // kProofKey, a joiner checks it before her first hello to the host and sends her own in that hello, the host checks
 // it at that first hello. In a Public match lobby every guest greets every member: each of her hellos carries her proof
 // and she checks another guest's at that guest's first hello. The link carries proofs as opaque text: the glue's
-// checker judges them. A running session is never checked again (design: the check is at join).
+// checker judges them. A running session is never checked again (design: the check is at join). A proof that passed
+// gives its SBO name (the nam claim, through the glue's reader): the Public lobby shows that name for its player in
+// place of her Steam name. The host of a Public online session writes hers in sbo_host.
 public:
   // The glue's checker. Null or never set: every proof fails. wait: the glue fetches the key the proof's kid names;
   // the link asks again at a later pass.
   void set_proof_check(std::function<ProofCheck(uint64_t id, const std::string &proof)> check) {
     proof_check_ = std::move(check);
   }
+  // The glue's reader of a proof's SBO name (its nam claim), "" for none. Null or never set: Steam names stay.
+  void set_proof_name(std::function<std::string(const std::string &proof)> name) { proof_name_ = std::move(name); }
   // Our proof from the glue's login, "" for none. The host of a proof lobby writes it to kProofKey at once.
   void set_proof(const std::string &proof) {
     proof_ = proof;
@@ -36,6 +40,15 @@ private:
   ProofCheck check_proof(uint64_t id, const std::string &proof) const {
     return proof_check_ ? proof_check_(id, proof) : ProofCheck::fail;
   }
+  // The SBO name of a proof, cleaned to kMaxName, "" for none or with no reader.
+  std::string sbo_name(const std::string &proof) const {
+    return proof_name_ && !proof.empty() ? clean(proof_name_(proof), kMaxName) : std::string();
+  }
+  // The SBO name of a proof that passed for this SteamID, kept while the lobby lasts: name_of() shows it.
+  void keep_sbo_name(uint64_t id, const std::string &proof) {
+    if (const std::string n = sbo_name(proof); !n.empty())
+      sbo_names_[id] = n;
+  }
   // Whom a guest of a proof lobby proves herself to: the host; in a Public match lobby, every member.
   bool proves_to(const Peer &peer) const { return proofs_ && !host_ && (match() || peer.id == host_id_); }
   // She holds those hellos until the host's proof passed (check_host()), which needs a proof of hers.
@@ -53,6 +66,8 @@ private:
     const char *theirs = api_.lobby_data(mm_, lobby_, kProofKey);
     const ProofCheck check = check_proof(host_id_, theirs ? theirs : "");
     host_checked_ = check == ProofCheck::pass;
+    if (host_checked_)
+      keep_sbo_name(host_id_, theirs);
     if (check != ProofCheck::fail)
       return true;
     ++proof_counts_.hosts;
