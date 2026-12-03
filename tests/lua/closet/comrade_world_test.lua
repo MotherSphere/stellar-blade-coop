@@ -114,7 +114,7 @@ local function world(o)
         toggles = function() end, packs = function() end, worn = function() return w.worn end,
         clock = function() return w.now end, player = function() return w.eve end,
         path = not o.kind and function() return w.path end or nil, kind = o.kind, store = o.store,
-        characters = function() return w.chars end, preload = o.preload})
+        characters = function() return w.chars end, preload = o.preload, world = o.world, turn = o.turn})
     return w
 end
 local function path(c) return c.SkeletalMesh and c.SkeletalMesh.path end
@@ -203,6 +203,17 @@ run('comrade_world_test', {
         eq(count(w, 'lily: world candidate Class ' .. LEVEL .. 'EVE'), 0, 'the player is no candidate')
         eq(count(w, 'lily: no world Lily'), 1, 'said once')
         eq(path(w.lily.body), LILY_OWN, 'nothing dressed')
+        -- Perf round 18 (run35a: 16 candidate lines for each of the three comrades in one pass at the world entry): the
+        -- next comrade's walk on that map lists none.
+        local Fits = require('closet.fits')
+        local drone = require('closet.comrade_world').new({log = function(m) w.log[#w.log + 1] = m end, fits = Fits,
+            kind = 'drone', options = {painter = function() return function() end, {} end},
+            colour = {painter = function() return function() end end, words = function() return 'primary=on:1,0,0' end},
+            toggles = function() end, packs = function() end, worn = function() end, clock = function() return w.now end,
+            player = function() return w.eve end, characters = function() return w.chars end,
+            store = {load = function() return '/Game/None/Drone' end}})
+        drone.tick()
+        eq(count(w, 'drone: no world Drone'), 1, 'the drone walked') eq(count(w, 'drone: world candidate'), 0)
     end),
     the_player_is_never_lily = done(function()
         local w = world({worn = 'l.suit'})
@@ -410,6 +421,57 @@ run('comrade_world_test', {
         local w = world({worn = 'l.suit'})
         w.L.learn(ADAM_OWN)
         eq(count(w, 'costume'), 0, 'Lily is found by SB\'s call only')
+    end),
+    -- Perf round 18 (run35d 16:29:36: 'lily world 72.0, adam world 25.0' in one pass): a walk reads
+    -- ComradeWorld.BUDGET s of candidates a pass, at least one, and goes on at the next passes.
+    a_walk_goes_on_over_passes = done(function()
+        local w = world({worn = 'l.suit'})
+        local CW = require('closet.comrade_world')
+        local budget = CW.BUDGET
+        CW.BUDGET = 0 -- One candidate a pass.
+        local good, why = pcall(function()
+            w.L.tick()
+            eq(count(w, 'lily: world Lily'), 0, 'the NPC read in the first pass (EVE is no candidate)')
+            w.L.tick()
+            eq(count(w, 'lily: world Lily'), 1, 'Lily read in the next pass')
+            w.L.tick()
+            eq(path(w.lily.body), LSUIT, 'her choice on her body')
+            ok(count(w, 'lily: a world walk took') == 1 and count(w, 'in steps of 0.0 ms a pass (perf round 18)') == 1,
+                table.concat(w.log, '\n'))
+        end)
+        CW.BUDGET = budget
+        ok(good, why)
+    end),
+    -- Perf round 18 (run35a: 'lily: a world walk took 17.0 ms' on the title): no walk outside a world (o.world, the
+    -- wiring's M.hud_shown); in a world it walks at once.
+    no_walk_outside_a_world = done(function()
+        local in_world = false
+        local w = world({worn = 'l.suit', world = function() return in_world end})
+        local walks = 0
+        local chars = w.chars
+        w.chars = setmetatable({}, {__index = function(_, i) if i == 1 then walks = walks + 1 end return chars[i] end})
+        for _ = 1, 5 do w.now = w.now + 5 w.L.tick() end
+        eq(walks, 0, 'no walk at the title') eq(path(w.lily.body), LILY_OWN)
+        in_world = true
+        w.L.tick() w.L.tick()
+        eq(walks, 1, 'walked once in the world') eq(path(w.lily.body), LSUIT)
+    end),
+    -- Perf round 18: one comrade's walk a pass (ComradeWorld.turns over the closet pass); the others wait for their
+    -- own pass. Outside a pass every kind may walk.
+    one_comrade_walks_a_pass = done(function()
+        local CW = require('closet.comrade_world')
+        local n = 1
+        local turn = CW.turns(function() return n end)
+        ok(turn('lily'), 'the first kind of the pass') ok(turn('lily'), 'that kind again in it')
+        ok(not turn('adam'), 'another kind waits')
+        n = 2
+        ok(turn('adam'), 'a new pass: the first to ask') ok(not turn('lily'))
+        local outside = CW.turns(function() return nil end)
+        ok(outside('lily') and outside('adam'), 'outside a pass: always')
+        local w = world({worn = 'l.suit', turn = function() return false end})
+        w.L.tick() w.now = w.now + 5 w.L.tick()
+        eq(path(w.lily.body), LILY_OWN, 'not her turn: no walk')
+        eq(count(w, 'lily: no world'), 0, 'nothing said')
     end),
     -- The comrades searching in one closet pass share one walk of every SBCharacter.
     one_walk_a_pass_is_shared = done(function()

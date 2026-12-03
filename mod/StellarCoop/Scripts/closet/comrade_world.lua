@@ -45,6 +45,9 @@ ComradeWorld.READ=1
 ComradeWorld.NAMED=1
 -- shortcut: costumes learnt at most per comrade (Adam has a handful); later ones are not kept. Raise it if one is missed.
 ComradeWorld.COSTUMES=16
+-- Perf round 18 (run35d 16:29:36: 'lily world 72.0, adam world 25.0, drone world 6.0' in one 105 ms pass): s of
+-- candidates read in a pass. A walk reads at least one, then more while under it; the rest at the next passes.
+ComradeWorld.BUDGET=0.002
 
 -- A path's package ('/Game/X/Y.Y' and "SkeletalMesh'/Game/X/Y.Y'" -> '/Game/X/Y'), nil for none.
 local function package_of(p)
@@ -74,6 +77,20 @@ function ComradeWorld.characters(pass)
         return list
     end
 end
+-- Perf round 18: one comrade's search a pass. turn(kind) is true for the first kind that asks in a pass (pass as
+-- characters'), and for that kind again in it; another kind waits for a later pass. Outside a pass: always true.
+function ComradeWorld.turns(pass)
+    local at,who=nil,nil
+    return function(kind)
+        local n=pass and pass()
+        if n==nil then return true end
+        if n~=at then at,who=n,kind end
+        return who==kind
+    end
+end
+-- The candidates of a map are listed once for every comrade (each one's walk meets the same SBCharacters): the
+-- player's address they were listed for.
+ComradeWorld.listed=nil
 
 -- o: {kind ('lily' default), log, fits, packs, toggles, options (closet/options.lua's: painter), colour (its own
 -- closet/colour.lua: painter, words), worn=fn -> its closet fit or nil, store (Adam's and
@@ -103,7 +120,7 @@ function ComradeWorld.new(o)
     -- it ended or no route ran.
     local pre,pre_said=nil,false
     local painted=nil -- {key, mesh}: what its painter last covered.
-    local said,listed=nil,nil -- The last 'no world comrade' why; the player's address whose map's candidates were listed.
+    local said=nil -- The last 'no world comrade' why.
     local dress
     local read_at=-math.huge -- Until then a tick with nothing changed (held) reads nothing.
     local rested=false -- Its first rest was logged.
@@ -161,13 +178,12 @@ function ComradeWorld.new(o)
         end)
         return c
     end
-    -- Every non-player SBCharacter with its id and body mesh, once a map.
-    local function list(eve,chars)
-        local at=eve and Tints.address(eve) or 'none'
-        if listed==at then return end
-        listed=at
-        for i,a in ipairs(chars) do
-            if i>ComradeWorld.CANDIDATES then break end
+    -- The non-player SBCharacters a walk met (its first CANDIDATES), each with its id and body mesh, once a map for
+    -- every comrade (ComradeWorld.listed: the player's address).
+    local function list(me,met)
+        if ComradeWorld.listed==(me or 'none') then return end
+        ComradeWorld.listed=me or 'none'
+        for _,a in ipairs(met) do
             local id
             pcall(function() id=U.value_of(a.BroadcastSpawnInfo).CharacterDataId end)
             local c=body_of(a)
@@ -187,32 +203,51 @@ function ComradeWorld.new(o)
         return nil,'no '..name..' costume path: '..tostring(why)
     end
     -- The world comrade and its body: a non-player SBCharacter with a MeshInfoList component on one of its costumes.
+    -- Perf round 18 (run35d: 'lily world 72.0' in one pass): the walk in steps, ComradeWorld.BUDGET s of candidates a
+    -- pass (at least one), over the list its first step took. false while it goes on; else the comrade and its body,
+    -- or nil and why; then the s its steps took. A new player (a map change) starts it again.
+    local walk=nil -- {chars, i, set, wants, why, me, t}: the walk going on.
+    local hit,set_of=nil,nil -- The MeshInfoList scan's answer and wanted packages (one closure for every candidate).
+    local function scan(_,e)
+        e=U.value_of(e)
+        local x=e and U.valid(e.MeshComponent)
+        if x and not hit and set_of[package_of(Tints.mesh_of(x))] then hit=x end
+    end
+    local function hits(a) U.each(a.MeshInfoList,scan) end
     local function find(eve)
-        local wants,why=costumes()
-        if not wants and not path then return nil,why end -- Nothing learnt: no walk.
         local me=eve and Tints.address(eve)
-        local chars={}
-        for _,a in ipairs(characters(eve) or {}) do
-            a=U.valid(a)
-            if a and Tints.address(a)~=me then chars[#chars+1]=a end
+        if walk and walk.me~=me then walk=nil end
+        if not walk then
+            local wants,why=costumes()
+            if not wants and not path then return nil,why,0 end -- Nothing learnt: no walk.
+            local set=nil
+            if wants then set={}; for _,p in ipairs(wants) do set[p]=true end end
+            -- met: the candidates kept for list, only while this map's are not listed yet.
+            walk={chars=characters(eve) or {},i=1,set=set,wants=wants,why=why,me=me,t=0,
+                met=ComradeWorld.listed~=(me or 'none') and {} or nil}
         end
-        if wants then
-            local set={}
-            for _,p in ipairs(wants) do set[p]=true end
-            for _,a in ipairs(chars) do
-                local hit
-                pcall(function()
-                    U.each(a.MeshInfoList,function(_,e)
-                        e=U.value_of(e)
-                        local x=e and U.valid(e.MeshComponent)
-                        if x and not hit and set[package_of(Tints.mesh_of(x))] then hit=x end
-                    end)
-                end)
-                if hit then return a,hit end
+        local w,t0,n=walk,os.clock(),0
+        while true do
+            local a=w.chars[w.i]
+            if a==nil or not (w.set or w.met) then break end -- No costume to seek and the candidates listed.
+            if n>0 and os.clock()-t0>=ComradeWorld.BUDGET then w.t=w.t+os.clock()-t0; return false end
+            w.i=w.i+1
+            a=U.valid(a)
+            if a and Tints.address(a)~=me then
+                n=n+1
+                if w.met and #w.met<ComradeWorld.CANDIDATES then w.met[#w.met+1]=a end
+                if w.set then
+                    hit,set_of=nil,w.set
+                    pcall(hits,a)
+                    local c=hit
+                    hit,set_of=nil,nil
+                    if c then walk=nil; return a,c,w.t+os.clock()-t0 end
+                end
             end
         end
-        list(eve,chars)
-        return nil,wants and ('no SBCharacter wears '..table.concat(wants,' or ')) or why
+        walk=nil
+        if w.met then list(me,w.met) end
+        return nil,w.wants and ('no SBCharacter wears '..table.concat(w.wants,' or ')) or w.why,w.t+os.clock()-t0
     end
     local self={}
     -- Each frame: its choice on its body (or SB's own look), then its palette.
@@ -238,21 +273,30 @@ function ComradeWorld.new(o)
             end
             local words=wanted() or '' -- The kept words: no rebuild each frame while no comrade is found.
             if not want and words=='' then return end
-            if now<check_at then return end
-            check_at=now+ComradeWorld.FIND
-            local eve=player()
-            local key=(eve and Tints.address(eve) or 'none')..'|'..tostring(want)..'|'..words
-            if key~=seek then seek,wait,find_at,tries=key,ComradeWorld.FIND,now,ComradeWorld.TRIES end -- Walk now.
-            if now<find_at or tries<=0 then return end
-            tries=tries-1
-            find_at=now+wait
-            wait=wait*2
-            local c
-            local t0=os.clock()
-            a,c=find(eve)
+            -- Perf round 18 (run35a: 'lily: a world walk took 17.0 ms' on the title): no walk outside a world.
+            if o.world and not o.world() then walk=nil; return end
+            if not walk then
+                if now<check_at then return end
+                check_at=now+ComradeWorld.FIND
+                local eve=player()
+                local key=(eve and Tints.address(eve) or 'none')..'|'..tostring(want)..'|'..words
+                if key~=seek then seek,wait,find_at,tries=key,ComradeWorld.FIND,now,ComradeWorld.TRIES end -- Walk now.
+                if now<find_at or tries<=0 then return end
+            end
+            -- Perf round 18: one comrade's walk a pass (ComradeWorld.turns); another one waits for a later pass.
+            if o.turn and not o.turn(kind) then return end
+            if not walk then
+                tries=tries-1
+                find_at=now+wait
+                wait=wait*2
+            end
+            local c,took
+            a,c,took=find(player())
+            if a==false then return end -- The walk goes on at the next pass.
             if not timed and (a or path or learnt[1]) then
                 timed=true
-                log(('%s: a world walk took %.1f ms'):format(kind,(os.clock()-t0)*1000))
+                log(('%s: a world walk took %.1f ms of candidates, in steps of %.1f ms a pass (perf round 18)')
+                    :format(kind,(took or 0)*1000,ComradeWorld.BUDGET*1000))
             end
             if not a then
                 if c~=said then said=c; log(kind..': no world '..name..': '..tostring(c)) end

@@ -117,6 +117,9 @@ local function wire(raising, real)
         ['closet.comrade_world'] = {characters = function(pass)
             given.world_pass = pass
             return function() return 'one walk a pass' end
+        end, turns = function(pass)
+            given.turn_pass = pass
+            return function() return 'one comrade a pass' end
         end, new = function(o)
             given.worlds = given.worlds or {}
             given.worlds[o.kind] = o
@@ -636,8 +639,14 @@ local tests = {
             local w = given.worlds[k]
             eq(w.worn(), k .. '.fit', k .. ': the studio choice') eq(w.colour, given.studio.colours[k], k .. ': its palette')
             eq(w.characters(), 'one walk a pass', k .. ': the shared walk')
+            eq(w.turn(), 'one comrade a pass', k .. ': perf round 18: the shared turn')
+            M.hud_shown = false
+            eq(w.world(), false, k .. ': perf round 18: no walk outside a world')
+            M.hud_shown = true
+            eq(w.world(), true, k .. ': a world')
         end
         eq(type(given.world_pass), 'function', 'walked once a closet pass')
+        eq(given.turn_pass, given.world_pass, 'one turn a closet pass')
         given.studio.sb_mesh('adam', '/Game/A/Adam.Adam') given.studio.sb_mesh('eve', '/Game/E/E.E')
         eq(given.learnt, 'adam=/Game/A/Adam.Adam ', "the studio's costume reaches the world Adam only")
         -- Each comrade (closet/equip/comrades.lua) has a palette of its own on the studio: never EVE's, never another's.

@@ -167,13 +167,18 @@ local studio=Studio.new({pass=closet_pass,stores=comrade_stores,log=function(m) 
 -- studio in coop-closet-<kind>-world.txt.
 local ComradeWorld=require('closet.comrade_world')
 local world_characters=ComradeWorld.characters(closet_pass)
+-- Perf round 18 (run35d: 'lily world 72.0, adam world 25.0, drone world 6.0' in one pass): one comrade's walk a pass,
+-- none outside a world (run35a: 'lily: a world walk took 17.0 ms' on the title).
+local world_turn=ComradeWorld.turns(closet_pass)
+local function in_world() return M.hud_shown==true end
 local world_parts={} -- {timer part, guard name, comrade world} in Comrades.KINDS order (no string made a pass).
 for _,k in ipairs(Comrades.KINDS) do
     comrade_worlds[k]=ComradeWorld.new({kind=k,log=function(m) print('[StellarCoop][CL] '..tostring(m)..'\n') end,
         fits=require('closet.fits'),packs=function(wait) return M.closet_packs.once(wait) end,toggles=options.toggles,
         preload=function(paths) if look_preload then return look_preload(paths) end end, -- Perf round 14.
         options=options,colour=comrade_colours[k],worn=function() return studio.comrade_worn(k) end,
-        store=k~='lily' and M.link and M.link.store(Comrades[k].world) or nil,characters=world_characters})
+        store=k~='lily' and M.link and M.link.store(Comrades[k].world) or nil,characters=world_characters,
+        turn=world_turn,world=in_world})
     world_parts[#world_parts+1]={k..' world','closet '..k..' world',comrade_worlds[k]}
 end
 -- Our rows in SB's Nano Suit and Earring lists (closet/equip/list.lua) and our tiles in its Hair Salon grid
