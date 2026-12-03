@@ -384,7 +384,8 @@ equip={list=paced,salon=salon,studio=studio,comrade_colours=comrade_colours,read
     guide_words=per_while(1,function()
         return require('ui.text.guide').pick(M.kit and M.kit.language(),M.settings and M.settings.ui_language)
     end),
-    -- The native input reads on one kept coroutine, the ones that do not consume kept for the pass (closet/reads.lua).
+    -- The native input reads run on the frame's thread (closet/reads.lua): the ones that do not consume are kept for
+    -- the pass, the reads at rest kept its REST s.
     reads=require('closet.reads').new({M=M,pass=closet_pass,log=log}),
     hints=require('closet.equip.hints').new({master=function()
         if salon.shown() then return salon.master() end
