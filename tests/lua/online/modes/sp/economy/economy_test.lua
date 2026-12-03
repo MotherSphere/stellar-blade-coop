@@ -184,6 +184,26 @@ f.e.tick()
 local again
 ok,again=f.e.request(3,'solo')
 assert(ok and again~=run,again)
+-- another save of this SteamID with an unpaid run refuses until its own ledger has the run's line
+f=fake()
+f.files[R]=result({slot='3',run='rX'})
+ok,said=f.e.request(3,'solo')
+assert(ok==false and said=='another save has an unpaid Survival Protocol run' and f.files[Q]==nil,said)
+f.files['F\\coop-sp-ledger-7656-3.txt']='pay rX 40 50 done\n'
+ok,run=f.e.request(3,'solo')
+assert(ok and f.files[Q]:find('\nrun='..run..'\n',1,true),run)
+-- another SteamID's run does not hold this save back
+f=fake()
+f.files[R]=result({steamid='1111'})
+assert(f.e.request(3,'solo'))
+-- tier: a whole number from 1 to 6; role: solo, host or guest
+f=fake()
+for _,bad in ipairs({{0,'solo'},{7,'solo'},{2.5,'solo'},{'3','solo'},{nil,'solo'},{3,'boss'},{3,nil}}) do
+    ok,said=f.e.request(bad[1],bad[2])
+    assert(ok==false and type(said)=='string' and f.files[Q]==nil,tostring(said))
+end
+for _,role in ipairs({'solo','host','guest'}) do assert(f.e.request(6,role)) end
+assert(f.e.request(1,'solo'))
 
 -- not on a co-op save: nothing read, nothing paid
 f=fake()

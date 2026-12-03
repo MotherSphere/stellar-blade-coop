@@ -12,6 +12,7 @@ local Shop=require('online.modes.sp.economy.shop')
 local Economy={}
 Economy.EVERY=2 -- Seconds between two ticks that read the files.
 local OFF='Night Operation is off until the mod reloads: no Beta Seeds wallet'
+local ROLE={solo=true,host=true,guest=true}
 
 -- o: status() the native part's status text; seeds() Night Operation's {points, change}, nil while it is off; files
 -- (core/link.lua's read, write, remove, rename); folder (the mod's) and sp_folder (SP's); tell(build) a notice;
@@ -86,7 +87,7 @@ function Economy.new(o)
         end
     end
     -- sbo-result.txt's run when it is this save's: the result, or nil, why and what to log once (a file that does not
-    -- parse, or cannot be opened).
+    -- parse, or cannot be opened), then the result of another save.
     local function result(id,index)
         local text,e,code=files.read(o.sp_folder..'\\sbo-result.txt')
         if text==nil then
@@ -95,7 +96,7 @@ function Economy.new(o)
         end
         local r,why=Contract.result(text)
         if not r then return nil,'sbo-result.txt ignored: '..why,text end
-        if r.steamid~=id or r.slot~=tonumber(index) then return nil,'the last run was played on another save' end
+        if r.steamid~=id or r.slot~=tonumber(index) then return nil,'the last run was played on another save',nil,r end
         return r
     end
 
@@ -200,15 +201,20 @@ function Economy.new(o)
         return true,string.format('Survival Protocol: %s bought for %d Beta Seeds, %d left. It shows after a game '
             ..'restart.',of.name,of.price,total)
     end)
-    -- SP's run request for this save: true and its run id, or false and why. Refused while sbo-result.txt holds a run
-    -- of this save that the ledger does not hold yet, or cannot be read or parsed, so SP never writes a new result over
-    -- an unpaid one.
+    -- SP's run request for this save (tier 1 to 6; role solo, host or guest): true and its run id, or false and why.
+    -- Refused while sbo-result.txt holds a run of this save or of another save of this SteamID that the save's ledger
+    -- does not hold yet, or cannot be read or parsed, so SP never writes a new result over an unpaid one.
     self.request=guard(function(tier,role)
+        if math.type(tier)~='integer' or tier<1 or tier>6 then return false,'the tier is a whole number from 1 to 6' end
+        if not ROLE[role] then return false,'the role is solo, host or guest' end
         local id,index=self.ids()
         if not id then return false,index end
-        local r,why,key=result(id,index)
+        local r,why,key,other=result(id,index)
         if not r and key~=nil then return false,why end
         if r and not listed(id,index,r.run) then return false,'the last run is not paid yet' end
+        if other and other.steamid==id and not listed(id,other.slot,other.run) then
+            return false,'another save has an unpaid Survival Protocol run'
+        end
         counter=counter+1
         local run=string.format('%s-%s-%d-%d',id,index,os.time(),counter)
         local text=Contract.request_text({run=run,steamid=id,slot=tonumber(index),tier=tier,role=role})
