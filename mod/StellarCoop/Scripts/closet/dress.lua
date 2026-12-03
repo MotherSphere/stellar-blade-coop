@@ -1200,7 +1200,9 @@ function Dress.new(o)
     -- preset's). After RETRIES failed wears with head pieces, the look is tried RETRIES times more without them. On
     -- the game thread (a tick, or a command). It waits too while the pack catalogue is read in steps (o.packs(true)
     -- answers false: closet/wiring.lua's read at boot). A piece of any slot that no installed pack or stock read has
-    -- (its pack removed) is left out the same way, logged; the rest is worn.
+    -- (its pack removed) is left out the same way, logged; the rest is worn. While a pack could not be opened
+    -- (o.unread() > 0, closet/packs.lua's unread) the gone piece may be in it: the rest is worn, the file keeps every
+    -- piece of the kept line until another look is worn.
     -- Perf round 14: the meshes the kept words would load (each fit's, the plan's body and added meshes) and the
     -- skeleton Dress.SKELETONS puts on one, each once.
     -- paths_of(choices, plan): the same for choices already parsed and their plan (or nil).
@@ -1316,8 +1318,10 @@ function Dress.new(o)
         for x in kept:gmatch('%S+') do words[#words+1]=x end
         local choices,why=Dress.parse(words)
         local plan
+        local all=choices -- The file keeps them all when a pack the read could not open may hold a gone piece.
         if choices then
             local rest,heads,missing={},false,false
+            local unread=o.unread and o.unread()>0
             for _,c in ipairs(choices) do
                 local fit=fits.get(c.fit)
                 local slots=c.slots or {fit and fit.Slot}
@@ -1329,13 +1333,15 @@ function Dress.new(o)
                 if gone or head and (bare or not self.installed(c.fit)) then
                     if not left_out[c.fit] then
                         left_out[c.fit]=true
-                        log('restore: '..c.fit..(gone and ' is in no installed pack, left out'
+                        log('restore: '..c.fit..(gone and unread and ' is in no pack read, kept in the file'
+                            or gone and ' is in no installed pack, left out'
                             or bare and ' left out' or ' is not installed, left out'))
                     end
                 else rest[#rest+1]=c end
             end
             -- Only gone pieces: the file stays for a later Lua load (their pack back).
             if (heads or missing) and #rest==0 then return done(false,'nothing of '..kept..' can be worn now') end
+            if not (missing and unread) then all=nil end
             choices,bare=rest,bare or not heads -- bare: a later refusal is not a head's.
             plan,why=Dress.plan(choices,fits,mode,toggles())
         end
@@ -1363,7 +1369,7 @@ function Dress.new(o)
         -- Perf round 18 (run35: the body frame 37-40 ms, 'head 14-15' of it before 'set 17-20'): with o.frame her own
         -- look's read, the file's write and the head part's wear go a frame before the body.
         restoring=true
-        local ran,worn,e=pcall(apply,plan,choices,nil,o.frame~=nil)
+        local ran,worn,e=pcall(apply,plan,choices,all,o.frame~=nil)
         restoring=false
         if ran and worn=='body' then
             body_due,stage_at={run=e,plan=plan},o.frame()

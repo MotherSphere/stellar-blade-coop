@@ -95,7 +95,7 @@ M.closet=require('closet.dress').new({
     log=function(m) print('[StellarCoop][CL] '..tostring(m)..'\n') end,
     store=M.link and M.link.store('coop-closet.txt'),paused=paused,
     packs=function(wait) return M.closet_packs.once(wait) end,toggles=function() return M.closet_options.toggles() end,head=head,
-    busy=busy,
+    unread=function() return M.closet_packs.unread() end,busy=busy,
     -- SB's suit painted by Global colours (closet/tints.lua's world, made below) gets its materials back first.
     unpaint=function() if world_tint then world_tint.unpaint() end end,
     -- The hairpin band (closet/pin.lua) goes on its bone under a body mesh with no SC_HairACC socket.
@@ -703,9 +703,9 @@ local icons_left=true -- Framed squares still to preload (closet/equip/icons.lua
 -- catalogue (once, not a wait) reads it again at once, which says the line if the list is still missing.
 local boot_why=nil
 local scan=M.closet_packs.scan
-M.closet_packs.scan=function()
+M.closet_packs.scan=function(fresh)
     boot_why=nil
-    local catalogue,report=scan()
+    local catalogue,report=scan(fresh)
     last=catalogue or {}
     if not stock_ok then build_stock() end
     merge()

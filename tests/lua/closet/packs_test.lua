@@ -396,6 +396,47 @@ local tests={
         same(cat,scan.loader.scan(),"the scan's catalogue")
         eq(count(scan.logs,'in a step of their own'),0,'a scan parses in its one call: no line')
     end,
+    -- A pack that cannot be opened (the DLL's copy missing or locked) is never kept: not in the index, not reused by
+    -- the next read. Once it opens with the same stamp its outfits come in.
+    an_unreadable_pack_is_never_kept=function()
+        local disk={}
+        local function index()
+            return Index.new({file='I',version='v1',read=function(p) return disk[p] end,
+                write=function(p,t) disk[p]=t; return true end,log=function() end})
+        end
+        local files={[A]=false,[B]=pack('b','B')}
+        local env=fake('1 1 '..A..'\n2 2 '..B..'\n',files,nil,{index=index()})
+        local cat=env.loader.scan()
+        eq(cat.a,nil,'nothing from it') eq(env.loader.unread(),1,'one pack not read')
+        ok(not (disk.I or ''):find(A,1,true),'not in the index')
+        files[A]=pack('a','A')
+        env=fake('1 1 '..A..'\n2 2 '..B..'\n',files,nil,{index=index()})
+        local report
+        cat,report=env.loader.scan()
+        eq(cat.a and cat.a.DisplayName,'A','the next session reads it')
+        same({report.read,report.indexed},{1,1},'A read, B from the index') eq(env.loader.unread(),0)
+        -- In one Lua load: the next read opens it again.
+        files[A]=false
+        env=fake('1 1 '..A..'\n',files)
+        env.loader.scan()
+        files[A]=pack('a','A')
+        eq(env.loader.scan().a.DisplayName,'A','the same Lua load reads it again')
+    end,
+    -- coop closet rescan: every pack read again, none taken from the last read or the index.
+    a_fresh_scan_reads_every_pack=function()
+        local disk={}
+        local index=Index.new({file='I',version='v1',read=function(p) return disk[p] end,
+            write=function(p,t) disk[p]=t; return true end,log=function() end})
+        local files={[A]=pack('a','A'),[B]=pack('b','B')}
+        local env=fake('1 1 '..A..'\n2 2 '..B..'\n',files,nil,{index=index})
+        env.loader.scan()
+        files[A]=pack('a','Edited in place')
+        local cat,report=env.loader.scan(true)
+        same({report.read,report.reused,report.indexed},{2,0,0},'both read') eq(cat.a.DisplayName,'Edited in place')
+        eq(env.reads[PAKS..'\\'..A],2,'read twice')
+        _,report=env.loader.scan()
+        eq(report.reused,2,'a plain scan reuses again')
+    end,
     load_check_drops_a_gone_pack_and_reads_a_resized_one=function()
         local sizes={}
         local files={[A]=pack('a','A'),[B]=pack('b','B')}

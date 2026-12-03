@@ -21,7 +21,7 @@ together. A full-body outfit overrides the body slots. It leaves the head, the h
 | `coop closet colour off` | Turns every role off, forgets their colours and deletes `coop-closet-colour.txt` |
 | `coop closet shape <morph> <0-100>` | Sets one body shape value (a morph target name of the worn meshes) in percent, in steps of 10. `0` takes it off. See [Body shape](#body-shape) |
 | `coop closet shape off` | Sets every body shape value back to 0 and deletes `coop-closet-shape.txt` |
-| `coop closet rescan` | Reads every installed CNS-format pack again and answers how many packs, reused packs, outfits and failed packs it found. See [Importing CNS-format packs](cns-import.md#the-pack-catalogue) |
+| `coop closet rescan` | Reads every installed CNS-format pack again (none taken from the index) and answers how many packs, reused packs, outfits and failed packs it found. See [Importing CNS-format packs](cns-import.md#the-pack-catalogue) |
 | `coop closet option <fit> variant <n>` | Sets the variant a pack outfit wears (1 is the pack's first). See [Outfit options](#outfit-options) |
 | `coop closet option <fit> toggle <slot> on\|off` | Shows or hides the piece on one material slot (a number) of a pack outfit in the variant it wears. See [Outfit options](#outfit-options) |
 | `coop closet preset save [name]` | Keeps the closet's whole look as a new preset. See [Presets and favourites](#presets-and-favourites) |

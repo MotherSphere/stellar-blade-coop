@@ -10,8 +10,9 @@
 --     read = function(path, limit) -> text | nil, message (core/link.lua Link.files.read), log = function(line),
 --     index = closet/cache/index.lua's index or nil (each pack's outfits across game sessions),
 --     size = function(path) -> bytes | nil (the load check; nil: no such file), clock = function() -> s}
---   loader.scan()        -> catalogue, report: the whole read in one call (coop closet rescan, a page that cannot
---                           wait); a read in steps going on is ended in this call
+--   loader.scan(fresh)   -> catalogue, report: the whole read in one call (a page that cannot wait); a read in steps
+--                           going on is ended in this call. fresh (coop closet rescan): every pack read again, none
+--                           taken from the last read or the index
 --   loader.begin(check, quiet) -> starts a read in steps (check: the load check first: each listed pack's size again;
 --                           quiet: a read that ends with a why says no line, the caller reads again later)
 --   loader.step(budget)  -> true, catalogue, report once the read ended; false while it goes on. Each call does at
@@ -27,9 +28,11 @@
 --           items = outfits in the catalogue, failed = {[path] = why: no outfit came from it}, ms, steps,
 --           why = nil | 'no pack folder' | 'no pack list'}
 --   loader.catalogue()   -> the last read's {[UniqueFitID] = item with File = its path} ({} before the first)
+--   loader.unread()      -> how many packs of the last read could not be opened (0 before the first)
 --   loader.items(slot)   -> that slot's items, sorted by DisplayName in any case, then by UniqueFitID
 -- A pack whose size and time match the last read's keeps its parsed items without a read; one the index holds with
--- that stamp is taken from it. Each log line is said once per pack path and stamp. Of two packs with one UniqueFitID
+-- that stamp is taken from it. A pack that could not be opened (the DLL's copy missing or locked) is neither kept nor
+-- indexed: the next read opens it again, so its outfits come in once it opens. Each log line is said once per pack path and stamp. Of two packs with one UniqueFitID
 -- the first by sorted path wins. The index is written when a read ends with anything new in it.
 -- The load check (each save load, closet/wiring.lua) sizes each listed pack again (io.open and seek, no read): a pack
 -- gone leaves the catalogue, a pack of another size is read again.
@@ -84,7 +87,7 @@ function Packs.new(env)
     local self = {}
     local cache = {} -- [path] = {stamp=, items=, why=}
     local said = {}
-    local current = {}
+    local current, unread = {}, 0
     local function say(key, line)
         if said[key] then return end
         said[key] = true
@@ -100,7 +103,7 @@ function Packs.new(env)
             or #text > Packs.MAX_BYTES and ('larger than %d bytes'):format(Packs.MAX_BYTES)
         if why then
             say(stamp .. ' ' .. entry.path, entry.path .. ': ' .. why)
-            return {rec = {stamp = stamp, items = {}, why = why}}
+            return {rec = {stamp = stamp, items = {}, why = why, unread = not text or nil}}
         end
         return {text = text, decode = Json.steps(text)}
     end
@@ -131,7 +134,7 @@ function Packs.new(env)
             p.rec = {stamp = stamp, items = out.items, why = #out.items == 0 and out.errors[1] or nil}
             if wait and p.long and env.index then return false end
         end
-        if env.index and p.put == nil then
+        if env.index and p.put == nil and not p.rec.unread then
             if env.index.put_steps then p.put = env.index.put_steps(entry.path, stamp, p.rec)
             else env.index.put(entry.path, stamp, p.rec); p.put = true end
         end
@@ -143,7 +146,7 @@ function Packs.new(env)
     end
     -- the read in steps: {entries, i, catalogue, seen, report, before, spent, checking, quiet, longs, long_ms, long_path}
     local job = nil
-    local function begin(check, quiet)
+    local function begin(check, quiet, fresh)
         local report = {packs = 0, reused = 0, indexed = 0, read = 0, new = 0, changed = 0, removed = 0, items = 0,
             failed = {}, steps = 0, check = check or nil}
         local text
@@ -158,7 +161,7 @@ function Packs.new(env)
         local before = {}
         for path, known in pairs(cache) do before[path] = known.stamp end
         job = {entries = Packs.entries(text), i = 1, catalogue = {}, seen = {}, report = report, before = before,
-            spent = 0, checking = check and 1 or nil, quiet = quiet or nil,
+            spent = 0, checking = check and 1 or nil, quiet = quiet or nil, fresh = fresh or nil, unread = 0,
             opening = next(cache) == nil and env.index ~= nil or nil}
     end
     -- Perf round 18 (run35d 16:28:36: 'restore 40.0' on the title, the index file read whole in one pass): one step of
@@ -181,6 +184,7 @@ function Packs.new(env)
     end
     -- Whether a pack is to be read and parsed: not kept from the last read with its stamp, not in the index with it.
     local function to_parse(e)
+        if job.fresh then return true end
         local stamp = e.size .. ':' .. e.time
         local known = cache[e.path]
         if known and known.stamp == stamp then return false end
@@ -197,10 +201,10 @@ function Packs.new(env)
     local function one(entry, left)
         local stamp = entry.size .. ':' .. entry.time
         local report, known = job.report, cache[entry.path]
-        if known and known.stamp == stamp then
+        if known and known.stamp == stamp and not job.fresh then
             report.reused = report.reused + 1
         else
-            local rec = not job.parse and env.index and env.index.get(entry.path, stamp)
+            local rec = not job.parse and not job.fresh and env.index and env.index.get(entry.path, stamp)
             if rec then
                 known = {stamp = stamp, items = rec.items, why = rec.why}
                 report.indexed = report.indexed + 1
@@ -215,7 +219,8 @@ function Packs.new(env)
                 end
                 report.read = report.read + 1
             end
-            cache[entry.path] = known
+            if known.unread then job.unread = job.unread + 1 end
+            cache[entry.path] = not known.unread and known or nil
         end
         local was = job.before[entry.path]
         if was == nil then report.new = report.new + 1 elseif was ~= stamp then report.changed = report.changed + 1 end
@@ -235,7 +240,7 @@ function Packs.new(env)
         end
         if env.index and not report.why then env.index.save(job.seen) end
         for _ in pairs(catalogue) do report.items = report.items + 1 end
-        current = catalogue
+        current, unread = catalogue, job.unread
         report.ms = job.spent * 1000
         local quiet, longs, long_ms, long_path = job.quiet, job.longs, job.long_ms, job.long_path
         job = nil
@@ -249,6 +254,7 @@ function Packs.new(env)
     end
 
     function self.begin(check, quiet) begin(check, quiet) end
+    function self.unread() return unread end
     function self.busy() return job ~= nil end
     function self.step(budget)
         if not job then begin() end
@@ -296,7 +302,8 @@ function Packs.new(env)
         job.spent = job.spent + clock() - began
         return false
     end
-    function self.scan()
+    function self.scan(fresh)
+        if fresh then begin(nil, nil, true) end
         local _, catalogue, report = self.step(math.huge)
         return catalogue, report
     end

@@ -37,8 +37,8 @@ Clean-room rules for this code (`mod/StellarCoop/Scripts/closet/cns_import.lua`)
    DLL first writes a copy, `coop-cns-pack-<n>.json`, in the mod folder, then ends the pack's line with a tab and that
    name. The catalogue reads that pack from its copy. The pack keeps its own path in the catalogue and the log.
 2. The catalogue reads that list in steps from the first closet tick (the title screen), 4 ms of reading a frame,
-   so it is done before the pause menu opens. A page that opens first, a wear and `coop closet rescan` read it
-   whole at once. The restore of a kept look and the world Lily wait for the steps instead. The
+   so it is done before the pause menu opens. A page that opens first and a wear read it whole at once.
+   `coop closet rescan` reads every pack again, none taken from the last read or the index. The restore of a kept look and the world Lily wait for the steps instead. The
    catalogue keeps the lines `CnsImport.should_read` accepts. It reads each pack (at most 1 MiB) and parses it with
    `CnsImport.parse`.
 3. A pack whose size and time match the last read's keeps its outfits without a read.
@@ -49,7 +49,8 @@ Clean-room rules for this code (`mod/StellarCoop/Scripts/closet/cns_import.lua`)
    and written anew (to a temporary file, then renamed).
 5. Two packs with one `UniqueFitID`: the first by sorted path wins. The other is logged.
 6. A pack that does not open, is larger than 1 MiB or does not parse is logged once per path, size and time. The
-   other packs still load.
+   other packs still load. A pack that does not open is not kept or indexed: the next read opens it again. While one
+   does not open, the restore of a kept look wears what it can and keeps the missing pieces in `coop-closet.txt`.
 7. Without `coop-cns-packs.txt` (an older DLL) the catalogue is empty. It says so once.
 8. Each read logs one line: `closet packs: 155 packs (0 reused, 153 from the index, 2 read), 2 new, 0 changed,
    1 removed, 312 outfits, 0 failed, 12 ms in 4 steps`.

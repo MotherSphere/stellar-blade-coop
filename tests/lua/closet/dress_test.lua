@@ -130,7 +130,8 @@ local function world(wrapped)
     w.new = function()
         return Dress.new({log = function(m) w.log[#w.log + 1] = m end, store = w.store,
             clock = function() return w.now end, paused = function() return w.paused == true end,
-            packs = function(wait) if w.packs then return w.packs(wait) end end})
+            packs = function(wait) if w.packs then return w.packs(wait) end end,
+            unread = function() return w.unread or 0 end})
     end
     w.d = w.new()
     return w
@@ -1816,6 +1817,18 @@ local tests = {
         w.d.tick()
         eq(w.eve.Mesh.SkeletalMesh.path, KS, 'the installed suit worn')
         ok(logged(w, 'NoSuchFit is in no installed pack, left out'))
+    end,
+    -- A pack the read could not open may hold the missing piece: the rest is worn, the file keeps the piece.
+    a_piece_of_a_pack_not_read_stays_in_the_file = function()
+        local w = world()
+        w.unread = 1
+        w.file = '\t' .. OWN .. '\t\t\tAiK_CH46_xSH_14462 NoSuchFit'
+        w.d.tick()
+        eq(w.eve.Mesh.SkeletalMesh.path, KS, 'the installed suit worn')
+        eq(fields(w.file)[5], 'AiK_CH46_xSH_14462 NoSuchFit', 'the file keeps the piece')
+        ok(logged(w, 'NoSuchFit is in no pack read, kept in the file'))
+        assert(w.d.wear({{fit = 'AiK_CH46_xSH_14462'}}))
+        eq(fields(w.file)[5], 'AiK_CH46_xSH_14462', 'a later wear writes its own look')
     end,
     -- The packs read in steps: the restore waits (packs(true) false), the file untouched, then wears.
     the_restore_waits_for_the_packs = function()
