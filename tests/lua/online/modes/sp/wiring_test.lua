@@ -2,7 +2,7 @@
 -- SPDX-License-Identifier: LicenseRef-SBO-1.0-or-later
 -- SBO License 1.0 or later, in LICENSE and at github.com/MotherSphere/stellar-blade-coop; NOTICE adds a permission.
 -- online/modes/sp/wiring.lua through main.lua (fixture.lua): the sp_world export fight.tiers reads has installed,
--- lines, tiers, pay and busy as functions; the sp_raid export world.raids reads has its ten functions, and arena
+-- lines, tiers, pay and busy as functions; the sp_raid export world.raids reads has its ten functions. Its arena
 -- refuses a bad tier with nil and why.
 dofile('tests/lua/main/fixture.lua')
 local Loader=require('main.loader')
