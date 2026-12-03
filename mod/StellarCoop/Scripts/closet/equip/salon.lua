@@ -31,6 +31,7 @@
 --     80 ms), one line. On our tile it gets the tile's text (closet/equip/detail.lua); on an SB tile SB's text goes
 --     back unless SB wrote its own first.
 local U=require('core.unreal')
+local Widget=require('closet.equip.widget')
 local Fits=require('closet.fits')
 local Detail=require('closet.equip.detail')
 local Names=require('closet.equip.names')
@@ -93,15 +94,9 @@ Salon.ICON,Salon.ITEM='Image_Icon','Image_Item'
 -- below does not enter user widgets, so the logo is named here.
 Salon.CHROME={'Text_Header_Title','Text_Header_Title_1','Text_Header_Title_3','WB_Shop_Signboard'}
 local IMAGE='/Script/UMG.Image'
-local function child(w,name)
-    if not w then return nil end
-    local x=U.valid(w[name])
-    if x then return x end
-    local ok,y=pcall(function() return w.GetWidgetFromName and w:GetWidgetFromName(FName(name)) end)
-    return ok and U.valid(y) or nil
-end
+local child=Widget.child -- A named widget: the BP variable.
 
--- A named descendant of w (GetWidgetFromName or a child property), or nil.
+-- A named descendant of w (a child property of w or of its WidgetTree), or nil.
 local function named(w,name)
     local x=child(w,name)
     if x then return x end
@@ -329,21 +324,6 @@ function Salon.new(o)
         step_fill(tv)
     end
 
-    -- The TextBlock under tv's salon master that shows text, or nil (one FindAllOf walk, one line).
-    local function find_title(tv,text)
-        local master=full(tv):match('(WB_HairSalon_Master_C_%d+)')
-        local got=nil
-        if master then
-            U.each(FindAllOf and FindAllOf('TextBlock') or {},function(_,w)
-                w=U.valid(w)
-                if not got and w and full(w):find(master,1,true) and U.text(w:GetText())==text then
-                    got={w=w,full=full(w)}
-                end
-            end)
-        end
-        log('salon: the detail name '..(got and 'found' or 'not found under '..tostring(master)))
-        return got
-    end
     -- TextBlocks under the salon master whose full names hold a key of names, not a tile, grid entry or
     -- Text_Name_material (the dye label) [V Ghidra FUN_141e2b3d0]. One FindAllOf walk. missing: names still sought.
     local function find_named_blocks(tv,master,missing)
@@ -579,7 +559,7 @@ function Salon.new(o)
         stepped_at=sel and tv:GetIndexForItem(sel) or stepped_at
         -- SB's colour preset row (OL_ColorSlot_Group: 1, four swatches, 3) is hidden on our custom tiles; given back on
         -- SB's. It is bound on the SelectDetail [V Ghidra FUN_141e2b3d0], a user widget whose tree the master's
-        -- GetWidgetFromName does not reach (game check 1 Dec 2026: the row still showed on our tiles).
+        -- properties do not reach (game check 1 Dec 2026: the row still showed on our tiles).
         local box=self.detail()
         local colors=(box and named(box,Salon.COLOR_GROUP)) or (master and child(master,Salon.COLOR_GROUP))
         if colors then
@@ -598,7 +578,7 @@ function Salon.new(o)
             return
         end
         -- Proven detail widgets on WB_HairSalon_SelectDetail: RichTextBlock_Item and RichTextBlock_Desc
-        -- [V P5 log 15:37:58]. GetWidgetFromName on the master may miss a child UserWidget's tree, so the
+        -- [V P5 log 15:37:58]. The master's properties do not reach a child UserWidget's tree, so the
         -- SelectDetail is asked first. Older Text_Name / Text_Desc / Text_ItemName guesses are last. Never match
         -- a block only by the last SB ItemName: that locked onto a tile label (game check of aae42b6a).
         local live_title=title and U.valid(title.w) and full(title.w)==title.full

@@ -121,6 +121,7 @@ The files in `mod/StellarCoop/Scripts/closet/equip/` put the closet on the pause
 | `equip/region_list.lua` | A region's page or the Custom sort: our own instance of SB's list widget in SB's list box, each slot's None row then its pieces. Icons are read from the first drawn row to two pages on, again at each scroll |
 | `equip/hints.lua` | A line of the game's key hints above its hint bar: the studio camera's keys and the closet's sort |
 | `equip/detail.lua` | Our row's or tile's name in SB's detail panel. SB's text goes back when the cursor leaves |
+| `equip/widget.lua` | The widget reads the Equipment page's files share: a named widget by its property, the Images of a widget's tree |
 | `equip/icons.lua` | The icons of our rows and tiles: a preview picture or a glyph imported once as a texture |
 | `equip/page_model.lua` | The closet's pages: Colour and options, a preset's page, the name page, the Yes/No pages, the Shape page and a region page's rows |
 | `equip/page.lua` | The page's controller: hover, select and wear on our rows and tiles, the favourite key, the Colour key, the page stack, the native hold, camera mode and preview pictures |

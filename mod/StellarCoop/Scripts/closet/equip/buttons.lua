@@ -28,7 +28,7 @@
 -- Facts:
 --   WB_Equip_LookButton_C: the class of SB's WB_Equip_LookButton1, made by WidgetBlueprintLibrary's Create(pc, class,
 --     pc) in a HorizontalBox added to WB_Equip_Set > WB_Equip_MainTab > Overlay_MainTab > VerticalBox_0 (inside
---     WB_Equip_MainTab's own WidgetTree: found by property, GetWidgetFromName, else a walk of that tree, as the probe
+--     WB_Equip_MainTab's own WidgetTree: found by property, else a walk of that tree, as the probe
 --     found it) [V P4 log P6]: it draws in SB's style, the pad
 --     and the arrows reach it from SB's buttons both ways, SetUserFocus answers nil, IsHovered reads the mouse, SB's
 --     Confirm on it opens SB's Nano Suit list (held by the native hold) [V P4 log P6, BUTTON pick].
@@ -52,6 +52,7 @@
 --     sb_hovered() -> bool, sb_tile(hover) -> SB's tile name|nil, info() -> string,
 --     focus(region), forget(), stop()}
 local U=require('core.unreal')
+local Widget=require('closet.equip.widget')
 local Rows=require('closet.equip.rows')
 local Buttons={}
 Buttons.UNLOCK=1 -- s between two unlocks of SB's tiles while ours stay (SB may lock one again).
@@ -69,7 +70,6 @@ Buttons.REGIONS={'head','torso','arms','hips','legs','body'}
 Buttons.PRESETS='presets' -- The Presets button: always shown, first (a fixed place under Earring).
 local WIDGETS='/Script/UMG.Default__WidgetBlueprintLibrary' -- Create(pc, class, pc) [R ui/kit/online_page.lua:462]
 local HBOX='/Script/UMG.HorizontalBox' -- [V P4 log P6]
-local IMAGE='/Script/UMG.Image'
 -- GetLocalSize(Geometry), LocalToViewport(WorldContext, Geometry, Local, out Pixel, out Viewport): UMG engine API.
 local SLATE='/Script/UMG.Default__SlateBlueprintLibrary'
 -- GetViewportWidgetGeometry(WorldContext): the geometry whose local units GetMousePositionOnViewport gives [V Ghidra
@@ -124,14 +124,7 @@ local ESCAPE,EXPLICIT=0,1
 -- as Escape (logged once).
 
 local function full(x) return U.text(x:GetFullName()) end
--- A named widget: the BP variable, else UUserWidget.GetWidgetFromName by the same name.
-local function child(w,name)
-    if not w then return nil end
-    local x=U.valid(w[name])
-    if x then return x end
-    local ok,y=pcall(function() return w.GetWidgetFromName and w:GetWidgetFromName(FName(name)) end)
-    return ok and U.valid(y) or nil
-end
+local child=Widget.child -- A named widget: the BP variable.
 local function children_count(w) return tonumber(w:GetChildrenCount()) end
 local WALK_CAP=2000 -- Widgets read at most by one walk.
 -- child(w, name), else a walk of w's WidgetTree (user widgets into their own tree, panels into their children) for a
@@ -155,23 +148,7 @@ local function find(w,name)
     go(w)
     return hit
 end
--- The Image widgets of w's own tree by name (user widgets inside it are not entered).
-local function images(w)
-    local out={}
-    local function go(v)
-        v=U.valid(v)
-        if not v then return end
-        if v:IsA(U.find(IMAGE)) then out[U.text(v:GetFName())]=v end
-        -- Only a UPanelWidget has children: UE4SS answers the name on any other widget (an Image) with a
-        -- TrivialObject that is not callable, so the count is read under pcall as find's walk reads it.
-        local n=0
-        pcall(function() n=tonumber(v:GetChildrenCount()) or 0 end)
-        for i=0,n-1 do go(v:GetChildAt(i)) end
-    end
-    local tree=U.valid(w and w.WidgetTree)
-    if tree then go(tree.RootWidget) end
-    return out
-end
+local images=Widget.images -- The Image widgets of w's own tree by name.
 -- The UMG Buttons of w's tree and of the user widgets inside it (the game check of fc15cdc1: the mouse lit our tile
 -- while hovered() read none on the copy and its own Buttons), read once at its creation.
 local function inner_buttons(w)

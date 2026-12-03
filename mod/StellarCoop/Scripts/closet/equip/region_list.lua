@@ -63,6 +63,7 @@
 --     mark(slot, fit), reicon(fit) -> rows changed, tick(), filling() -> bool, fill_step(), icon_step() -> bool,
 --     info() -> text (our list's visibility, canvas slot, focus), forget(), stop()}
 local U=require('core.unreal')
+local Widget=require('closet.equip.widget')
 local List=require('closet.equip.list')
 local Detail=require('closet.equip.detail')
 local Debug=require('closet.debug')
@@ -142,13 +143,7 @@ local function row_of(k)
     if x and k.at~=nil and address_of(x)==k.at then return x end
 end
 local function has_focus(lv) return lv:HasKeyboardFocus() or lv:HasFocusedDescendants() end
-local function child(w,name)
-    if not w then return nil end
-    local x=U.valid(w[name])
-    if x then return x end
-    local ok,y=pcall(function() return w.GetWidgetFromName and w:GetWidgetFromName(FName(name)) end)
-    return ok and U.valid(y) or nil
-end
+local child=Widget.child -- A named widget: the BP variable.
 
 function RegionList.new(o)
     local log=o.log or function() end

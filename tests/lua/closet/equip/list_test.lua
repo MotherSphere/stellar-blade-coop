@@ -1327,15 +1327,6 @@ return run('list', {
         l.tick()
         eq(#spy.logs, 2, 'once each')
     end,
-    a_widget_found_by_name_when_not_a_variable = function()
-        F.reset()
-        local p = F.page({items = sb(2), focused = 1})
-        local inven = p.set.WB_Equip_Inven
-        p.set.WB_Equip_Inven = nil
-        p.set.GetWidgetFromName = function(_, name) return name == 'WB_Equip_Inven' and inven or nil end
-        local l = make(p)
-        eq(l.tick(), 'suit') eq(#p.lv.items, 12)
-    end,
     our_rows_show_no_red_dot = function()
         F.reset()
         local p = F.page({items = sb(2), focused = 1})

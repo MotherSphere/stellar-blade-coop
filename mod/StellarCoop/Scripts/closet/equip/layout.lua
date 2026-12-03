@@ -60,7 +60,7 @@ local function drawn(d)
         pcall(function() n=tonumber(w:GetChildrenCount()) or 0 end)
         for i=0,n-1 do go(w:GetChildAt(i),depth+1) end
     end
-    local ok=pcall(function() go(d[Layout.ROOT] or d:GetWidgetFromName(FName(Layout.ROOT)),0) end)
+    local ok=pcall(function() go(d[Layout.ROOT],0) end)
     return ok and out or nil
 end
 -- The labels of set's widgets not in but, sorted, or 'none'.

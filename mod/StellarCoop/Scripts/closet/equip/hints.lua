@@ -32,6 +32,7 @@
 -- with SB's bar): see Hints.layout. Hints.width(hint, keyed) -> its estimated width by its glyphs and label columns
 -- (keyed: its key draws as SB's key icon), so a long label never runs under its neighbour.
 local U=require('core.unreal')
+local Widget=require('closet.equip.widget')
 local Parts=require('ui.kit.parts')
 local Debug=require('closet.debug')
 local Hints={}
@@ -165,24 +166,8 @@ function Hints.width(h,keyed)
     local key=h.key and (keyed and Hints.GLYPH or math.max(Hints.GLYPH,columns((h.text or h.key)..'  ')*Hints.COLUMN)) or 0
     return Hints.PAD+glyphs*Hints.GLYPH+key+columns(h[1])*Hints.COLUMN
 end
--- Copied from closet/equip/buttons.lua's images: the Images of w's tree by name. A Collapsed (1) or Hidden (2) widget
--- and its children are left out: SB's icon_ps_3 holds a key texture in its collapsed SizeBox_3 (dump of 8ed5d184).
-local function images(w)
-    local out={}
-    local function go(v)
-        v=U.valid(v)
-        if not v then return end
-        local ok,vis=pcall(function() return tonumber(v:GetVisibility()) end)
-        if ok and (vis==1 or vis==2) then return end
-        if v:IsA(U.find(IMAGE)) then out[U.text(v:GetFName())]=v end
-        local n=0
-        pcall(function() n=tonumber(v:GetChildrenCount()) or 0 end)
-        for i=0,n-1 do go(v:GetChildAt(i)) end
-    end
-    local tree=U.valid(w and w.WidgetTree)
-    if tree then go(tree.RootWidget) end
-    return out
-end
+-- The Images of w's tree by name, a Collapsed or Hidden widget and its children left out (closet/equip/widget.lua).
+local function images(w) return Widget.images(w,true) end
 local function resource(img)
     local ok,r=pcall(function() return U.text(U.valid(img.Brush.ResourceObject):GetFullName()) end)
     return ok and r or 'none'

@@ -58,6 +58,7 @@
 --     the words on its own text block. A list of no closet kind (an Exospine or Gear list) gets its detail title named
 --     too.
 local U=require('core.unreal')
+local Widget=require('closet.equip.widget')
 local Fits=require('closet.fits')
 local Detail=require('closet.equip.detail')
 local Layout=require('closet.equip.layout')
@@ -148,14 +149,7 @@ local function name_of(x)
     if n==nil then n=full(x); names[at]=n end
     return n
 end
--- A named widget: the BP variable, else UUserWidget.GetWidgetFromName by the same name.
-local function child(w,name)
-    if not w then return nil end
-    local x=U.valid(w[name])
-    if x then return x end
-    local ok,y=pcall(function() return w.GetWidgetFromName and w:GetWidgetFromName(FName(name)) end)
-    return ok and U.valid(y) or nil
-end
+local child=Widget.child -- A named widget: the BP variable.
 local function ours(it) return tonumber(it.DataIndex)==List.MARK end
 local function item_of(lib,e) return U.valid(lib:GetListItemObject(e)) end
 local function icon_of(x) return U.text(x.IconAssetPath) end

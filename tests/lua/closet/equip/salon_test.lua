@@ -957,7 +957,7 @@ return run('salon', {
         eq(colors.vis, 0, 'the swatches given back on an SB tile')
     end,
     -- SB's colour preset row (OL_ColorSlot_Group: 1, four swatches, 3) lives in the SelectDetail's own tree
-    -- [V Ghidra FUN_141e2b3d0], which the master's GetWidgetFromName does not reach: found there, hidden on our tile.
+    -- [V Ghidra FUN_141e2b3d0], which the master's properties do not reach: found there, hidden on our tile.
     the_colour_row_in_the_detail_tree_hides_on_our_tile = function()
         F.reset()
         local g = grid(sb(3))
