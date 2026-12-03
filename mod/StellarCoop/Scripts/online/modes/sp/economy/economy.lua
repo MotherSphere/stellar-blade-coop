@@ -3,7 +3,8 @@
 -- SBO License 1.0 or later, in LICENSE and at github.com/MotherSphere/stellar-blade-coop; NOTICE adds a permission.
 -- online/modes/sp/economy/economy.lua: pays Survival Protocol runs in Beta Seeds and sells its rewards, through Night
 -- Operation's wallet (its seeds export). SP writes sbo-result.txt and sbo-catalogue.txt in its folder. SBO writes
--- coop-sp-ledger-<steamid>-<index>.txt, coop-sp-bought-<steamid>.txt and coop-sp-request.txt in the mod folder.
+-- coop-sp-ledger-<steamid>-<index>.txt, coop-sp-bought-<steamid>.txt, coop-sp-request.txt and coop-sp-player.txt (the
+-- SteamID's digits, no line end) in the mod folder.
 local Contract=require('online.modes.sp.economy.contract')
 local Ledger=require('online.modes.sp.economy.ledger')
 local Rules=require('online.modes.sp.economy.rules')
@@ -20,17 +21,8 @@ function Economy.new(o)
     local self={}
     local last,bad,counter=nil,nil,0 -- The last tick's clock, the last bad sbo-result.txt logged, requests made.
     local said,unpaid={},{} -- Log lines said once (run and why), unpaid notices told once (run).
+    local player=nil -- The SteamID in coop-sp-player.txt, once written in this Lua load.
 
-    -- This player's SteamID and co-op slot index from the status text, as Night Operation's wallet reads them.
-    function self.ids()
-        if not o.folder then return nil,'the mod cannot write its files' end
-        local raw='\n'..(o.status() or '')
-        local index=raw:match('\nslot=coop index=(%d+)')
-        if not index then return nil,'Beta Seeds are paid and spent on a co-op save only' end
-        local id=raw:match('\nmod=[^\r\n]* steamid=([1-9]%d*)')
-        if not id then return nil,'the Steam link is not ready yet: try again in a moment' end
-        return id,index
-    end
     local function ledger_name(id,index) return 'coop-sp-ledger-'..id..'-'..index..'.txt' end
     local function bought_name(id) return 'coop-sp-bought-'..id..'.txt' end
 
@@ -49,6 +41,18 @@ function Economy.new(o)
         if not files.write(p..'.tmp',text) then return false end
         files.remove(p) -- rename never replaces on Windows.
         return files.rename(p..'.tmp',p)==true or not files.read(p) and files.write(p,text)
+    end
+    -- This player's SteamID and co-op slot index from the status text, as Night Operation's wallet reads them.
+    function self.ids()
+        if not o.folder then return nil,'the mod cannot write its files' end
+        local raw='\n'..(o.status() or '')
+        local index=raw:match('\nslot=coop index=(%d+)')
+        if not index then return nil,'Beta Seeds are paid and spent on a co-op save only' end
+        local id=raw:match('\nmod=[^\r\n]* steamid=([1-9]%d*)')
+        if not id then return nil,'the Steam link is not ready yet: try again in a moment' end
+        -- SP reads the SteamID there to find this player's bought list. Written again only when it changes.
+        if id~=player and write('coop-sp-player.txt',id) then player=id end
+        return id,index
     end
     local function points()
         local s=o.seeds()

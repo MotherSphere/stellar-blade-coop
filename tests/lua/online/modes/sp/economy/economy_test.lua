@@ -8,13 +8,15 @@ local Economy=require('online.modes.sp.economy.economy')
 local T=require('ui.text').en
 
 local R,L,B,Q='S\\sbo-result.txt','F\\coop-sp-ledger-7656-2.txt','F\\coop-sp-bought-7656.txt','F\\coop-sp-request.txt'
+local P='F\\coop-sp-player.txt'
 local CATALOGUE='version=1\ncleared=1:2\nitem=col1|1|colour|0|-|Dusk\nitem=acc1|1|accessory|1|-|Visor\n'
     ..'item=trk2|2|track|0|-|Night Drive\n'
 
 -- Files by full path, a wallet behind a fake seeds export, the notices told (in English) and the log.
 -- f.refuse makes change refuse with that why; f.fail makes every write fail; f.export=nil is Night Operation off.
+-- f.writes counts the writes of each path.
 local function fake()
-    local f={files={},logs={},told={},now=0,wallet=50,status='mod=x steamid=7656\nslot=coop index=2\n'}
+    local f={files={},logs={},told={},writes={},now=0,wallet=50,status='mod=x steamid=7656\nslot=coop index=2\n'}
     f.export={points=function() return f.wallet end,
         change=function(d)
             if f.refuse then return nil,f.refuse end
@@ -26,7 +28,12 @@ local function fake()
                 if f.files[p]==nil then return nil,p..': No such file or directory',2 end
                 return f.files[p]
             end,
-            write=function(p,text) if f.fail then return false end f.files[p]=text return true end,
+            write=function(p,text)
+                if f.fail then return false end
+                f.files[p]=text
+                f.writes[p]=(f.writes[p] or 0)+1
+                return true
+            end,
             remove=function(p) f.files[p]=nil return true end,
             rename=function(a,b) f.files[b],f.files[a]=f.files[a],nil return true end},
         folder='F',sp_folder='S',tell=function(build) f.told[#f.told+1]=build(T) end,
@@ -159,5 +166,19 @@ f=fake()
 f.status='mod=x steamid=7656\n'
 f.files[R]=result()
 f.e.tick()
-assert(f.wallet==50 and not f.e.ids())
+assert(f.wallet==50 and not f.e.ids() and f.files[P]==nil)
+
+-- coop-sp-player.txt: the SteamID for SP, written once a Lua load; a buy or a request rewrites it only when it changed
+f=fake()
+f.e.tick() f.now=2 f.e.tick() f.now=4 f.e.tick()
+assert(f.files[P]=='7656' and f.writes[P..'.tmp']==1,f.files[P])
+f.files['S\\sbo-catalogue.txt']=CATALOGUE
+assert(f.e.buy(1) and f.e.request(3,'solo') and f.writes[P..'.tmp']==1)
+f.status='mod=x steamid=8888\nslot=coop index=2\n'
+f.e.buy(1)
+assert(f.files[P]=='8888' and f.writes[P..'.tmp']==2,f.files[P])
+f.status='mod=x steamid=9999\nslot=coop index=2\n'
+assert(f.e.request(3,'solo') and f.files[P]=='9999' and f.writes[P..'.tmp']==3,f.files[P])
+f.now=6 f.e.tick()
+assert(f.writes[P..'.tmp']==3)
 print('economy_test ok')
