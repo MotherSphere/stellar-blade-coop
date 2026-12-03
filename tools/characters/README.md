@@ -10,13 +10,14 @@ work folder you name.
 
 | Script | What it does |
 | --- | --- |
-| `blender/rebind.py` | Blender 5.x, background. Builds an armature with EVE's bone names, parents and local rotations and with the character's joint positions. Moves the weights by bone name through the map, copies EVE's breast and hip spring weights onto the body, keeps materials, shape keys and vertex colours. With `--hair`, cuts the hair slot out of the body and rebinds it on an SB hair rig (see below). Writes `<asset>.fbx` per mesh, `manifest.json` and `rebind.log`. Exits 1 when its self-check fails |
-| `maps/<id>.json` | One file per character: output asset names and folder, material slots in order, bones to drop, bones EVE lacks and the EVE bone (or bones, with shares) that gets their weight, the slot that goes rigid on one bone, the spring weight settings |
+| `blender/rebind.py` | Blender 5.x, background. Builds an armature with EVE's bone names, parents and local rotations. By default (`--rest eve`) her meshes are first posed onto EVE's rest directions with her own bone lengths; `--rest kaya` keeps her joint positions instead. Moves the weights by bone name through the map, copies EVE's breast and hip spring weights onto the body, keeps materials, shape keys and vertex colours. With `--hair`, cuts the hair slot out of the body and rebinds it on an SB hair rig (see below). Writes `<asset>.fbx` per mesh, `manifest.json` and `rebind.log`. Exits 1 when its self-check fails |
+| `maps/<id>.json` | One file per character: output asset names and folder, material slots in order, bones to drop, bones EVE lacks or that must follow another EVE bone and the EVE bone (or bones, with shares) that gets their weight, the slot that goes rigid on one bone, the weight smoothing, the neck seam band, the spring weight settings |
 | `maps/<id>_hair.json` | The hair mesh: its asset name, the body slot it comes from, its material slot, the SB hair rig's skeleton, the socket and relative rotation the hair rows of `EquipmentTable` use on `SBHair` (all 14 `Hair_*_Part1` rows: `Bip001-Head`, position 0, rotation -90, 0, -90; no row wears `EVE_HR_Nier_03`), the rig's AnimBP class, the rig root for her head bone and one rig chain per hair chain of hers |
 | `unreal/import_cook.py` | Run with plain Python. Makes a content-only Unreal 4.26 project named `SB` when the folder has none, imports the FBX files on a stand-in of EVE's skeleton into the map's folder, then cooks that folder for `LinuxNoEditor` from an empty output folder. A cook whose log does not end in `Success - 0 error(s)` stops the run |
 | `unreal/refpatch.py` | Called by `import_cook.py` after the cook. Writes the manifest's local bone transforms into each cooked mesh's RefSkeleton. Unreal's import turns some spine and head bones by up to 1.6 degrees and drops the scale of 16 EVE helper bones |
 | `pack.py` | Packs the cooked `/Game/Art/Character/SBO/` folder into `zSBO_Characters_P` with retoc. Nothing outside that folder goes in. With `--install`, copies its three files into `SB/Content/Paks/~mods` (refused while the game runs) |
 | `bonetree.py` | Writes `mod/StellarCoop/Scripts/characters/eve_bones.lua`, the BoneTree slots `characters/size.lua` sets to AnimationScaled, from the eve-extract json of EVE's skeleton |
+| `posetest.py` | Blender 5.x, background. Drives a rebuilt body and face and EVE's worn body and face with the same poses (arms overhead, arm forward with the elbow bent, wrist bent, deep crouch, running stride, torso twist, head turn), the way Unreal 4.26 applies AnimationScaled. Prints per body region the edge stretch of both (max and p95), the joint errors and the neck seam gap. Exits 1 when the character stretches more than EVE plus 10 points in a region, a joint is off by 0.1 cm or more, or the seam opens by 0.05 cm or more |
 | `verify.py` | Reads the meshes back from the pak with eve-extract and checks them against the manifest and against the game's own skeleton each mesh is on |
 
 ## How a mesh is rebuilt
@@ -25,15 +26,28 @@ work folder you name.
   parents. With all of EVE's body bones the sockets, IK and prop bones the game uses on EVE exist on the character.
 - Rotation and scale of each bone: `CH_P_EVE_08`'s mesh ref pose when the bone is in it, else the skeleton's.
 - Translation of each bone, in this order: `Root` and the 8 breast bones whose retargeting mode is `Skeleton` keep EVE's
-  translation. A bone that also exists in the character's rig, or that the map names for one of her bones, sits at
-  her world position. A bone with no offset in EVE keeps none. Any other bone keeps EVE's offset times the ratio of
-  her limb length to EVE's.
+  translation. With `--rest eve`, a `Bip001` bone gets her length from its EVE parent along the direction of the
+  skeleton's ref translation. EVE's moves scale that translation to the mesh's length, so each joint lands where her
+  skin was bound. With `--rest kaya`, a bone that also exists in the character's rig, or that the map names for one
+  of her bones, sits at her world position. A bone with no offset in EVE keeps none. Any other bone keeps EVE's offset
+  times the ratio of her limb length to EVE's.
+- With `--rest eve`, her body, face and hair are posed onto the new joints before the bind, with her own weights. Each
+  `Bip001` bone of hers turns so its segment points along the new one: with one child, the smallest turn on top of her
+  parent's; with more, the best fit over all children. Her twist bones take the share of the next joint's twist that
+  matches their place along the limb. `Bip001`, the head and the feet only move: the face keeps its look, the soles
+  stay flat and the hair mesh is unchanged. Shape keys and custom normals follow the pose. The log gives each bone's
+  turn and the edge length change of the posed meshes; `rest.json` holds each bone's turn and move.
 - Vertex positions come from the glb bytes. Blender's glb importer moves the vertices of joints with a scale (the
   elbow and knee helpers) and of mirrored joints, so the script writes the bind positions back.
 - Spring weights: EVE's reference body is moved onto the new joints, each vertex by its own bones' offsets. A vertex
   of the character that already carries weight on the spine, pelvis or thighs gets the `Ab-L/R-Breast` and
   `Ab-L/R-Hip-Reg` weights of its nearest EVE vertices (inverse distance over 8 neighbours, faded out between 5 and
-  10 cm). Its other weights shrink by the same amount.
+  10 cm). A spring bone of one side skips a vertex that has more than 0.05 weight on the other side's bones. Its other
+  weights shrink by the same amount.
+- Smoothing (map `smooth`): each body and face vertex moves its weights toward its neighbours' mean, for the given
+  number of passes. It spreads sharp weight steps that tear the skin in deep bends.
+- Neck seam (map `neck_seam`): a face vertex within `full_cm` of the body takes the weights of its nearest body vertex,
+  blended back to its own weights at `fade_cm`. The face border and the body's neck then move as one.
 - At most 4 influences per vertex, each vertex summing to 1. The FBX is written by the patched exporter `sbfbx_5`,
   which restores the mirror of EVE's right breast chain in the bind pose.
 
@@ -59,6 +73,8 @@ blender -b --factory-startup --python-exit-code 1 -P tools/characters/blender/re
   --eve-body CH_P_EVE_08.glb --eve-ref CH_P_EVE_01_Body.glb --map tools/characters/maps/kaya.json \
   --sbfbx <folder that holds sbfbx_5/io_scene_fbx> --out <work>/build/kaya \
   --hair tools/characters/maps/kaya_hair.json --hair-skeleton EVE_HR_Nier_03_Skeleton.json
+blender -b --factory-startup --python-exit-code 1 -P tools/characters/posetest.py -- --build <work>/build/kaya \
+  --eve-skeleton CH_P_EVE_01_Skeleton.json --eve-body CH_P_EVE_08.glb --eve-face CH_P_EVE_Face_Jali3.glb --out <work>/posetest.txt
 python3 -I tools/characters/unreal/import_cook.py --engine ~/UE_4.26 --project <work>/ue/SB --manifest <work>/build/kaya/manifest.json
 python3 -I tools/characters/pack.py --cooked <work>/ue/SB/Saved/Cooked/LinuxNoEditor --retoc <retoc> --work <work> --out <work>/out
 python3 -I tools/characters/verify.py --manifest <work>/build/kaya/manifest.json --pak <work>/out --paks <game>/SB/Content/Paks \

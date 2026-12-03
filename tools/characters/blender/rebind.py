@@ -7,13 +7,20 @@
 #   blender -b --factory-startup --python-exit-code 1 -P rebind.py -- --body <glb> --face <glb>
 #     --eve-skeleton <CH_P_EVE_01_Skeleton.json> --eve-body <CH_P_EVE_08.glb> --eve-ref <CH_P_EVE_01_Body.glb>
 #     --map <maps/<id>.json> --sbfbx <folder holding io_scene_fbx of sbfbx_5> --out <folder>
-#     [--hair <maps/<id>_hair.json> --hair-skeleton <the hair rig's skeleton json>]
+#     [--rest eve|kaya] [--hair <maps/<id>_hair.json> --hair-skeleton <the hair rig's skeleton json>]
 #
 # The glb and JSON inputs are eve-extract exports of the game's paks (export and json modes). Bones keep EVE's names,
-# parents and local rotations (CH_P_EVE_08's mesh ref pose, else the skeleton's). Joint positions are the character's
-# (variant A): a bone mapped from the character sits at her world position, the 8 breast bones of mode Skeleton keep
-# EVE's local translation, any other EVE bone keeps EVE's local offset scaled by her limb ratio. Weights move by bone
-# name and the map. EVE's breast and hip spring weights are copied from EVE's reference body, morphed onto her joints.
+# parents and local rotations (CH_P_EVE_08's mesh ref pose, else the skeleton's). The 8 breast bones of mode Skeleton
+# keep EVE's local translation.
+# --rest eve (variant B, the default): every Bip001 bone gets her length (from its EVE parent) along the direction of
+# EVE's skeleton ref translation, so EVE's moves under AnimationScaled put each joint where her skin expects it. Her
+# meshes are first posed onto those joints with her own weights: each Bip001 bone of hers turns so its segment points
+# along the new one (one child: the smallest turn added to her parent's; more: the best fit over all children; none:
+# her parent's). Bip001 itself, the head and the feet keep their world rotation, so the look, the soles and the hair
+# stay as they are. Any other EVE bone keeps EVE's local offset scaled by her limb ratio.
+# --rest kaya (variant A): a bone mapped from the character sits at her world position, the rest as above.
+# Weights move by bone name and the map. EVE's breast and hip spring weights are copied from EVE's reference body,
+# morphed onto her joints. Then the map's weight smoothing and neck seam band apply (README).
 # With --hair, the hair map's slot leaves the body and becomes a third mesh on an SB hair rig's skeleton, worn on
 # EVE's SBHair at the map's socket and rotation. Its bones keep the rig's names, parents and local rotations. Each of
 # her hair chains is laid on one rig chain: the rig bones sit on her strand at equal arc lengths. A weight on her bone
@@ -30,6 +37,9 @@ def arg(k):
     if k not in A: sys.exit('missing ' + k)
     return A[A.index(k) + 1]
 OUT = arg('--out'); os.makedirs(OUT, exist_ok=True)
+RESTMODE = arg('--rest') if '--rest' in A else 'eve'
+if RESTMODE not in ('eve', 'kaya'): sys.exit('--rest takes eve or kaya')
+VB = RESTMODE == 'eve'
 LOG = open(os.path.join(OUT, 'rebind.log'), 'w')
 def log(*a):
     s = ' '.join(str(x) for x in a); print(s); LOG.write(s + '\n'); LOG.flush()
@@ -136,6 +146,9 @@ for k, Wk in list(KBW.items()) + [(k, w) for k, w in KFW.items() if k not in KBW
 for k, v in sorted(MAP['bones'].items()):
     if isinstance(v, str) and v not in KPOS and k in KBW:
         KPOS[v] = KBW[k][:3, 3]; log(f'  {v} placed at {k}')
+# variant B places her Bip001 bones only; helpers follow EVE's offsets scaled by her limb ratio
+PLACED = {n: p for n, p in KPOS.items() if not VB or n == 'Root' or n.startswith('Bip001')}
+log('rest', RESTMODE, '(variant B)' if VB else '(variant A)', '; bones placed from her rig', len(PLACED))
 
 # ---- weights read from the imported glbs ----
 bpy.ops.wm.read_factory_settings(use_empty=True)
@@ -195,11 +208,11 @@ def ratio(p):
     """Character over EVE length of bone p, from its longest child that both rigs place; else its parent's."""
     if p in _ratio: return _ratio[p]
     r = None
-    if p in KPOS:
+    if p in PLACED:
         best = 0
         for c in KIDS[p]:
             le = np.linalg.norm(eve_local(c)[0][0])
-            if c in KPOS and le > 1e-3 and le > best: best, r = le, np.linalg.norm(KPOS[c] - KPOS[p]) / le
+            if c in PLACED and le > 1e-3 and le > best: best, r = le, np.linalg.norm(PLACED[c] - PLACED[p]) / le
     if r is None: r = ratio(EN[EP[EI[p]]]) if EP[EI[p]] >= 0 else 1.0
     _ratio[p] = r; return r
 NW, BONES = {}, []
@@ -207,13 +220,21 @@ for n in ORDER:
     i = EI[n]; (tE, q, s), src = eve_local(n); pn = EN[EP[i]] if EP[i] >= 0 else None
     if pn is None: t, rule = tE, 'root'
     elif MODE[i].endswith('::Skeleton'): t, rule = sk_local(i)[0], 'mode Skeleton: EVE translation'
-    elif n in KPOS: t, rule = (np.linalg.inv(NW[pn]) @ np.append(KPOS[n], 1.0))[:3], 'character position'
+    elif n in PLACED and VB:
+        if pn not in PLACED: FAIL.append(f'{n}: its EVE parent {pn} is not placed from her rig')
+        tS = sk_local(i)[0]; L = float(np.linalg.norm(PLACED[n] - PLACED.get(pn, PLACED[n])))
+        if np.linalg.norm(tS) < 1e-4:
+            t, rule = np.zeros(3), 'zero offset'
+            if L > 0.01: log(f'  {n}: EVE has no offset, hers ({L:.2f} cm) is dropped')
+        else: t, rule = tS / np.linalg.norm(tS) * L, 'character length'
+    elif n in PLACED: t, rule = (np.linalg.inv(NW[pn]) @ np.append(KPOS[n], 1.0))[:3], 'character position'
     elif np.linalg.norm(tE) < 1e-4: t, rule = np.zeros(3), 'zero offset'
     else: t, rule = tE * ratio(pn), f'EVE offset x {ratio(pn):.3f}'
     NW[n] = (NW[pn] if pn else np.eye(4)) @ trs(t, q, s)
     BONES.append({'name': n, 'parent': pn, 't': [float(x) for x in t], 'q': [float(x) for x in q], 's': [float(x) for x in s],
                   'source': src, 'rule': rule, 'world': [float(x) for x in NW[n][:3, 3]],
-                  'kaya': [float(x) for x in KPOS[n]] if n in KPOS and rule == 'character position' else None})
+                  'kaya': [float(x) for x in KPOS[n]] if n in KPOS and rule == 'character position' else None,
+                  'kaya_len': float(np.linalg.norm(t)) if rule == 'character length' else None})
 log('armature bones', len(ORDER), collections.Counter(b['rule'].split(' x ')[0] for b in BONES))
 
 arm_data = bpy.data.armatures.new('Armature'); arm = bpy.data.objects.new('Armature', arm_data)
@@ -226,6 +247,125 @@ for n in ORDER:
     b.matrix = bl_matrix(NW[n]); eb[n] = b
 bpy.ops.object.mode_set(mode='OBJECT')
 REST = {n: arm_data.bones[n].head_local.copy() for n in ORDER}
+
+# ---- variant B: pose her meshes onto the new joints with her own weights ----
+DELTA = {}                                # her Bip001 bone -> (world rotation, her joint, new joint), UE cm
+KKIDS = collections.defaultdict(list)
+for k, (pn, _) in KB.items():
+    if pn: KKIDS[pn].append(k)
+def swing(a, b):
+    a, b = a / np.linalg.norm(a), b / np.linalg.norm(b); v = np.cross(a, b); s, c = np.linalg.norm(v), float(a @ b)
+    if s < 1e-9: return np.eye(3)
+    k = v / s; K = np.array([[0, -k[2], k[1]], [k[2], 0, -k[0]], [-k[1], k[0], 0]])
+    return np.eye(3) + s * K + (1 - c) * K @ K
+def kabsch(P, Q):
+    U, _, Vt = np.linalg.svd(np.array(P).T @ np.array(Q))
+    return Vt.T @ np.diag([1, 1, np.sign(np.linalg.det(Vt.T @ U.T))]) @ U.T
+def angle(R): return float(np.degrees(np.arccos(np.clip((np.trace(R) - 1) / 2, -1, 1))))
+def twist_of(R, a):
+    """Angle (rad) of R's twist about the unit axis a (swing-twist split)."""
+    w = np.sqrt(max(0.0, 1 + np.trace(R))) / 2; v = np.array([R[2, 1] - R[1, 2], R[0, 2] - R[2, 0], R[1, 0] - R[0, 1]]) / (4 * w)
+    return 2 * np.arctan2(v @ a, w)
+def axis_angle(a, t):
+    K = np.array([[0, -a[2], a[1]], [a[2], 0, -a[0]], [-a[1], a[0], 0]]); return np.eye(3) + np.sin(t) * K + (1 - np.cos(t)) * K @ K
+def twists():
+    """Her Twist bones on a one-child limb bone take their share of the child's twist about the new segment, by place."""
+    for k in KB:
+        if 'Twist' not in k: continue
+        a_ = k
+        while a_ and not a_.startswith('Bip001'): a_ = KB[a_][0]
+        kids = [c for c in KKIDS.get(a_, []) if c in DELTA]
+        if a_ not in DELTA or len(kids) != 1: continue
+        RA, KA, NA = DELTA[a_]; RB, KB_, NB = DELTA[kids[0]]
+        seg = KB_ - KA; f = float(np.clip((KBW[k][:3, 3] - KA) @ seg / (seg @ seg), 0, 1))
+        ax = (NB - NA) / np.linalg.norm(NB - NA); tw = twist_of(RB @ RA.T, ax)
+        DELTA[k] = (axis_angle(ax, f * tw) @ RA, KA, NA)
+        log(f'  rest {k}: {f:.2f} of the {np.degrees(tw):.2f} deg twist from {a_} to {kids[0]}')
+def solve(k, Rp):
+    if k not in NW: FAIL.append(f'rest: her {k} has no bone in the new armature'); return
+    K, N = KBW[k][:3, 3], NW[k][:3, 3]; kids = [c for c in KKIDS[k] if c.startswith('Bip001') and c in NW]
+    if k == 'Bip001' or k == 'Bip001-Head' or k.endswith('-Foot'): R = np.eye(3)   # look, soles and hair stay as they are
+    elif len(kids) >= 2: R = kabsch([KBW[c][:3, 3] - K for c in kids], [NW[c][:3, 3] - N for c in kids])
+    elif kids: R = swing(Rp @ (KBW[kids[0]][:3, 3] - K), NW[kids[0]][:3, 3] - N) @ Rp
+    else: R = Rp
+    DELTA[k] = (R, K, N)
+    miss = max([np.linalg.norm(R @ (KBW[c][:3, 3] - K) + N - NW[c][:3, 3]) for c in kids] or [0.0])
+    log(f'  rest {k}: turned {angle(R):.2f} deg, moved {np.linalg.norm(N - K):.2f} cm, children off by {miss:.3f} cm')
+    for c in kids: solve(c, R)
+def owners(k):
+    """Her bone -> {Bip001 bone whose turn it takes: share}: by the map's EVE targets, else up her own rig."""
+    out = collections.defaultdict(float)
+    if k in DELTA: out[k] = 1.0; return out
+    t = targets(k) if k in MAP['bones'] else None
+    if isinstance(t, dict):
+        for e, f in t.items():
+            while e not in DELTA and EP[EI[e]] >= 0: e = EN[EP[EI[e]]]
+            out[e] += f
+    else:
+        while k and k not in DELTA: k = KB[k][0] if k in KB else KF.get(k, (None,))[0]
+        if k: out[k] = 1.0
+    return out
+def pose_matrices(ws_list):
+    """Per vertex 3x3 and offset (UE cm) blended from her raw weights."""
+    Am = np.zeros((len(ws_list), 3, 3)); bm = np.zeros((len(ws_list), 3)); own = {}; dom = []
+    for vi, ws in enumerate(ws_list):
+        tot = 0.0; sh = collections.defaultdict(float)
+        for k, w in ws:
+            if k not in own: own[k] = owners(k)
+            if not own[k]: FAIL.append(f'rest: her {k} has no Bip001 bone to follow'); continue
+            for o, f in own[k].items():
+                R, K, N = DELTA[o]; Am[vi] += w * f * R; bm[vi] += w * f * (N - R @ K); tot += w * f; sh[o] += w * f
+        if tot > 0: Am[vi] /= tot; bm[vi] /= tot
+        else: Am[vi] = np.eye(3)
+        dom.append(max(sh, key=sh.get) if sh else '')
+    return Am, bm, dom
+def pose_point(k, p):
+    if not VB: return p
+    acc = np.zeros(3)
+    for o, f in owners(k).items(): R, K, N = DELTA[o]; acc += f * (R @ (p - K) + N)
+    return acc
+def pose_mesh(ob, g, part):
+    me = ob.data; nv = len(me.vertices)
+    Am, bm, dom = pose_matrices(raw_weights(g))
+    def move(co_bl):
+        ue = co_bl.reshape(-1, 3) @ C3 * 100.0
+        return ((np.einsum('vij,vj->vi', Am, ue) + bm) / 100.0 @ C3).ravel()
+    co0 = np.zeros(nv * 3); me.vertices.foreach_get('co', co0)
+    custom = me.has_custom_normals
+    if custom:
+        n0 = np.zeros(len(me.loops) * 3); me.corner_normals.foreach_get('vector', n0)
+        lv = np.zeros(len(me.loops), int); me.loops.foreach_get('vertex_index', lv)
+        Bl = np.einsum('ij,vjk,kl->vil', C3, Am, C3)                     # the same blend in Blender axes
+        n1 = np.einsum('vji,vj->vi', np.linalg.inv(Bl)[lv], n0.reshape(-1, 3))   # normals by the inverse transpose
+        n1 /= np.linalg.norm(n1, axis=1, keepdims=True)
+    co1 = move(co0); me.vertices.foreach_set('co', co1)
+    if me.shape_keys:
+        for kb in me.shape_keys.key_blocks:
+            kc = np.zeros(nv * 3); kb.data.foreach_get('co', kc); kb.data.foreach_set('co', move(kc))
+    me.update()
+    if custom:
+        me.normals_split_custom_set(n1.tolist()); me.update()
+        n2 = np.zeros(len(me.loops) * 3); me.corner_normals.foreach_get('vector', n2)
+        de = np.abs(n2 - n1.ravel()).reshape(-1, 3).max(1); dn = float(de.max())
+        log(f'  rest {part} normals: error p99.9 {np.percentile(de, 99.9):.6f}, loops over 1e-3: {int((de > 1e-3).sum())} of {len(de)}')
+        if dn > 1e-2: FAIL.append(f'rest: {part} normals did not follow the pose ({dn})')   # 16-bit custom normal storage
+    else: dn = float('nan')
+    ed = np.zeros(len(me.edges) * 2, int); me.edges.foreach_get('vertices', ed); ed = ed.reshape(-1, 2)
+    p0, p1 = co0.reshape(-1, 3), co1.reshape(-1, 3)
+    l0 = np.linalg.norm(p0[ed[:, 0]] - p0[ed[:, 1]], axis=1); l1 = np.linalg.norm(p1[ed[:, 0]] - p1[ed[:, 1]], axis=1)
+    ok = l0 > 1e-6; st = np.abs(l1[ok] / l0[ok] - 1) * 100
+    mv = np.linalg.norm(p1 - p0, axis=1) * 100
+    log(f'rest {part}: {nv} vertices moved up to {mv.max():.2f} cm, edge length change p95 {np.percentile(st, 95):.2f} %, '
+        f'max {st.max():.2f} %, custom normals {custom} (largest error {dn:.6f})')
+    by = collections.defaultdict(list)
+    for e, x in zip(ed[ok][:, 0], st): by[dom[e]].append(x)
+    for o, xs in sorted(by.items(), key=lambda kv: -max(kv[1]))[:8]:
+        log(f'  rest {part} on {o}: {len(xs)} edges, p95 {np.percentile(xs, 95):.2f} %, max {max(xs):.2f} %')
+if VB:
+    solve('Bip001', np.eye(3)); twists()
+    json.dump({k: {'R': R.tolist(), 'from': K.tolist(), 'to': N.tolist()} for k, (R, K, N) in DELTA.items()},
+              open(os.path.join(OUT, 'rest.json'), 'w'), indent=1)
+    pose_mesh(body, KBG, 'body'); pose_mesh(face, KFG, 'face')
 
 # ---- spring weights: EVE's reference body morphed onto the new joints, then copied by proximity ----
 SP = MAP['spring']; groups = SP['groups']
@@ -250,7 +390,9 @@ for vi, v in enumerate(body.data.vertices):
     sw = sum(1.0 / (d * 100.0 + 0.1) for _, _, d in near); acc = collections.defaultdict(float)
     for _, ei, d in near:
         for g, w in espring[ei].items(): acc[g] += w / (d * 100.0 + 0.1) / sw
-    acc = {g: w * fade for g, w in acc.items() if w * fade > 1e-3}
+    sides = collections.Counter({x: sum(w for b_, w in ws.items() if f'-{x}-' in b_) for x in 'LR'})
+    acc = {g: w * fade for g, w in acc.items() if w * fade > 1e-3 and
+           not any(f'-{x}-' in g and sides['RL'[x == 'R']] > 0.05 for x in 'LR')}   # none where the other side's limb pulls
     S = sum(acc.values())
     if S <= 0: continue
     if S > 1: acc = {g: w / S for g, w in acc.items()}; S = 1.0
@@ -262,12 +404,12 @@ log('spring weights copied:', dict(got), 'peak', {g: round(w, 3) for g, w in pea
 # ---- hair (--hair): the map's slot leaves the body and becomes its own mesh on an SB hair rig's skeleton ----
 SPEC = {p: dict(MAP[p]) for p in ('body', 'face')}
 ROWS = {'body': np.arange(len(BW)), 'face': np.arange(len(FW))}   # glb vertex of each mesh vertex
-def keep_only(ob, keep, rows, part):
+def keep_only(ob, keep, rows, part, before):
     bm = bmesh.new(); bm.from_mesh(ob.data)
     bmesh.ops.delete(bm, geom=[v for v in bm.verts if not keep[v.index]], context='VERTS')
     bm.to_mesh(ob.data); bm.free()
     co = np.zeros(len(ob.data.vertices) * 3); ob.data.vertices.foreach_get('co', co)
-    if len(co) != 3 * len(rows) or np.abs(co.reshape(-1, 3) - raw_co(KBG)[rows]).max() > 1e-6:
+    if len(co) != 3 * len(rows) or np.abs(co.reshape(-1, 3) - before[rows]).max() > 1e-6:
         FAIL.append(f'{part}: the cut changed the vertex order')
 def ue_rotator(pitch, yaw, roll):
     """FRotationTranslationMatrix (UE 4.26 RotationTranslationMatrix.h), turned into the column form used here."""
@@ -279,7 +421,8 @@ if HAIR:
     bslot = [s for s, _ in MAP['body']['slots']]; hs = bslot.index(HAIR['from']); hm = BVS == hs
     hair = body.copy(); hair.data = body.data.copy(); bpy.context.scene.collection.objects.link(hair)
     ROWS['body'], ROWS['hair'] = np.nonzero(~hm)[0], np.nonzero(hm)[0]
-    keep_only(body, ~hm, ROWS['body'], 'body'); keep_only(hair, hm, ROWS['hair'], 'hair')
+    before = np.zeros(len(body.data.vertices) * 3); body.data.vertices.foreach_get('co', before); before = before.reshape(-1, 3)
+    keep_only(body, ~hm, ROWS['body'], 'body', before); keep_only(hair, hm, ROWS['hair'], 'hair', before)
     BW = [BW[i] for i in ROWS['body']]
     body.data.materials.pop(index=hs)   # faces of later slots move down one slot
     for i in reversed(range(len(bslot))):
@@ -291,6 +434,11 @@ if HAIR:
     hj = [e for e in json.load(open(arg('--hair-skeleton'))) if e.get('Type') == 'Skeleton'][0]['ReferenceSkeleton']
     HN = [b['Name'] for b in hj['FinalRefBoneInfo']]; HPI = [b['ParentIndex'] for b in hj['FinalRefBoneInfo']]; HI = {n: i for i, n in enumerate(HN)}
     T = np.linalg.inv(NW[HAIR['socket']] @ ue_rotator(*HAIR['rotation']))   # body space -> hair component space
+    D4 = np.eye(4)                                                             # variant B: her head's move onto the new head
+    if VB:
+        ho = owners(next(iter(HAIR['root'])))
+        if list(ho.values()) != [1.0]: FAIL.append(f'hair: her head bone follows {dict(ho)}')
+        R, K, N = DELTA[next(iter(ho))]; D4[:3, :3] = R; D4[:3, 3] = N - R @ K
     kkids, hkids = collections.defaultdict(list), collections.defaultdict(list)
     for k, (pn, _) in KB.items():
         if pn: kkids[pn].append(k)
@@ -306,7 +454,7 @@ if HAIR:
         while hkids[npth[-1]]: npth.append(hkids[npth[-1]][0])
         if HPI[HI[nr]] < 0 or HN[HPI[HI[nr]]] not in HAIR['root'].values(): FAIL.append(f'hair: {nr} does not hang from the root bone')
         if len(npth) < 2 or len(kp) < 2: FAIL.append(f'hair: {kr} or {nr} is a single bone'); continue
-        pts = np.array([(T @ np.append(KBW[k][:3, 3], 1.0))[:3] for k in kp])
+        pts = np.array([(T @ np.append(pose_point(k, KBW[k][:3, 3]), 1.0))[:3] for k in kp])
         s = np.concatenate([[0.0], np.cumsum(np.linalg.norm(np.diff(pts, axis=0), axis=1))])
         t = s[-1] * np.arange(len(npth)) / (len(npth) - 1)
         for j, n in enumerate(npth): target[n] = np.array([np.interp(t[j], s, pts[:, a]) for a in range(3)])
@@ -326,6 +474,9 @@ if HAIR:
             for n, f in share[k].items(): acc[n] += w * f
         HWT.append(dict(acc))
     for k, c in bad.items(): FAIL.append(f'hair: {c} weights on {k}, which no chain or root of the hair map holds')
+    if VB:   # the hair was posed with her weights; one rigid move keeps it equal to source_to_mesh
+        for k in {k for vi in ROWS['hair'] for k, _ in RW[vi]}:
+            if dict(owners(k)) != dict(owners(next(iter(HAIR['root'])))): FAIL.append(f'hair: {k} does not follow her head')
     HW, HBONES = {}, []
     for i, n in enumerate(HN):   # rotations and scales stay the rig's; chain bones move onto her strands
         t, q, s = ref_local(hj, i); pn = HN[HPI[i]] if HPI[i] >= 0 else None
@@ -353,6 +504,39 @@ if HAIR:
         if HPI[i] >= 0: b.parent = eb[HN[HPI[i]]]
         b.matrix = bl_matrix(HW[n]); eb[n] = b
     bpy.ops.object.mode_set(mode='OBJECT')
+
+# ---- weight smoothing (map 'smooth'): each vertex moves toward its neighbours' mean, which spreads sharp weight steps ----
+def smooth(ob, ws, it, lam):
+    ed = np.zeros(len(ob.data.edges) * 2, int); ob.data.edges.foreach_get('vertices', ed); ed = ed.reshape(-1, 2)
+    names = sorted({b_ for w in ws for b_ in w}); col = {b_: i for i, b_ in enumerate(names)}
+    W = np.zeros((len(ws), len(names)))
+    for vi, w in enumerate(ws):
+        for b_, x in w.items(): W[vi, col[b_]] = x
+    deg = np.bincount(ed.ravel(), minlength=len(ws)).astype(float)[:, None]; has = deg[:, 0] > 0
+    for _ in range(it):
+        nb = np.zeros_like(W); np.add.at(nb, ed[:, 0], W[ed[:, 1]]); np.add.at(nb, ed[:, 1], W[ed[:, 0]])
+        W[has] = (1 - lam) * W[has] + lam * nb[has] / deg[has]
+    return [{names[c]: float(W[vi, c]) for c in np.nonzero(W[vi] > 1e-4)[0]} for vi in range(len(ws))]
+SM = MAP.get('smooth')
+if SM:
+    BW = smooth(body, BW, SM['iterations'], SM['factor']); FW = smooth(face, FW, SM['iterations'], SM['factor'])
+    log(f'weights smoothed: {SM["iterations"]} passes at {SM["factor"]}')
+
+# ---- neck seam (map 'neck_seam'): face vertices over the body's neck take the body's weights, so both layers move as one ----
+NS = MAP.get('neck_seam')
+if NS:
+    kdb = KDTree(len(body.data.vertices))
+    for v in body.data.vertices: kdb.insert(v.co, v.index)
+    kdb.balance(); f0, f1 = NS['full_cm'], NS['fade_cm']; n_full = n_fade = 0
+    for v in face.data.vertices:
+        _, bi, d = kdb.find(v.co); d *= 100.0
+        a = 1.0 if d <= f0 else max(0.0, (f1 - d) / (f1 - f0))
+        if a <= 0: continue
+        new = collections.defaultdict(float)
+        for b_, w in BW[bi].items(): new[b_] += a * w
+        for b_, w in FW[v.index].items(): new[b_] += (1 - a) * w
+        FW[v.index] = dict(new); n_full += a == 1.0; n_fade += a < 1.0
+    log(f'neck seam: {n_full} face vertices take the body weights, {n_fade} blend to their own ({f0} to {f1} cm)')
 
 # ---- write the meshes ----
 def finish(ob, ws, part, g, armature):
@@ -431,7 +615,7 @@ for part, (ob, am, _) in OBJ.items():
     if not (50 < top < 300 and 50 < head < 300): FAIL.append(f'{part}: wrong scale after x100 (top {top}, head {head})')
 gm = axis_conversion(to_forward='-Z', to_up='Y').to_4x4()
 manifest = {'character': MAP['character'], 'dest': MAP['dest'], 'skeleton': '/Game/Art/Character/PC/CH_P_EVE_01/CH_P_EVE_01_Skeleton',
-            'bones': BONES, 'parts': {}}
+            'rest': RESTMODE, 'bones': BONES, 'parts': {}}
 for part, (ob, am, _) in OBJ.items():
     path = os.path.join(OUT, SPEC[part]['asset'] + '.fbx')
     for o in {a for _, a, _ in OBJ.values()} - {am}: o.name = 'Unused_' + o.data.name
@@ -447,7 +631,7 @@ for part, (ob, am, _) in OBJ.items():
     manifest['parts'][part] = dict(stats[part], asset=SPEC[part]['asset'], fbx=path, slots=SPEC[part]['slots'], uv_sets=SPEC[part]['uv_sets'],
                                    source=arg('--face' if part == 'face' else '--body'))
     if am is not arm:   # its own skeleton and bones; source_to_mesh takes a source vertex (UE cm) into this mesh
-        manifest['parts'][part].update(skeleton=HAIR['skeleton'], bones=HBONES, source_to_mesh=T.tolist(), socket=HAIR['socket'],
+        manifest['parts'][part].update(skeleton=HAIR['skeleton'], bones=HBONES, source_to_mesh=(T @ D4).tolist(), socket=HAIR['socket'],
                                        rotation=HAIR['rotation'], anim_class=HAIR.get('anim_class'))
 json.dump(manifest, open(os.path.join(OUT, 'manifest.json'), 'w'), indent=1)
 log('stats', {p: {k: v for k, v in s.items() if k != 'shape_keys'} for p, s in stats.items()}, 'face shape keys', len(keys))

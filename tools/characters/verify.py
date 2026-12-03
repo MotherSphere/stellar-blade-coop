@@ -11,7 +11,8 @@
 # It mounts a view of the game's base containers plus ours under ~mods (symbolic links in --work), reads each mesh
 # back with eve-extract (json and glb) and checks: skeleton path, bone names and parents against the manifest and
 # against the game's own skeleton (read from the game's paks in the same run), each bone's local transform against
-# the manifest (rotation, mirror, breast bones, character positions), the local transform of each bone the manifest
+# the manifest (rotation, mirror, breast bones, character positions; for a rest=eve build, each bone placed by her
+# length: that length, along the game skeleton's ref translation), the local transform of each bone the manifest
 # took from the skeleton against the game's skeleton, morph names, material slots, vertex, triangle and colour data,
 # the container's package list, package flags and imports. A part with its own skeleton and bones (the hair) is
 # checked against those.
@@ -115,7 +116,7 @@ def main(a):
                 if np.abs(L[:3, :3] - G).max() > worst_g[0]: worst_g = (np.abs(L[:3, :3] - G).max(), n)
         nsk = sum(1 for n in loc if bones.get(n, {}).get('source') == 'skeleton')
         check(worst_g[0] < 1e-3, f'{key} 3: local rotation and scale of the {nsk} bones taken from the skeleton vs the game skeleton, worst {worst_g[0]:.5f} on {worst_g[1]}')
-        worst_r, worst_t, worst_k, worst_s = (0, ''), (0, ''), (0, ''), (0, '')
+        worst_r, worst_t, worst_k, worst_s, worst_l, worst_d = (0, ''), (0, ''), (0, ''), (0, ''), (0, ''), (0, '')
         for n, (pn, L) in loc.items():
             if n not in bones: continue
             b = bones[n]; E = trs(np.array(b['t']), b['q'], np.array(b['s']))
@@ -128,6 +129,12 @@ def main(a):
             if b['kaya'] is not None:
                 dk = np.linalg.norm(W[n][:3, 3] - np.array(b['kaya']))
                 if dk > worst_k[0]: worst_k = (dk, n)
+            if b.get('kaya_len') is not None and n in GI:   # variant B: her length along the game skeleton's direction
+                gt = gs['FinalRefBonePose'][GI[n]]['Translation']; gd = np.array([gt['X'], gt['Y'], gt['Z']])
+                dl = abs(np.linalg.norm(L[:3, 3]) - b['kaya_len'])
+                dd = np.abs(L[:3, 3] / max(np.linalg.norm(L[:3, 3]), 1e-9) - gd / np.linalg.norm(gd)).max()
+                if dl > worst_l[0]: worst_l = (dl, n)
+                if dd > worst_d[0]: worst_d = (dd, n)
         check(worst_r[0] < 1e-3, f'{key} 3: local rotation vs manifest, worst {worst_r[0]:.5f} on {worst_r[1]}')
         check(worst_s[0] < 1e-3, f'{key} 3: local scale vs manifest, worst {worst_s[0]:.5f} on {worst_s[1]}')
         mir = ['Dm-R-Breast-Point', 'Dm-R-Breast', 'Ab-R-Breast-Link', 'Ab-R-Breast']
@@ -141,7 +148,12 @@ def main(a):
             bt = max(np.linalg.norm(loc[n][1][:3, 3] - np.array(bones[n]['t'])) for n in brs)
             check(bt < 0.01, f'{key} 5: the {len(brs)} breast bones keep EVE translation, worst {bt:.4f} cm')
         check(worst_t[0] < 0.01, f'{key} 5: local translation vs manifest, worst {worst_t[0]:.4f} cm on {worst_t[1]}')
-        check(worst_k[0] < 0.1, f'{key} 5: mapped bones at the character position, worst {worst_k[0]:.4f} cm on {worst_k[1]}')
+        if any(b['kaya'] is not None for b in bones.values()):
+            check(worst_k[0] < 0.1, f'{key} 5: mapped bones at the character position, worst {worst_k[0]:.4f} cm on {worst_k[1]}')
+        nl = sum(1 for b in bones.values() if b.get('kaya_len') is not None)
+        if nl:
+            check(worst_l[0] < 0.1, f'{key} 5: the {nl} bones placed by her length keep it, worst {worst_l[0]:.4f} cm on {worst_l[1]}')
+            check(worst_d[0] < 1e-3, f'{key} 5: and point along the game skeleton, worst {worst_d[0]:.5f} on {worst_d[1]}')
         # 6 morphs
         morphs = [e['Name'] for e in js if e.get('Type') == 'MorphTarget']
         check(morphs == part['shape_keys'] or sorted(morphs) == sorted(part['shape_keys']), f'{key} 6: {len(morphs)} morph targets, expected {len(part["shape_keys"])}')

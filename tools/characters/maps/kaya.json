@@ -30,6 +30,7 @@
   },
   "drop": ["Base"],
   "bones": {
+    "Ab-NeckSub": "Bip001-Neck",
     "Ab-L-UpperArm-Twist": "Ab-L-UpperArm-Tw0",
     "Ab-L-UpperArm-Twist1": "Ab-L-UpperArm-Tw1",
     "Ab-L-UpperArm-Sub": "Bip001-L-UpperArm",
@@ -65,6 +66,8 @@
     "Ab_BeltStrap9": {"Ab-L-Thigh-Tw1": 0.5, "Ab-R-Thigh-Tw1": 0.5},
     "Ab_BeltStrap10": {"Ab-L-Thigh-Tw1": 0.5, "Ab-R-Thigh-Tw1": 0.5}
   },
+  "smooth": {"iterations": 10, "factor": 0.5},
+  "neck_seam": {"full_cm": 1.5, "fade_cm": 3.0},
   "spring": {
     "groups": ["Ab-L-Breast", "Ab-R-Breast", "Ab-L-Hip-Reg", "Ab-R-Hip-Reg"],
     "only_on": ["Bip001-Spine", "Bip001-Spine1", "Bip001-Spine2", "Bip001-Pelvis", "Bip001-L-Thigh", "Bip001-R-Thigh",
