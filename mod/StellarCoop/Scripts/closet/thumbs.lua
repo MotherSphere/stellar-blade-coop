@@ -566,6 +566,13 @@ function Thumbs.framing_off() return frame.off end
 function Thumbs.framing_held() return frame.held~=nil end
 function Thumbs.frame_drop() frame.held=nil end
 
+local function path_of(o) return U.text(o:GetFullName()):match('^%S+ (.+)$') end
+-- o while it is still the object met at path (core/actors.lua's same).
+local function same(o,path)
+    o=U.valid(o)
+    return o and path_of(o)==path and o or nil
+end
+
 -- A texture by object path while it is in memory, never a load: core/unreal.lua's object_at, the engine's name-hash
 -- find once proven (execConv_SoftObjectReferenceToObject 0x14482c540 calls FSoftObjectPath::ResolveObject
 -- 0x142b82f40, whose only lookup is StaticFindObject 0x142b957b0 at 0x142b82f9a; build 26123051). Until the proof
@@ -600,7 +607,17 @@ function Thumbs.ensure_framed(root, id, source, world, stage)
         -- deleted; check per pak mount if packs ever load their images late.
         if Thumbs.fs.read(none) == path then return nil,'no texture' end
         local st = stage or {}
-        tex = U.valid(st.tex)
+        -- Run35c review: a texture found at an earlier call only while it is still the object at path (nothing of the
+        -- engine holds it between two calls: a collection frees it). Gone, the lookup starts again.
+        if st.tex then
+            local ok, held = pcall(same, st.tex, path)
+            tex = ok and held or nil
+            if not tex then
+                st.tex, st.n = nil, 0
+                print('[StellarCoop][CL] closet thumbs: ' .. id .. ' image ' .. path .. ' went between two calls: '
+                    .. 'looked up again (run35c review)\n')
+            end
+        end
         while not tex and (st.n or 0) < #LOOKUP do
             st.n = (st.n or 0) + 1
             st.steps = (st.steps or 0) + 1
@@ -689,13 +706,6 @@ function Thumbs.frame(a,b,spec,yaw)
     return eye,{Pitch=-Thumbs.VIEW[2],Yaw=math.deg(az)+180,Roll=0},d
 end
 
-local function path_of(o) return U.text(o:GetFullName()):match('^%S+ (.+)$') end
--- o while it is still the object met at path (core/actors.lua's same).
-local function same(o,path)
-    o=U.valid(o)
-    return o and path_of(o)==path and o or nil
-end
-
 -- A head fit (any slot of the head group): worn on her head, never a picture of its own.
 function Thumbs.head(fit) return fit~=nil and Slots.group(fit.Slot)=='head' end
 
@@ -738,11 +748,16 @@ function Thumbs.new(o)
         if eve:IsBattle()==true or Player.engaged(eve,Thumbs.NEAR) then return 'combat' end
         return nil
     end
-    -- The rig gone if it is still the one made, its target released, the link file cleared.
+    -- The rig gone if it is still the one made, its target released, the link file cleared. Run35c review: its
+    -- target only while the rig is there (its TextureTarget holds it); with its world gone the pointer is stale.
     local function remove(rig)
         local a=same(rig.actor,rig.path)
-        if a then pcall(function() a:K2_DestroyActor() end) end
-        if U.valid(rig.rt) then pcall(function() find(RENDER):ReleaseRenderTarget2D(rig.rt) end) end
+        if a then
+            pcall(function() a:K2_DestroyActor() end)
+            if rig.rt then pcall(function() find(RENDER):ReleaseRenderTarget2D(rig.rt) end) end
+        elseif rig.rt then
+            log('closet thumbs: the rig\'s target left to its world, never released through a stale pointer (run35c)')
+        end
         store.clear()
     end
     local function finish(why)
@@ -901,10 +916,12 @@ function Thumbs.new(o)
         log(line)
         return true,line..' (UE4SS.log follows)'
     end
-    -- Make preview's capture and its target gone.
+    -- Make preview's capture and its target gone. Run35c review: only while the capture is still the one spawned (its
+    -- TextureTarget holds the target); one gone with its world took its target along.
     local function drop(p)
+        if not same(p.a,p.path) then return end
         if p.rt then pcall(function() find(RENDER):ReleaseRenderTarget2D(p.rt) end) end
-        if p.a then pcall(function() p.a:K2_DestroyActor() end) end
+        pcall(function() p.a:K2_DestroyActor() end)
     end
     -- The capture c at the studio camera (shot): its place, its own rotation (B30; its front when the shot has none),
     -- its FieldOfView (the tanv view's width when absent). The rotation and the FOV.
@@ -927,6 +944,7 @@ function Thumbs.new(o)
         local ran,why=pcall(function()
             p.a=U.valid(world:SpawnActor(find(CAPTURE),shot.at,{Pitch=0,Yaw=0,Roll=0}))
                 or error('no SceneCapture2D could be spawned',0)
+            p.path=path_of(p.a)
             p.c=p.a.CaptureComponent2D
             p.rot,p.fov=aim(p.c,shot)
             p.rt=target(world,w,h)
@@ -979,7 +997,7 @@ function Thumbs.new(o)
         if warm.n>=Thumbs.WARM_N or warm.ticks<Thumbs.WARM_GAP then return end
         local t0=clock()
         local ran,why=pcall(function()
-            if not U.valid(warm.a) then error('its capture went',0) end
+            if not same(warm.a,warm.path) then error('its capture went',0) end
             warm.c:CaptureScene()
         end)
         if not ran then
@@ -1005,12 +1023,13 @@ function Thumbs.new(o)
     end
     -- Make preview's second part, MAKE_WAIT ticks after its capture: the guide square drawn from it into the kept
     -- target (Thumbs.frame_draw). Task A (run34: draw 9 ms and export 11-21 ms in one tick of 18-23 ms): the export
-    -- waits for the next tick (finish_make).
+    -- waits for the next tick (finish_make). Run35c review: drawn only while the capture is still the one spawned
+    -- (U.valid passes on a pointer whose object went; its full name then differs).
     local function draw_make()
         local p=pending
         local t0=clock()
         local ran,why=pcall(function()
-            if not (U.valid(p.a) and U.valid(p.rt)) then error('the capture went before its export',0) end
+            if not same(p.a,p.path) then error('the capture went before its draw',0) end
             local drew,err=Thumbs.frame_draw(p.world,p.rt,p.crop)
             if not drew then error(tostring(err),0) end
         end)
@@ -1032,16 +1051,21 @@ function Thumbs.new(o)
     end
     -- Make preview's third part, the tick after its draw: the square written (Thumbs.frame_export), last.png while
     -- coop closet debug is on (the export's wait already paid), the capture gone, the mark, three log lines, then
-    -- done(true, file) at the next tick (answer_make) or done(false, why) at once.
+    -- done(true, file) at the next tick (answer_make) or done(false, why) at once. Run35c review: a capture gone
+    -- since the draw (its world with it) lets the held square go unwritten.
     local function finish_make()
         local p=pending
         pending=nil
         local t0=clock()
         local file
         local ran,why=pcall(function()
+            if not same(p.a,p.path) then
+                Thumbs.frame_drop()
+                error('the capture went before its export',0)
+            end
             local made,err=Thumbs.frame_export(Thumbs.framed_folder(o.folder),Thumbs.key(p.fit)..'.png')
             file=made or error(tostring(err),0)
-            if Debug.on and U.valid(p.rt) then
+            if Debug.on then
                 local dir=o.folder..'\\'..Thumbs.DIR..'\\'..Thumbs.MAKE_VIEW
                 local last=dir..'\\'..Thumbs.MAKE_LAST
                 find(RENDER):ExportRenderTarget(p.world,p.rt,dir,Thumbs.MAKE_LAST)
@@ -1167,7 +1191,7 @@ function Thumbs.new(o)
         if not eve then return false,'closet thumbs: '..WHY.loading end
         local t0=clock()
         local world=eve:GetWorld()
-        if warm and not U.valid(warm.a) then self.cool() end -- Gone with its world.
+        if warm and not same(warm.a,warm.path) then self.cool() end -- Gone with its world.
         -- The controller's camera (APlayerCameraManager GetCameraLocation, GetFOVAngle [R fight/gunmode/g0.lua;
         -- closet/ui/probe.lua: GetFOVAngle native table 0x14661c960]), logged next to the studio camera.
         local seen,sfov='?','?'

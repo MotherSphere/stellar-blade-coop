@@ -503,6 +503,8 @@ local tests = {
         r.thumbs.tick()
         eq(r.thumbs.running(), false, 'map: stopped')
         eq(#named(r, 'destroy'), 0, 'map: nothing to destroy')
+        eq(#named(r, 'release'), 0, 'map: its target left to its world, never released through a stale pointer')
+        ok(logged(r, 'left to its world'), 'map: the target said')
         eq(r.saved, nil, 'map: the link file cleared')
         ok(logged(r, 'map'), 'map: said')
         -- A Lua reload: the next load's first tick removes the rig the link file names, a SceneCapture2D only.
@@ -750,7 +752,7 @@ local tests = {
     end,
     -- B35: last.png only while coop closet debug is on (closet/debug.lua), its folder made when the export did not
     -- make it; a second Make preview waits for the first's export; coop off drops a capture not yet written; a
-    -- capture gone before its export (a map change) answers false.
+    -- capture gone before its draw (a map change) answers false.
     -- Task A: coop off between the square's draw and its export lets the held square go (Thumbs.frame_drop); a canvas
     -- warm-up due while a square is held waits for the tick after its export.
     make_lets_a_held_square_go_at_coop_off = function()
@@ -797,6 +799,48 @@ local tests = {
         Thumbs.frame_drop, Thumbs.framing_held = drop, held
         if not good then error(why, 0) end
     end,
+    -- Run35c review: Make preview never acts on a capture that went with its world. A pointer another object took
+    -- (IsValid passes, its full name differs) is not drawn from; a capture gone between the draw and the export lets
+    -- the held square go unwritten; a warm capture gone is neither released nor destroyed (its world took both).
+    make_never_touches_a_capture_that_went = function()
+        local r = game()
+        local framed, draws = {}, {}
+        local restore = fake_frame(function(_, _, dir, name) framed[#framed + 1] = name; return dir .. '\\' .. name end,
+            draws)
+        local drop = Thumbs.frame_drop
+        local dropped = 0
+        local good, why = pcall(function()
+            local shot = {at = {X = 300, Y = 0, Z = 100}, look = {X = 0, Y = 0, Z = 100}, tanv = 0.15, fov = 29.9}
+            local box = {x = 1520, y = 0, s = 2160}
+            local answers = {}
+            local function done(...) answers[#answers + 1] = {...} end
+            ok(r.thumbs.make(MAID, shot, box, done))
+            local full = r.actor.GetFullName
+            r.actor.GetFullName = function() return 'Texture2D /Game/Other.Other' end
+            for _ = 1, Thumbs.MAKE_WAIT do r.thumbs.tick() end
+            eq(#draws, 0, 'never drawn from a stale capture')
+            eq(#named(r, 'release'), 0, 'no release through a stale pointer') eq(#named(r, 'destroy'), 0, 'no destroy')
+            eq(answers[1][1], false) ok(answers[1][2]:find('went before its draw', 1, true), tostring(answers[1][2]))
+            r.actor.GetFullName = full
+            Thumbs.frame_drop = function() dropped = dropped + 1 end
+            ok(r.thumbs.make(MAID, shot, box, done))
+            for _ = 1, Thumbs.MAKE_WAIT do r.thumbs.tick() end
+            eq(#draws, 1, 'drawn')
+            r.actor.valid = false
+            r.thumbs.tick()
+            eq(#framed, 0, 'not written') eq(dropped, 1, 'the held square let go')
+            eq(answers[2][1], false) ok(answers[2][2]:find('went before its export', 1, true), tostring(answers[2][2]))
+            eq(#named(r, 'release'), 0) eq(#named(r, 'destroy'), 0)
+            r.actor.valid = true
+            ok(r.thumbs.warm(shot))
+            r.actor.valid = false
+            r.thumbs.cool()
+            eq(#named(r, 'release'), 0, 'cool: nothing released') eq(#named(r, 'destroy'), 0, 'cool: nothing destroyed')
+        end)
+        restore()
+        Thumbs.frame_drop = drop
+        if not good then error(why, 0) end
+    end,
     make_keeps_last_png_behind_the_debug_switch = function()
         local Debug = require('closet.debug')
         local r = game({no_dirs = true})
@@ -826,7 +870,7 @@ local tests = {
         r.actor.valid = false
         for _ = 1, Thumbs.MAKE_WAIT do r.thumbs.tick() end
         restore()
-        eq(answers[1][1], false) ok(answers[1][2]:find('went before its export', 1, true), tostring(answers[1][2]))
+        eq(answers[1][1], false) ok(answers[1][2]:find('went before its draw', 1, true), tostring(answers[1][2]))
     end,
     -- B35, review of e62c7514 (the framing's warm draw made a 33 ms tick): the canvas warms in the first tick after our
     -- HUD shows again (a save load, a map change) that has EVE, once a load. While the HUD is hidden nothing is asked.
@@ -1383,6 +1427,30 @@ local tests = {
         local none, why = frame_warm(f.world)
         f.done()
         eq(none, nil) eq(why, 'no game instance') eq(f.count('rt'), 0)
+    end,
+    -- Run35c review: a texture a staged lookup found is held by nothing of the engine until its frame at the next
+    -- call. A collection between the calls frees it (its pointer then names another object, IsValid still true): the
+    -- lookup starts again, nothing is drawn from the stale pointer.
+    a_staged_texture_that_went_is_looked_up_again = function()
+        local f
+        f = frame_fake(function(_, _, rt, canvas, _, ctx) canvas.Canvas = f.canvas; ctx.RenderTarget = rt end)
+        local PATH = '/Game/Pack/Icon.Icon'
+        local stale = obj({SizeX = 256, SizeY = 512, GetFullName = function() return 'Texture2D ' .. PATH end})
+        local fresh = obj({SizeX = 256, SizeY = 512, GetFullName = function() return 'Texture2D ' .. PATH end})
+        local finds, find = 0, Thumbs.find
+        Thumbs.find = function() finds = finds + 1; return finds == 1 and stale or fresh end
+        local st, source = {}, "Texture2D'" .. PATH .. "'"
+        local _, first = Thumbs.ensure_framed('M', 'packed', source, f.world, st)
+        stale.GetFullName = function() return 'Texture2D /Game/Other.Other' end
+        local _, second = Thumbs.ensure_framed('M', 'packed', source, f.world, st)
+        local draws = f.count('draw')
+        local got, third = Thumbs.ensure_framed('M', 'packed', source, f.world, st)
+        Thumbs.find = find
+        f.done()
+        eq(first, 'later', 'found') eq(second, 'later', 'gone: looked up again') eq(finds, 2, 'one more find')
+        eq(draws, 0, 'nothing drawn from the stale pointer')
+        eq(third, nil) eq(got, Thumbs.framed_file('M', 'packed')) eq(f.drawn, fresh, 'the texture found again')
+        eq(f.said('went between two calls'), 1, 'said')
     end,
     -- prepare: the framed folder made once at Lua load, only when a file does not open in it.
     prepare_makes_the_folder_once = function()
