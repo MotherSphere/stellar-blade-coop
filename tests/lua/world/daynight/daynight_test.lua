@@ -322,13 +322,15 @@ st.el=2; D.slow(false); assert(layer.visible==false and calls.load==1 and dome.h
 emissive={}; st.el=-5; D.slow(false); st.el=-6; D.slow(false); D.slow(false)
 assert(calls.make_mid==1 and #emissive==2 and emissive[1]==0.25 and emissive[2]==0.5 and layer.visible==true)
 -- stars(): the star fade of the last pass, read by the weather's aurora; sky_host() the first dome's actor.
-assert(D.stars()==0.5 and D.sky_host()==dome_actor)
+assert(D.stars()==0.5 and D.sky_host()==dome_actor and select(2,D.sky_host())==dome,'The dome\'s root second')
+-- A host no longer valid (its sublevel gone, not looked at again yet): none.
+dome_actor.gone=true; assert(D.sky_host()==nil); dome_actor.gone=nil
 -- 14. SkyCreator maps: the actors listed once per world; SetTime(Rule.creator_time(h,5,21)) only when the hour moved;
 --     its own time back at an off.
 eve=new_eve(0x500,F02); st.h=12; D.slow(false); D.slow(false); st.h=12.01; D.slow(false)
 assert(calls.actors_of_creator==1 and #creator.times==2 and creator.times[1]==13)
 -- A SkyCreator map whose dome is not there: the star fade still given (el -6), the host is the SkyCreator.
-assert(D.stars()==0.5 and D.sky_host()==creator,'The fade on a creator map too')
+assert(D.stars()==0.5 and D.sky_host()==creator and select(2,D.sky_host())==nil,'The fade on a creator map too')
 st.h=12.0117; D.slow(false); assert(#creator.times==3,'A 250 ms step of the hour turns the SkyCreator')
 table.remove(creator.times)
 settings.daynight=false; D.slow(false); D.slow(false)
@@ -627,5 +629,21 @@ do
     D6.slow(false)
     assert(asked[#asked]=='sky cycle 8 0' and D6.reason()=='clock',asked[#asked])
     st.text=text0
+end
+-- 28. The aurora's host on a world with both a dome and a SkyCreator (F01, F02, B07): the dome first. A map with no
+--     cycle after a night: no star fade.
+do
+    local text0=st.text
+    local path=Rule.MAPS[F02].domes[1]
+    local root=new_root(false)
+    local actor=uobj({RootComponent=root,components={}})
+    objects[path]=actor
+    eve,st.text,st.el,st.h=new_eve(0xD00,F02),nil,-6,23
+    local D8=Daynight.new(o)
+    D8.slow(false)
+    assert(D8.sky_host()==actor and select(2,D8.sky_host())==root and D8.stars()>0,'The dome before the SkyCreator')
+    eve=new_eve(0xD10,'/game/no_cycle_here'); D8.slow(false)
+    assert(D8.stars()==0,'No cycle: no star fade')
+    objects[path],st.text=nil,text0
 end
 print('daynight_test ok')

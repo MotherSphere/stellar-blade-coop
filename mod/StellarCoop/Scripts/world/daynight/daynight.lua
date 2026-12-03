@@ -658,10 +658,13 @@ function Daynight.new(o)
     -- not ours. The weather's aurora fades with it.
     function self.stars() return star_now end
     -- The actor the weather's aurora goes on: the first dome's (a real sky), else Xion's night dome's, else the first
-    -- SkyCreator; nil before the first live pass of a world or on a map with none.
+    -- SkyCreator; nil before the first live pass of a world, on a map with none or once it is no longer valid (its
+    -- sublevel gone: these parts are looked at again only every 2 s). A dome's root component comes second.
     function self.sky_host()
         local d=w and (w.domes[1] or w.night or w.creators[1])
-        return d and (d.actor or d.c) or nil
+        local a=d and U.valid(d.actor or d.c)
+        if not a then return nil end
+        return a,d.actor and U.valid(d.c) or nil
     end
 
     -- coop daynight status: the decision, the map's row, the native part's hour, sun and volumes, the next night.
