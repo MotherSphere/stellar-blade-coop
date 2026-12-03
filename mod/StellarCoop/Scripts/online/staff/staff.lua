@@ -6,14 +6,22 @@
 -- the player's language, the Online page's staff block. Her role is the stf claim of her token, from the native gm=
 -- line: without it every word but coop gm itself answers "not staff" with no request. An action on a player (kick,
 -- mute, ban, warn, note, name reset, unban, weather) runs only when the same command comes twice within CONFIRM s: the
--- first one names the player of that slot. A reason is sent as the hex of its bytes. Teleport waits for G7.
--- o: ask(line) -> ok, why; status() -> the native status text; tell(fn(words) -> text); now() -> seconds.
+-- first one names the player of that slot. A reason is sent as the hex of its bytes.
+-- coop gm tp <slot|steamid> (G7, confirmed the same way): sbo-api answers the target's place on the map of her realm
+-- session (it moves her to the target's channel first when needed). That answer is acted on once: on the same map,
+-- within TP_FRESH s of the ask, through online.group's travel.place.
+-- o: ask(line) -> ok, why; status() -> the native status text; tell(fn(words) -> text); now() -> seconds;
+-- log(text); place(x, y, z, yaw) -> ok, how or why; map() -> her realm map hash (0 when off), her channel.
+local Hash=require('online.staff.hash')
+local Regions=require('core.regions')
 local Staff={}
 Staff.CONFIRM=10
+Staff.TP_FRESH=15 -- s: a teleport answer older than this after its ask moves nothing (the target moved on).
 Staff.USE='Use: coop gm | gm who <slot> | gm kick <slot> <reason> | gm mute <slot> 24h|7d <rule> <reason> | '
     ..'gm ban <slot> 24h|3d|7d|30d|permanent <rule> <reason> | gm warn|note <slot> <rule> <reason> | '
     ..'gm unban <sanction id> <reason> | gm name reset <slot> <reason> | '
-    ..'gm weather <region> <kind> <minutes> [peak] <reason> | gm weather end <id> <reason> | gm watch on|off'
+    ..'gm weather <region> <kind> <minutes> [peak] <reason> | gm weather end <id> <reason> | gm watch on|off | '
+    ..'gm tp <slot|steamid>'
 Staff.REFUSED='coop gm: the staff tools need the SBO sign-in of the local test build'
 local function hex(text) return (text:gsub('.',function(c) return string.format('%02x',c:byte()) end)) end
 local function unhex(h)
@@ -36,9 +44,21 @@ function Staff.read(text)
     return {role=f.gm~='-' and f.gm or nil,note=tonumber(note) or 0,word=word,msg=unhex(f.msg),busy=f.busy=='1',
         roster=roster,watch=text:match('\nrealm=[^\r\n]* watch=1')~=nil,signin=text:match('\nrealm=[^\r\n]* signin=0')==nil}
 end
--- What an answer says in words w (ui/text's staff table): info is Staff.read's.
+-- A realm map hash as a word: its region's name in core/regions.lua, else its 8 hex digits.
+function Staff.region(hash)
+    for map,r in pairs(Regions.MAPS) do if Hash.of(map)==hash then return r.name end end
+    return Hash.hex(hash)
+end
+-- What an answer says in words w (ui/text's staff table): info is Staff.read's. A teleport's place (tp) is no text:
+-- Staff.new's tick acts on it.
 function Staff.text(w,info)
     local word,msg=info.word,info.msg or ''
+    if word=='elsewhere' then
+        local region,channel=msg:match('^(%x+) (%d+)$')
+        return w.tp_elsewhere:format(Staff.region(tonumber(region or '0',16)),tonumber(channel) or 0)
+    end
+    if word=='absent' or word=='no_seat' or word=='no_place' then return w['tp_'..word] end
+    if word=='move' then return w['tp_move_'..msg] end
     if word=='me' then return w.me:format(w[msg] or msg) end
     if word=='profile' then
         local name,list=msg:match('^([^\t]*)\t(.*)$')
@@ -54,13 +74,36 @@ function Staff.new(o)
     local self={}
     local seen,last=nil,nil
     local pending,pending_at=nil,nil
+    local tp=nil -- The last teleport asked: {at=, who=, channel=}.
+    -- A teleport's place, once: on her realm map, within TP_FRESH s of the ask, then online.group's travel.place.
+    local function arrive(msg)
+        local asked=tp
+        tp=nil
+        local map,x,y,z,yaw=(msg or ''):match('^(%x+) (%-?%d+) (%-?%d+) (%-?%d+) (%d+) [01]$')
+        if not map or not asked then return o.log('staff: a teleport answer with no ask or no place: '..tostring(msg)) end
+        if o.now()-asked.at>Staff.TP_FRESH then
+            return o.log('staff: the teleport answer came '..(o.now()-asked.at)..' s after the ask: nothing moved')
+        end
+        map=tonumber(map,16)
+        if map~=(o.map()) then
+            o.log('staff: the teleport answer is for map '..Hash.hex(map)..', not her realm map: nothing moved')
+            return o.tell(function(w)
+                return w.staff and w.staff.tp_elsewhere:format(Staff.region(map),asked.channel)
+            end)
+        end
+        local ok,how=o.place(tonumber(x),tonumber(y),tonumber(z),tonumber(yaw))
+        o.log('staff: teleport to '..asked.who..': '..tostring(how))
+        o.tell(function(w) return w.staff and (ok and w.staff.tp_go:format(asked.who) or w.staff.tp_busy) end)
+    end
     function self.tick()
         last=Staff.read(o.status())
         if last and last.note~=seen then
             local first=seen==nil
             seen=last.note
             local info=last
-            if not first and info.word and info.word~='-' then o.tell(function(w) return w.staff and Staff.text(w.staff,info) end) end
+            if first or not info.word or info.word=='-' then return end
+            if info.word=='tp' then return arrive(info.msg) end
+            o.tell(function(w) return w.staff and Staff.text(w.staff,info) end)
         end
     end
     local function ask(line)
@@ -79,11 +122,13 @@ function Staff.new(o)
         o.tell(function(w) return w.staff and w.staff.confirm:format(summary) end)
         return true,'gm: confirm within '..Staff.CONFIRM..' s'
     end
-    -- The summary of an action on a slot: its words and the name the roster gives.
-    local function on_slot(verb,slot)
+    -- A slot and the name the roster gives it.
+    local function slot_name(slot)
         local name=last and last.roster[tonumber(slot)]
-        return verb..' slot '..slot..(name and name~='' and ' ('..name..')' or '')
+        return 'slot '..slot..(name and name~='' and ' ('..name..')' or '')
     end
+    -- The summary of an action on a slot: its words, the slot and its name.
+    local function on_slot(verb,slot) return verb..' '..slot_name(slot) end
     -- coop gm <text>: text is the whole rest of the line (main/input.lua).
     function self.command(text)
         local info=Staff.read(o.status())
@@ -98,6 +143,14 @@ function Staff.new(o)
         if slot then return ask('gm who '..slot) end
         local on=text:match('^watch%s+(o[nf]f?)$')
         if on=='on' or on=='off' then return ask('realm watch '..on) end
+        local target=text:match('^tp%s+(%d+)$')
+        if target then
+            local who=#target==17 and target or slot_name(target)
+            local line='gm tp '..target
+            local ok,said=confirm(line,'teleport to '..who..', watch '..(info.watch and 'on' or 'off'))
+            if said==line then tp={at=o.now(),who=who,channel=select(2,o.map()) or 0} end
+            return ok,said
+        end
         local verb,why
         verb,slot,why=text:match('^(kick)%s+(%d+)%s+(.+)$')
         if verb then return confirm('gm kick '..slot..' '..hex(why),on_slot(verb,slot)) end
@@ -144,7 +197,7 @@ function Staff.new(o)
         table.sort(slots)
         for _,slot in ipairs(slots) do
             rows[#rows+1]={id='slot'..slot,text=t.slot:format(slot),shown=info.roster[slot],
-                desc=t.slot_about:format(slot),press=function()
+                desc=t.slot_about:format(slot,slot),press=function()
                     if info.busy then return false,t.busy end
                     return (ask('gm who '..slot)),nil
                 end}
