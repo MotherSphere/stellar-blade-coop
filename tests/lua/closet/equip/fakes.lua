@@ -102,6 +102,15 @@ function F.view(items)
     function lv:SetSelectedIndex(i) call('SetSelectedIndex'); self.sel = self.items[i + 1] end
     function lv:BP_NavigateToItem(x) call('BP_NavigateToItem'); self.navigated_item = x end
     function lv:ClearListItems() call('ClearListItems'); self.items, self.sel = {}, nil end
+    -- lv.offset: the scroll offset in rows (a part of a row too), lv.first its whole part. SetScrollOffset (logged as
+    -- 'SetScrollOffset <x>') sets both at once, as the engine's next tick; past lv.max (the engine's end of the list)
+    -- the offset stays at lv.max.
+    function lv:SetScrollOffset(x)
+        call('SetScrollOffset ' .. x)
+        self.offset = math.max(0, math.min(x, self.max or math.huge))
+        self.first = math.floor(self.offset)
+    end
+    function lv:SetScrollAnimationEnabled(b) call('SetScrollAnimationEnabled ' .. tostring(b)) end
     -- lv.first: the 0-based index of the first entry drawn (a scroll), lv.shown: how many are drawn (nil: all).
     -- One entry widget an item, kept across calls (UMG keeps its drawn entries until it draws them again).
     function lv:GetDisplayedEntryWidgets()

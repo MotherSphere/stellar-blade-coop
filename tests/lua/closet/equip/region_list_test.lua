@@ -282,22 +282,25 @@ return run('region_list', {
         eq(again, 1, 'each click with coop closet debug on')
     end,
     -- B40 round 3 (review of round 18: a click on a region row still did nothing): in SB's list (INTO) with no entry
-    -- hovered, the row under the pointer by layout (RegionList.ROWS) while the list is at its top; nothing between
-    -- rows, off the rows, past the whole rows or on a scrolled list. A hovered entry still answers first. Each click by
-    -- layout is logged.
+    -- hovered, the row under the pointer by layout (RegionList.ROWS) from the list's known offset; nothing between
+    -- rows, off the rows or past the whole rows. A hovered entry still answers first. A click by layout is logged once a
+    -- Lua load (each click with coop closet debug on).
     under_finds_the_row_by_layout_in_sbs_list = function()
         F.reset()
-        require('closet.debug').on = false
+        local Debug = require('closet.debug')
+        Debug.on = false
         local p = F.page({})
         local r, spy = make(p)
         local many = {}
         for i = 0, 11 do many[#many + 1] = {id = 'custom:' .. i, text = 'Row ' .. i, fit = 'f' .. i} end
         r.open('custom', many, nil, p.lv)
         local lv = p.overlay.children[2]
-        lv.select(1) r.selected()
+        lv.select(1) r.tick()
         local R = RegionList.ROWS
         local x = R.x + R.w / 2
         local function at(i) return R.y + i * R.pitch + (R.pitch - R.gap) / 2 end
+        eq(r.under(x, at(2)), nil, 'the offset set in this tick: not known yet')
+        r.tick()
         eq(r.under(x, at(2)).id, 'custom:2', 'row 2 by layout, not the selection')
         eq(r.under(R.x + 1, at(0)).id, 'custom:0')
         eq(r.under(x, at(R.full - 1)).id, 'custom:' .. (R.full - 1), 'the last whole row')
@@ -306,17 +309,90 @@ return run('region_list', {
         eq(r.under(R.x - 1, at(2)), nil, 'left of the rows') eq(r.under(R.x + R.w, at(2)), nil, 'right of them')
         eq(r.under(x, R.y - 1), nil, 'above the rows') eq(r.under(nil, nil), nil, 'no pointer')
         lv.hover(5) eq(r.under(x, at(2)).id, 'custom:5', 'a hovered entry first') lv.hover(nil)
-        lv.first = 1 -- Scrolled: the first drawn row is row 1.
-        eq(r.under(x, at(2)), nil, 'a scrolled list: no row by layout')
-        lv.first = nil
-        lv.select(R.full) r.selected() -- A key move down past the whole rows: scrolled by a part of a row maybe.
-        lv.select(3) r.selected()
-        eq(r.under(x, at(2)), nil, 'after a row past the whole ones: no row by layout')
-        lv.select(0) r.selected() -- Back on row 0: the list is at its top.
-        eq(r.under(x, at(2)).id, 'custom:2', 'back at the top')
+        local function said()
+            local out = {}
+            for _, m in ipairs(spy.logs) do if m:find('region list: a click at', 1, true) then out[#out + 1] = m end end
+            return out
+        end
+        eq(#said(), 1, 'once a Lua load with debug off')
+        eq(said()[1], ('region list: a click at %s,%s: row 2 of the list (custom:2), drawn row 2 under the offset 0, by '
+            .. 'layout (B40 after a scroll)'):format(tostring(x), tostring(at(2))))
+        Debug.on = true
+        r.under(x, at(2)) r.under(x, at(3))
+        Debug.on = false
+        eq(#said(), 3, 'each click with coop closet debug on')
+    end,
+    -- B40 after a scroll (run37: the Custom list scrolled by the keys, two clicks on a drawn row acted on nothing): our
+    -- list scrolls in whole rows we set to keep the selection in its RegionList.ROWS.full whole rows; a click by layout
+    -- reads the rows from that offset once a later tick finds it drawn. A key scroll by a part of a row (the engine's)
+    -- reads no row until our offset is drawn; past the list's end (the engine keeps its own offset) none. No click
+    -- answers a row the pointer is not on.
+    a_click_follows_the_scroll_in_whole_rows = function()
+        F.reset()
+        require('closet.debug').on = false
+        local p = F.page({})
+        local r, spy = make(p)
+        local many = {}
+        for i = 0, 29 do many[#many + 1] = {id = 'custom:' .. i, text = 'Row ' .. i, fit = 'f' .. i} end
+        r.open('custom', many, nil, p.lv)
+        local lv = p.overlay.children[2]
+        local R = RegionList.ROWS
+        local x = R.x + R.w / 2
+        local function at(i) return R.y + i * R.pitch + (R.pitch - R.gap) / 2 end
+        -- The row the pointer is on: the drawn rows start at the list's offset, a part of a row too.
+        local function check(i, what)
+            local row = r.under(x, at(i))
+            if row then
+                eq(row.id, 'custom:' .. math.floor((lv.offset or 0) + (at(i) - R.y) / R.pitch), what)
+            end
+            return row and row.id
+        end
+        local function all(what) for i = 0, R.full - 1 do check(i, what) end end
+        while r.filling() do r.tick() end
+        lv.select(1) r.tick() r.tick()
+        eq(check(3, 'at the top'), 'custom:3')
+        eq(F.count('SetScrollAnimationEnabled false'), 1, 'no scroll animation on our list')
+        -- Keys move the selection to row 13: the engine scrolls by a part of a row (first drawn row 6).
+        lv.select(13) lv.offset, lv.first = 6.6, 6
+        all('a part of a row')
+        eq(check(2, 'a part of a row'), nil, 'no row until our offset is drawn')
+        r.tick()
+        eq(lv.offset, 6, 'our offset keeps row 13 the last whole row') eq(F.count('SetScrollOffset 6'), 1)
+        eq(check(2, 'set, not yet read back'), nil)
+        r.tick()
+        eq(check(2, 'scrolled by keys'), 'custom:8', 'the drawn row 2 is row 8')
+        eq(check(R.full - 1, 'scrolled by keys'), 'custom:13')
+        -- Keys move on to row 14: the engine's part of a row with the same first drawn row: the selection moved.
+        lv.select(14) lv.offset = 6.6
+        all('the selection moved') eq(check(2, 'the selection moved'), nil)
+        r.tick() r.tick()
+        eq(check(0, 'one row on'), 'custom:7')
+        -- Whole rows: back up to row 2 (the engine puts it first).
+        lv.select(2) lv.offset, lv.first = 2, 2
+        r.tick() r.tick()
+        eq(check(0, 'scrolled up'), 'custom:2')
+        -- The engine draws row 25 in the middle: our offset moves the first drawn row, the entries made again.
+        local regens = F.count('RegenerateAllEntries')
+        lv.select(25) lv.offset, lv.first = 20.5, 20
+        all('in the middle')
+        r.tick()
+        eq(lv.first, 18, 'row 25 the last whole row') ok(F.count('RegenerateAllEntries') > regens, 'entries made again')
+        r.tick()
+        eq(check(R.full - 1, 'our offset'), 'custom:25')
+        -- Past the list's end the engine keeps the last row at its bottom: no row by layout there.
+        lv.max = 21.6
+        lv.select(29) lv.offset, lv.first = 21.6, 21
+        r.tick() r.tick() r.tick()
+        eq(lv.offset, 21.6) all('the end of the list')
+        require('closet.debug').on = true -- Each click's line.
+        eq(check(2, 'the end of the list'), nil)
+        require('closet.debug').on = false
         local log = table.concat(spy.logs, ' | ')
-        ok(log:find(('region list: a click at %s,%s: row 2 (custom:2) by layout (B40 round 3)'):format(tostring(x),
-            tostring(at(2))), 1, true), log)
+        local follow = 0
+        for _, m in ipairs(spy.logs) do if m:find('(B40 after a scroll)', 1, true) and m:find('whole rows set', 1, true)
+            then follow = follow + 1 end end
+        eq(follow, 1, 'one line a Lua load')
+        ok(log:find('the scroll offset not known (first drawn row 21, offset set 22): no layout', 1, true), log)
     end,
     -- B40 round 4 (run36b 18:18:17: a click on the VIP Guard row wore it while SB's selection stayed on A_TK): the row a
     -- click found (under) becomes the selection; the open's hold puts the open's row back no more after it.
@@ -330,6 +406,7 @@ return run('region_list', {
         r.open('custom', many, nil, p.lv, 'custom:1')
         local lv = p.overlay.children[2]
         eq(r.selected().id, 'custom:1', "the open's row")
+        r.tick() r.tick() -- B40 after a scroll: the list's offset set, then read back.
         local R = RegionList.ROWS
         local row = r.under(R.x + R.w / 2, R.y + 3 * R.pitch + (R.pitch - R.gap) / 2)
         eq(row.id, 'custom:3')

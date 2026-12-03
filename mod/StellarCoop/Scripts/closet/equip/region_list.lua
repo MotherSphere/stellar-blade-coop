@@ -412,6 +412,7 @@ function RegionList.new(o)
         if cur.at and not cur.picked then
             for i=cur.next,#cur.rows do if cur.rows[i].id==cur.at then cur.late=true; break end end
         end
+        cur.fol,cur.off=nil,nil -- B40 after a scroll: a new fill starts at the list's top (follow).
         local picked=cur.picked and cur.picked.o
         local first=cur.first
         -- The Presets page's rows at each fill (game check of b2183eca: only Save current look showed), for the log.
@@ -598,9 +599,6 @@ function RegionList.new(o)
             end
         elseif h~=last_hover then last_hover=h; if h then by_mouse=true end end
         if s~=last_sel then last_sel=s; by_mouse=false end
-        -- B40 round 3: a selection at or past RegionList.ROWS.full scrolled the list by a part of a row maybe (a key
-        -- move down shows the next row whole: custom_ghost.jpg drew the top row cut); back on row 0 it is at its top.
-        if s>=RegionList.ROWS.full then cur.deep=true elseif s==0 then cur.deep=false end
         local at=(by_mouse and h) or s
         local k=at and at>=0 and cur.kept[at+1]
         cur.seen_ok,cur.seen_row=true,k and k.row or nil
@@ -620,34 +618,75 @@ function RegionList.new(o)
     -- (each click with coop closet debug on), what reads hovered from our ListView up to the pause menu (IsHovered,
     -- visibility, GetIsEnabled: exec 0x143d757b0, pair 0x146202ec0), for the next game check.
     -- B40 round 3 (review of round 18): with no entry hovered, the row under x, y by layout (RegionList.ROWS) in our
-    -- ListView in SB's list (INTO), only while the list reads at its top: its first drawn row is row 0 and no row at or
-    -- past ROWS.full was selected since it was last on row 0 (cur.deep, selected). UListViewBase has no read of its
-    -- scroll offset in this build [V Ghidra 26123051: its native table at 0x1461eede0 holds AddScrollOffset,
-    -- GetDisplayedEntryWidgets, IsEndOfList, RegenerateAllEntries, RequestRefresh, ScrollToBottom, ScrollToTop,
-    -- SetScrollAnimationEnabled, SetScrollbarVisibility, SetScrollOffset and SetWheelScrollMultiplier; GetScrollOffset
-    -- (exec 0x143d59dd0, pair 0x1461f0390) is UScrollBox's, beside its GetScrollOffsetOfEnd], so a list scrolled by a
-    -- part of a row reads no row here. Rows past ROWS.full, the space between rows and a pointer off the rows read none.
-    -- Each click by layout logs its pointer and row, for the game check.
-    -- shortcut: a mouse wheel scroll is not seen here (closet/equip/page.lua reads the wheel), so a list the wheel
-    -- moved by a part of a row with its first drawn row still 0 answers the row the numbers give; read the offset when
-    -- a getter is found.
+    -- ListView in SB's list (INTO). Rows past ROWS.full, the space between rows and a pointer off the rows read none.
+    -- B40 after a scroll (run37 19:21:07 and 19:21:25: the Custom list scrolled by the keys, AiK : Ocean Maid its first
+    -- drawn row; two clicks on AiK Ocean String acted on nothing, as the layout read only a list at its top): the drawn
+    -- rows start at the list's scroll offset when it is known (cur.off, follow below), else no row. Each click by layout
+    -- logs the row of the list it found with coop closet debug on, once a Lua load otherwise.
+    local function index_of(lv)
+        local sel=U.valid(lv:BP_GetSelectedItem())
+        return sel and tonumber(lv:GetIndexForItem(sel)) or -1
+    end
     local function by_layout(lv,x,y)
         local R=RegionList.ROWS
         if not cur.moved then return nil,"not in SB's list: no layout" end
         if type(x)~='number' or type(y)~='number' then return nil,'no pointer' end
         if x<R.x or x>=R.x+R.w or y<R.y then return nil,'off the rows' end
-        local t=top(lv)
-        if t~=0 or cur.deep then
-            return nil,('the list scrolled (first drawn row %s%s): no layout'):format(tostring(t),
-                cur.deep and ', a row past the whole ones selected' or '')
+        local t,f,off=top(lv),cur.fol,cur.off
+        local s=index_of(lv)
+        if not (off and t==off and f and s==f.s) then
+            return nil,('the scroll offset not known (first drawn row %s, offset set %s%s): no layout'):format(
+                tostring(t),tostring(f and f.x),f and s~=f.s and ', the selection moved since' or '')
         end
         local d=y-R.y
         local i=math.floor(d/R.pitch)
-        if i>=R.full then return nil,('row %d is past the whole rows'):format(i) end
-        if d-i*R.pitch>=R.pitch-R.gap then return nil,('between rows %d and %d'):format(i,i+1) end
-        local k=cur.kept[i+1]
-        if not k then return nil,('row %d: none of ours'):format(i) end
-        return k.row,('row %d (%s) by layout'):format(i,tostring(k.row.id))
+        if i>=R.full then return nil,('drawn row %d is past the whole rows'):format(i) end
+        if d-i*R.pitch>=R.pitch-R.gap then return nil,('between rows %d and %d'):format(off+i,off+i+1) end
+        local k=cur.kept[off+i+1]
+        if not k then return nil,('row %d: none of ours'):format(off+i) end
+        return k.row,('row %d of the list (%s), drawn row %d under the offset %d, by layout'):format(off+i,
+            tostring(k.row.id),i,off)
+    end
+    -- B40 after a scroll: UListViewBase has no read of its scroll offset in this build [V Ghidra 26123051:
+    -- GetScrollOffset (pair 0x1461f0390, exec 0x143d59dd0) is one of the 0x12 pairs at 0x1461f0380 that FUN_143d5ad10
+    -- registers for 'ScrollBox' (0x143d5afd2); UListViewBase's 0xb pairs at 0x1461eede0 (FUN_143d4cd50, 0x143d4d012)
+    -- and UListView's 0x17 pairs at 0x1461e8710 (FUN_143d4bd20, 0x143d4bfe2) hold none]. The drawn entries give the
+    -- first drawn row only, not the part of it scrolled away. So our ListView in SB's list (INTO) scrolls in whole rows
+    -- we set: at each change of its selection or of its first drawn row (t) the offset is set to keep the selected row
+    -- among the RegionList.ROWS.full whole rows from it, moved only as far as that needs.
+    -- UListViewBase's SetScrollOffset (pair 0x1461eee70, exec 0x143d4c940) writes max(x, 0) as the desired offset of the
+    -- list's table view (+0x208's +0x420, at 0x143d4ca0c) and asks a layout refresh (FUN_142e28210). The view's tick
+    -- (FUN_142e24f90) puts the target (FUN_142e274a0: the desired offset unless a fixed line offset is set, +0x408) in
+    -- the offset (+0x418, at 0x142e2513b) at once while its scroll animation (+0x410, tested at 0x142e250e8) is off; the
+    -- panel's first line moves by the offset's fraction (its +0x348, at 0x142e251fb): the offset counts rows.
+    -- SetScrollAnimationEnabled (pair 0x1461eee50, exec 0x143d4c660) writes +0x410: off at the first set of a fill.
+    -- The offset is known (cur.off) at a later tick that finds the row set drawn first and the selection unchanged. Past
+    -- the list's end the view takes the offset its regeneration answers (FUN_142e24f90): a first drawn row that is not
+    -- the one set leaves it unknown. Answers the offset set when it moves the first drawn row, then whether it set one.
+    -- One line a Lua load.
+    -- shortcut: a scroll by a part of a row that moves neither the selection nor the first drawn row is not seen (none
+    -- of our input does: the run37 click line read our ListView v3, HitTestInvisible, so the wheel does not reach it);
+    -- check the click line if a game check shows a wrong row.
+    local function follow(lv,t)
+        if not (cur.moved and t) then return nil,false end
+        local s=index_of(lv)
+        local f=cur.fol
+        if s<0 then cur.off=nil; return nil,false end
+        if f and f.s==s and (f.t==t or f.x==t) then
+            f.t=t
+            if t==f.x then cur.off=f.x end
+            return nil,false
+        end
+        local base,full=f and f.x or 0,RegionList.ROWS.full
+        local x=s<base and s or s>base+full-1 and s-full+1 or base
+        if not f then
+            pcall(function() lv:SetScrollAnimationEnabled(false) end)
+            once(('region list: our list scrolls in whole rows set to keep the selection in its %d whole rows; a click '..
+                'by layout reads the rows from that offset (B40 after a scroll)'):format(full))
+        end
+        lv:SetScrollOffset(x)
+        cur.fol,cur.off={s=s,t=t,x=x},nil
+        return x~=t and x or nil,true
     end
     local function hovered_of(w) return w:IsHovered() end
     local function enabled_of(w) return w:GetIsEnabled() end
@@ -687,7 +726,10 @@ function RegionList.new(o)
         end
         local row,how=by_layout(lv,x,y)
         if row then
-            log(('region list: a click at %s,%s: %s (B40 round 3)'):format(tostring(x),tostring(y),how))
+            if Debug.on or not told.layout then
+                told.layout=true
+                log(('region list: a click at %s,%s: %s (B40 after a scroll)'):format(tostring(x),tostring(y),how))
+            end
             return row
         end
         if Debug.on or not told.under then
@@ -1167,6 +1209,11 @@ function RegionList.new(o)
         if lv and not busy and cur.late then self.fill_step()
         elseif lv and not busy then
             local t=top(lv)
+            -- B40 after a scroll: an offset of ours that moves the first drawn row is a scroll (the entries made again
+            -- in this tick when they can be); a tick that set one is not calm (the next reads it back).
+            local ok,moved,set=pcall(follow,lv,t)
+            if not ok then once('region list: our scroll offset not set: '..tostring(moved)); moved,set=nil,false end
+            if moved then cur.regen=true end
             -- Lazy icons: the rows from the first drawn one to two pages on, at the first draw, at each scroll and
             -- for rows a fill_step put in there. Perf round 8 (run22: region 59 ms): icons read or the entries made
             -- again in a tick, never both. A draw waits for the drawn rows' icons, the rows two pages on after it.
@@ -1184,9 +1231,9 @@ function RegionList.new(o)
                     regen(lv)
                 end
             end
-            cur.top=t or cur.top
+            cur.top=moved or t or cur.top
             if not busy then self.fill_step() end
-            cur.calm=t~=nil and not busy and not cur.regen and not cur.vis_left and not self.filling()
+            cur.calm=t~=nil and not busy and not cur.regen and not cur.vis_left and not self.filling() and not set
         end
         if lv then
             local fine,e=pcall(name_selected,lv)
