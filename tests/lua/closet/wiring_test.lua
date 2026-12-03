@@ -75,6 +75,7 @@ local function wire(raising, real)
         ['closet.equip.icons'] = {new = function(o)
             given.icons = o
             return {row = function() end, waiting = function() return given.waiting or 0 end,
+                preload_next = function() given.icon_preloads = (given.icon_preloads or 0) + 1; return false end,
                 drop = function(file) given.dropped = file end,
                 pass = function() given.passes = (given.passes or 0) + 1 end,
                 path = function(file) given.pathed = file; return 'path', 'tex' end,
@@ -499,30 +500,89 @@ local tests = {
         package.loaded['closet.head.stock'], package.loaded['closet.equip.studio'] = stock, studio
         ok(good, why)
     end,
-    -- Review of 57f3c169: the hints' key icons load one a frame on the title screen only, never in a world (a load of
-    -- about 55 ms there is a frame over 16 ms in play), on a loading screen or in a photo.
-    the_key_icons_preload_on_the_title_screen_only = function()
-        local Hints = require('closet.equip.hints')
-        local new, pre = Hints.new, 0
+    -- Review of 083f44eb (tests/lua/main/idle_test.lua: 10 StaticFindObject calls at the title, one a key icon, each
+    -- with a LoadAsset on a miss): the hints' key icons load in a world once the catalogue is in, asked async with EVE
+    -- as world context, then held one a pass, each found through object_at's soft path (the Image class too). Nothing
+    -- at the title or in a world without EVE. No StaticFindObject, no LoadAsset (review of 57f3c169: about 55 ms in a
+    -- world is a frame over 16 ms in play).
+    the_key_icons_load_async_in_a_world_and_are_held_through_the_soft_path = function()
+        local U, Hints = require('core.unreal'), require('closet.equip.hints')
+        package.loaded['closet.head.stock'] = nil
+        local Real = require('closet.head.stock')
+        local saved = {U.controller, U.object_at, StaticFindObject, LoadAsset, StaticConstructObject, FName, Hints.new}
+        local stock, studio = package.loaded['closet.head.stock'], package.loaded['closet.equip.studio']
+        local pawn, walks, loads, asked, calls, built, mem = nil, 0, 0, {}, {}, {}, {}
+        local function obj(name, extra)
+            local o = {type = function() return 'UObject' end, IsValid = function() return true end,
+                GetFullName = function() return name end, GetOuter = function() return 'outer' end}
+            for k, v in pairs(extra or {}) do o[k] = v end
+            return o
+        end
+        local pc = {K2_GetPawn = function() return pawn end}
+        local IMAGE = obj('Class /Script/UMG.Image')
+        mem['/Script/UMG.Image'] = IMAGE
+        U.controller = function() return pc end
+        U.object_at = function(p, ctx) if ctx == pc then return mem[p], true end end -- The soft path, proven.
+        StaticFindObject = function() walks = walks + 1 end
+        LoadAsset = function() loads = loads + 1 end
+        FName = function(n) return n end
+        StaticConstructObject = function(cls)
+            built[#built + 1] = cls
+            return obj('Image', {SetBrushFromTexture = function() end})
+        end
         Hints.new = function(o)
-            local h = new(o)
-            h.preload_next = function() pre = pre + 1; return pre < 3 end
+            local h = saved[7](o)
+            local next = h.preload_next
+            h.preload_next = function(find) calls[#calls + 1] = find or false; return next(find) end
             return h
         end
+        package.loaded['closet.head.stock'] = {loc_key = function() end, env = function() return {} end,
+            steps = function(_, o)
+                if o and o.mode == 'wanted' then return function() return true, {} end end
+                return function() return true, {} end, {steps = 1, units = 1, slowest = 0}
+            end,
+            preload = Real.preload}
+        package.loaded['closet.equip.studio'] = {done_loading = function() return true end,
+            load_async = function(p, a) -- Loaded at once, EVE the world context.
+                ok(a == pawn, 'EVE as world context')
+                asked[#asked + 1] = p
+                mem[p] = obj('Texture2D ' .. p)
+            end,
+            new = function()
+                local function none() end
+                return {tick = none, stop = none, show = function() return true end, forget = none, lily_worn = none,
+                    comrade_worn = function(k) return k .. '.fit' end}
+            end}
         local good, why = pcall(function()
-            local M, _, _, given = wire({})
+            local M, _, logged, given = wire({}, {['closet.head.stock'] = true, ['closet.equip.studio'] = true})
             given.step_done = true
-            M.hud_shown = true
-            for _ = 1, 3 do M.closet.tick() end
-            eq(pre, 0, 'never in a world')
-            M.hud_shown, M.at_title = false, false
-            M.closet.tick()
-            eq(pre, 0, 'not on a loading screen or in a photo')
             M.at_title = true
             for _ = 1, 5 do M.closet.tick() end
-            eq(pre, 3, 'one a frame on the title screen until done')
+            eq(#calls, 0, 'nothing at the title') eq(#asked, 0, 'no ask at the title')
+            eq(given.icon_preloads, 1, "the title's framed squares go on")
+            M.at_title, M.hud_shown = false, true
+            for _ = 1, 5 do M.closet.tick() end
+            eq(#calls, 0, 'no EVE: nothing') eq(#asked, 0, 'no EVE: no ask')
+            pawn = obj('EVE')
+            for _ = 1, 30 do M.closet.tick() end
+            eq(#asked, #Hints.KEYS, 'each key icon asked async')
+            eq(asked[1], Hints.key_path(Hints.KEYS[1]))
+            eq(#calls, #Hints.KEYS, 'then one held a pass')
+            for _, f in ipairs(calls) do eq(type(f), 'function', 'found through the find given') end
+            eq(#built, #Hints.KEYS, 'each held') ok(built[1] == IMAGE, 'the Image class through the soft path')
+            eq(walks, 0, 'no StaticFindObject') eq(loads, 0, 'no LoadAsset')
+            local said = false
+            for _, l in ipairs(given.printed or {}) do
+                if l:find(('equip hints: key icons preloaded: %d of %d in %%d+ ms, one a frame, found by their soft path '
+                    .. 'after an async load in a world %%(review of 083f44eb%%)'):format(#Hints.KEYS, #Hints.KEYS)) then
+                    said = true
+                end
+            end
+            ok(said, 'one line at the end')
+            same(logged, {}, 'no part raised')
         end)
-        Hints.new = new
+        U.controller, U.object_at, StaticFindObject, LoadAsset, StaticConstructObject, FName, Hints.new = table.unpack(saved)
+        package.loaded['closet.head.stock'], package.loaded['closet.equip.studio'] = stock, studio
         if not good then error(why, 0) end
     end,
     -- The Equipment page (the pause menu's tab 1, M.pause_page) opens the head, dress and thumbs gates while paused;

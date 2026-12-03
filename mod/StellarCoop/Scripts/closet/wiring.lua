@@ -618,6 +618,25 @@ local ready=false -- The catalogue was merged into Fits at least once this Lua l
 local phase=nil -- The read in steps: 'read' (packs), 'stock' (the preload, in a world), 'stock read', 'merge', or nil.
 local hud_was,loads=false,0 -- Our HUD at the last tick; its rises (the first is the boot's own world).
 local keys_left=true -- Key icons of the hints still to preload (closet/equip/hints.lua preload_next).
+-- Review of 083f44eb (tests/lua/main/idle_test.lua: 10 StaticFindObject calls at the title, one a key icon, each with a
+-- LoadAsset on a miss): the key icons are asked async in a world as the look's paths (look_preload: EVE as world
+-- context and callback target, polled STOCK_BUDGET s a pass), then held one a pass, each found through object_at's
+-- soft path. No StaticFindObject, no LoadAsset on the game thread. No EVE yet: they wait. One the load did not bring
+-- is left for the first show, which loads it as before.
+local key_step,key_held=nil,false -- This world's async load of the key icons; true once it ended.
+local function key_find(p) return (stock_find(p,step_pc)) end
+local function keys_tick()
+    if key_held then return with_pc(equip.hints.preload_next,key_find) end
+    if not key_step then
+        key_step=look_preload(equip.hints.key_paths(),'closet key icons')
+        if not key_step then return true end
+    end
+    local fine,done=pcall(key_step)
+    if fine and not done then return true end
+    if not fine then say('closet key icons: the async load stopped ('..tostring(done)..'): held as found') end
+    key_held=true
+    return true
+end
 local icons_left=true -- Framed squares still to preload (closet/equip/icons.lua preload_next).
 -- tests/lua/main/session_ui_test.lua (the boot read's 'no pack list' line in the first frame of a Lua load): the DLL
 -- lists the packs at its start, which may come after the closet's first pass ('no start yet'). The boot read is quiet:
@@ -642,8 +661,8 @@ local function packs_tick()
         if loads>1 and ready and not phase then M.closet_packs.begin(true); phase='read' end
     end
     hud_was=hud
-    if not hud then -- A load: the preload and the read start again in the next world.
-        stock_step,stock_work,eve_wait=nil,nil,nil
+    if not hud then -- A load: the preload and the read start again in the next world, the key icons' load too.
+        stock_step,stock_work,eve_wait,key_step,key_held=nil,nil,nil,nil,false
         if phase=='stock read' then phase='stock' end
     end
     if not ready and not phase then M.closet_packs.begin(nil,true); phase='read' end
@@ -668,10 +687,10 @@ local function packs_tick()
     elseif phase=='merge' then
         merge()
         ready,phase=true,nil
-    -- The hints' key icons, one a frame, on the title screen (review of 57f3c169: a LoadAsset of about 55 ms in a world
-    -- is a frame over 16 ms while the player is in control). A Lua load in a world loads them at the first show.
-    elseif keys_left and not hud and M.at_title==true then
-        keys_left=equip.hints.preload_next()
+    -- The hints' key icons in a world once the catalogue is in (keys_tick above). Review of 57f3c169: never a LoadAsset
+    -- in a world (about 55 ms, a frame over 16 ms while the player is in control): the async load has none.
+    elseif keys_left and hud and not phase then
+        keys_left=keys_tick()
     -- Perf round 6 (run20: icons 15-16 ms a frame on a menu): then the framed squares of the catalogue, one a frame, on
     -- the title screen only (an import in a world is a frame over 16 ms while the player is in control).
     elseif icons_left and not hud and M.at_title==true then

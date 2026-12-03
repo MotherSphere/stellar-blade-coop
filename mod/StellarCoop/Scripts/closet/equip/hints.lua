@@ -53,14 +53,16 @@ Hints.SB_HINT='WB_Common_IndicatorBtnDefault_C' -- SB's own hints, the class of 
 Hints.SB_BAR='WB_Common_Indicator_C' -- SB's hint bar [V P4 log SALON_UP; research: WB_Common_Indicator].
 local IMAGE='/Script/UMG.Image'
 function Hints.key_path(k) return Hints.KEY..k..'.KeyIcon_KeyBoard_'..k end
--- The keys our lines draw (closet/equip/page.lua's key= hints), preloaded one a frame in a world (preload_next):
--- run17's first show spent about 55 of its 66 ms of hints in one LoadAsset of KeyIcon_KeyBoard_C.
+-- The keys our lines draw (closet/equip/page.lua's key= hints), preloaded one a frame (preload_next): run17's first
+-- show spent about 55 of its 66 ms of hints in one LoadAsset of KeyIcon_KeyBoard_C.
 Hints.KEYS={'C','V','BackSpace','F','Right','G','N','P','Enter','Escape'}
 -- Copy of closet/equip/icons.lua's holder: RF_Public; EInternalObjectFlags::RootSet [R ui/kit/pause_tab.lua:51].
 local PUBLIC,ROOT_SET=0x1,0x40000000
 -- A root-set UImage whose brush references t, so the collector keeps the key icon while no hint of ours draws it.
-local function default_hold(t)
-    local img=U.valid(StaticConstructObject(U.find(IMAGE),t:GetOuter(),FName('None'),PUBLIC,ROOT_SET))
+-- find (preload_next's): the Image class through it when it answers, else once a Lua load (core/unreal.lua's U.find).
+local function default_hold(t,find)
+    local cls=find and U.valid(find(IMAGE)) or U.find(IMAGE)
+    local img=U.valid(StaticConstructObject(cls,t:GetOuter(),FName('None'),PUBLIC,ROOT_SET))
     if img then img:SetBrushFromTexture(t,false) end
     return img
 end
@@ -307,18 +309,24 @@ function Hints.new(o)
     -- that brush's ResourceObject at +0x48, here a freed object): a key icon only
     -- our hints draw is held only by our hint's Image, so the collector frees it once that hint is gone. A cached
     -- texture is used only while it reads valid with its own full name, else it is found again (LoadAsset).
+    -- find (preload_next's): the texture in memory through it, no LoadAsset; one it does not give is left for the
+    -- first show.
     local texs={}
-    local function texture(k)
+    local function texture(k,find)
         local c=texs[k]
         if c and not (U.valid(c.o) and full(c.o)==c.full) then
             once('equip hints: key icon '..k..' was freed since its last hint: found again')
             c=nil
         end
         if c==nil then
-            local t=U.valid(key_texture(k))
+            local t
+            if find then
+                t=U.valid(find(Hints.key_path(k)))
+                if not t then return nil end
+            else t=U.valid(key_texture(k)) end
             c=t and {o=t,full=full(t)} or false
             texs[k]=c
-            if t then pcall(hold,t) end -- Kept alive: B3's freed texture is not found again at each later hint.
+            if t then pcall(hold,t,find) end -- Kept alive: B3's freed texture is not found again at each later hint.
         end
         if not c then once('equip hints: no key icon '..Hints.key_path(k)..': its text kept') end
         return c and c.o or nil
@@ -401,19 +409,27 @@ function Hints.new(o)
     local self={}
     local now=nil
     local build -- The line's next part (below).
-    -- One key icon of Hints.KEYS looked up (LoadAsset when not in memory) and held a call, off the pause menu (closet/
-    -- wiring.lua: in a world once the catalogue is in). true while keys remain; one line at the end.
+    -- One key icon of Hints.KEYS looked up (LoadAsset when not in memory) and held a call. find(path) -> the object in
+    -- memory or nil: the lookup goes through it alone (closet/wiring.lua: core/unreal.lua's object_at after an async
+    -- load in a world, review of 083f44eb). true while keys remain; one line at the end.
     local next_key,pre_ms,pre_n=1,0,0
-    function self.preload_next()
+    function self.preload_next(find)
         local k=Hints.KEYS[next_key]
         if not k then return false end
         next_key=next_key+1
         local t0=clock()
-        if texture(k) then pre_n=pre_n+1 end
+        if texture(k,find) then pre_n=pre_n+1 end
         pre_ms=pre_ms+(clock()-t0)*1000
         if Hints.KEYS[next_key] then return true end
-        log(('equip hints: key icons preloaded: %d of %d in %.0f ms, one a frame'):format(pre_n,#Hints.KEYS,pre_ms))
+        log(('equip hints: key icons preloaded: %d of %d in %.0f ms, one a frame%s'):format(pre_n,#Hints.KEYS,pre_ms,
+            find and ', found by their soft path after an async load in a world (review of 083f44eb)' or ''))
         return false
+    end
+    -- The paths of Hints.KEYS, for closet/wiring.lua's async load.
+    function self.key_paths()
+        local out={}
+        for i,k in ipairs(Hints.KEYS) do out[i]=Hints.key_path(k) end
+        return out
     end
     -- The line's signature as a number (perf round 3: a string of the whole line was built every frame): ver goes up
     -- when a hint's label, glyphs, id or key differ from the last call's line, kept flat in prev (5 values a hint).

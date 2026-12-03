@@ -402,6 +402,30 @@ return run('hints', {
         h.show({{'Leave', 'None', key = 'C'}})
         eq(walks, w, "SB's hints with no key Image: not walked again")
     end,
+    -- Review of 083f44eb: with a find (closet/wiring.lua's soft path after the async load) each key goes through it
+    -- alone, its texture held with the find given; a key it does not give is left for the first show, which looks it
+    -- up as before.
+    key_icons_preloaded_through_a_find_leave_a_miss_to_the_first_show = function()
+        F.reset()
+        local p = F.page({})
+        local asked, found, held, logs = {}, {}, {}, {}
+        local h = Hints.new({master = function() return p.master end, controller = function() return PC end,
+            sb_hints = function() return {F.panel('WB_Common_IndicatorBtnDefault')} end,
+            log = function(m) logs[#logs + 1] = m end, clock = function() return 0 end,
+            hold = function(t, find) held[#held + 1] = {t, find} end,
+            key_texture = function(k) asked[#asked + 1] = k; return F.obj('Texture2D_' .. k) end})
+        local function find(path)
+            found[#found + 1] = path
+            if not path:find('KeyIcon_KeyBoard_N', 1, true) then return F.obj('Texture2D_' .. path) end
+        end
+        while h.preload_next(find) do end
+        eq(#found, #Hints.KEYS, 'each key through the find') eq(#asked, 0, 'no lookup of its own')
+        eq(#held, #Hints.KEYS - 1, 'each found held') ok(held[1][2] == find, 'held with the find given')
+        eq(logs[#logs], ('equip hints: key icons preloaded: %d of %d in 0 ms, one a frame, found by their soft path '
+            .. 'after an async load in a world (review of 083f44eb)'):format(#Hints.KEYS - 1, #Hints.KEYS))
+        h.show({{'Camera', 'None', key = 'C'}, {'Save', 'None', key = 'N'}})
+        same(asked, {'N'}, 'the miss looked up at the first show, the others held')
+    end,
     -- Perf round 3 (per-frame garbage): the same line shown again builds no signature string; a changed one is drawn.
     the_same_line_again_builds_no_string = function()
         local h, p = make()
