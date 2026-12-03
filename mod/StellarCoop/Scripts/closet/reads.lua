@@ -31,8 +31,11 @@ function M.new(o)
     local B,pass,clock=o.M,o.pass or function() return nil end,o.clock or os.clock
     local self={}
     local kept_said=false
-    -- A one-value read kept for the pass; a read at rest (0) kept REST s across passes (a press is seen within it).
-    local function kept(name,read)
+    -- A one-value read kept for the pass. With rest: a read at rest (0) also kept REST s across passes (a press is
+    -- seen within it). Only the held keys (1024 arguments) take it: a pad button or a key tap shorter than REST s
+    -- fell between two reads (an L3 click opened no Camera/Lighting after f28782be). The pad bits (16 arguments),
+    -- the menu keys (16) and the D-pad (4) read at each pass.
+    local function kept(name,read,rest)
         local at,v,till=nil,nil,-math.huge
         self[name]=function()
             local n=pass()
@@ -40,12 +43,12 @@ function M.new(o)
             if n~=nil and clock()<till then at=n; return v end
             v=read()
             at=n
-            if n~=nil and v==0 then
+            if rest and n~=nil and v==0 then
                 till=clock()+M.REST
                 if not kept_said then
                     kept_said=true
                     if o.log then
-                        o.log(("closet reads: keys and pad bits at rest kept %.2f s, read on the frame's thread (no "
+                        o.log(("closet reads: held keys at rest kept %.2f s, read on the frame's thread (no "
                             ..'coroutine in the mod)'):format(M.REST))
                     end
                 end
@@ -54,7 +57,7 @@ function M.new(o)
         end
     end
     kept('pad_bits',function() return B.pad_bits and B.pad_bits() end)
-    kept('held_keys',function() return B.held_keys and B.held_keys() end)
+    kept('held_keys',function() return B.held_keys and B.held_keys() end,true)
     kept('nav_held',function() return B.nav_held and B.nav_held() end)
     kept('dpad_held',function() return B.wheel_reads and B.wheel_reads.held() end)
     -- The six levels kept in six upvalues: no table a call.

@@ -66,13 +66,35 @@ local tests={
             n=p; now=now+0.009
             worst=math.max(worst,fresh_kb(function() frame(r) end))
         end
-        ok(worst<1,('an idle frame inside REST s allocated %.2f KB'):format(worst))
+        -- The pad bits, the menu keys and the D-pad (16, 16 and 4 arguments) read at each pass since the L3 fix: on
+        -- this test's fresh thread they grow its small stack about 1 KB. The held keys (1024) and the levels (390
+        -- six times) are not read inside REST s.
+        ok(worst<2,('an idle frame inside REST s allocated %.2f KB'):format(worst))
+        eq(calls.pad_levels,1,'pad levels at rest: kept inside REST s')
         eq(calls.held_keys,1,'held keys at rest: kept inside REST s')
-        eq(calls.pad_bits,1,'pad bits at rest: kept inside REST s')
-        eq(said[1],"closet reads: keys and pad bits at rest kept 0.10 s, read on the frame's thread (no coroutine in the"
+        eq(calls.pad_bits,3,'pad bits: read at each pass (a tap shorter than REST s is seen)')
+        eq(said[1],"closet reads: held keys at rest kept 0.10 s, read on the frame's thread (no coroutine in the"
             ..' mod)')
         n=4; now=now+Reads.REST; frame(r)
         eq(calls.held_keys,2,'read again after REST s')
+    end,
+    -- Run of 68a56f21: an L3 click opened no Camera/Lighting. The pad bits at rest were kept REST s, so a press and
+    -- its release inside that time fell between two reads. The pad bits, the menu keys and the D-pad read each pass.
+    a_pad_button_tap_shorter_than_rest_is_seen=function()
+        local n,now,bits={},0,0
+        n=1
+        local calls={}
+        local B=boot(calls)
+        B.pad_bits=function() calls.pad_bits=(calls.pad_bits or 0)+1; return bits end
+        B.nav_held=function() calls.nav_held=(calls.nav_held or 0)+1; return bits end
+        B.wheel_reads={held=function() calls.dpad_held=(calls.dpad_held or 0)+1; return bits end}
+        local r=Reads.new({M=B,pass=function() return n end,clock=function() return now end})
+        eq(r.pad_bits(),0) eq(r.nav_held(),0) eq(r.dpad_held(),0)
+        n=2; now=now+0.016; bits=2 -- L3 down for this pass only.
+        eq(r.pad_bits(),2,'the L3 tap is seen') eq(r.nav_held(),2,'a menu key tap is seen')
+        eq(r.dpad_held(),2,'a D-pad tap is seen')
+        n=3; now=now+0.016; bits=0
+        eq(r.pad_bits(),0,'its release is seen')
     end,
     a_held_key_reads_each_pass=function()
         local calls,n,now={},1,0
