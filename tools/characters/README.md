@@ -17,7 +17,7 @@ work folder you name.
 | `unreal/refpatch.py` | Called by `import_cook.py` after the cook. Writes the manifest's local bone transforms into each cooked mesh's RefSkeleton. Unreal's import turns some spine and head bones by up to 1.6 degrees and drops the scale of 16 EVE helper bones |
 | `pack.py` | Packs the cooked `/Game/Art/Character/SBO/` folder into `zSBO_Characters_P` with retoc. Nothing outside that folder goes in. With `--install`, copies its three files into `SB/Content/Paks/~mods` (refused while the game runs) |
 | `bonetree.py` | Writes `mod/StellarCoop/Scripts/characters/eve_bones.lua`, the BoneTree slots `characters/size.lua` sets to AnimationScaled, from the eve-extract json of EVE's skeleton |
-| `posetest.py` | Blender 5.x, background. Drives a rebuilt body and face and EVE's worn body and face with the same poses (arms overhead, arm forward with the elbow bent, wrist bent, deep crouch, running stride, torso twist, head turn), the way Unreal 4.26 applies AnimationScaled. Prints per body region the edge stretch of both (max and p95), the joint errors and the neck seam gap. Exits 1 when the character stretches more than EVE plus 10 points in a region, a joint is off by 0.1 cm or more, or the seam opens by 0.05 cm or more |
+| `posetest.py` | Blender 5.x, background. Drives a rebuilt body and face and EVE's worn body and face with the same poses (arms overhead, arm forward with the elbow bent, wrist bent, deep crouch, running stride, torso twist, head turn), the way Unreal 4.26 applies AnimationScaled. Prints per body region the edge stretch of both (max and p95), the joint errors, the neck seam gap and the gap between vertices that share a spot in the bind. Exits 1 when the character stretches more than EVE plus 10 points in a region, a joint is off by 0.1 cm or more, or the seam or a split vertex opens by 0.05 cm or more |
 | `verify.py` | Reads the meshes back from the pak with eve-extract and checks them against the manifest and against the game's own skeleton each mesh is on |
 
 ## How a mesh is rebuilt
@@ -45,7 +45,8 @@ work folder you name.
   10 cm). A spring bone of one side skips a vertex that has more than 0.05 weight on the other side's bones. Its other
   weights shrink by the same amount.
 - Smoothing (map `smooth`): each body and face vertex moves its weights toward its neighbours' mean, for the given
-  number of passes. It spreads sharp weight steps that tear the skin in deep bends.
+  number of passes. It spreads sharp weight steps that tear the skin in deep bends. Vertices at one spot (the UV and
+  normal splits of the mesh) are smoothed as one vertex, so they keep equal weights and no hole opens between them.
 - Neck seam (map `neck_seam`): a face vertex within `full_cm` of the body takes the weights of its nearest body vertex,
   blended back to its own weights at `fade_cm`. The face border and the body's neck then move as one.
 - At most 4 influences per vertex, each vertex summing to 1. The FBX is written by the patched exporter `sbfbx_5`,

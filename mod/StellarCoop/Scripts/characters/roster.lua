@@ -26,8 +26,8 @@ local ROWS={
         physics='/Game/Art/Character/Monster/CH_M_NA_53/CH_M_NA_53_Physics.CH_M_NA_53_Physics',
         resize=false,hide_hair=true},
     {id='kaya',name='Kaya',
-        -- Kaya's NPC body (CH_NPC_Kaya_Body) rebuilt on EVE's skeleton with her own joint positions, her hair slot
-        -- cut out (it is the hair below). SBO's pak zSBO_Characters_P (tools/characters/), not the game's paks.
+        -- Kaya's NPC body (CH_NPC_Kaya_Body) rebuilt on EVE's skeleton with her bone lengths along EVE's rest
+        -- directions, her hair slot cut out (it is the hair below). SBO's pak zSBO_Characters_P (tools/characters/), not the game's paks.
         body='/Game/Art/Character/SBO/Kaya/SBO_Kaya_Body.SBO_Kaya_Body',
         -- Kaya's NPC face (CH_NPC_Kaya_Facial) rebuilt on EVE's skeleton, her JALI morphs kept. Same pak.
         face='/Game/Art/Character/SBO/Kaya/SBO_Kaya_Face.SBO_Kaya_Face',

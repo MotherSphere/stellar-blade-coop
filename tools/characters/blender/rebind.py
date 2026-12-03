@@ -274,7 +274,7 @@ def twists():
         if 'Twist' not in k: continue
         a_ = k
         while a_ and not a_.startswith('Bip001'): a_ = KB[a_][0]
-        kids = [c for c in KKIDS.get(a_, []) if c in DELTA]
+        kids = [c for c in KKIDS.get(a_, []) if c.startswith('Bip001') and c in DELTA]   # its twist siblings are not the next joint
         if a_ not in DELTA or len(kids) != 1: continue
         RA, KA, NA = DELTA[a_]; RB, KB_, NB = DELTA[kids[0]]
         seg = KB_ - KA; f = float(np.clip((KBW[k][:3, 3] - KA) @ seg / (seg @ seg), 0, 1))
@@ -363,6 +363,11 @@ def pose_mesh(ob, g, part):
         log(f'  rest {part} on {o}: {len(xs)} edges, p95 {np.percentile(xs, 95):.2f} %, max {max(xs):.2f} %')
 if VB:
     solve('Bip001', np.eye(3)); twists()
+    for k in KB:   # every twist bone on a limb bone with one next joint takes its share of that joint's twist
+        a_ = k
+        while a_ and not a_.startswith('Bip001'): a_ = KB[a_][0]
+        if 'Twist' in k and k not in DELTA and len([c for c in KKIDS.get(a_, []) if c.startswith('Bip001')]) == 1:
+            FAIL.append(f'rest: her {k} got no share of the twist from {a_}')
     json.dump({k: {'R': R.tolist(), 'from': K.tolist(), 'to': N.tolist()} for k, (R, K, N) in DELTA.items()},
               open(os.path.join(OUT, 'rest.json'), 'w'), indent=1)
     pose_mesh(body, KBG, 'body'); pose_mesh(face, KFG, 'face')
@@ -506,20 +511,32 @@ if HAIR:
     bpy.ops.object.mode_set(mode='OBJECT')
 
 # ---- weight smoothing (map 'smooth'): each vertex moves toward its neighbours' mean, which spreads sharp weight steps ----
-def smooth(ob, ws, it, lam):
-    ed = np.zeros(len(ob.data.edges) * 2, int); ob.data.edges.foreach_get('vertices', ed); ed = ed.reshape(-1, 2)
+def smooth(ob, ws, it, lam, part):
+    """Vertices at one spot (UV and normal splits) are smoothed as one, so they keep equal weights and the skin stays shut."""
+    me = ob.data; nv = len(me.vertices); co = np.zeros(nv * 3); me.vertices.foreach_get('co', co); co = co.reshape(-1, 3)
+    kd = KDTree(nv)
+    for i, p in enumerate(co): kd.insert(p, i)
+    kd.balance(); rep = np.array([min(j for _, j, _ in kd.find_range(p, 1e-5)) for p in co])   # 0.001 cm, Blender m
+    ed = np.zeros(len(me.edges) * 2, int); me.edges.foreach_get('vertices', ed); ed = rep[ed.reshape(-1, 2)]
+    ed = np.unique(np.sort(ed[ed[:, 0] != ed[:, 1]], axis=1), axis=0)
     names = sorted({b_ for w in ws for b_ in w}); col = {b_: i for i, b_ in enumerate(names)}
-    W = np.zeros((len(ws), len(names)))
+    W = np.zeros((nv, len(names)))
     for vi, w in enumerate(ws):
         for b_, x in w.items(): W[vi, col[b_]] = x
-    deg = np.bincount(ed.ravel(), minlength=len(ws)).astype(float)[:, None]; has = deg[:, 0] > 0
+    r, cnt = np.unique(rep, return_counts=True); grp = r[cnt > 1]
+    differ = int(sum(np.abs(W[rep == g] - W[g]).max() > 1e-4 for g in grp))
+    log(f'  smooth {part}: {nv - len(r)} vertices share a spot with another ({len(grp)} spots, {differ} with unequal weights before)')
+    S = np.zeros((nv, len(names))); np.add.at(S, rep, W); W = S[r] / cnt[:, None]   # one row per spot, mean of its vertices
+    ri = np.searchsorted(r, rep); ed = np.searchsorted(r, ed)
+    deg = np.bincount(ed.ravel(), minlength=len(r)).astype(float)[:, None]; has = deg[:, 0] > 0
     for _ in range(it):
         nb = np.zeros_like(W); np.add.at(nb, ed[:, 0], W[ed[:, 1]]); np.add.at(nb, ed[:, 1], W[ed[:, 0]])
         W[has] = (1 - lam) * W[has] + lam * nb[has] / deg[has]
-    return [{names[c]: float(W[vi, c]) for c in np.nonzero(W[vi] > 1e-4)[0]} for vi in range(len(ws))]
+    W = W[ri]
+    return [{names[c]: float(W[vi, c]) for c in np.nonzero(W[vi] > 1e-4)[0]} for vi in range(nv)]
 SM = MAP.get('smooth')
 if SM:
-    BW = smooth(body, BW, SM['iterations'], SM['factor']); FW = smooth(face, FW, SM['iterations'], SM['factor'])
+    BW = smooth(body, BW, SM['iterations'], SM['factor'], 'body'); FW = smooth(face, FW, SM['iterations'], SM['factor'], 'face')
     log(f'weights smoothed: {SM["iterations"]} passes at {SM["factor"]}')
 
 # ---- neck seam (map 'neck_seam'): face vertices over the body's neck take the body's weights, so both layers move as one ----

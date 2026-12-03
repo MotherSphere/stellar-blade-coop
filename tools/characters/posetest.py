@@ -11,13 +11,16 @@
 #
 # Bone transforms per pose (AnimCompressionTypes.cpp 800-818 and FAnimationRuntime::RetargetBoneTransform):
 # rotation = the ref rotation (CH_P_EVE_08's mesh ref, else the skeleton's) turned by the pose; translation = the
-# skeleton's ref translation, scaled to the worn mesh's ref length for the slots characters/size.lua sets to
-# AnimationScaled (bonetree.py), the skeleton's for mode Skeleton and Animation, shifted by the mesh's for
-# AnimationRelative. Skin = linear blend of pose x inverse mesh ref. Measures, per pose and body region (the dominant
-# bone's limb): edge length change of the character's skin and of EVE's (max and p95, %), joint errors (a weighted bone
-# against the place its parent's skin carries it) and the neck seam (change of distance between each face border
-# vertex over the body and its nearest body vertex). Pass: the character's max and p95 within EVE's plus 10 points in
-# every region both have, joint errors below 0.1 cm, neck seam below 0.05 cm. Exit 1 on a fail.
+# clip's, taken equal to the skeleton's ref translation (not read from clips), scaled to the worn mesh's ref length for
+# the slots characters/size.lua sets to AnimationScaled (bonetree.py), the skeleton's for mode Animation, the mesh's for
+# mode Skeleton, shifted by mesh minus skeleton for AnimationRelative. No pose turns a twist bone or Ab-NeckSub.
+# Skin = linear blend of pose x inverse mesh ref. Measures, per pose and body region (the dominant bone's limb): edge
+# length change of the character's skin and of EVE's (max and p95, %), joint errors (a weighted bone against the place
+# its parent's skin carries it), the neck seam (change of distance between each face border vertex over the body and
+# its nearest body vertex at rest; that vertex gave the face vertex its weights, so this mostly checks the copy) and
+# the split-vertex gap (vertices at one spot in the bind, as UV and normal splits leave them, drawn apart by the pose).
+# Pass: the character's max and p95 within EVE's plus 10 points in every region both have, joint errors below 0.1 cm,
+# neck seam and split-vertex gap below 0.05 cm. Exit 1 on a fail.
 import bpy, sys, os, json, struct, collections
 import numpy as np
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
@@ -126,8 +129,8 @@ def anim_local(m, D):
     def fn(n):
         t_m = m['loc'][n][1][0]; tS = sk_local(n)[0]; q, s = base_rot(n)
         if n in SCALED and np.linalg.norm(tS) > 1e-4: t = tS * np.linalg.norm(t_m) / np.linalg.norm(tS)
-        elif n in RELMODE: t = t_m
-        else: t = tS                      # Animation, Skeleton and zero-length slots keep the authored translation
+        elif n in RELMODE or n in SKMODE: t = t_m   # Relative: clip + mesh - skeleton; Skeleton: the mesh's (RetargetBoneTransform)
+        else: t = tS                      # Animation and zero-length slots keep the authored translation
         M = np.eye(4); M[:3, :3] = qmat(*q) @ D.get(n, np.eye(3)) @ np.diag(s); M[:3, 3] = t; return M
     return fn
 ER = world(E08['loc'], ref_local(E08))
@@ -198,6 +201,12 @@ def joint_errors(m, Wp, Wr):
 fb = KFACE['border']; fco = KFACE['co'][fb]; bco = KBODY['co']
 near = np.array([np.linalg.norm(bco - p, axis=1).argmin() for p in fco]); dist = np.linalg.norm(bco[near] - fco, axis=1)
 SEAM = (fb[dist < 2.0], near[dist < 2.0])
+def spots(m):
+    """Pairs of vertices at one spot (within 0.001 cm) in the bind: the first of the spot with each other one."""
+    g = collections.defaultdict(list)
+    for i, k in enumerate(map(tuple, np.round(m['co'] / 0.001).astype(np.int64))): g[k].append(i)
+    return np.array([(v[0], j) for v in g.values() for j in v[1:]], int).reshape(-1, 2)
+SPOTS = {'body': spots(KBODY), 'face': spots(KFACE)}
 REG = {'E': regions(E08), 'EF': regions(EFACE), 'B': regions(KBODY), 'F': regions(KFACE)}
 lines, fails = [], []
 def out(s=''): print(s); lines.append(s)
@@ -230,6 +239,11 @@ for pose, ops in POSES.items():
     g = float(gap.max()) if len(gap) else 0.0
     out(f'  neck seam: max change {g:.4f} cm  {"FAIL" if g >= SEAM_CM else "ok"}')
     if g >= SEAM_CM: fails.append(f'{pose}: neck seam')
+    for part, m, pp in (('body', KBODY, bp), ('face', KFACE, fp)):
+        sp = SPOTS[part]; gp = np.linalg.norm(pp[sp[:, 0]] - pp[sp[:, 1]], axis=1) if len(sp) else np.zeros(1)
+        out(f'  split-vertex gap {part}: max {gp.max():.4f} cm, {int((gp >= SEAM_CM).sum())} of {len(sp)} pairs open  '
+            f'{"FAIL" if gp.max() >= SEAM_CM else "ok"}')
+        if gp.max() >= SEAM_CM: fails.append(f'{pose}: {part} split-vertex gap')
 out('\nPOSETEST ' + ('OK' if not fails else 'FAILED: ' + '; '.join(fails)))
 open(arg('--out'), 'w').write('\n'.join(lines) + '\n')
 sys.exit(1 if fails else 0)
