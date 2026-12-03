@@ -31,6 +31,7 @@
 --     80 ms), one line. On our tile it gets the tile's text (closet/equip/detail.lua); on an SB tile SB's text goes
 --     back unless SB wrote its own first.
 local U=require('core.unreal')
+local Widget=require('closet.equip.widget')
 local Fits=require('closet.fits')
 local Detail=require('closet.equip.detail')
 local Names=require('closet.equip.names')
@@ -41,7 +42,7 @@ local Salon={}
 Salon.PROPS={'ItemName','IconAssetPath','Purchased','ItemAlias','Equiped','Index','RedDotState',
     'bAddedByFriendShipLevelUp','bNeedPlayAddGoods','bIsEnableSelect'} -- [V P4 log P16]
 Salon.BASE=1000 -- SALON_INDEX: our tiles' Index is at least this (SB's are 0..21) [V P4 log].
--- Tiles a fill adds a step (perf round 3, run17: the salon's open took 73 ms in one pass). The page steps a running
+-- Tiles a fill adds a step (the salon's open took 73 ms in one pass). The page steps a running
 -- fill each frame (filling, step). math.huge: the whole fill in one step (tests of the result).
 Salon.CHUNK=8
 -- Review of 94dc11b5 (8 tiles at about 1.9 ms each is about 15 ms): a step also ends once its tiles took BUDGET s by
@@ -51,7 +52,7 @@ Salon.clock=os.clock
 Salon.GRID='WB_HairSalonGridList_C' -- [V P4 log P16]
 Salon.INDICATOR='WB_Common_Indicator_C' -- The hint bar; its IndicatorType read in the probe [V P4 log SALON_UP].
 -- [V P4 log SALON_UP] HairSalon and HairSalon_Back, kept lower case: an FName's text is its name entry's first spelling
--- (closet/equip/page.lua's B37 casing [V Ghidra 26123051: FNamePool store FUN_14293d130 compares without case]).
+-- (closet/equip/page.lua's casing [V Ghidra 26123051: FNamePool store FUN_14293d130 compares without case]).
 Salon.UP={hairsalon=true,hairsalon_back=true}
 local ENTRY_LIB='/Script/UMG.Default__UserObjectListEntryLibrary' -- GetListItemObject [V P4 log HOVER]
 
@@ -75,11 +76,11 @@ Salon.COUNT,Salon.NEED='Text_CountValue','Text_NeedValue' -- The swatch index (1
 Salon.GRID_CHILD='WB_GridList' -- The grid widget name under the master [V Ghidra FUN_141e234f0].
 Salon.THUMB='Image_Item_Thumb'
 Salon.SAY_ENTRIES=15
--- Perf round 5 (run19: the salon open 85 ms, its frames 37 ms; each frame read 61 tiles, 8 outers with full names
+-- Measured in game (the salon open 85 ms, its frames 37 ms; each frame read 61 tiles, 8 outers with full names
 -- and the view's full name): s between two full-name checks of the kept view and master inside the salon (their
 -- addresses each read), as closet/equip/buttons.lua's Buttons.NAMED.
 Salon.NAMED=0.25 -- Drawn entries the one-shot entry lines name: the first three rows of five.
--- Perf round 12 (salon passes 17-27 ms in the game check of 43ebf5e7): SB's tiles' ItemName read for a raw key on a new
+-- (salon passes 17-27 ms in the game check of 43ebf5e7): SB's tiles' ItemName read for a raw key on a new
 -- set of SB's tiles (their count, first or last object), else once a Salon.NAMES s, not at each tick.
 Salon.NAMES=0.5
 -- Our pack icons sit inside SB's 256x256 tile frame by the transparent pad of their framed PNG (closet/thumbs.lua
@@ -93,15 +94,9 @@ Salon.ICON,Salon.ITEM='Image_Icon','Image_Item'
 -- below does not enter user widgets, so the logo is named here.
 Salon.CHROME={'Text_Header_Title','Text_Header_Title_1','Text_Header_Title_3','WB_Shop_Signboard'}
 local IMAGE='/Script/UMG.Image'
-local function child(w,name)
-    if not w then return nil end
-    local x=U.valid(w[name])
-    if x then return x end
-    local ok,y=pcall(function() return w.GetWidgetFromName and w:GetWidgetFromName(FName(name)) end)
-    return ok and U.valid(y) or nil
-end
+local child=Widget.child -- A named widget: the BP variable.
 
--- A named descendant of w (GetWidgetFromName or a child property), or nil.
+-- A named descendant of w (a child property of w or of its WidgetTree), or nil.
 local function named(w,name)
     local x=child(w,name)
     if x then return x end
@@ -119,8 +114,24 @@ local function thumb(e)
 end
 
 -- The visible salon grid while the hint bar says the salon is up, else nil and why. Two FindAllOf walks; the hint bar
--- is read only while a grid shows.
+-- is read only while a grid shows. The grid and bar found last are kept: while both live, the grid shows with its
+-- TileView_ItemList and the bar shows HairSalon or HairSalon_Back, find answers the grid with no walk.
+local kept=nil -- {g, g_full, bar, bar_full}
+local function up_of(w)
+    local ok,t=pcall(U.text,w.IndicatorType)
+    return ok and t or '?'
+end
+local function still(k)
+    local g,b=U.valid(k.g),U.valid(k.bar)
+    return g and b and full(g)==k.g_full and full(b)==k.bar_full and g:IsVisible() and U.valid(g.TileView_ItemList)
+        and b:IsVisible() and Salon.UP[up_of(b):lower()] and g or nil
+end
 function Salon.find()
+    if kept then
+        local ok,g=pcall(still,kept)
+        if ok and g then return g end
+        kept=nil
+    end
     local found,seen=nil,0
     U.each(FindAllOf(Salon.GRID) or {},function(_,g)
         g=U.valid(g)
@@ -128,19 +139,19 @@ function Salon.find()
         if not found and g and g:IsVisible() and U.valid(g.TileView_ItemList) then found=g end
     end)
     if not found then return nil,seen..' '..Salon.GRID..' found, none visible with a TileView_ItemList' end
-    local up,read=false,{}
+    local up,read=nil,{}
     U.each(FindAllOf(Salon.INDICATOR) or {},function(_,w)
         w=U.valid(w)
         if w and w:IsVisible() then
-            local ok,t=pcall(U.text,w.IndicatorType)
-            t=ok and t or '?'
+            local t=up_of(w)
             read[#read+1]=t
-            if Salon.UP[t:lower()] then up=true end
+            if not up and Salon.UP[t:lower()] then up=w end
         end
     end)
     if not up then
         return nil,'a salon grid shows but the hint bar reads '..(#read>0 and table.concat(read,',') or 'nothing')
     end
+    pcall(function() kept={g=found,g_full=full(found),bar=up,bar_full=full(up)} end)
     return found
 end
 
@@ -218,7 +229,7 @@ function Salon.new(o)
         grid=g and {w=g,full=full(g)} or nil
         return g and U.valid(g.TileView_ItemList)
     end
-    -- Perf round 12 (salon passes 17-27 ms in the game check of 43ebf5e7): a read that finds the same tiles at the same
+    -- (salon passes 17-27 ms in the game check of 43ebf5e7): a read that finds the same tiles at the same
     -- places as the last one (by address: the view holds them) keeps its tables, no tile table made.
     local last={} -- {tv, xs (the addresses in order), sb, mine}
     local function split(tv)
@@ -229,7 +240,7 @@ function Salon.new(o)
             local same=true
             for i,x in ipairs(xs) do if (x and Salon.id_of(x) or false)~=last.xs[i] then same=false; break end end
             if same then
-                if #xs>0 then once('salon: tiles unchanged since the last read: their tables kept (perf round 12)') end
+                if #xs>0 then once('salon: tiles unchanged since the last read: their tables kept') end
                 return last.sb,last.mine
             end
         end
@@ -241,7 +252,7 @@ function Salon.new(o)
         last={tv=tv_at,xs=ats,sb=sb,mine=mine}
         return sb,mine
     end
-    -- The view still the one read (vname): its address each call, its full name once a Salon.NAMED s (perf round 5).
+    -- The view still the one read (vname): its address each call, its full name once a Salon.NAMED s.
     local v_at,v_named=nil,-math.huge
     local function address(x) local ok,a=pcall(U.address,x); return ok and a or nil end
     -- An object's address, else the value itself (the tests' fakes).
@@ -255,15 +266,15 @@ function Salon.new(o)
         v_at=nil
     end
     -- SB's tiles at the last tick's read (split): the selection and the hover index into them with no read of the
-    -- 61 tiles a frame (perf round 5).
+    -- 61 tiles a frame.
     local sb_seen={}
     local current=nil -- The view read at the last tick.
-    local nk={till=-math.huge} -- Perf round 12: SB's tiles at the last names read {n, first, last (addresses), till}.
+    local nk={till=-math.huge} -- SB's tiles at the last names read {n, first, last (addresses), till}.
     local function intact(sb,mine)
         if not (filled or pend) or #mine~=#kept then return false end
         local last_sb=sb[#sb] and sb[#sb].i or 0
         for k,m in ipairs(mine) do
-            -- Perf round 12: by address (the view holds our tiles: never freed), no full name a tile a tick.
+            -- By address (the view holds our tiles: never freed), no full name a tile a tick.
             if m.i<last_sb or id_of(m.o)~=kept[k].at then return false end
         end
         return true
@@ -313,21 +324,6 @@ function Salon.new(o)
         step_fill(tv)
     end
 
-    -- The TextBlock under tv's salon master that shows text, or nil (one FindAllOf walk, one line).
-    local function find_title(tv,text)
-        local master=full(tv):match('(WB_HairSalon_Master_C_%d+)')
-        local got=nil
-        if master then
-            U.each(FindAllOf and FindAllOf('TextBlock') or {},function(_,w)
-                w=U.valid(w)
-                if not got and w and full(w):find(master,1,true) and U.text(w:GetText())==text then
-                    got={w=w,full=full(w)}
-                end
-            end)
-        end
-        log('salon: the detail name '..(got and 'found' or 'not found under '..tostring(master)))
-        return got
-    end
     -- TextBlocks under the salon master whose full names hold a key of names, not a tile, grid entry or
     -- Text_Name_material (the dye label) [V Ghidra FUN_141e2b3d0]. One FindAllOf walk. missing: names still sought.
     local function find_named_blocks(tv,master,missing)
@@ -454,7 +450,7 @@ function Salon.new(o)
     end
     local self={}
     -- Salon up: our tiles added when missing, our tile's text in the detail panel. Salon down: forget.
-    -- Perf round 16 (run34: salon 0.1 KB a pass idle on the top screen): forget made six tables at each list read
+    -- Measured in game (salon 0.1 KB a pass idle on the top screen): forget made six tables at each list read
     -- with no salon. It runs once a salon goes; forgot says it ran and no view came since.
     local forgot,said_forgot=false,false
     function self.tick()
@@ -464,7 +460,7 @@ function Salon.new(o)
             if not forgot then self.forget()
             elseif not said_forgot then
                 said_forgot=true
-                log('salon: its state forgotten once when it goes, no tables made at reads with none (perf round 16)')
+                log('salon: its state forgotten once when it goes, no tables made at reads with none')
             end
             return
         end
@@ -489,10 +485,10 @@ function Salon.new(o)
             for _,x in ipairs(sb) do if names.item(x.o) then renamed=true end end
         elseif #sb>0 and not nk.said then -- One line once a read of SB's tiles rested.
             nk.said=true
-            log("salon: SB's tile names read on a new set of tiles or once a Salon.NAMES s (perf round 12)")
+            log("salon: SB's tile names read on a new set of tiles or once a Salon.NAMES s")
         end
         if renamed then pcall(function() tv:RegenerateAllEntries() end) end
-        -- Perf round 5: one read of the drawn entries a tick, each with its item, by address (no full name): the words
+        -- One read of the drawn entries a tick, each with its item, by address (no full name): the words
         -- pass when the entries changed, the thumb fit below when an entry, its item or the selection changed.
         local found_lib,lib=pcall(U.find,ENTRY_LIB)
         lib=found_lib and lib or nil
@@ -563,7 +559,7 @@ function Salon.new(o)
         stepped_at=sel and tv:GetIndexForItem(sel) or stepped_at
         -- SB's colour preset row (OL_ColorSlot_Group: 1, four swatches, 3) is hidden on our custom tiles; given back on
         -- SB's. It is bound on the SelectDetail [V Ghidra FUN_141e2b3d0], a user widget whose tree the master's
-        -- GetWidgetFromName does not reach (game check 1 Dec 2026: the row still showed on our tiles).
+        -- properties do not reach (game check 1 Dec 2026: the row still showed on our tiles).
         local box=self.detail()
         local colors=(box and named(box,Salon.COLOR_GROUP)) or (master and child(master,Salon.COLOR_GROUP))
         if colors then
@@ -582,7 +578,7 @@ function Salon.new(o)
             return
         end
         -- Proven detail widgets on WB_HairSalon_SelectDetail: RichTextBlock_Item and RichTextBlock_Desc
-        -- [V P5 log 15:37:58]. GetWidgetFromName on the master may miss a child UserWidget's tree, so the
+        -- [V P5 log 15:37:58]. The master's properties do not reach a child UserWidget's tree, so the
         -- SelectDetail is asked first. Older Text_Name / Text_Desc / Text_ItemName guesses are last. Never match
         -- a block only by the last SB ItemName: that locked onto a tile label (game check of aae42b6a).
         local live_title=title and U.valid(title.w) and full(title.w)==title.full
@@ -707,7 +703,7 @@ function Salon.new(o)
     end
     -- A fit's icon framed after its tile went in (closet/equip/icons.lua's frame_next): the tile's IconAssetPath set
     -- to path (an entry made later reads it), the shown entry's thumb given tex. Returns how many tiles took it.
-    -- B39: any other Image of the entry that still drew the tile's old icon takes tex too (List.rebrush).
+    -- Any other Image of the entry that still drew the tile's old icon takes tex too (List.rebrush).
     function self.reicon(fit,path,tex)
         local fulls,n={},0
         for _,k in ipairs(kept) do
@@ -736,7 +732,7 @@ function Salon.new(o)
                 end
                 if type(old)=='string' and List.rebrush(e,old,tex)>0 and not said_rebrush then
                     said_rebrush=true
-                    log('salon: another Image of the tile of '..fit..' drew the old icon: given the new one (B39)')
+                    log('salon: another Image of the tile of '..fit..' drew the old icon: given the new one')
                 end
             end)
         end)
@@ -744,7 +740,7 @@ function Salon.new(o)
     end
     -- The WB_HairSalon_Master_C that holds the live grid (the first outer of its view with that class), or nil: the
     -- closet's pages show in it while SB has no pause menu [V P4 log 15:09:49.974: no master while the salon shows].
-    -- Perf round 5: the master found is kept by its address for the view (Salon.NAMED: its full name checked again).
+    -- The master found is kept by its address for the view (Salon.NAMED: its full name checked again).
     local m_kept={}
     function self.master()
         local x=up and live_view(current)
@@ -844,7 +840,7 @@ function Salon.new(o)
         if not tv then return nil end
         local sel=U.valid(tv:BP_GetSelectedItem())
         local at=sel and tv:GetIndexForItem(sel) or -1
-        local n=#sb_seen -- SB's tiles at the last tick (perf round 5: no read of every tile a frame).
+        local n=#sb_seen -- SB's tiles at the last tick (no read of every tile a frame).
         local k=at>=n and kept[at-n+1]
         return k and k.row or nil
     end
@@ -946,7 +942,7 @@ function Salon.new(o)
         log('salon: the worn '..tostring(fit)..' tile aimed at'..(gone and ", SB's "..gone..' badge off' or ''))
         return true
     end
-    -- prop set to fn(row)==true on each of our tiles that still lives in the live view (the page's worn mark). B14
+    -- prop set to fn(row)==true on each of our tiles that still lives in the live view (the page's worn mark).
     -- (game check of 03602efe: the E badge stayed on the old hair after Apply until the salon opened again): with one
     -- of ours marked Equiped SB's badge goes off as aim takes it (gone keeps its alias to give back), and the drawn
     -- entries are made again when a value changed, for our hair and SB's alike.

@@ -23,7 +23,7 @@ local tests={
         local v = Json.decode('\239\187\191/* c */ [1, /* in */ 2,] // end')
         same(v, {1, 2}, 'BOM, block and line comments, trailing comma')
     end,
-    -- Perf round 19 (run36a: a large pack decoded in one pass of up to 51 ms): Json.steps decodes to its budget a call
+    -- Measured in game (a large pack decoded in one pass of up to 51 ms): Json.steps decodes to its budget a call
     -- and gives decode's answers; the next Json.decode of that same text takes its value with no decode.
     json_decodes_in_steps = function()
         local parts = {}

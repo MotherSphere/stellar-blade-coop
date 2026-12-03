@@ -59,7 +59,7 @@
 --     and counted (o.top_presses): one goes to Stock (SB's rows and our unowned stock rows only:
 --     filter 'stock'), the next back to SB's own sort, at the mode SB had. Without the top hold each SortIndex change
 --     is the step, as is a SortIndex change under a closet sort (SB sorted past the hold: a click). No Sort row on
---     the Custom list or SB's list (B23): a click on the 'Sort: <name>' hint steps (the mouse's way out of Custom and
+--     the Custom list or SB's list: a click on the 'Sort: <name>' hint steps (the mouse's way out of Custom and
 --     Stock). Select, hover and back on the Custom list work as on a region page (back: SB's own sort again). A
 --     SortIndex that does not read on an open Nano Suit list is said once.
 --     Leaving the Nano Suit list ends the closet's sort. The hint line shows 'Sort: <name>' with SB's Triangle glyph.
@@ -96,7 +96,7 @@
 --     the row that opened it; the Colour and options page changes no row, so its close keeps SB's list as it was. The
 --     hover rules then show the look again. An online page that turned itself off closes the stack the same way (one
 --     line). Each page shows Back (B, Esc), Select (A, Enter) but on the Shape page, and Change value (D-pad Left
---     and Right, the arrows) on the Colour and options and Shape pages; a click on each does its word (B21,
+--     and Right, the arrows) on the Colour and options and Shape pages; a click on each does its word (
 --     presets_hints, page_hint). A Colour and options page with a piece (a pack or stock fit: a region page's piece,
 --     a Custom list row, a salon tile with SB's own as its stock hair fit, an earring, a Nano Suit or comrade outfit)
 --     also shows Apply (pad Y, F, a click on its hint; pace.apply): the page closes as Back does, then the piece is
@@ -129,7 +129,7 @@
 --     look); select (pad A, Enter, Space, a left click) on Save current look saves EVE's whole look as a preset, then
 --     its name page opens over the list; on a preset row its preset page (Load, Overwrite with current look, Rename,
 --     Delete) opens over the list. Back (B, Esc, a right click) on those pages opens the list again, the row that
---     opened them selected (land); a Yes/No question opens on No (B8); Load and Delete's Yes close every page (the
+--     opened them selected (land); a Yes/No question opens on No; Load and Delete's Yes close every page (the
 --     focus back on the Presets button). The Colour
 --     key does nothing there. Its list and pages show Select (A, Enter) and Back (B, Esc) hints, the name page also
 --     Change letter (D-pad Left and Right, the arrows); a click on each does its word (presets_hints, page_hint).
@@ -150,7 +150,7 @@
 --     its sort, Square its stats [V Ghidra FUN_141db0f80]); leaving it (L3, C, B, Esc, a page or the salon) asks hold
 --     0, 1 under a closet page. A press that leaves it (L3, C, B, Esc, a click on Leave) leaves the mode only: the
 --     hold stays 1 for DROP s, so SB's Cancel of that B or Esc never closes SB's page (sync). SB's hint bar is Hidden
---     while it is on (its actions held; B20).
+--     while it is on (its actions held).
 --     In camera mode (Camera/Lighting) R3 resets the camera in place of the favourite, the
 --     D-pad Right press (coop_held 3) steps the light preset in place of the Colour key, the Right and Left arrows move
 --     the light around her (light_right, light_left); the right stick turns and zooms, LT held + the right stick pans
@@ -163,7 +163,7 @@
 --     row; no closet page, not the camera mode) opens the framing mode: its square guide (closet/equip/frame_guide.lua)
 --     centred on her (guide_box: her head on the Head page and in the salon, her body elsewhere), hold 1, the camera free (the mouse as on the top screen, the keys' camera words, the pad's
 --     view: right stick turns, LT and RT zoom), the look kept. Enter, Space, A or a click on Take picture captures the
---     guide's square into the fit's square icon (thumbs.make with cam.shot()); once thumbs answers (B35: a few ticks
+--     guide's square into the fit's square icon (thumbs.make with cam.shot()); once thumbs answers (a few ticks
 --     later) made(fit) and the region page's icons read again; told saved or failed (logged). Esc, B or a click on Cancel leaves with no picture. On an SB row: nothing,
 --     false. Make preview pictures (pad A, Enter, Space, a click) starts the bulk run while paused:
 --     thumbs.run(false, nil, true), its answer logged; when a run it started ends, list.refresh() once.
@@ -204,14 +204,14 @@ EquipPage.AT={rows={x=100,y=300,w=1640,h=130,head=100,band=40,bottom=1900,shift=
 EquipPage.TOP_SETTLE=2.0 -- s after the top hold turns on in which its counted presses are dropped (game log 06:11: SB sends one more press 1.5 s after its sort step).
 EquipPage.CLICK_SAME=0.5 -- s after a left click counted on a page in which the bind's left click is dropped.
 EquipPage.CLICK_FOCUS=0.5 -- s after a left click that found none of our buttons in which a focus it gives opens it.
--- B40: s after SB's window came to the front (left_clicks read again after a read not in front) in which a click on a
+-- S after SB's window came to the front (left_clicks read again after a read not in front) in which a click on a
 -- row of ours acts on nothing: it is the click that brought the window to the front.
 EquipPage.FRONT=0.3
-EquipPage.ROOM_WAIT=10 -- Perf round 17: list reads in a row a rested row's studio wear waits for a pass with room.
+EquipPage.ROOM_WAIT=10 -- List reads in a row a rested row's studio wear waits for a pass with room.
 -- Times one region page puts our list in again after SB showed its own list under it (S5): SB's open of its list for
 -- the same click comes once; a cap keeps a list SB shows each frame from making ours again each frame.
 EquipPage.REMOUNT=3
--- s after a click that found no hint hovered in which a hint's hover that starts acts once (B21, game check of 635127f9:
+-- s after a click that found no hint hovered in which a hint's hover that starts acts once (game check of 635127f9:
 -- SB's hint took its hover a frame after the click). shortcut: a mouse moved onto a hint this soon after a stray click
 -- also acts; narrow it if the game check shows such clicks.
 EquipPage.CLICK_HINT=0.3
@@ -220,32 +220,32 @@ EquipPage.SAVED=2 -- s the Save preset hint reads '<preset> saved' after a save.
 -- Region tiles whose page is not built yet (Schizo 2026-11-30): Torso, Arms, Hips, Legs and Body
 -- show a coming soon message instead of a list of pieces.
 EquipPage.COMING={torso=true,arms=true,hips=true,legs=true,body=true}
--- s before a look the studio did not show is asked again (perf round: a failed wear was tried again at each pass).
+-- s before a look the studio did not show is asked again (a failed wear was tried again at each pass).
 EquipPage.RETRY=1
--- Frames a first show of the page is spread over (perf round: 869 ms in one frame in run16): frame 1 SB's list, the
--- salon and our buttons' first build step (B15), frame 3 on the hints, from frame WARM on the studio and the hover's look.
+-- Frames a first show of the page is spread over (869 ms in one frame in): frame 1 SB's list, the
+-- salon and our buttons' first build step, frame 3 on the hints, from frame WARM on the studio and the hover's look.
 EquipPage.WARM=3
--- Perf round 5 (run19: equip/frame 16 KB of garbage a pass idle on SB's grid, about 50 UE4SS reads a frame): our tiles'
+-- Measured in game (equip/frame 16 KB of garbage a pass idle on SB's grid, about 50 UE4SS reads a frame): our tiles'
 -- focus and hover and SB's list shown are read on a frame of the list read (TICK), and on each frame while input may
 -- move them: SENSE s after a pad word, a key, a click or a held key, D-pad or pad bit, after a page opened or closed,
 -- and while a click waits for its focus or hover. Between, the frame keeps their last read.
 EquipPage.SENSE=0.3
--- B25 (game check of 9c3b2088): s after the page stack closes onto our tile in which SB's list close (our InvenClose)
+-- Game check of 9c3b2088: s after the page stack closes onto our tile in which SB's list close (our InvenClose)
 -- may still write its last tile into the detail panel or take the keys' focus: every frame reads, the tile's texts
 -- are written again each TICK, the focus goes back to our tile while no input came since the close.
 EquipPage.SETTLE=1
--- Perf round 10 (run30: f_input 2.1 KB a pass on a closet page): s between two ticks of the online page while the
+-- Measured in game (f_input 2.1 KB a pass on a closet page): s between two ticks of the online page while the
 -- pointer stays still (each tick there draws the page again: about 10 KB). A pointer move ticks it at once; the page's
 -- own presses draw at once.
 EquipPage.STILL=1
--- s between two full-name checks of SB's kept sort label (perf round 10). Perf round 12: 1 s, was 0.25 (each check a
+-- s between two full-name checks of SB's kept sort label.: 1 s, was 0.25 (each check a
 -- new string).
 EquipPage.LABEL_NAMED=1
--- Perf round 11 (run31: f_focus 3.4 KB a pass idle): s between two reads of our tiles' focus and hover that only a
+-- Measured in game (f_focus 3.4 KB a pass idle): s between two reads of our tiles' focus and hover that only a
 -- list read makes (input, a page change, a click, a settle or a pointer move read them at once).
 EquipPage.IDLE=1
 local HIDDEN=2 -- ESlateVisibility.
-local FAV_PART='_favoritesoff' -- B37 casing: SB's bar type's Favorite part, compared without case (pace.part).
+local FAV_PART='_favoritesoff' -- Casing: SB's bar type's Favorite part, compared without case (pace.part).
 local EMPTY={} -- Never written: an empty list to walk with no table made.
 -- ESlateVisibility::SelfHitTestInvisible (its name at 0x1461f3e00 in the exe; value as closet/equip/region_list.lua SHOWN):
 -- SB's list frame shown under a region page, its children (our ListView) still take the mouse.
@@ -330,7 +330,7 @@ function EquipPage.new(o)
     -- on SB's grid the native count (left_clicks) presses too. clicks_read: the last pass read it (grid or page), so
     -- the count holds no backlog from another tab or a region page.
     local clicks_read=false
-    local sb_click=nil -- {at, n}: a left click on SB's own grid tile (B4): SB's list it opens takes the keys' focus.
+    local sb_click=nil -- {at, n}: a left click on SB's own grid tile: SB's list it opens takes the keys' focus.
     local said_why={} -- The causes of a closed page entry or a sort step logged (one line a cause a Lua load).
     -- SB's sort label: no name of it is read, so it is the one TextBlock of WB_Equip_Inven whose text SB's own sort
     -- step changed (texts_at: the texts at the last SortIndex read), or of several the one back at its text for that
@@ -389,15 +389,15 @@ function EquipPage.new(o)
         for _,x in ipairs(c) do parts[#parts+1]=tostring(x.fit)..':'..table.concat(x.slots or {},',') end
         return table.concat(parts,' ')
     end
-    -- Perf round (one local: the page's function is at Lua's 200 locals): n page ticks since the page went up
+    -- Measured in game (one local: the page's function is at Lua's 200 locals): n page ticks since the page went up
     -- (EquipPage.WARM), refused[look sig] = when a look the studio refused is asked again.
     local pace={n=0,refused={},hints={},fmts={}}
-    -- Perf round 5: input seen (EquipPage.SENSE): at, the clock of the last; bits, h, the pad bits and D-pad held at the
+    -- Input seen (EquipPage.SENSE): at, the clock of the last; bits, h, the pad bits and D-pad held at the
     -- last frame; depth, top, the stack at the last read; f, tile, our focused button and the tile panel's id then.
     -- listed: sb_list_shown's read kept for the frame part (on) while the stack stays (depth, top).
     pace.sense={at=-math.huge,bits=0,h=0,depth=0,top=nil,f=nil,tile=false,
         listed={on=false,v=false,depth=0,top=nil}}
-    -- Perf round 10 (run30: f_input 2.1 KB a pass on a closet page): the pointer read once a pass (kx, ky; inpass,
+    -- Measured in game (f_input 2.1 KB a pass on a closet page): the pointer read once a pass (kx, ky; inpass,
     -- read); tx, ty, the pointer at the kit's last tick; kdue, the kit's next tick with the pointer still.
     pace.kdue=-math.huge
     function pace.pointer()
@@ -406,7 +406,7 @@ function EquipPage.new(o)
         if not pace.read then pace.read=true; pace.kx,pace.ky=o.pointer() end
         return pace.kx,pace.ky
     end
-    -- B40 (run34: with SB's window behind another one a click on the VIP Guard row of the Custom list wore Mai, the
+    -- Measured in game (with SB's window behind another one a click on the VIP Guard row of the Custom list wore Mai, the
     -- selected row; 'the game is in front' came after the click): left_clicks reads nil while no window of SB's is in
     -- front [R native/src/closet/wheel_game.inc click_read]. Each read c goes through pace.front: away, the last read
     -- was nil; front_at, the clock of a read in front after one not in front. A click on a row of ours EquipPage.FRONT
@@ -421,7 +421,7 @@ function EquipPage.new(o)
     function pace.came_front()
         return pace.away==true and pace.seen_front==true or clock()-(pace.front_at or -math.huge)<EquipPage.FRONT
     end
-    -- Perf round 13 (run32: region 6.0 KB a pass idle): a region page's tick is still when no input came for
+    -- Measured in game (region 6.0 KB a pass idle): a region page's tick is still when no input came for
     -- EquipPage.SENSE s (pad, keys, held keys, clicks, the mouse wheel: sense.at), the stack is the one the frame part
     -- last read and the pointer did not move since the last region tick (closet/equip/region_list.lua keeps its last
     -- read then).
@@ -432,9 +432,9 @@ function EquipPage.new(o)
         s.rx,s.ry=px,py
         return not moved and t-s.at>=EquipPage.SENSE and s.depth==#stack and s.top==stack[#stack]
     end
-    -- Perf round 4 (run18: about 3.8 KB of garbage a closet pass idle on the grid): a hint table kept per slot while its
+    -- Measured in game (about 3.8 KB of garbage a closet pass idle on the grid): a hint table kept per slot while its
     -- fields stay; a new one a frame was garbage (closet/equip/hints.lua compares the fields, not the tables).
-    -- Perf round 14: base too (Make preview's message in its hint's place).
+    -- Base too (Make preview's message in its hint's place).
     function pace.hint(slot,a,b,id,key,text,short,base)
         local k=pace.hints[slot]
         if k and k[1]==a and k[2]==b and k.id==id and k.key==key and k.text==text and k.short==short and k.base==base then
@@ -444,7 +444,7 @@ function EquipPage.new(o)
         pace.hints[slot]=k
         return k
     end
-    -- Perf round 8 (run22: f_line 0.5 KB a pass while a closet sort is on): f:format(x) kept per slot, made again
+    -- Measured in game (f_line 0.5 KB a pass while a closet sort is on): f:format(x) kept per slot, made again
     -- only when f or x changes.
     function pace.fmt(slot,f,x)
         local k=pace.fmts[slot]
@@ -464,7 +464,7 @@ function EquipPage.new(o)
         if p.at+EquipPage.HOVER_WEAR<at then at=p.at+EquipPage.HOVER_WEAR end
         return false
     end
-    -- Perf round 4 (review of 2dbaa8da): the rested row's pack assets go into memory first (studio.warm, one load a
+    -- (review of 2dbaa8da): the rested row's pack assets go into memory first (studio.warm, one load a
     -- frame between the reads), then it wears: the wear's frame loads nothing. A selected row (rested) wears at once.
     -- True: wear now.
     function pace.ready(row)
@@ -473,7 +473,7 @@ function EquipPage.new(o)
         pace.warm=fit
         return false
     end
-    -- Perf round 17 (run34: 'hover 13.0' on top of a list open's reads, 66 ms; region 11 and studio 5 as the Custom
+    -- Measured in game ('hover 13.0' on top of a list open's reads, 66 ms; region 11 and studio 5 as the Custom
     -- list's rows went by): the rested row's studio wear is one step that cannot be split. It waits for a pass with
     -- room (o.room: the closet pass so far under closet/wiring.lua's ROOM), the next read pulled to the next frame,
     -- EquipPage.ROOM_WAIT reads in a row at most. True: wear now. One line a Lua load.
@@ -483,16 +483,16 @@ function EquipPage.new(o)
         pace.room_waits,at=w+1,clock()
         if not pace.room_said then
             pace.room_said=true
-            log("equip: the rested row's studio wear waits for a pass with room (perf round 17)")
+            log("equip: the rested row's studio wear waits for a pass with room")
         end
         return false
     end
-    -- Perf round 16 (run34: hover 0.1 KB a pass idle on the top screen and the Drone list, region 0.2 on the Custom
+    -- Measured in game (hover 0.1 KB a pass idle on the top screen and the Drone list, region 0.2 on the Custom
     -- list): each list read past the rest showed the look again (the closet's choices copied, the look's sig made). A
     -- rested read whose kind, row, index, the closet's choices (o.closet.choices_key) and shown look are the same as
     -- at its last show, which showed it, shows nothing: same_look is true. A preset row is shown each time (a save may
     -- change it under the same row). looked() keeps what the show answered.
-    -- Round 16 review (Minor f): a new studio actor (closet/equip/studio.lua's make() at its replacement) drops each
+    -- Review (Minor f): a new studio actor (closet/equip/studio.lua's make() at its replacement) drops each
     -- comrade's preview (c.hover). The studio's actor (studio.actor(), kept by studio.lua while it lives, a new object
     -- once replaced) is part of the key: the read after a replacement runs hover() again, so studio.comrade(kind, fit)
     -- puts the comrade's preview back on the same row. One line the first time.
@@ -504,7 +504,7 @@ function EquipPage.new(o)
             and rawequal(h.a,a) and not (row and row.preset) then
             if not pace.look_said then
                 pace.look_said=true
-                log('equip: a rested read with the same row and choices shows nothing again (perf round 16)')
+                log('equip: a rested read with the same row and choices shows nothing again')
             end
             return true
         end
@@ -527,7 +527,7 @@ function EquipPage.new(o)
     end
     local function show(c)
         local s=sig(c)
-        pace.show_ok=false -- Perf round 16: whether this look is the one shown (pace.same_look).
+        pace.show_ok=false -- Whether this look is the one shown (pace.same_look).
         if s==shown_sig then pace.show_ok=true; return end
         if pace.refused[s] and clock()<pace.refused[s] then return end
         -- Nothing worn: SB's own look (the studio's dress refuses an empty list).
@@ -549,9 +549,9 @@ function EquipPage.new(o)
             for _,s in ipairs(Rows.SLOTS[kind] or {}) do if by[s]==r.fit then return true end end
             return false
         end)
-        -- B14: salon.mark took SB's badge off for a closet hair: SB's Apply of that hair later is still read as SB's.
+        -- Salon.mark took SB's badge off for a closet hair: SB's Apply of that hair later is still read as SB's.
         if target==salon and salon_base then salon_alias=salon.worn_alias() end
-        -- B19: the same on a comrade's list (list.mark moved SB's badge).
+        -- The same on a comrade's list (list.mark moved SB's badge).
         if target==list and moved and base_kind==kind then base_alias=list.worn_alias() end
     end
     -- kind's closet choice off (an SB equip), when one is set.
@@ -569,7 +569,7 @@ function EquipPage.new(o)
 
     -- The row under the cursor now: {row, kind, target} (in the salon tile: SB's tile object under it). still: the
     -- tick's still read (pace.still), when the list may keep its last hover; a press reads the list now.
-    -- Perf round 16 (run34: the top screen's reads): off a list the read is one kept empty table (no caller writes
+    -- Measured in game (the top screen's reads): off a list the read is one kept empty table (no caller writes
     -- into a read). A field of pace: the page's function is at Lua's 200 locals.
     pace.no_kind={}
     local function read(kind,still)
@@ -636,7 +636,7 @@ function EquipPage.new(o)
 
     local function full(x) return U.text(x:GetFullName()) end
     -- The pause menu the pages work in: the one the Custom sort found drawn while it lives, else o.master's.
-    -- Perf round 13 (run32: f_sb 2.4 KB a pass idle on the Earrings Custom page, three full names of the pinned menu a
+    -- Measured in game (f_sb 2.4 KB a pass idle on the Earrings Custom page, three full names of the pinned menu a
     -- frame): the pinned menu is checked by its address at each call, by its full name once a List.NAMED s.
     local function menu()
         if pinned and U.valid(pinned.m) then
@@ -660,9 +660,9 @@ function EquipPage.new(o)
         local best,score=kept,-1
         local menus,sets={},{}
         local function yes(f) local ok,v=pcall(f); return ok and v==true end
-        -- Perf round 5 (run19: two walks of every object at each Custom open): o.master's menu drawn in the viewport with
-        -- its WB_Equip_Set shown scores the walk's best (3): taken with no walk once the walk's line was said.
-        if said_menu and kept and yes(function()
+        -- o.master's menu drawn in the viewport with its WB_Equip_Set shown scores the walk's best (3): taken with no
+        -- walk (two walks of every object at each Custom open were measured in game).
+        if kept and yes(function()
             local set=U.valid(kept.WB_Equip_Set)
             return set~=nil and kept:IsVisible() and kept:IsInViewport() and set:IsVisible()
         end) then return kept end
@@ -689,9 +689,12 @@ function EquipPage.new(o)
         end
         return best
     end
-    -- SB's hint bars in master m: the last walk's while each lives and m is the same menu, else a FindAllOf walk (25 to
-    -- 80 ms).
+    -- SB's hint bars in master m: its WB_Common_Indicator, the one SB reads by name (Ghidra, build 26123051: the
+    -- Equipment logic FUN_141db82b0 gets it through FUN_1425369d0, the widget's name map at +0x388 and +0x3d8). A menu
+    -- without it: the last walk's while each lives and m is the same menu, else a FindAllOf walk (25 to 80 ms).
     local function hint_bars(m)
+        local okb,named=pcall(function() return U.valid(m.WB_Common_Indicator) end)
+        if okb and named then return {named} end
         local live,menu={},full(m)
         for _,b in ipairs(bars) do if U.valid(b.w) and full(b.w)==b.full then live[#live+1]=b.w end end
         if #live>0 and #live==#bars and menu==bars_in then return live end
@@ -709,7 +712,7 @@ function EquipPage.new(o)
         local ok,lv=pcall(function() return U.valid(m.WB_Equip_Set.WB_Equip_Inven.ListView_Inven) end)
         return ok and lv or nil
     end
-    -- Perf round 13 (run32: f_sb 2.4 KB a pass idle on a region page, five field reads a frame): menu()'s WB_Equip_Inven
+    -- Measured in game (f_sb 2.4 KB a pass idle on a region page, five field reads a frame): menu()'s WB_Equip_Inven
     -- and SB's ListView kept by the menu's address for a List.QUIET s, as inven_visible's.
     function pace.sb_widgets()
         local m=menu()
@@ -725,7 +728,7 @@ function EquipPage.new(o)
         pace.sbw=inven and got and {at=at,inven=inven,lv=lv or false,till=now+List.QUIET} or nil
         if not pace.sbw_said then
             pace.sbw_said=true
-            log("equip: SB's list frame and ListView kept by the menu's address a List.QUIET s (perf round 13)")
+            log("equip: SB's list frame and ListView kept by the menu's address a List.QUIET s")
         end
         return inven,lv
     end
@@ -787,9 +790,9 @@ function EquipPage.new(o)
         end
     end
     -- SB's own list shows (WB_Equip_Inven visible): SB opened its Nano Suit list itself.
-    -- Perf round 4 (run18: about 3.8 KB of garbage a closet pass idle on the grid): the read made once, not a function
+    -- Measured in game (about 3.8 KB of garbage a closet pass idle on the grid): the read made once, not a function
     -- made at each of its two or three calls a frame.
-    -- Perf round 9 (run23: f_reads 0.2 KB a pass idle, two field reads a read): WB_Equip_Inven kept by the menu's
+    -- Measured in game (f_reads 0.2 KB a pass idle, two field reads a read): WB_Equip_Inven kept by the menu's
     -- address (pace.inven), read again through the fields once a List.QUIET s.
     local function inven_visible()
         local m=menu()
@@ -804,7 +807,7 @@ function EquipPage.new(o)
         end
         return inven~=nil and inven~=false and inven:IsVisible()
     end
-    -- The frame part of a pass keeps its read (sense.listed) while no page opened or closed since (Perf round 5).
+    -- The frame part of a pass keeps its read (sense.listed) while no page opened or closed since.
     local function sb_list_shown()
         local m=pace.sense.listed
         if m.on and m.depth==#stack and m.top==stack[#stack] then return m.v end
@@ -821,7 +824,7 @@ function EquipPage.new(o)
     -- WB_Equip_Inven (FUN_141dcdb20(inven, 0)); its close to the grid (FUN_141db6680) sends 'DimOn' to WB_Equip_Inven
     -- and 'InvenClose' to WB_Equip_Set. A region page opened on the grid sends SB's open, its close SB's close: the
     -- frame draws as when SB opens a list, whatever SB drew before. One line each.
-    -- S5 round 2: which of SB's list open or close was the last one sent. 'InvenOpen' is sent only by SB's list
+    -- S5: which of SB's list open or close was the last one sent. 'InvenOpen' is sent only by SB's list
     -- open (FUN_141db6090, the enter of list state 2: string 0x145c2a510, read there alone) and 'InvenClose' only by
     -- its close to the grid (FUN_141db6680: string 0x145c2a4f8, read there alone) [V Ghidra 26123051]. SB's grid tile
     -- select (FUN_141dd1d00, bound to each WB_Equip_LookButton by FUN_141dd08a0) refills the list (FUN_141db8c60) and
@@ -870,7 +873,7 @@ function EquipPage.new(o)
     end
     -- What an entry hid back, on the widgets that still live (by full name); the list's index back. An entry that
     -- drew SB's list frame open (e.frame) draws it closed again.
-    -- S5 round 2: the close is sent only when our open was the last one sent and SB is still on its grid. SB's own
+    -- S5: the close is sent only when our open was the last one sent and SB is still on its grid. SB's own
     -- open after ours (e.sb 'InvenOpen': SB in list state 2) keeps SB's list open: WB_Equip_Inven stays shown, SB's
     -- ListView takes the visibility SB gave it (e.sb_vis). SB's own close after ours: SB drew it closed. One line.
     local function put_back(e)
@@ -903,7 +906,7 @@ function EquipPage.new(o)
             pcall(function() if U.valid(x.lv) and full(x.lv)==x.full then x.lv:SetSelectedIndex(x.i) end end)
         end
     end
-    -- B20: SB's hint bars the camera mode Hid, {w, full, vis} each. The camera mode holds every SB action, so SB's bar
+    -- SB's hint bars the camera mode Hid, {w, full, vis} each. The camera mode holds every SB action, so SB's bar
     -- (Favorite, Equip, View Stats, Back) is Hidden while it is on (shown again by SB: Hidden again) and our camera line
     -- takes its row. Off: each one's own visibility back where SB's bar shows (SB's grid, its list, the Custom list
     -- alone); under another closet page it waits for that page to close (the page hides the bar there).
@@ -931,7 +934,7 @@ function EquipPage.new(o)
             cam_bars={}
         end
     end
-    -- B17 (world comrades check of 111755e4): on a custom outfit row SB's bar kept its own 'G Favorite' beside ours. SB
+    -- World comrades check of 111755e4: on a custom outfit row SB's bar kept its own 'G Favorite' beside ours. SB
     -- switches its bar's hints by the IndicatorType FName of the menu's WB_Common_Indicator, then sends it
     -- EventNotification('Refresh'), at each of its own rows: 'Equip' or 'UnEquip', or 'Equip_FavoritesOff' and
     -- 'UnEquip_FavoritesOff' by the item's byte +0x4a [V Ghidra 26123051: FUN_141dce9a0, strings 0x145c2bef8 and
@@ -943,7 +946,7 @@ function EquipPage.new(o)
     -- and until the hint is found, none idle.
     -- pace.fav_bar: {id, w, full, was, set, before, tries}, the custom row and SB's bar we switched (w nil: nothing to
     -- switch). Kept in pace: the page's function is at Lua's 200 locals.
-    -- B17 again (game run26 of 9454cc26): the FavoritesOff type still draws SB's 'G Favorite' ('G Deselect Favorite'
+    -- Again (game of 9454cc26): the FavoritesOff type still draws SB's 'G Favorite' ('G Deselect Favorite'
     -- on the other type). Both are the same item's two states: no type of SB's list's bar lacks the Favorite hint.
     -- SB's bar (USBIndicator) builds one hint a row of its IndicatorDataMap[IndicatorType] into its ButtonHorizontalBox
     -- in row order; its Refresh shows each of them again (SelfHitTestInvisible, Collapsed by a hidden channel) [V Ghidra
@@ -996,21 +999,21 @@ function EquipPage.new(o)
                     if t and (t==f.labels[1] or t==f.labels[2]) then f.hb,b=c,c; break end
                 end
             end
-            -- Perf round 14 (run33: f_line 1.0 KB a pass on the idle Drone list): the content Collapsed is asked
+            -- Measured in game (f_line 1.0 KB a pass on the idle Drone list): the content Collapsed is asked
             -- through the root kept since (no WidgetTree read a frame); a hint SB made again reads its own.
             local r=f.root and f.root_of==b and U.valid(f.root) or (b and pace.fav_root(b))
             if r and not f.root_said then
                 f.root_said=true
-                log("equip hints: SB's Favorite hint's content kept, read through it each frame (perf round 14)")
+                log("equip hints: SB's Favorite hint's content kept, read through it each frame")
             end
-            -- Perf round 16 (run34: f_line 0.2 KB a pass on the idle Drone list, one IsVisible a frame; no game log
+            -- Measured in game (f_line 0.2 KB a pass on the idle Drone list, one IsVisible a frame; no game log
             -- had SB show the content again): the kept content is asked once a List.QUIET s with no input for
             -- EquipPage.SENSE s, each frame after input.
             local now=clock()
             if r and rawequal(r,f.root) and now-pace.sense.at>=EquipPage.SENSE and now<(f.vis_at or -math.huge) then
                 if not pace.fav_rest_said then
                     pace.fav_rest_said=true
-                    log("equip hints: SB's Favorite hint's content asked once a List.QUIET s with no input (perf round 16)")
+                    log("equip hints: SB's Favorite hint's content asked once a List.QUIET s with no input")
                 end
                 return
             end
@@ -1049,11 +1052,11 @@ function EquipPage.new(o)
         local ok,r=pcall(function() return U.valid(U.valid(b.WidgetTree).RootWidget) end)
         return ok and r or nil
     end
-    -- B28 (game check of 43ebf5e7: Lily's Clothes opened on our worn Cindy row showed 'G Favorite' twice): a list that
+    -- Game check of 43ebf5e7: Lily's Clothes opened on our worn Cindy row showed 'G Favorite' twice: a list that
     -- opens on our row reads SB's bar before SB gave it its list type (no Equip or UnEquip), so nothing was switched.
     -- The bar's type is read again each frame while our row stays, for FAV_WAIT s, and switched once it reads one.
     pace.FAV_WAIT=2
-    -- B37 casing (run35: SB's bar read 'Unequip' right after we wrote FName('UnEquip')): an FName's text is the
+    -- Casing (SB's bar read 'Unequip' right after we wrote FName('UnEquip')): an FName's text is the
     -- spelling its name entry was made with, the first one the game stored. FName(text) finds an entry by a hash of
     -- the text with A-Z folded to a-z and a compare that folds case through the table at 0x145f62c20. It stores a new
     -- entry with the text as given only when none matched [V Ghidra 26123051: FName ctor FUN_14293e3b0 ->
@@ -1075,14 +1078,14 @@ function EquipPage.new(o)
         local l=base and base:lower()
         if l~='equip' and l~='unequip' then return false end
         if base~='Equip' and base~='UnEquip' then
-            why('bar case '..base,("SB's bar reads %s: taken as %s without case (B37: an FName's text is its name "
+            why('bar case '..base,("SB's bar reads %s: taken as %s without case (an FName's text is its name "
                 ..'entry\'s first spelling)'):format(t,l=='equip' and 'Equip' or 'UnEquip'))
         end
         return true
     end
-    -- Run35 (Lily's list: our 'G Favorite' beside SB's 'G Favorite'): SB's bar shows its own Favorite hint on our
+    -- In game (Lily's list: our 'G Favorite' beside SB's 'G Favorite'): SB's bar shows its own Favorite hint on our
     -- custom row until pace.sb_fav_hide Collapsed it (f.hb): while it is looked for on a bar we switched (f.before),
-    -- ours goes, so Favorite shows once. Round 18 review: with no switch (no bar, or a bar with no list type within
+    -- ours goes, so Favorite shows once. review: with no switch (no bar, or a bar with no list type within
     -- FAV_WAIT s), a hint not told in FAV_TRIES frames or one lost after it was found, ours shows (the mouse's way).
     function pace.sb_fav_shown()
         local f=pace.fav_bar
@@ -1090,13 +1093,13 @@ function EquipPage.new(o)
             if f and f.hb==nil and not pace.fav_back_said then
                 pace.fav_back_said=true
                 log("equip hints: our Favorite hint shows on our "..f.id.." row with no hint of SB's bar Collapsed as"
-                    .." its Favorite (round 18 review)")
+                    .." its Favorite")
             end
             return false
         end
         if not pace.fav_once_said then
             pace.fav_once_said=true
-            log("equip hints: our Favorite hint left out while SB's bar shows its own (run35: Favorite once)")
+            log("equip hints: our Favorite hint left out while SB's bar shows its own (Favorite once)")
         end
         return true
     end
@@ -1133,7 +1136,7 @@ function EquipPage.new(o)
             ..' its list type' or ''))
         pace.sb_fav_hide(pace.fav_bar) -- A Refresh run at once: found now.
     end
-    -- B37 (game check of ffff77e3: SB's 'Unequip' (Space) on Custom rows EVE does not wear): SB's bar type follows its
+    -- (game check of ffff77e3: SB's 'Unequip' (Space) on Custom rows EVE does not wear): SB's bar type follows its
     -- row worn: Equip for a row not worn, UnEquip for a worn one, each with or without _FavoritesOff [V Ghidra 26123051:
     -- SBO_EquipInven_SetIndicator (FUN_141dce9a0) tests its second argument (0x141dcec44) and writes
     -- WB_Common_Indicator.IndicatorType, then sends it 'Refresh']. On the Custom list SB's bar keeps the type of SB's
@@ -1141,7 +1144,7 @@ function EquipPage.new(o)
     -- of SB's type kept; SB's type back when the row leaves (while the bar still reads ours). Pure Lua while the row and
     -- its worn mark stay; the bar is read again once a List.QUIET s (SB's refill writes its own type). One line a type.
     -- pace.bar: {want, w, full, was, set, at}.
-    -- B37b: on SB's list pace.sb_fav switches the Favorite part of the type we set, so the bar reads ours while its
+    -- On SB's list pace.sb_fav switches the Favorite part of the type we set, so the bar reads ours while its
     -- Equip or UnEquip part is ours; SB's own part comes back with the Favorite part it reads then. on_list: row is ours
     -- on SB's list (pace.bar.list); sb_row: the cursor left such a row for SB's own row, whose type SB wrote itself on
     -- its selection: nothing given back.
@@ -1159,13 +1162,13 @@ function EquipPage.new(o)
             local back=pace.part(b.was)
             local moved=sb_row and b.list and sel~=b.sel
             if moved and now and pace.same(pace.part(now),b.want) then
-                why('bar sb sel',"SB's bar type left to SB: its selection moved from our row to its own (B37b)")
+                why('bar sb sel',"SB's bar type left to SB: its selection moved from our row to its own")
             end
             if now and not moved and pace.same(pace.part(now),b.want) and not pace.same(back,b.want) then
                 local to=back..now:sub(#b.want+1)
                 b.w.IndicatorType=FName(to)
                 b.w:EventNotification('Refresh')
-                why('bar back '..to,("SB's bar type back as our Custom row leaves: %s -> %s (B37)"):format(now,to))
+                why('bar back '..to,("SB's bar type back as our Custom row leaves: %s -> %s"):format(now,to))
             end
             b=nil
         end
@@ -1175,7 +1178,7 @@ function EquipPage.new(o)
         local now=w and U.text(w.IndicatorType)
         local base=pace.part(now)
         if not pace.listed(now) then
-            why('bar type '..tostring(now),("SB's bar reads %s on our Custom row: no Equip or UnEquip to set (B37)")
+            why('bar type '..tostring(now),("SB's bar reads %s on our Custom row: no Equip or UnEquip to set")
                 :format(tostring(now)))
             pace.bar={want=want,at=clock()+List.QUIET}
             return
@@ -1187,7 +1190,7 @@ function EquipPage.new(o)
         if pace.same(now,set) then return end
         w.IndicatorType=FName(set)
         w:EventNotification('Refresh')
-        why('bar '..set,("SB's bar on our Custom row: %s -> %s, as the row is %s (B37)"):format(now,set,
+        why('bar '..set,("SB's bar on our Custom row: %s -> %s, as the row is %s"):format(now,set,
             row.worn and 'worn' or 'not worn'))
     end
     -- The root's child count of master m, or nil.
@@ -1234,7 +1237,7 @@ function EquipPage.new(o)
     end
     local refocus=false -- sb_took ran: the next pass checks the focus once more (Slate's focus may come a frame late).
     -- A left click on our tile while SB's list shows (SB's own tile took that click, or SB's list was open): no region
-    -- page. B4 (game check of 30fbada4): the first Esc after such a click did nothing, the second left SB's list. The
+    -- page. (game check of 30fbada4): the first Esc after such a click did nothing, the second left SB's list. The
     -- press focused our tile (UMG focuses a button on its press), so SB's list lost the keys' focus: it is given back,
     -- and once more at the next pass if our tile has the focus then. 'focused again' only when SetUserFocus ran.
     local function sb_took(on)
@@ -1255,7 +1258,7 @@ function EquipPage.new(o)
     -- Exospine's name under Presets). id nil: SB's texts, lines and visibility back.
     local tile_detail=Detail.new()
     local tile_on,tile_hid=false,nil -- Our texts in the panel; {d, full, vis}: the panel shown for them.
-    -- B32 (game check of f629afd4: the Presets tile reached by Down from the empty Earrings tile kept SB's 'No
+    -- (game check of f629afd4: the Presets tile reached by Down from the empty Earrings tile kept SB's 'No
     -- equipped Earrings.' 3 s and more): SB draws its panel's empty-slot layout by EventNotification 'UnEquipedDetail'
     -- on WB_DetailSelect [V Ghidra 26123051: FUN_141db7710 loads 'UnEquipedDetail' (0x145c2a528 at 0x141db7d56) when
     -- its second argument is 0, for the equip logic's WB_DetailSelect (logic +0xc8, found by name in FUN_141db15b0);
@@ -1264,12 +1267,12 @@ function EquipPage.new(o)
     -- texts went in, over them. closet/equip/layout.lua keeps the panel's layout from a hook on its EventNotification:
     -- our tile takes SB's item layout whenever the panel's last layout is another or SB touched the panel since, and
     -- our texts are written at the next read (each order of SB's events, a focus lost to the console or another window
-    -- and back included). B37 (game check of ffff77e3: SB's 'E Equipped' badge on our tiles): a tile is no item, so it
+    -- and back included). (game check of ffff77e3: SB's 'E Equipped' badge on our tiles): a tile is no item, so it
     -- takes 'InfoDetail', SB's layout of an item not worn, not 'EquipedDetail'. Back on SB's grid tile with no page of
     -- ours (the mouse leaving our tile moves no focus: SB sends none), SB's own last layout again. A page opened over
     -- our tile keeps ours; a region page's row takes its own (pass). One line each; coop closet debug on logs every
     -- event and send.
-    -- lay.said: the tiles whose B5 switch was logged.
+    -- lay.said: the tiles whose switch was logged.
     local lay=Layout.new({log=log,say=function(k,line) why(k,line) end,register_hook=o.register_hook,
         clock=clock,
         debug=function() return Debug.on end,off=function() return off end,
@@ -1281,7 +1284,7 @@ function EquipPage.new(o)
                 or 'tile '..tostring(pace.sense.tile)
         end})
     lay.said={}
-    -- B37b (run34: on Lily's list our worn row 'Lily - FFXV Cindy' drew SB's E marker, yet the panel showed no Equipped
+    -- (on Lily's list our worn row 'Lily - FFXV Cindy' drew SB's E marker, yet the panel showed no Equipped
     -- badge): SB draws a row past its own as one not worn [V Ghidra 26123051: SBO_EquipInven_SelectRow calls
     -- SBO_EquipInven_SetIndicator(inven, 0, 1, 0, 0) at 0x141dcd3f6: 'InfoDetail', Equip]. Our row of SB's list (now:
     -- the list read) takes 'EquipedDetail' while its fit is worn (row.worn, kept by the list's Equiped mark); once it
@@ -1294,10 +1297,10 @@ function EquipPage.new(o)
         local d=m and U.valid(m.WB_Equip_Set) and U.valid(m.WB_Equip_Set.WB_DetailSelect)
         if not d then return end
         if worn then
-            if lay.want(d,'EquipedDetail','our '..tostring(now.kind)..' list row','B37b') then pace.lsent=true end
+            if lay.want(d,'EquipedDetail','our '..tostring(now.kind)..' list row') then pace.lsent=true end
         else
             pace.lsent=nil
-            lay.back(d,'our '..tostring(now.kind)..' list row not worn','B37b')
+            lay.back(d,'our '..tostring(now.kind)..' list row not worn')
         end
     end
     local function tile_back()
@@ -1326,8 +1329,8 @@ function EquipPage.new(o)
             if #stack==0 and not pace.lsent then
                 lay.hook(d)
                 if lay.sb_layout()=='UnEquipedDetail' then
-                    lay.want(d,'EquipedDetail',"SB's empty tile with the closet's worn fit",'B32')
-                else lay.back(d,"SB's tile again",'B32') end
+                    lay.want(d,'EquipedDetail',"SB's empty tile with the closet's worn fit")
+                else lay.back(d,"SB's tile again") end
             end
             if not (tile_on and List.holds(d,sbt,log)) then
                 List.detail(d,tile_detail,sbt,function(vis) tile_hid=tile_hid or {d=d,full=full(d),vis=vis} end,
@@ -1341,12 +1344,12 @@ function EquipPage.new(o)
         elseif title then
             local d=U.valid(menu() and U.valid(menu().WB_Equip_Set) and menu().WB_Equip_Set.WB_DetailSelect)
             if not d then return end
-            lay.want(d,'InfoDetail','our tile '..id,'B32, B37')
+            lay.want(d,'InfoDetail','our tile '..id)
             local lines=t.closet.equip and t.closet.equip.tiles or {}
             local kind=id=='presets' and 'presets' or EquipPage.COMING[id] and 'coming' or 'region'
             local n=List.detail(d,tile_detail,{text=title,line=lines[kind] or ''},
                 function(vis) tile_hid=tile_hid or {d=d,full=full(d),vis=vis} end,'tile',log)
-            -- B5: SB's empty-slot message was over our tile's texts (List.empty_off), one line a tile.
+            -- SB's empty-slot message was over our tile's texts (List.empty_off), one line a tile.
             if n>0 and not lay.said[id] then
                 lay.said[id]=true
                 log(("equip: SB's empty-slot detail switched to tile %s's texts (%d widgets)"):format(id,n))
@@ -1354,11 +1357,11 @@ function EquipPage.new(o)
             tile_on=true
         else
             if tile_on then tile_back() end
-            -- B5: SB's own tile in the panel: what SB does not draw on a real item (List.learn).
+            -- SB's own tile in the panel: what SB does not draw on a real item (List.learn).
             local m=menu()
             local d=m and U.valid(m.WB_Equip_Set) and U.valid(m.WB_Equip_Set.WB_DetailSelect)
-            -- A page of ours over the panel keeps its layout; so does our worn list row's (B37b, pace.list_layout).
-            if d and not keep and #stack==0 and not pace.lsent then lay.back(d,"SB's tile again",'B32') end
+            -- A page of ours over the panel keeps its layout; so does our worn list row's (pace.list_layout).
+            if d and not keep and #stack==0 and not pace.lsent then lay.back(d,"SB's tile again") end
             List.learn(d)
         end
     end
@@ -1367,7 +1370,7 @@ function EquipPage.new(o)
     -- The first entry hides SB's list (e.hid, e.index); false (with what it hid back) when it does not.
     local function first(e)
         pcall(tile_panel,nil,true) -- SB's texts back before a page or region list keeps them as SB's.
-        pace.sense.tile=nil -- B25: the panel's tile is nil now, so the tile under the closed stack is written again.
+        pace.sense.tile=nil -- The panel's tile is nil now, so the tile under the closed stack is written again.
         local hidden,err=pcall(hide,e)
         if hidden then
             shown_sig=nil -- The hover rules show the look again once the stack empties.
@@ -1393,7 +1396,7 @@ function EquipPage.new(o)
         return nil
     end
     -- The kit's cursor (on the page's first row at its show) walked down onto our row id (the page is flat: one
-    -- line a row). B7: back onto the row that opened the page above; B8: a Yes/No question opens on No.
+    -- line a row).: back onto the row that opened the page above;: a Yes/No question opens on No.
     local function land(id,why)
         if not (id and kit) then return end
         local i=0
@@ -1503,7 +1506,7 @@ function EquipPage.new(o)
                 sort_off()
                 if got~='asked' then focus_sb(e) end
             elseif e.sb=='InvenOpen' then focus_sb(nil) -- SB opened its own list under it: that list keeps the keys.
-            elseif e.region then -- The focus back on the button that opened it; the grid settles (B25).
+            elseif e.region then -- The focus back on the button that opened it; the grid settles.
                 buttons.focus(e.region)
                 pace.sense.settle={id=e.region,at=clock()}
             end
@@ -1596,10 +1599,10 @@ function EquipPage.new(o)
     end
     -- The Custom sort: the custom outfits in the closet's own list over SB's hidden one (SB's list and its indices
     -- stay as SB has them, so no Confirm, click or index of SB's reaches an SB item from these rows); hold 1.
-    -- On SB's Earring list (B22) the custom rows are the CNS earrings, in EarringL; with none installed the cycle stays
+    -- On SB's Earring list the custom rows are the CNS earrings, in EarringL; with none installed the cycle stays
     -- SB's own (no Custom, no Stock).
     local function open_custom()
-        -- B37 (game check of ffff77e3: SB's 'Unequip' (Space) on Custom rows): on the Custom list Space is our select
+        -- (game check of ffff77e3: SB's 'Unequip' (Space) on Custom rows): on the Custom list Space is our select
         -- (region_select: our outfit on or off, display only); SB's Confirm, its state 2 handler FUN_141db7110 that
         -- equips or unequips the selected row of SB's hidden list (its worn suit when the list opened on it) [V Ghidra
         -- 26123051: bound at state 2's entry +0x28 by FUN_141db0f80, LEA at 0x141db1259; it calls FUN_141dcbd40 with
@@ -1609,7 +1612,7 @@ function EquipPage.new(o)
         -- not open, so no press of ours can reach SB's worn suit.
         if not pace.held then
             why('custom no hold',"the Custom sort needs the native hold (SB's Confirm on its hidden worn row): "..
-                "SB's own sorts stay (B37)")
+                "SB's own sorts stay")
             return false
         end
         local rows={}
@@ -1619,10 +1622,10 @@ function EquipPage.new(o)
             why('no custom earrings',"no CNS earring installed: the Earring list keeps SB's own sorts")
             return false
         end
-        -- Perf round 20 (run36b 18:17:57: 'sort 12.0' as the Custom list opened): the open's parts in laps of their
+        -- Measured in game ('sort 12.0' as the Custom list opened): the open's parts in laps of their
         -- own in the slow pass line (s_rows the rows, s_menu the menu found, s_open our list made and filled).
         lap('s_rows')
-        -- B23 (game check of 9c3b2088): no 'Sort: Stock' row (it drew as an outfit row with a hanger glyph); the
+        -- Game check of 9c3b2088: no 'Sort: Stock' row (it drew as an outfit row with a hanger glyph); the
         -- 'Sort: Custom' hint steps to Stock (Triangle, F, a click on it).
         local m=drawn_menu()
         pinned=m and {m=m,full=full(m)} or nil
@@ -1772,7 +1775,7 @@ function EquipPage.new(o)
         keep_texts(now,v)
     end
     -- Each of SB's sort labels shows text (a closet sort's name); nil: SB's own text back (when ours still shows).
-    -- Perf round 10 (run28: f_label 1.4-2.0 KB a pass under a closet sort): a label is ours by its address each frame,
+    -- Measured in game (f_label 1.4-2.0 KB a pass under a closet sort): a label is ours by its address each frame,
     -- by its full name at most once an EquipPage.LABEL_NAMED s (another object at a freed one's address shows then).
     function pace.label_ok(l,w)
         local got,at=pcall(U.address,w)
@@ -1784,7 +1787,7 @@ function EquipPage.new(o)
         return good
     end
     local function label_show(text)
-        -- Perf round 13 (run32: f_label 1.0 KB a pass idle under a closet sort, two label texts read a frame): the same
+        -- Measured in game (f_label 1.0 KB a pass idle under a closet sort, two label texts read a frame): the same
         -- text on the same labels with no input for EquipPage.SENSE s (SB writes its label after its sort key) is
         -- checked once a List.QUIET s.
         local now=clock()
@@ -1792,14 +1795,14 @@ function EquipPage.new(o)
             and now<pace.lb_due then
             if not pace.lb_said then
                 pace.lb_said=true
-                log("equip: SB's sort label checked once a List.QUIET s with no input (perf round 13)")
+                log("equip: SB's sort label checked once a List.QUIET s with no input")
             end
             return
         end
         pace.lb_text,pace.lb_set,pace.lb_due=text,label,now+List.QUIET
         for _,l in ipairs(label or EMPTY) do
             local w=l.w
-            -- Perf round 5: SB's own text with none of ours to give back reads nothing (a full name a label a frame).
+            -- SB's own text with none of ours to give back reads nothing (a full name a label a frame).
             if (text~=nil or l.sb~=nil) and U.valid(w) and pace.label_ok(l,w) then
                 if text then
                     if not l.sb then l.sb=w:GetText() end
@@ -1819,17 +1822,17 @@ function EquipPage.new(o)
     -- change of list kind drops a closet sort so the Nano Suit Custom list does not stay on Lily's Clothes. SB's
     -- own step also teaches the sort label (learn_label).
     local function sort_read(kind)
-        -- The Nano Suit list, a comrade's Clothes or the Earring list (B22: its CNS earrings, open_custom).
+        -- The Nano Suit list, a comrade's Clothes or the Earring list (its CNS earrings, open_custom).
         local sorted=kind=='suit' or Comrades.is(kind) or kind=='earring'
         if not sorted and on_region()~='custom' then
             if sort then kept={kind=sort_kind,sort=sort}; sort_off() end
             if kept and kind~=nil then kept=nil end -- Another kind's list: SB's refill drops a mode it has not.
             if kept then kept.away=true end -- SB's grid: the closet sort waits for its list.
-            -- Perf round 16: an empty set kept (a new one each read off a list was garbage).
+            -- An empty set kept (a new one each read off a list was garbage).
             if next(sort_seen)~=nil then sort_seen={}
             elseif not pace.off_said then
                 pace.off_said=true
-                log('equip: a read off a list keeps its empty sort set and read, no table made (perf round 16)')
+                log('equip: a read off a list keeps its empty sort set and read, no table made')
             end
             sort_last,sort_kind=nil,nil
             return
@@ -1866,10 +1869,10 @@ function EquipPage.new(o)
         elseif sort_seen[v] then sort_step('SortIndex '..was..' to '..v..', seen in this cycle')
         else sort_seen[v]=true end
     end
-    -- Perf round 17 (run34: 'sort 9.0, region 5.0' in the 21 ms pass that opened the Custom sort; the 'region' lap was
+    -- Measured in game ('sort 9.0, region 5.0' in the 21 ms pass that opened the Custom sort; the 'region' lap was
     -- the rest of SB's list's read after the open): SB's list's sort read (lap 'sort'); true when it opened a page, whose
     -- pass then reads no more of SB's list (rules, hover, wear). One line a Lua load.
-    -- Perf round 20 (run36b 18:17:57: 'sort 12.0' with 'hints 3.0' in the 18 ms pass that opened the Custom list): the
+    -- Measured in game ('sort 12.0' with 'hints 3.0' in the 18 ms pass that opened the Custom list): the
     -- hint line of the new page waits for the next pass (pace.hints_wait).
     function pace.sort_opened(kind)
         sort_read(kind)
@@ -1877,7 +1880,7 @@ function EquipPage.new(o)
         if #stack==0 then return false end
         if not pace.opened_said then
             pace.opened_said=true
-            log("equip: a sort step that opened a page ends its pass's list read there (perf round 17)")
+            log("equip: a sort step that opened a page ends its pass's list read there")
         end
         pace.hints_wait=true
         return true
@@ -1936,12 +1939,12 @@ function EquipPage.new(o)
     -- it on, where the camera works (no closet page, no salon); the pad's glyphs while SB reads a pad (o.pad_device),
     -- else the keyboard's words (closet keys of main/keys.lua). A hint with an id is the mouse's way to its word
     -- (self.click: camera, light, bright, reset, leave); the drags and the wheel move the view.
-    -- Perf round 3 (per-frame garbage): the camera's hints are made once a words table, device and mode (pace.cam), the
+    -- (per-frame garbage): the camera's hints are made once a words table, device and mode (pace.cam), the
     -- line handed out is one table kept (pace.line) that the frame's other hints are added to.
     function pace.camera_items(h,pad) -- A field of pace, not a local: the page's function is at Lua's 200 locals.
         if pad then
             if not cam_on then return {{h.camera,'UI_LeftThumbstick',id='camera'}} end
-            -- B20: in an order that fills two rows (closet/equip/hints_test.lua the_busiest_lines_take_the_fewest_rows).
+            -- In an order that fills two rows (closet/equip/hints_test.lua the_busiest_lines_take_the_fewest_rows).
             -- Schizo 3 Dec 2026: the right stick turns and zooms, LT held + the right stick pans and raises.
             -- Review of 3e1797be: Brightness is the short label (Hints.layout S2). Without it fi, pl and ru took three rows.
             -- Game check of 31ad7ca8 (Schizo: 'there should still be an onscreen indicator ... that L3 leaves'): Leave
@@ -1956,7 +1959,7 @@ function EquipPage.new(o)
                 {h.reset,'UI_RightThumbstick',id='reset'},{h.leave,'Negative','UI_LeftThumbstick',id='leave'}}
         end
         -- A one-key hint draws SB's square key icon (closet/equip/hints.lua's key); a hint of several keys is their
-        -- words with no glyph (B20: one Move light hint; Shift + right drag moves the light too, not hinted).
+        -- words with no glyph (one Move light hint; Shift + right drag moves the light too, not hinted).
         if not cam_on then return {{h.camera,'None',key='C',id='camera'}} end
         return {{'Shift+I J K L  '..h.pan,'None'},{'Shift+U O  '..h.bright,'None',id='bright'},
             {'Left Right PgUp PgDn  '..h.move,'None'},{h.light,'None',key='V',id='light'},
@@ -1990,15 +1993,15 @@ function EquipPage.new(o)
         end
         lap('f_line')
         if out and not pace.ok(2) then return end -- A first show: the hints wait their frame.
-        if pace.hints_wait then -- Perf round 20: a pass that opened a page shows its hints at the next pass.
+        if pace.hints_wait then -- A pass that opened a page shows its hints at the next pass.
             pace.hints_wait=nil
             if not pace.hints_said then
                 pace.hints_said=true
-                log('equip: the hints of a page a sort step opened show at the next pass (perf round 20)')
+                log('equip: the hints of a page a sort step opened show at the next pass')
             end
             return
         end
-        -- Perf round 13 (run32: hints 0.3 KB a pass idle on the top screen): still with no input for EquipPage.SENSE s.
+        -- Measured in game (hints 0.3 KB a pass idle on the top screen): still with no input for EquipPage.SENSE s.
         local ok,e=pcall(hints.show,out,clock()-pace.sense.at>=EquipPage.SENSE)
         lap('hints')
         if not ok then log('equip: hints: '..tostring(e)) end
@@ -2033,7 +2036,7 @@ function EquipPage.new(o)
         if row and row.slot and (row.fit or row.none) then return model.choose(w,row.slot,row.fit) end
         return w
     end
-    -- Perf round 20 (run36b 18:18:17: a click on the VIP Guard row, never hovered, wore it in 161 ms, 'loads 142'): a
+    -- Measured in game (a click on the VIP Guard row, never hovered, wore it in 161 ms, 'loads 142'): a
     -- Select or a click on a row whose assets are not in memory (studio.warmed: a row never rested on, or its warm-up
     -- still running) asks them first, as the rested row's studio wear does (studio.warm: SB's async LoadAsset, one load
     -- a frame past its wait). pace.due keeps the wear {fit, go, where}: the frames between two list reads step the warm
@@ -2047,7 +2050,7 @@ function EquipPage.new(o)
         if not pace.cold_said then
             pace.cold_said=true
             log('equip: a Select or a click on a row whose assets are not in memory asks them first, worn at a '..
-                'later pass (perf round 20)')
+                'later pass')
         end
         return true
     end
@@ -2058,12 +2061,12 @@ function EquipPage.new(o)
         local fine,done=pcall(studio.warm,d.fit)
         if not fine or done then d.ready=true end
     end
-    -- Select on the region page's row under the cursor (at: a click's row, B40): a piece or None worn, the Shape row
+    -- Select on the region page's row under the cursor (at: a click's row): a piece or None worn, the Shape row
     -- opens its page. warm: its assets are in (pace.cold's wear).
     local function region_select(at,warm)
         local row=at or region.selected()
         if not row or row.header then return true end
-        pace.due=nil -- Perf round 20: the last Select wins.
+        pace.due=nil -- The last Select wins.
         if row.action=='shape' then return open(function() pm.open_shape() end) end
         if row.action=='save' then -- Save current look: saved, then its name page over the Presets list.
             local n,why=o.presets.save(nil)
@@ -2138,12 +2141,12 @@ function EquipPage.new(o)
         return true
     end
 
-    -- now: a click's read (B40), else the cursor's read now. warm: its assets are in (pace.cold's wear).
+    -- now: a click's read, else the cursor's read now. warm: its assets are in (pace.cold's wear).
     local function select(now,warm)
         now=now or read(cur and cur.kind)
         local row=now.row
         if not row then return false end
-        pace.due=nil -- Perf round 20: the last Select wins.
+        pace.due=nil -- The last Select wins.
         if row.action=='make_thumbs' then
             local good,line=o.thumbs.run(false,nil,true) -- menu: the run skips the SBO menu's wait.
             bulk=bulk or good==true
@@ -2155,13 +2158,13 @@ function EquipPage.new(o)
         elseif row.fit then
             -- A comrade's outfit is its closet choice on the studio (studio.comrade_wear), never worn on EVE. Select
             -- on the worn one takes it off: SB's own back.
-            -- Review of 4e698520: on EVE's lists our worn row's bar says Unequip (B37b); Select on it takes it off, as
+            -- Review of 4e698520: on EVE's lists our worn row's bar says Unequip; Select on it takes it off, as
             -- on the Custom page (region_select, note 38).
             local on=false
             if now.target==list and not Comrades.is(now.kind) then
                 for _,x in ipairs(worn()) do on=on or x.fit==row.fit end
             end
-            -- Perf round 20: a row whose assets are not in memory asks them first (pace.cold), worn at a later pass.
+            -- A row whose assets are not in memory asks them first (pace.cold), worn at a later pass.
             if not (warm or on or Comrades.is(now.kind)) and pace.cold(row.fit,function() return select(now,true) end) then
                 return true
             end
@@ -2170,7 +2173,7 @@ function EquipPage.new(o)
             elseif on then
                 local c=without(worn(),now.kind)
                 if #c==0 then o.closet.off() else o.closet.wear(c) end
-                log('equip: took '..tostring(row.fit)..' off on the '..tostring(now.kind)..' list (B37b)')
+                log('equip: took '..tostring(row.fit)..' off on the '..tostring(now.kind)..' list')
             else o.closet.wear(with(worn(),row,now.kind)) end
             mark_worn(now.target,now.kind)
             pace.rested(now.kind,row.id,now.i)
@@ -2214,7 +2217,7 @@ function EquipPage.new(o)
             label=h.preset_saved:format(t.presets.name:format(saved.n))
             base=h.save_preset -- The message in place of its label: no row more (closet/equip/hints.lua).
         end
-        -- Perf round 4: the same hint table while its label, base and device stay (a new one a frame was garbage).
+        -- The same hint table while its label, base and device stay (a new one a frame was garbage).
         local pad=(o.pad_device and o.pad_device()) and true or false
         local k=pace.save_hint
         if k and k[1]==label and k.base==base and pace.save_pad==pad then return k end
@@ -2231,7 +2234,7 @@ function EquipPage.new(o)
     -- The hair under the salon's cursor with a Colour and options page (Schizo 1 Dec 2026: parts on every hair): our
     -- tile's row (a pack or a stock hair), or SB's own tile as its stock hair fit by its ItemAlias ('SB.<alias>', else
     -- the stock hair whose Alias it is). nil: no hair fit.
-    -- Perf round 5 (run19: asked each frame by the hints, a walk of every pack on a miss): the answer kept for the read
+    -- Measured in game (asked each frame by the hints, a walk of every pack on a miss): the answer kept for the read
     -- (cur) and the catalogue (Fits.PACKS) it was made on.
     local function salon_row()
         if not (cur and cur.target==salon) then return nil end
@@ -2255,7 +2258,7 @@ function EquipPage.new(o)
     -- Make preview (Schizo 1 Dec 2026): the row of ours under the cursor that can take a picture: a custom or pack row
     -- of SB's lists (the Nano Suit list, Lily's), our pack tile in the Hair Salon, a piece of a region page or a row of
     -- the Custom list; nil elsewhere (a closet page, the camera mode, SB's rows, stock rows).
-    -- Perf round 9 (run23: f_line 12.2 KB a pass on the Custom list): seen, the hint line's ask, takes the region
+    -- Measured in game (f_line 12.2 KB a pass on the Custom list): seen, the hint line's ask, takes the region
     -- list's row as its last read saw it (region.seen) instead of reading the list again each frame.
     local function preview_row(seen)
         if cam_on or framing then return nil end
@@ -2266,7 +2269,7 @@ function EquipPage.new(o)
         return nil
     end
     local snapped=nil -- {at, name|nil}: the last Make preview (no name: it failed), told in its hint for SAVED s.
-    -- Make preview's guide square (B19): centred on her head on the Head page and in the Hair Salon, on her body on
+    -- Make preview's guide square: centred on her head on the Head page and in the Hair Salon, on her body on
     -- the other lists, from the studio's Mesh_Body (cam.body) projected as the crop is (thumbs.spot), clamped on the
     -- screen (FrameGuide.place); FrameGuide.BOX when her place does not read. The centre logged once an open.
     local function guide_box()
@@ -2286,13 +2289,13 @@ function EquipPage.new(o)
         return box
     end
     -- The framing mode's end (a picture taken or Back): the guide goes, the hold back to the page's. why logged (Back:
-    -- cancelled); Take picture logs its answer instead (B35).
+    -- cancelled); Take picture logs its answer instead.
     local function frame_end(why)
         if not framing then return end
         if why then log('equip: Make preview of '..tostring(framing.fit)..' '..why) end
         framing=nil
         pcall(guide.hide)
-        if o.thumbs and o.thumbs.cool then pcall(o.thumbs.cool) end -- B31: the warm capture make did not take.
+        if o.thumbs and o.thumbs.cool then pcall(o.thumbs.cool) end -- The warm capture make did not take.
         self.hold(#stack>0 and 1 or 0)
     end
     -- Make preview (P, the pad's View held, a click on its hint): the framing mode on the row under the cursor, its
@@ -2307,7 +2310,7 @@ function EquipPage.new(o)
         framing={fit=row.fit,box=box}
         self.hold(1)
         log('equip: Make preview of '..row.fit..': framing')
-        -- B31: the capture of the picture warms up while the guide shows (closet/thumbs.lua's warm).
+        -- The capture of the picture warms up while the guide shows (closet/thumbs.lua's warm).
         if o.thumbs and o.thumbs.warm then
             local ran,good,why=pcall(o.thumbs.warm,cam.shot())
             if not (ran and good) then log('equip: Make preview warm-up not started: '..tostring(ran and why or good)) end
@@ -2318,9 +2321,9 @@ function EquipPage.new(o)
     -- row's square icon (thumbs.make). The framing mode ends at once either way.
     local function frame_snap()
         local fit=framing.fit
-        -- Its answer, once thumbs.make wrote the square (B35: a few ticks after the capture) or failed: every row of
+        -- Its answer, once thumbs.make wrote the square (a few ticks after the capture) or failed: every row of
         -- its fit shows it (o.made), told in the Make preview hint for SAVED s, as Save preset (game check of
-        -- 8ed5d184: a chat line over the list). Taken or failed logged once, here (B35, game check of ffff77e3: taken
+        -- 8ed5d184: a chat line over the list). Taken or failed logged once, here (game check of ffff77e3: taken
         -- was logged on the press, before the picture was written).
         local function answer(good,why)
             if not good then
@@ -2330,13 +2333,13 @@ function EquipPage.new(o)
             end
             log('equip: Make preview of '..fit..' taken')
             local tex=o.made and o.made(fit) or nil
-            -- B34 (game check of f629afd4: after Take picture on the Earrings Custom list the row's name was blank 1
+            -- (game check of f629afd4: after Take picture on the Earrings Custom list the row's name was blank 1
             -- to 3 s): a region page or the Custom list was opened again on its row, a new list whose first draws show
             -- the selected row without its name. Its rows of fit take the new icon in place (region.reicon, as
-            -- list.reicon for B29): the list, its selection and the name on the selected entry stay. B39: the new
+            -- list.reicon for): the list, its selection and the name on the selected entry stay.: the new
             -- picture's texture (o.made's answer) goes on its drawn entries at once.
             if region_view() or custom_only() then
-                log(('equip: Make preview of %s: icon read again on %d row(s) of the region page, no reopen (B34)')
+                log(('equip: Make preview of %s: icon read again on %d row(s) of the region page, no reopen')
                     :format(fit,region.reicon(fit,tex)))
             end
             snapped={at=clock(),name=Fits.get(fit) and Fits.get(fit).Outfit or fit}
@@ -2451,7 +2454,7 @@ function EquipPage.new(o)
         return (cur.kind=='suit' or Comrades.is(cur.kind)) and (cur.row==nil or cur.row.display or has_options(cur.row))
     end
     -- Our row or tile under the pad's and keys' cursor: the selection only (a cheap read, every frame).
-    -- Perf round 14 (run33: f_send 0.5 KB a pass on the idle Drone list): with no input for EquipPage.SENSE s the
+    -- Measured in game (f_send 0.5 KB a pass on the idle Drone list): with no input for EquipPage.SENSE s the
     -- list keeps its last read of the selection (closet/equip/list.lua selected).
     local function ours()
         if salon.shown() then return salon.selected()~=nil end
@@ -2519,7 +2522,7 @@ function EquipPage.new(o)
         if n==sent then return end
         sent=n
         local got=o.pause_hold and o.pause_hold(n)
-        pace.held=got=='set' -- B37: the Custom list opens only while SB's actions can be kept (open_custom).
+        pace.held=got=='set' -- The Custom list opens only while SB's actions can be kept (open_custom).
         if got~='set' and n~=0 and not said_off then
             said_off=true
             log('equip: the native hold is off: SB gets every action')
@@ -2556,7 +2559,7 @@ function EquipPage.new(o)
     end
     function self.pad(word)
         if not up then return false end
-        pace.sense.at,pace.sense.settle=clock(),nil -- B25: an input ends the grid's settle.
+        pace.sense.at,pace.sense.settle=clock(),nil -- An input ends the grid's settle.
         if framing then return frame_word(word) end
         if cam_on and word=='back' then return leave(true) end
         if on_region() then return region_word(word,true) end
@@ -2576,7 +2579,7 @@ function EquipPage.new(o)
     end
     function self.key(word)
         if not up then return false end
-        pace.sense.at,pace.sense.settle=clock(),nil -- B25: an input ends the grid's settle.
+        pace.sense.at,pace.sense.settle=clock(),nil -- An input ends the grid's settle.
         if framing then -- The camera's keys move the view; C (its mode) does nothing there.
             if CAM_WORDS[word] and word~='cam_mode' then cam.word(word); return true end
             return frame_word(word)
@@ -2606,11 +2609,11 @@ function EquipPage.new(o)
         if word=='fav' then return fav() end
         return false
     end
-    -- B6 (game check of 30fbada4): the Presets pages (its list, a preset's page, the name page, a Yes/No page) showed
+    -- Game check of 30fbada4: the Presets pages (its list, a preset's page, the name page, a Yes/No page) showed
     -- no Select or Back with SB's hint bar hidden. Their hints in reading order, or nil off them: the name page's
     -- Change letter (D-pad Left and Right, the Left and Right arrows; a left click on it the next letter, a right click
     -- the one before), Select (A, Enter) and Back (B, Esc), each clickable.
-    -- B21 (sweep of 519a5db9): the Colour & options page (EVE's, a comrade's, the Hair Salon's), the Shape page and a
+    -- Sweep of 519a5db9: the Colour & options page (EVE's, a comrade's, the Hair Salon's), the Shape page and a
     -- Yes/No page over them showed no hints either: every page of page_model on top gets them. Its kind picks them:
     -- Change value (D-pad Left and Right, the arrows; clicks as Change letter) on the outfit and Shape pages, Select
     -- on every page but Shape (its rows are sliders only), Back on all.
@@ -2648,7 +2651,7 @@ function EquipPage.new(o)
         if kind~='shape' then
             out[#out+1]=pad and {h.select,'Positive',id='select'} or {h.select,'None',key='Enter',id='select'}
         end
-        -- Round 2 of B6: Back gets SB's square Escape key icon (ui/kit/kit.lua key_escape). Change letter keeps the
+        -- Back gets SB's square Escape key icon (ui/kit/kit.lua key_escape). Change letter keeps the
         -- text form of the camera's 'Left Right PgUp PgDn' hint: hints.lua draws one key icon a hint.
         out[#out+1]=pad and {h.back,'Negative',id='back'} or {h.back,'None',key='Escape',text='Esc',id='back'}
         local ids={}
@@ -2668,7 +2671,7 @@ function EquipPage.new(o)
             if on_page then nav(button=='right' and 'left' or 'right') end
             return true
         end
-        if button~='left' then -- A right click is Back here, as everywhere on these pages (round 2 of B6).
+        if button~='left' then -- A right click is Back here, as everywhere on these pages.
             log('equip: '..what..' hint '..h..' right click: Back')
             return back()
         end
@@ -2710,12 +2713,12 @@ function EquipPage.new(o)
     -- counted: the click came from left_clicks (the pass); the bind's left click on SB's grid is then left to it.
     function self.click(button,counted)
         if not up then return false end
-        pace.sense.at,pace.sense.settle=clock(),nil -- B25: an input ends the grid's settle.
+        pace.sense.at,pace.sense.settle=clock(),nil -- An input ends the grid's settle.
         if button=='left' and not counted and #stack==0 and not framing and clicks_counted and clicks_read then
             return true
         end
         local h=hints.hovered and hints.hovered()
-        -- B21: SB's hint takes its hover a frame after the click; a hover starting within CLICK_HINT s acts (pass).
+        -- SB's hint takes its hover a frame after the click; a hover starting within CLICK_HINT s acts (pass).
         local px,py=pace.pointer()
         hint_wait=not h and {button=button,at=clock(),x=px,y=py} or nil
         if framing then -- Its hints are its mouse path; a drag moves the camera.
@@ -2732,21 +2735,21 @@ function EquipPage.new(o)
             end
             if button=='left' and region_view() and off_list() then return true end -- Over EVE: the left drag pans.
             if button~='left' then return false end
-            -- B40 (run34: a click on the VIP Guard row with SB's window behind another one wore Mai, the selected row):
+            -- Measured in game (a click on the VIP Guard row with SB's window behind another one wore Mai, the selected row):
             -- a click acts on the row under the pointer now only, never on the selection. The click that brought SB's
             -- window to the front acts on nothing.
-            -- Run35 (a click on the VIP Guard row acted on nothing: IsHovered is never true on our region list): the
+            -- In game (a click on the VIP Guard row acted on nothing: IsHovered is never true on our region list): the
             -- row is the one drawn under px, py, the pointer read at this click (pace.pointer: WidgetLayoutLibrary's
             -- GetMousePositionOnViewport [V Ghidra 26123051: native pair 0x14620d6a0, exec 0x143d861a0], the
             -- viewport's layout units of EquipPage.AT and RegionList.AT).
             local front=pace.came_front()
             local row=not front and region.under and region.under(px,py) or nil
             if not row then
-                why('b40 '..(front and 'front' or 'none'),('a click on the %s page acts on nothing: %s (B40)'):format(
+                why('click page '..(front and 'front' or 'none'),('a click on the %s page acts on nothing: %s'):format(
                     tostring(on_region()),front and "it brought SB's window to the front" or 'no row under the pointer'))
                 return true
             end
-            -- B40 round 4: the row clicked becomes the selection (region.pick); the preview and the bar follow it.
+            -- The row clicked becomes the selection (region.pick); the preview and the bar follow it.
             if region.pick then pcall(region.pick,row) end
             return region_select(row)
         end
@@ -2769,7 +2772,7 @@ function EquipPage.new(o)
         if f and f~=focus.id then hovered=f end -- Focused by this click: the last frame's read had another.
         if #stack==0 and button=='left' and not hovered then
             clicked=clock()
-            -- B36 (game check of ffff77e3): the place read none of ours, so a focus that comes later is no click on
+            -- Game check of ffff77e3: the place read none of ours, so a focus that comes later is no click on
             -- our tile. A click that brought SB's window to the front gave the keys' focus back to Legs and opened it.
             pace.sense.click_placed=by_place
             -- What our buttons read at a click that found none (the game check of b2183eca: a click on a small tile
@@ -2781,9 +2784,9 @@ function EquipPage.new(o)
             -- through ExecuteInGameThread (main/keys.lua), so nothing orders it before SB's own handling of the
             -- press. Our copies carry none of SB's tile delegates (FUN_141dd08a0 binds them by name to
             -- WB_Equip_LookButton1..7 only [Ghidra 26123051]); SB acted on its focused tile: its 'OnDefocused' refill
-            -- (FUN_141dd1d00, read in S5 round 3 at the reshow in pass()).
+            -- (FUN_141dd1d00, read in S5 at the reshow in pass()).
             local sb_tile=not salon.shown() and buttons.sb_hovered and buttons.sb_hovered()
-            -- B4: SB's list that shows after this click (CLICK_FOCUS s at most) takes the focus (the pass). Not gated
+            -- SB's list that shows after this click (CLICK_FOCUS s at most) takes the focus (the pass). Not gated
             -- on sb_hovered: SB's tiles read no hover either (game check of 09586557, 12:27:47: the Esc after a click
             -- on the Nano Suit tile did nothing and no focus line was logged).
             if not salon.shown() then sb_click={at=clicked,n=0} end
@@ -2806,14 +2809,14 @@ function EquipPage.new(o)
         if button~='left' then return false end
         local before=cur and cur.row
         local now=read(cur and cur.kind)
-        -- B40: on SB's list a click acts on the row under the pointer now (list.under), never on the selection; the
+        -- On SB's list a click acts on the row under the pointer now (list.under), never on the selection; the
         -- click that brought SB's window to the front acts on nothing.
         if now.target==list and list.under then
             local front=pace.came_front()
             local r,i=nil,-1
             if not front then r,i=list.under() end
             if front or i<0 then
-                why('b40 list '..(front and 'front' or 'none'),('a click on the %s list acts on nothing: %s (B40)')
+                why('click list '..(front and 'front' or 'none'),('a click on the %s list acts on nothing: %s')
                     :format(tostring(now.kind),front and "it brought SB's window to the front" or 'no row under the pointer'))
                 return true
             end
@@ -2825,20 +2828,19 @@ function EquipPage.new(o)
     end
     local function pass()
         local sense=pace.sense
-        lay.tick() -- B37: the panel's drawn widgets read after our first send of each layout (before this pass sends).
+        lay.tick() -- The panel's drawn widgets read after our first send of each layout (before this pass sends).
         if top_on==nil then top(false) end -- A Lua reload under a closet sort leaves no native top hold on.
         if sticks_on==nil then sticks(false) end -- Nor a stick hold of the camera mode.
         local t=clock()
         local clean=false
         if t>=at then
             at=t+EquipPage.TICK
-            -- Perf round 13: whether this read is still (pace.still), for the list, our buttons and a region page.
+            -- Whether this read is still (pace.still), for the list, our buttons and a region page.
             local still=pace.still(t)
             local kind=list.tick(still)
             if not EquipPage.named_said then -- Once a Lua load: the full-name check spans the next game check reads.
                 EquipPage.named_said=true
-                log(('equip: full names checked once a %.2f s (buttons), %.2f s (list), %.2f s (sort label) '..
-                    '(perf round 12)'):format(require('closet.equip.buttons').NAMED,List.NAMED,EquipPage.LABEL_NAMED))
+                log(('equip: full names checked once a %.2f s (buttons), %.2f s (list), %.2f s (sort label)'):format(require('closet.equip.buttons').NAMED,List.NAMED,EquipPage.LABEL_NAMED))
             end
             if reselect then list.select_id(reselect); reselect=nil end
             lap('list')
@@ -2865,7 +2867,7 @@ function EquipPage.new(o)
                 pace.up_said=true
                 log('equip: the reads as the page comes up count as input (review of fb992dc3)')
             end
-            -- B15: our buttons from the first read (their rows before SB fills its Comrades tiles); the build spreads
+            -- Our buttons from the first read (their rows before SB fills its Comrades tiles); the build spreads
             -- its tiles. Our buttons never stop the page's reads: one line a Lua load when they raise.
             if equip then
                 local fine,e=pcall(buttons.tick,still)
@@ -2878,20 +2880,20 @@ function EquipPage.new(o)
                     salon.shown() and 'up' or 'down')) end
             elseif on_region() then -- A region page: its row under the cursor on the studio.
                 if on_region()=='custom' then sort_read(kind) end
-                -- Perf round 13 (run32: region 6.0 KB a pass idle): the row the tick read (one read of the drawn
+                -- Measured in game (region 6.0 KB a pass idle): the row the tick read (one read of the drawn
                 -- entries, none on a still tick), not a read of its own.
                 region.tick(still)
                 local row=region.seen()
-                -- B37 (game check of ffff77e3: SB's leftover 'E Equipped' on Custom rows EVE does not wear): the row's
+                -- Game check of ffff77e3: SB's leftover 'E Equipped' on Custom rows EVE does not wear: the row's
                 -- layout as SB draws its own rows (closet/equip/layout.lua): 'EquipedDetail' on a worn row, else
                 -- 'InfoDetail'. Pure Lua while the panel holds it.
                 local lw=row and (row.worn and 'EquipedDetail' or 'InfoDetail')
                 if lw and lay.stale(lw) then
                     local m=menu()
                     local d=m and U.valid(m.WB_Equip_Set) and U.valid(m.WB_Equip_Set.WB_DetailSelect)
-                    if d then lay.want(d,lw,'our '..on_region()..' row','B37') end
+                    if d then lay.want(d,lw,'our '..on_region()..' row') end
                 end
-                -- B6b (game check of 0e3cff2c): the Head page's 'Face: None' row moved the framing; each row change
+                -- Game check of 0e3cff2c: the Head page's 'Face: None' row moved the framing; each row change
                 -- logs the studio (cam.probe) to show what moved.
                 local id=on_region()=='head' and row and row.id or nil
                 if id and id~=probed and cam.probe then probed=id; pcall(cam.probe,'head row '..tostring(id)) end
@@ -2901,7 +2903,7 @@ function EquipPage.new(o)
                     show(region_look(row))
                     pace.looked()
                 end
-            elseif #stack==0 and pace.sort_opened(kind) then -- Perf round 17: the rest at the next pass.
+            elseif #stack==0 and pace.sort_opened(kind) then -- The rest at the next pass.
             elseif #stack==0 then -- A closet page shows: no hover or SB-equip rule under it.
                 -- The hover part's sub-laps (sort, rules, read, then hover: the wear) name a slow hover pass; the sort's
                 -- read ran in pace.sort_opened.
@@ -2911,7 +2913,7 @@ function EquipPage.new(o)
                     scanned[kind]=true
                     pcall(o.studio.scan, kind)
                 end
-                -- B19: a comrade's list opens on its worn closet outfit (our row marked, SB's badge off, the cursor
+                -- A comrade's list opens on its worn closet outfit (our row marked, SB's badge off, the cursor
                 -- there), before equip_rules reads SB's badge.
                 if Comrades.is(kind) and list.aim and list.aim(studio.comrade_worn(kind)) and base_kind==kind then
                     base_alias=list.worn_alias()
@@ -2936,15 +2938,15 @@ function EquipPage.new(o)
         -- A fill of our rows or salon tiles adds its next chunk each frame (closet/equip/list.lua List.CHUNK,
         -- closet/equip/salon.lua Salon.CHUNK), not one a list read.
         if up and not clean then -- A read frame stepped them in its ticks.
-            -- Review of perf round 20 (run36b: the VIP Guard wear without its loads about 19 ms; one icon read can
+            -- Review of Measured in game (the VIP Guard wear without its loads about 19 ms; one icon read can
             -- import a picture for about 12 ms): a frame that steps a fill, a warm or a wear reads no region icon.
             local busy=false
             if list.filling and list.filling() then pcall(list.fill_step); lap('list'); busy=true end
             if salon.filling and salon.filling() then pcall(salon.fill_step); lap('salon'); busy=true end
-            -- Perf round 6: a region page's or the Custom sort's rows after the open's chunk (RegionList.CHUNK).
+            -- A region page's or the Custom sort's rows after the open's chunk (RegionList.CHUNK).
             if region.filling and region.filling() then pcall(region.fill_step); lap('region'); busy=true end
             -- The rested row's assets, one load a frame; all in: a read at the next frame wears it (pace.ready).
-            -- Perf round 20: a Select's waiting wear first (pace.due_step), its wear in a frame of its own.
+            -- A Select's waiting wear first (pace.due_step), its wear in a frame of its own.
             if pace.due then
                 local fine,e=pcall(pace.due_step)
                 if not fine then pace.due=nil; log('equip: the waiting wear stopped: '..tostring(e)) end
@@ -2956,14 +2958,13 @@ function EquipPage.new(o)
                 lap('warm')
                 busy=true
             end
-            -- Perf round 20 (run36b 18:17:57: region passes of 16 to 18 ms, icon reads then a picture's import): a
+            -- Measured in game (region passes of 16 to 18 ms, icon reads then a picture's import): a
             -- region page's next icon, one a frame between two list reads (region.icon_step), in a frame with no step
             -- above. One line a Lua load.
             if busy then
                 if on_region() and region.icon_step and not pace.icon_said then
                     pace.icon_said=true
-                    log('equip: a frame that steps a fill, a warm or a wear reads no region icon (review of perf round '..
-                        '20)')
+                    log('equip: a frame that steps a fill, a warm or a wear reads no region icon')
                 end
             elseif on_region() and region.icon_step then
                 local fine,e=pcall(region.icon_step)
@@ -2985,7 +2986,7 @@ function EquipPage.new(o)
             -- click under a region page (HitTestInvisible) and the native hold keeps SB's Confirm: no user action of
             -- SB's opens its list there.
             local r=on_region()
-            -- S5 round 2: SB's own list open or close after ours, seen by the frame hook (watch_frame): our close is
+            -- S5: SB's own list open or close after ours, seen by the frame hook (watch_frame): our close is
             -- not sent then (put_back); one line.
             if sb_event then
                 local ev=sb_event
@@ -2998,7 +2999,7 @@ function EquipPage.new(o)
                 end
             end
             local inven_r,sb=nil,nil
-            -- Perf round 14 (run33: f_sb 0.7 KB a pass idle on the Nano Suit Custom page): with no input for
+            -- Measured in game (f_sb 0.7 KB a pass idle on the Nano Suit Custom page): with no input for
             -- EquipPage.SENSE s SB's list and frame are read once an EquipPage.TICK s, not each frame (SB shows them
             -- again after its tile's focus change, which follows input).
             local quiet=t-sense.at>=EquipPage.SENSE
@@ -3007,7 +3008,7 @@ function EquipPage.new(o)
                 inven_r,sb=pace.sb_widgets()
                 if quiet and not sense.sbv_said then
                     sense.sbv_said=true
-                    log("equip: SB's list under a closet page read once a TICK with no input (perf round 14)")
+                    log("equip: SB's list under a closet page read once a TICK with no input")
                 end
             end
             if sb and sb:IsVisible() then
@@ -3020,7 +3021,7 @@ function EquipPage.new(o)
                     log(r=='custom' and "equip: SB's list showed under the Custom sort: hidden again"
                         or "equip: SB's list showed under the "..r.." page: hidden again")
                 end
-                -- S5 round 3: which SB path this is [V Ghidra 26123051]. FUN_141dd08a0 binds three delegates to each
+                -- S5: which SB path this is [V Ghidra 26123051]. FUN_141dd08a0 binds three delegates to each
                 -- WB_Equip_LookButton (FUN_141dc7c50): +0x1b8 FUN_141dd1d00 fires on 'OnFocused' and 'OnDefocused',
                 -- +0x1a8 FUN_141dd1eb0 on 'OnHovered' and 'OnUnhovered' (FUN_141dc79e0, the button's only string
                 -- dispatch), +0x1c8 (LAB_141dd37e0) on SB's UI input action bound to the button (FUN_141dc7f00 through
@@ -3068,54 +3069,54 @@ function EquipPage.new(o)
                 local vis=inven_r:GetVisibility()
                 if vis~=SHOWN and vis~=0 then pcall(function() inven_r:SetVisibility(SHOWN) end) end
             end
-            -- Perf round 7 (run21: equip/frame 11.2 KB a pass idle on SB's grid, under 0.5 KB over fakes): the frame
+            -- Measured in game (equip/frame 11.2 KB a pass idle on SB's grid, under 0.5 KB over fakes): the frame
             -- lap split into sub-laps (f_*), each with its KB a pass in the timer's summary, so a game check names the
             -- allocator: f_sb SB's list frame, f_reads the native reads, f_cam the camera, f_focus our tiles' focus
             -- and hover, f_tile the detail panel, f_top the top hold and hint waits, f_line the hint line, f_label
             -- SB's sort label, f_input the page's input, f_send the hold sent.
-            -- Perf round 18 (run35 idle: top screen f_focus 0.5, f_reads, f_cam, f_tile 0.1 each; Custom list f_sb,
+            -- Measured in game (idle: top screen f_focus 0.5, f_reads, f_cam, f_tile 0.1 each; Custom list f_sb,
             -- f_reads, f_cam, f_tile 0.1 each, KB a pass). What stays, and why. f_focus: buttons.focus_seen's one
             -- engine call a frame (closet/equip/buttons.lua): a focus move no input showed (a stick move, a key tap
             -- under a frame) is seen at the next frame (review of 807ecca5: the hold before an Enter or A reaches SB's
-            -- Confirm on our tile; B26's top view). f_reads: SB's list shown read at each list read with no input (one
+            -- Confirm on our tile; the top view). f_reads: SB's list shown read at each list read with no input (one
             -- IsVisible a TICK: SB's list closed with no input seen within a read) and closet/reads.lua's pad levels.
-            -- f_sb: SB's list under a closet page read once a TICK with no input (perf round 14: shown again by SB, it
+            -- f_sb: SB's list under a closet page read once a TICK with no input (shown again by SB, it
             -- is Hidden within a TICK). f_tile: the detail panel written again once a List.QUIET s (SB's refill writes
-            -- over it, perf round 9). f_rd_in and f_cam: closet/reads.lua's native reads and closet/equip/studio.lua's
+            -- over it). f_rd_in and f_cam: closet/reads.lua's native reads and closet/equip/studio.lua's
             -- actor(); camera.lua's own tick makes no garbage (camera_test). page.lua makes no table or string a frame
             -- in these laps (page_test's idle grid bounds).
             lap('f_sb')
             local bits=o.pad_bits and o.pad_bits() or 0
             local r=(bits//4)%2 -- R3 [R main/boot.lua M.pad_bits: 4 R3]
             local h=o.dpad_held and o.dpad_held() or 0
-            -- Perf round 13 (run32: every grid read frame of each minute came 'from input or a wait'): coop_held's 2
+            -- Measured in game (every grid read frame of each minute came 'from input or a wait'): coop_held's 2
             -- means no D-pad read (no window of SB's in front, or a change of focus with no fresh D-pad press since
             -- [R native/src/glue/tick.cpp coop_held]), never a hold: no input. It stayed 2 after an alt-tab.
             if h==2 then
                 h=0
                 if not sense.no_dpad then
                     sense.no_dpad=true
-                    log('equip: coop_held 2 (no D-pad read since a change of focus) counts as no input (perf round 13)')
+                    log('equip: coop_held 2 (no D-pad read since a change of focus) counts as no input')
                 end
             end
-            -- Perf round 5: whether this frame reads our tiles' focus and hover and SB's list (EquipPage.SENSE).
+            -- Whether this frame reads our tiles' focus and hover and SB's list (EquipPage.SENSE).
             local inp=bits~=0 or h~=0 or (o.held_keys and o.held_keys() or 0)~=0
                 or (o.nav_held and o.nav_held() or 0)~=0
             if inp or bits~=sense.bits or h~=sense.h then sense.at=t end
             sense.bits,sense.h=bits,h
-            lap('f_rd_in') -- Perf round 10: the native reads apart from SB's list read (f_reads) for the game check.
-            -- Perf round 8 (run22: f_focus 0.9 -> 5.8 and f_tile 0.4 -> 4.4 KB a pass after the click that opened the
+            lap('f_rd_in') -- The native reads apart from SB's list read (f_reads) for the game check.
+            -- Measured in game (f_focus 0.9 -> 5.8 and f_tile 0.4 -> 4.4 KB a pass after the click that opened the
             -- Hair Salon): a click older than CLICK_FOCUS opens nothing (each use checks that age), so it no longer
             -- keeps every frame a read frame.
             if clicked and clock()-clicked>EquipPage.CLICK_FOCUS then clicked=nil end
             local st=sense.settle
-            -- B25: a page opened, a press after the close's own was let go or SETTLE s end the grid's settle (a pad
+            -- A page opened, a press after the close's own was let go or SETTLE s end the grid's settle (a pad
             -- word, key or click ends it too: self.pad, self.key, self.click).
             if st and not inp then st.free=true end
             if st and (#stack>0 or inp and st.free or t-st.at>EquipPage.SETTLE) then
                 sense.settle,st=nil,nil
             end
-            -- Perf round 11 (run31: f_focus 3.4 KB a pass idle): a list read alone reads our tiles' focus and hover
+            -- Measured in game (f_focus 3.4 KB a pass idle): a list read alone reads our tiles' focus and hover
             -- once an EquipPage.IDLE s, or at once after a pointer move (read at the list read); input, a page change,
             -- a click or a settle at once, as before. SB's list shown and the detail panel keep each list read.
             local busy=t-sense.at<EquipPage.SENSE or sense.depth~=#stack or sense.top~=stack[#stack]
@@ -3139,8 +3140,7 @@ function EquipPage.new(o)
                 if busy then sense.n_busy=(sense.n_busy or 0)+1 end
                 if t>=(sense.said_at or -math.huge) then
                     if sense.said_at then
-                        log(('equip: grid read frames in the last minute: %d, %d of them from input or a wait '..
-                            '(perf round 11)'):format(sense.n_live,sense.n_busy or 0))
+                        log(('equip: grid read frames in the last minute: %d, %d of them from input or a wait'):format(sense.n_live,sense.n_busy or 0))
                     end
                     sense.said_at,sense.n_live,sense.n_busy=t+60,0,0
                 end
@@ -3165,16 +3165,15 @@ function EquipPage.new(o)
                 -- SB's top Equipment screen (no list, no page): a left drag pans and the wheel zooms there; on a region
                 -- page too with the mouse off our list (over it the wheel scrolls and a click picks), and the pad turns.
                 local view=region_view() or framing~=nil
-                -- Perf round 14 (run33: f_cam 0.5-0.6 KB a pass idle on a region page): off_list is handed, not read: the
+                -- Measured in game (f_cam 0.5-0.6 KB a pass idle on a region page): off_list is handed, not read: the
                 -- camera reads the pointer only for a left press or a wheel notch (closet/equip/camera.lua's tick).
                 cam.tick(cam_at and t-cam_at or 0,framing~=nil or #stack==0 and not sb_list_shown() or view and off_list,
                     view)
                 if view and not pace.top_said then
                     pace.top_said=true
-                    log('equip: a region page reads the pointer for the camera at a left press or a wheel notch only '..
-                        '(perf round 14)')
+                    log('equip: a region page reads the pointer for the camera at a left press or a wheel notch only')
                 end
-                -- Perf round 13: a wheel notch the camera read is input (it scrolls a list under a still pointer).
+                -- A wheel notch the camera read is input (it scrolls a list under a still pointer).
                 if cam.wheel and (cam.wheel() or 0)~=0 then sense.at=t end
                 cam_at=t
                 sync(true) -- L3 toggles the mode in cam.tick.
@@ -3189,13 +3188,13 @@ function EquipPage.new(o)
             lap('f_cam')
             local f=sense.f
             if live then f=#stack==0 and buttons.focused and buttons.focused() or nil
-            -- Perf round 14 (run33: f_focus 0.5 KB a pass on the idle Drone list): SB's list shown (the last read's,
+            -- Measured in game (f_focus 0.5 KB a pass on the idle Drone list): SB's list shown (the last read's,
             -- kept for the frame) holds the keys' focus; our tiles are read at the reads and after input, not each
             -- frame between.
             elseif #stack==0 and buttons.focus_seen and sb_list_shown() then
                 if not sense.seen_said then
                     sense.seen_said=true
-                    log("equip: our tiles' focus not read between list reads while SB's list shows (perf round 14)")
+                    log("equip: our tiles' focus not read between list reads while SB's list shows")
                 end
             elseif #stack==0 and buttons.focus_seen then
                 -- Review of 807ecca5: a focus move no input showed (the left stick, a key tap under a frame) is seen at
@@ -3203,7 +3202,7 @@ function EquipPage.new(o)
                 f=buttons.focus_seen(f)
                 if f~=sense.f then sense.at=t end
             end
-            -- B4 round 2: our tile focused at the pass after sb_took (the button's focus came after the click's read):
+            -- Our tile focused at the pass after sb_took (the button's focus came after the click's read):
             -- SB's list takes it back once more.
             if refocus then
                 refocus=false
@@ -3214,7 +3213,7 @@ function EquipPage.new(o)
                     f=nil
                 end
             end
-            -- B25: SB's list close took the keys' focus onto its last tile after ours went back: ours again, one line.
+            -- SB's list close took the keys' focus onto its last tile after ours went back: ours again, one line.
             if st and f~=st.id and not sb_list_shown() then
                 buttons.focus(st.id)
                 why('settle focus '..st.id,("the grid after the %s page closed: SB's tile took the focus, ours again")
@@ -3223,18 +3222,18 @@ function EquipPage.new(o)
             sense.f=f
             if f~=focus.id then
                 focus={id=f}
-                -- B26: SB's camera stays on its last tile's close-up there (closet/equip/camera.lua's TOP).
+                -- SB's camera stays on its last tile's close-up there (closet/equip/camera.lua's TOP).
                 if f=='presets' and not sb_list_shown() and cam.top_view then cam.top_view() end
                 -- Focused after a left click that found no button (Slate's focus came after the click's read).
                 if f and clicked and clock()-clicked<=EquipPage.CLICK_FOCUS then
                     clicked=nil
                     if sb_list_shown() then sb_took('')
                     elseif sense.click_placed then
-                        log('equip: '..f..' focused after a click whose place read none of ours: not opened (B36)')
+                        log('equip: '..f..' focused after a click whose place read none of ours: not opened')
                     else log('equip: '..f..' focused by the click a frame later: opened'); open_region(f) end
                 end
             end
-            -- Perf round 11 (run31: f_focus 3.4 KB a pass idle on the grid): the hover is read again on a read frame
+            -- Measured in game (f_focus 3.4 KB a pass idle on the grid): the hover is read again on a read frame
             -- after a pointer move, while a click waits or once an EquipPage.STILL s (our tiles built under a still
             -- pointer). No pointer read: each read frame, as before. The pointer is read once a pass (pace.pointer).
             if live and #stack==0 then
@@ -3246,7 +3245,7 @@ function EquipPage.new(o)
                     if not hov and buttons.sb_tile then buttons.sb_tile(true) end
                     if not sense.hsaid then
                         sense.hsaid=true
-                        log('equip: grid hover read after a pointer move or once a '..EquipPage.STILL..' s (perf round 11)')
+                        log('equip: grid hover read after a pointer move or once a '..EquipPage.STILL..' s')
                     end
                 end
             elseif live then hov=nil end
@@ -3263,7 +3262,7 @@ function EquipPage.new(o)
                     else log('equip: '..hov..' hovered after the click: opened'); open_region(hov) end
                 end
             end
-            -- B4 (game check of 70ba5632): a click on SB's own tile opened SB's list with the keys' focus left on the
+            -- Game check of 70ba5632: a click on SB's own tile opened SB's list with the keys' focus left on the
             -- tile (the next Esc did nothing). SB's ListView takes the focus when the list shows, and once more at
             -- the next pass (Slate's focus may come a frame late). 'focused' only when SetUserFocus ran.
             if sb_click then
@@ -3281,9 +3280,9 @@ function EquipPage.new(o)
             -- under the Hair Salon.
             local tile=#stack==0 and o.pause_page()==1 and not sb_list_shown()
                 and (hov or focus.id or buttons.sb_tile and not salon.shown() and buttons.sb_tile()) or nil
-            -- Perf round 5: the panel again on a read frame or a tile change only. Perf round 9 (run23: f_tile 0.4 KB a
+            -- The panel again on a read frame or a tile change only. Measured in game (f_tile 0.4 KB a
             -- pass idle): on the same tile again once a List.QUIET s (SB's refill writing over ours), not each read.
-            -- B25: while the grid settles after a page closed, each TICK (SB's list close writes its last tile late).
+            -- While the grid settles after a page closed, each TICK (SB's list close writes its last tile late).
             if tile~=sense.tile or (live or clean) and t>=(sense.tile_at or -math.huge) then
                 sense.tile,sense.tile_at=tile,t+(st and EquipPage.TICK or List.QUIET)
                 local fine_tile,e_tile=pcall(tile_panel,tile)
@@ -3297,7 +3296,7 @@ function EquipPage.new(o)
                 if clock()<(pace.top_drop or -math.huge) then n=0 end -- The Y press of an Apply: not a step.
                 for _=1,math.min(n,2) do if sort then sort_step('top hold presses '..n) end end
             end
-            -- B21: a hint whose hover started after a click that found none acts once for that click.
+            -- A hint whose hover started after a click that found none acts once for that click.
             if hint_wait then
                 local hw=hint_wait
                 local id=clock()-hw.at<=EquipPage.CLICK_HINT and hints.hovered and hints.hovered()
@@ -3344,7 +3343,7 @@ function EquipPage.new(o)
                 local t=(o.words and o.words() or {}).closet
                 local eq=t and t.equip
                 if eq and eq.hints and eq.sorts then
-                    -- B23: clickable (the mouse's step out of Custom and Stock, no Sort row).
+                    -- Clickable (the mouse's step out of Custom and Stock, no Sort row).
                     local h=pace.hint('sort',pace.fmt('sort',eq.hints.sort,eq.sorts[sort]),'UI_FaceButton_Top','sort')
                     line=line or {}
                     table.insert(line,1,h)
@@ -3365,7 +3364,7 @@ function EquipPage.new(o)
                     end
                 end
             end
-            -- B37: SB's Equip or Unequip hint on the Custom row under the cursor as it is worn (pace.sb_equip). B37b:
+            -- SB's Equip or Unequip hint on the Custom row under the cursor as it is worn (pace.sb_equip).:
             -- our worn row of SB's list too (SB gives a row past its own Equip, list_layout); not worn, SB's own.
             local lrow=#stack==0 and not cam_on and cur and cur.target==list and cur.row
             local crow=custom_only() and not cam_on and region.seen() or lrow and lrow.fit and lrow.worn and lrow or nil
@@ -3377,7 +3376,7 @@ function EquipPage.new(o)
             local fav_id=fr and fr.fit and fr.id:find('^custom:') and fr.id or nil
             local fine_fav,e_fav=pcall(pace.sb_fav,fav_id,cur and cur.target==list and cur.row==nil)
             if not fine_fav then why('fav',"SB's Favorite hint: "..tostring(e_fav)) end
-            if fav_id and not pace.sb_fav_shown() then -- Run35: Favorite once (SB's own while it shows).
+            if fav_id and not pace.sb_fav_shown() then -- Favorite once (SB's own while it shows).
                 local eq=((o.words and o.words() or {}).closet or {}).equip
                 if eq and eq.hints then
                     line=line or {}
@@ -3425,7 +3424,7 @@ function EquipPage.new(o)
                         base=h.preview -- The message in place of its label: no row more (closet/equip/hints.lua).
                     end
                     line=line or {}
-                    -- Perf round 14 (run33: f_line 1.0 KB a pass on the idle Drone list): the hint table kept.
+                    -- Measured in game (f_line 1.0 KB a pass on the idle Drone list): the hint table kept.
                     line[#line+1]=o.pad_device and o.pad_device()
                         and pace.hint('preview',label,'UI_SpecialLeft','preview',nil,nil,nil,base)
                         or pace.hint('preview',label,'None','preview','P',nil,nil,base)
@@ -3439,7 +3438,7 @@ function EquipPage.new(o)
             local reading=false -- left_clicks read in this pass (clicks_read).
             if framing then -- Its words only (pad words and keys): no R3, D-pad or count here.
             elseif on_region() and not custom_only() then
-                if o.left_clicks then pace.front(o.left_clicks()) end -- B40: SB's window in front (the bind clicks here).
+                if o.left_clicks then pace.front(o.left_clicks()) end -- SB's window in front (the bind clicks here).
                 -- 3 D-pad Right alone [R main/boot.lua coop_held]: in the camera mode the light preset, on Body the
                 -- Shape page, on a pack piece its Colour and options page. R3 in the camera mode: its reset.
                 local edge=h==3 and dpad~=nil and dpad~=3
@@ -3457,7 +3456,7 @@ function EquipPage.new(o)
                 for _=1,d or 0 do if #stack>0 then nav('down') end end
                 local c=o.left_clicks and o.left_clicks()
                 clicks_counted=c~=nil
-                if o.left_clicks then pace.front(c) end -- B40.
+                if o.left_clicks then pace.front(c) end -- .
                 reading=true
                 local top0=stack[#stack]
                 for _=1,c or 0 do -- A click that closed the pages, opened a region page or another page ends the clicks.
@@ -3485,7 +3484,7 @@ function EquipPage.new(o)
                 end
                 gone()
             else
-                -- B40: SB's window in front on the Custom list too (the bind clicks there; the count is not pressed).
+                -- SB's window in front on the Custom list too (the bind clicks there; the count is not pressed).
                 if custom_only() and o.left_clicks then pace.front(o.left_clicks()) end
                 -- The Custom list has no favourite (its rows are not SB's list's rows under cur).
                 if r==1 and r3==0 then if cam_on then cam.reset() elseif not custom_only() then fav() end end
@@ -3500,7 +3499,7 @@ function EquipPage.new(o)
                 if #stack==0 and o.left_clicks then
                     local c=o.left_clicks()
                     clicks_counted=c~=nil
-                    pace.front(c) -- B40.
+                    pace.front(c) -- .
                     if c and not clicks_read then c=0 end
                     reading=c~=nil
                     for i=1,c or 0 do
@@ -3508,7 +3507,7 @@ function EquipPage.new(o)
                         if i==1 then log('equip: '..c..' left click(s) counted on the grid') end
                         self.click('left',true)
                         -- A late bind of this click presses nothing on the page it opened. A click that opened none
-                        -- arms no guard: B21's late hint hover (hint_wait) and the next hint click act (review of
+                        -- arms no guard: the late hint hover (hint_wait) and the next hint click act (review of
                         -- bdd97964).
                         if #stack>0 then clicks_at=clock()
                         else log('equip: grid click opened no page: no CLICK_SAME guard') end
@@ -3558,7 +3557,7 @@ function EquipPage.new(o)
         cam_bars={}
         pcall(pace.sb_fav,nil) -- SB's Favorite hint back while its bar still reads ours.
         pace.fav_bar=nil
-        pcall(pace.sb_equip,nil) -- B37: SB's Equip or UnEquip type back while its bar still reads ours.
+        pcall(pace.sb_equip,nil) -- SB's Equip or UnEquip type back while its bar still reads ours.
         pace.bar=nil
         top(false)
         sticks(false)

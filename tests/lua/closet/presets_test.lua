@@ -244,6 +244,38 @@ run('presets', {
             ok(r.p.wear(1))
         end)
     end,
+    -- A later change tries the backup again and writes nothing while it still fails: the older file is never
+    -- overwritten without its copy.
+    a_change_after_a_failed_backup_backs_up_first = function()
+        with_suit(function()
+            local r = rig()
+            local old = '1 s 2\t1 name=Old'
+            r.pstore.file = old
+            r.bstore.save = function() return false, 'disk full' end
+            r.p = r.new()
+            local n, why = r.p.save('New')
+            eq(n, nil, 'refused') ok(why and why:find('not written', 1, true), tostring(why))
+            eq(r.pstore.file, old, 'the older file as it was') eq(#r.p.list(), 1, 'the new preset dropped')
+            r.bstore.save = function(l) r.bstore.file = l; return true end
+            ok(r.p.save('New'), 'saved once the backup writes')
+            eq(r.bstore.file, old, 'the older file backed up') ok(r.pstore.file:find('v2', 1, true), 'then v2')
+        end)
+    end,
+    -- A write that fails (a full disk, a lock) is never told as done: each change is refused and undone in memory.
+    a_failed_write_is_refused_and_undone = function()
+        with_suit(function()
+            local r = rig()
+            assert(r.p.save('One')) assert(r.p.save('Two'))
+            local file = r.pstore.file
+            r.pstore.save = function() return false, 'locked' end
+            eq(r.p.save('Three'), nil, 'save refused') eq(#r.p.list(), 2)
+            eq(r.p.overwrite(1), false, 'overwrite refused')
+            eq(r.p.rename(1, 'Renamed'), false, 'rename refused') eq(r.p.list()[1].name, 'One')
+            eq(r.p.delete(1), false, 'delete refused') eq(#r.p.list(), 2)
+            eq(r.p.fav('s'), false, 'favourite refused') eq(r.p.is_fav('s'), false)
+            eq(r.pstore.file, file, 'the file as it was')
+        end)
+    end,
     -- The installed file of the game check (one converted preset of a pack outfit not installed here): listed, on the
     -- Presets page too. A first read refused by a lock (errno 13) leaves the presets unread, logged, tried again at
     -- the next use; nothing is written while unread. This exact line also listed before the retry (b2183eca): the
@@ -462,7 +494,7 @@ run('presets', {
             r.shape.set('Breasts', 40) eq(r.p.worn(), nil, 'the shape')
         end)
     end,
-    -- B9 (game check of 30fbada4): Load of the installed converted preset (keep=colour, keep=head, keep=shape) showed
+    -- Game check of 30fbada4: Load of the installed converted preset (keep=colour, keep=head, keep=shape) showed
     -- no worn mark. Its compare held the worn head (the hair, SB's ponytail, SB's empty earring slot) the preset leaves
     -- as it is. A keep=head preset compares the look without the head; its own outfit still counts.
     a_loaded_older_preset_counts_as_worn = function()
@@ -486,7 +518,7 @@ run('presets', {
             eq(r.p.worn(), nil, 'its outfit changed')
         end)
     end,
-    -- B20 (sweep of 519a5db9): Save made Preset 4 from the look; only Preset 1 (keep=head, equal on the body) was
+    -- Sweep of 519a5db9: Save made Preset 4 from the look; only Preset 1 (keep=head, equal on the body) was
     -- marked worn. Every preset that equals the look is marked, the new one too.
     a_saved_preset_is_worn_next_to_an_older_match = function()
         with_suit(function()

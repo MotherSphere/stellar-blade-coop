@@ -32,9 +32,11 @@ exports={'closet','closet_thumbs','closet_colour','closet_shape','closet_packs',
     'closet_presets','closet_open','closet_equip'},
 new=function(M)
 local print=M.print
+-- Every [CL] line, through main.lua's masking print.
+local function log(m) print('[StellarCoop][CL] '..tostring(m)..'\n') end
 stopped=false -- Each Lua load's new: a Closet row again.
 -- closet/dress.lua's module lines (its resolve's) through main.lua's masking print, as every [CL] line.
-require('closet.dress').log=function(m) print('[StellarCoop][CL] '..tostring(m)..'\n') end
+require('closet.dress').log=log
 local busy=function() return busy_of(M) end
 local world_tint -- closet/tints.lua's world stock paint, made after the colour layer.
 -- The pause menu shows its Equipment page (tab 1; M.pause_page answers nil and why without the DLL export): the dress,
@@ -42,7 +44,7 @@ local world_tint -- closet/tints.lua's world stock paint, made after the colour 
 local function equip_page() return M.pause_page~=nil and M.pause_page()==1 end
 -- Inside M.closet.tick (in_pass), pass_n numbers the closet pass: the parts' once-a-pass memos (per_pass below).
 local in_pass,pass_n=false,0
--- Perf round: reads every part makes many times a pass (the pause menu, the language), kept for the pass. Inside
+-- Reads every part makes many times a pass (the pause menu, the language), kept for the pass. Inside
 -- M.closet.tick (in_pass) a memo answers its first value of the pass; outside a pass each call reads again.
 local function per_pass(read)
     local at,v=-1,nil
@@ -52,7 +54,7 @@ local function per_pass(read)
         return v
     end
 end
--- Perf round 10 (run30: f_line 0.6 KB a pass, the language read each pass): inside passes a read kept for up to s
+-- Measured in game (f_line 0.6 KB a pass, the language read each pass): inside passes a read kept for up to s
 -- seconds (os.clock) across passes; outside a pass each call reads again.
 local function per_while(s,read)
     local at,v=-math.huge,nil
@@ -64,7 +66,7 @@ local function per_while(s,read)
     end
 end
 local game_paused=per_pass(function() return M.kit~=nil and M.kit.paused(true) end)
--- Perf round 9 (run23: dress 0.4 KB a pass idle): the dress, its head part and thumbs ask paused several times a pass;
+-- Measured in game (dress 0.4 KB a pass idle): the dress, its head part and thumbs ask paused several times a pass;
 -- kit.paused (a pcall closure and the controller) runs once a pass.
 local paused=per_pass(function() return game_paused() and not equip_page() end)
 -- closet/dress.lua, logging [CL] lines: coop-closet.txt lets the next Lua load give EVE her own look back. No look
@@ -73,67 +75,67 @@ local paused=per_pass(function() return game_paused() and not equip_page() end)
 -- and Ponytail choices on EVE's own head components; the dress keeps its line in coop-closet.txt. A hair's parts
 -- turned off (closet/head/parts.lua, the options layer's toggles) are hidden on it, SB's own hair's too (parts_tick).
 local function read_parts(fit)
-    return require('closet.head.parts').read(fit,{log=function(m) print('[StellarCoop][CL] '..tostring(m)..'\n') end})
+    return require('closet.head.parts').read(fit,{log=log})
 end
-local look_preload -- Below: the restore's async preload of the kept look (perf round 14).
--- Perf round 15: main/frame.lua calls M.closet.restore once a frame outside the closet pass, then the dress tick calls
+local look_preload -- Below: the restore's async preload of the kept look.
+-- Main/frame.lua calls M.closet.restore once a frame outside the closet pass, then the dress tick calls
 -- it again inside the pass: frames counts the first, so both calls of a frame read one number (the dress's o.frame, the
 -- head part's too).
 local frames=0
--- Perf round 18: a game world loaded (our HUD may show: never at the title screen). The restore and the world comrades'
+-- A game world loaded (our HUD may show: never at the title screen). The restore and the world comrades'
 -- walks wait for one.
 local function in_world() return M.hud_shown==true end
-local head=require('closet.head.wear').new({log=function(m) print('[StellarCoop][CL] '..tostring(m)..'\n') end,
-    preload=function(paths,what) if look_preload then return look_preload(paths,what) end end, -- Perf round 15.
-    frame=function() return frames end, -- Perf round 18: its held.
+local head=require('closet.head.wear').new({log=log,
+    preload=function(paths,what) if look_preload then return look_preload(paths,what) end end, -- .
+    frame=function() return frames end, -- Its held.
     fits=require('closet.fits'),paused=paused,read_parts=read_parts,
     toggles=function() return M.closet_options.toggles() end,
     tell=function(build) if M.tell then M.tell(build) end end})
 M.closet=require('closet.dress').new({
     preload=function(paths,what) if look_preload then return look_preload(paths,what) end end,
     frame=function() return frames end,world=in_world,
-    log=function(m) print('[StellarCoop][CL] '..tostring(m)..'\n') end,
+    log=log,
     store=M.link and M.link.store('coop-closet.txt'),paused=paused,
     packs=function(wait) return M.closet_packs.once(wait) end,toggles=function() return M.closet_options.toggles() end,head=head,
-    busy=busy,
+    unread=function() return M.closet_packs.unread() end,busy=busy,
     -- SB's suit painted by Global colours (closet/tints.lua's world, made below) gets its materials back first.
     unpaint=function() if world_tint then world_tint.unpaint() end end,
     -- The hairpin band (closet/pin.lua) goes on its bone under a body mesh with no SC_HairACC socket.
-    pin=require('closet.pin').new({log=function(m) print('[StellarCoop][CL] '..tostring(m)..'\n') end})})
+    pin=require('closet.pin').new({log=log})})
 -- The options layer (closet/options.lua): each pack outfit's variant and piece toggles in coop-closet-options.txt; the
 -- dress's plans take its toggles. Its tick runs each frame right after the dress's, before the colour layer's, so a
 -- variant or toggle change shows before the palette paints. The Colour and options page and coop closet option set
 -- it.
 local Options=require('closet.options')
 local options=Options.new({dress=M.closet,store=M.link and M.link.store(Options.FILE),head=head,
-    gone=require('closet.dress').GONE, -- Round 21: a finish the game does not have is never loaded.
-    -- Review of round 21: a finish not in after its async wait is found once it is in, never loaded.
+    gone=require('closet.dress').GONE, -- A finish the game does not have is never loaded.
+    -- Review: a finish not in after its async wait is found once it is in, never loaded.
     late=require('closet.dress').LATE,found=require('closet.dress').found,
-    log=function(m) print('[StellarCoop][CL] '..tostring(m)..'\n') end})
+    log=log})
 M.closet_options=options
 -- The colour layer (closet/colour.lua): its palette in coop-closet-colour.txt; its tick runs each frame right after the
 -- dress's, page open or not, so a look the dress puts on gets the palette in the same frame. A restore or mix again
--- stage (M.closet.held) holds the options, colour and shape layers to the next frame (perf round 16). The Colour and
+-- stage (M.closet.held) holds the options, colour and shape layers to the next frame. The Colour and
 -- options page and coop closet colour set it. A slot whose pack colour control is set away from the pack's colour is
 -- the options layer's (options.owns): options ticks before colour, so on a slot on the pack's colour the palette writes
 -- last. The palette paints again in the frame of each options paint (options.revision).
 local Colour=require('closet.colour')
 local colour=Colour.new({dress=M.closet,store=M.link and M.link.store(Colour.FILE),options=options,
-    log=function(m) print('[StellarCoop][CL] '..tostring(m)..'\n') end})
+    log=log})
 M.closet_colour=colour
 -- Global colours on SB's own suit on the world EVE while she wears no closet body (closet/tints.lua): its own
 -- painter, ticked right after the colour layer's, given back before a closet body and at coop off.
 local Tints=require('closet.tints')
-local room -- Below (perf round 17). Perf round 19: a world comrade's wear waits for a pass with room too; round 21:
+local room -- Below.: a world comrade's wear waits for a pass with room too;:
 -- the world tint's read of a new suit too.
 world_tint=Tints.world({dress=M.closet,colour=colour,fits=require('closet.fits'),room=function() return room() end,
-    game_looks=require('closet.dress').GAME_LOOKS,log=function(m) print('[StellarCoop][CL] '..tostring(m)..'\n') end})
+    game_looks=require('closet.dress').GAME_LOOKS,log=log})
 -- The shape layer (closet/shape.lua): its values in coop-closet-shape.txt; its tick runs each frame right after the
 -- colour layer's, page open or not. The Shape page and coop closet shape set it. A name its row lets go of gets
 -- back the value the options layer wrote there (options.shaped).
 local Shape=require('closet.shape')
 local shape=Shape.new({dress=M.closet,store=M.link and M.link.store(Shape.FILE),options=options,
-    log=function(m) print('[StellarCoop][CL] '..tostring(m)..'\n') end})
+    log=log})
 M.closet_shape=shape
 -- Presets and favourites (closet/presets.lua) in coop-closet-presets.txt (an older file copied to
 -- coop-closet-presets-v1.txt before it is converted): the Equipment page's Presets button and page, G or R3 on an
@@ -146,7 +148,7 @@ M.closet_presets=Presets.new({store=M.link and M.link.store(Presets.FILE),
     -- SB's equipped suit, hair, earring and face accessory (main/boot.lua's M.closet_sb, read only).
     sb=function() if M.closet_sb then return M.closet_sb() end return nil,'no native part' end,
     ponytail=head.ponytail, -- Her ponytail as shown: SB's goes into a preset whose look has no ponytail of its own.
-    log=function(m) print('[StellarCoop][CL] '..tostring(m)..'\n') end})
+    log=log})
 -- The Equipment page's studio EVE (closet/equip/studio.lua): its own dress, head and painters over the three layers'
 -- values, no file. Added meshes on (the PARTS pick: yes). The page (closet/equip/page.lua) ticks and stops it. Each
 -- comrade's closet choice on the studio (Lily, Adam, the Drone: closet/equip/comrades.lua) is kept in its own file
@@ -159,30 +161,30 @@ local Comrades=require('closet.equip.comrades')
 local comrade_colours,comrade_stores={},{}
 for _,k in ipairs(Comrades.KINDS) do
     comrade_colours[k]=Colour.new({dress={},store=M.link and M.link.store(Comrades[k].colour),options=options,
-        log=function(m) print('[StellarCoop][CL] '..k..' '..tostring(m)..'\n') end})
+        log=function(m) log(k..' '..tostring(m)) end})
     comrade_stores[k]=M.link and M.link.store(Comrades[k].file)
 end
 local function closet_pass() return in_pass and pass_n or nil end
 -- Each comrade in the world (closet/comrade_world.lua), by kind: made after the studio, which tells it SB's costumes.
 local comrade_worlds={}
-local studio=Studio.new({pass=closet_pass,stores=comrade_stores,log=function(m) print('[StellarCoop][CL] '..tostring(m)..'\n') end,
+local studio=Studio.new({pass=closet_pass,stores=comrade_stores,log=log,
     fits=require('closet.fits'),packs=function() M.closet_packs.once() end,toggles=options.toggles,options=options,
     colour=colour,colours=comrade_colours,shape=shape,parts=true,read_parts=read_parts,
     sb_mesh=function(kind,mesh) local w=comrade_worlds[kind]; if w then w.learn(mesh) end end})
--- Lily, Adam and the Drone in the world (closet/comrade_world.lua, B18): each one's closet choice and own palette on
+-- Lily, Adam and the Drone in the world (closet/comrade_world.lua): each one's closet choice and own palette on
 -- the world comrade's body, ticked after the world tint, stopped at coop off. Never on EVE: the player is never a
 -- candidate. The comrades that search in one pass share one walk. Adam and the Drone keep the costumes learnt off the
 -- studio in coop-closet-<kind>-world.txt.
 local ComradeWorld=require('closet.comrade_world')
 local world_characters=ComradeWorld.characters(closet_pass)
--- Perf round 18 (run35d: 'lily world 72.0, adam world 25.0, drone world 6.0' in one pass): one comrade's walk a pass,
--- none outside a world (run35a: 'lily: a world walk took 17.0 ms' on the title).
+-- Measured in game ('lily world 72.0, adam world 25.0, drone world 6.0' in one pass): one comrade's walk a pass,
+-- none outside a world ('lily: a world walk took 17.0 ms' on the title).
 local world_turn=ComradeWorld.turns(closet_pass)
 local world_parts={} -- {timer part, guard name, comrade world} in Comrades.KINDS order (no string made a pass).
 for _,k in ipairs(Comrades.KINDS) do
-    comrade_worlds[k]=ComradeWorld.new({kind=k,log=function(m) print('[StellarCoop][CL] '..tostring(m)..'\n') end,
+    comrade_worlds[k]=ComradeWorld.new({kind=k,log=log,
         fits=require('closet.fits'),packs=function(wait) return M.closet_packs.once(wait) end,toggles=options.toggles,
-        preload=function(paths) if look_preload then return look_preload(paths) end end, -- Perf round 14.
+        preload=function(paths) if look_preload then return look_preload(paths) end end, -- .
         options=options,colour=comrade_colours[k],worn=function() return studio.comrade_worn(k) end,
         store=k~='lily' and M.link and M.link.store(Comrades[k].world) or nil,characters=world_characters,
         turn=world_turn,world=in_world,room=function() return room() end})
@@ -223,12 +225,12 @@ local function rows_of(kind,owned,filter)
         is_fav=function(fit) return M.closet_presets.is_fav(fit) end,
         choices=choices,words=w.equip})
 end
--- Perf round 5 (run19: a full name of the pause menu each closet pass, about 130 B): the menu the pause tab gave is kept
+-- Measured in game (a full name of the pause menu each closet pass, about 130 B): the menu the pause tab gave is kept
 -- by its address while the game stays paused; the pause tab's own check (IsValid and full name) runs again at most once
 -- a MASTER_NAMED s and at each pause (a menu opened again is read again at once).
 local MASTER_NAMED=0.25
 local kept_menu={m=nil,at=nil,till=-math.huge}
--- Perf round 6: one closure for every call (a new closure a call was garbage each pass).
+-- One closure for every call (a new closure a call was garbage each pass).
 local function get_address(x) return x:GetAddress() end
 local function address_of(x) local ok,a=pcall(get_address,x); return ok and a or nil end
 local menu_up=per_pass(function()
@@ -240,13 +242,12 @@ local menu_up=per_pass(function()
     k.m,k.at,k.till=m,m and address_of(m),now+MASTER_NAMED
     return m
 end)
-local log=function(m) print('[StellarCoop][CL] '..tostring(m)..'\n') end
 -- The closet pass's timer (M.closet.tick below): its 10 s summary while the pause menu or the Hair Salon shows (perf
--- round 5: the salon had no summary, SB takes the pause menu out while it shows).
+-- The salon had no summary, SB takes the pause menu out while it shows).
 local salon -- closet/equip/salon.lua's, made below.
 local timer=require('closet.timer').new({log=log,up=function() return menu_up()~=nil or (salon~=nil and salon.shown()) end})
 local icons=require('closet.equip.icons').new({log=log,folder=M.folder})
--- Perf round 17 (run34: list opens of 17-23 ms, an icon import or a studio wear on top of the open's reads): a step
+-- Measured in game (list opens of 17-23 ms, an icon import or a studio wear on top of the open's reads): a step
 -- that cannot be split inside the Equipment page's part (an icon read, the rested row's studio wear) waits for a pass
 -- whose time so far (closet/timer.lua's so_far, the running part's included) is under ROOM s.
 local ROOM=0.004
@@ -277,7 +278,7 @@ salon=Salon.new({log=log,rows=function(owned) return rows_of('hair',owned) end,i
         if listed then return none("no walk while SB's list shows") end
         if not game_paused() then return none('no walk while the game is not paused') end
         if not armed then return none('no walk: the game was not paused on the Equipment page since') end
-        -- Lazy work (perf round, feature 3): the Hair Salon shows in place of SB's pause menu (probe 4: no master
+        -- Lazy work: the Hair Salon shows in place of SB's pause menu (probe 4: no master
         -- while it shows), so no walk while the pause menu's master is drawn (two FindAllOf, 25 to 80 ms each).
         local m=menu_up()
         local drawn,yes=pcall(function() return m and m:IsVisible() end)
@@ -296,7 +297,7 @@ salon=Salon.new({log=log,rows=function(owned) return rows_of('hair',owned) end,i
 -- list shows, never on the frame it opens (game check of 77d1e14c: 4520 ms on the salon's open frame). A framed
 -- icon goes on its salon tile at once; SB's list fills its rows again once the last waiting icon is framed.
 local framing_up,relist=false,false
--- Perf round 5 (run19: icons 15-16 ms a frame, one import or framing step that cannot be split): the next waiting icon
+-- Measured in game (icons 15-16 ms a frame, one import or framing step that cannot be split): the next waiting icon
 -- waits for a pass whose parts before it took under ICON_ROOM s, never on top of an open, a wear or a warm load.
 local ICON_ROOM=0.002
 -- Review of 0c156da8: a page whose steady pass stays at or over ICON_ROOM (os.clock steps 1 ms on Windows) would keep
@@ -305,7 +306,7 @@ local ICON_WAIT=30
 local icon_skips=0
 -- A region page shows (its list made below): its pieces' pack images are framed there too (Schizo 1 Dec 2026: every
 -- Head row showed the face glyph). A framed icon goes on its shown region rows at once; once the last waiting icon is
--- done the page's rows read their icons again, so an image that did not load shows its slot's glyph (B15).
+-- done the page's rows read their icons again, so an image that did not load shows its slot's glyph.
 local region_up=function() return false end
 local region_reicon=function() end
 local function frame_one()
@@ -319,13 +320,13 @@ local function frame_one()
     if icons.waiting()==0 then region_reicon(nil) end
     if relist and icons.waiting()==0 then relist=false; list.refresh() end
 end
--- Each frame ends the icons' frame (B12: their PNG imports are capped a frame; a frame over 50 ms is said).
+-- Each frame ends the icons' frame (their PNG imports are capped a frame; a frame over 50 ms is said).
 local function frame_icons()
     frame_one()
     icons.pass()
 end
 -- Our Exterior buttons (closet/equip/buttons.lua) under SB's seven: Presets, then the regions with pieces, each with
--- its glyph (closet/ui/icons/<id>.png). Perf round: the regions are read again only when the catalogue (Fits.use
+-- its glyph (closet/ui/icons/<id>.png). The regions are read again only when the catalogue (Fits.use
 -- makes a new Fits.PACKS) or the count of shape rows changed, not each second (closet/ui/model.lua's tiles walk every fit).
 local Buttons=require('closet.equip.buttons')
 -- The key: the catalogue tables and the shape row count, compared one by one (no string built at each read).
@@ -373,7 +374,7 @@ local paced=setmetatable({tick=function(still)
     armed=true
     M.closet_packs.once() -- Our rows list the packs' outfits: the catalogue read at the page's first show.
     timer.lap('packs')
-    local kind=list.tick(still) -- still: closet/equip/page.lua's (perf round 13).
+    local kind=list.tick(still) -- still: closet/equip/page.lua's.
     listed=kind~=nil
     return kind
 end},{__index=list})
@@ -381,7 +382,7 @@ end},{__index=list})
 M.closet_equip=setmetatable({},{__index=function() return function() end end})
 equip={list=paced,salon=salon,studio=studio,comrade_colours=comrade_colours,read_parts=read_parts,
     sb_equip=function(kind) local w=comrade_worlds[kind]; if w then w.seek() end end,model=model,rows=Rows,log=log,master=menu_up,buttons=buttons,icons=icons,
-    -- The Custom sort's rows by the sorted list's kind: the CNS earrings on SB's Earring list (B22), else EVE's outfits.
+    -- The Custom sort's rows by the sorted list's kind: the CNS earrings on SB's Earring list, else EVE's outfits.
     custom_rows=function(kind) return rows_of(kind=='earring' and 'earring' or 'suit',{},'custom') end,
     region_list=region_list,words=all_words,
     -- The online page's guide words (ui/text/guide.lua) in the game's language, kept as the words.
@@ -395,7 +396,7 @@ equip={list=paced,salon=salon,studio=studio,comrade_colours=comrade_colours,read
         if salon.shown() then return salon.master() end
         return menu_up()
     end,log=log,
-    -- SB's input device 5 drew DualSense glyphs (game logs user39 and run44: uidev=5 with SB's btn_ps_r_v and
+    -- SB's input device 5 drew DualSense glyphs (game logs user39 and: uidev=5 with SB's btn_ps_r_v and
     -- KeyIcon_DualSense_Gamepad_DPad_Left). shortcut: the bytes of other PlayStation pads are not seen in a log: they
     -- get SB's PlayStation textures drawn by closet/equip/hints.lua as any other pad does; add one once a log shows it.
     -- A keyboard (1, 2) or no report reads nil: its hints keep SB's key glyphs (review of 8b687a1b).
@@ -405,22 +406,22 @@ equip={list=paced,salon=salon,studio=studio,comrade_colours=comrade_colours,read
         return d==5
     end}),
     lap=timer.lap, -- The page's parts of a closet pass (closet/timer.lua): list, salon, buttons and the rest.
-    room=room, -- Perf round 17: the rested row's studio wear waits for a pass with room.
+    room=room, -- The rested row's studio wear waits for a pass with room.
     -- The pause menu's tab, asked only while a paused pause menu lives (never each frame in a world).
     pause_page=function() if menu_up() and M.pause_page then return (M.pause_page()) end end}
 -- coop closet probe (closet/ui/probe.lua): its tick runs each frame after the dress watchdog's, under main/frame.lua's
 -- guard of its own, so one that raises never skips the others. coop off stops it with the dress.
 local probe=require('closet.ui.probe').new({kit=function() return M.kit end,world=function() return M.hud_shown end,
     own=function() return M.closet.own() end,
-    log=function(m) print('[StellarCoop][CL] '..tostring(m)..'\n') end})
+    log=log})
 -- coop closet thumbs: its rig's path in coop-closet-thumbs.txt; it waits while the SBO menu is open on any tab (it
 -- covers the left of the screen), the game is paused or shows a screen, or our HUD is not shown (no game world).
 local Thumbs=require('closet.thumbs')
-local thumbs=Thumbs.new({log=function(m) print('[StellarCoop][CL] '..tostring(m)..'\n') end,folder=M.folder,
+local thumbs=Thumbs.new({log=log,folder=M.folder,
     installed=M.closet.installed,store=M.link and M.link.store(Thumbs.FILE),world=function() return M.hud_shown end,
     paused=paused,
     menu_open=function() return M.menu~=nil and M.menu.is_open() end,
-    -- Perf round 15: thumbs ticks last; its canvas warm-up waits for a pass whose parts before it took under ICON_ROOM s.
+    -- Thumbs ticks last; its canvas warm-up waits for a pass whose parts before it took under ICON_ROOM s.
     room=function() return timer.spent()<ICON_ROOM end,
     status=function() return M.link and M.link.status() end})
 M.closet_thumbs=thumbs -- The Equipment page's Make preview pictures row starts it.
@@ -445,7 +446,7 @@ M.closet_packs=Packs.new({paks=require('core.pak_gate').paks_of(M.folder),
         f:close()
         return n
     end,
-    log=function(m) print('[StellarCoop][CL] '..tostring(m)..'\n') end})
+    log=log})
 -- Each read's suits and head pieces become closet/fits.lua's pack fits (Fits.use): Full outfit lists the suits, the
 -- Head tab the rest. The stock hairs and ponytails (closet/head/stock.lua, read from the game's tables) and the
 -- stock suits (closet/suits.lua, from the same read) join the pack
@@ -455,24 +456,23 @@ M.closet_packs=Packs.new({paks=require('core.pak_gate').paks_of(M.folder),
 local Fits=require('closet.fits')
 local Stock=require('closet.head.stock')
 local stock,stock_ok,last={},false,{}
-local function say(m) print('[StellarCoop][CL] '..tostring(m)..'\n') end
 local function merged_catalogue()
     local merged={}
     for id,item in pairs(last) do
-        if tostring(id):sub(1,3)=='SB.' then say('pack item '..tostring(id)..' refused: SB. ids are the stock ids')
+        if tostring(id):sub(1,3)=='SB.' then log('pack item '..tostring(id)..' refused: SB. ids are the stock ids')
         else merged[id]=item end
     end
     for id,item in pairs(stock) do merged[id]=item end
     return merged
 end
 local function merge() Fits.use(merged_catalogue()) end
--- Perf round 18 (run35d 16:29:37.11: 'restore 5.0, packs 16.0, dress 5.0', the merge and the restore's preload ask in
+-- Measured in game ('restore 5.0, packs 16.0, dress 5.0', the merge and the restore's preload ask in
 -- one 22 ms pass): the read's merge in steps (Fits.use_steps). merged_at: the closet pass it ended in. A wait (the
 -- restore, the world comrades) gets false in that pass.
 local merging,merged_at,merge_passes=nil,nil,0
 local stock_step=nil -- The async preload before the stock read (Stock.preload), or nil.
 -- Review of 01c37afe: the stock read and its preload find through core/unreal.lua's object_at (the soft path, a
--- name-hash find), not UE4SS's StaticFindObject, a walk of the object array (25 to 35 ms a path not in memory: run32's
+-- name-hash find), not UE4SS's StaticFindObject, a walk of the object array (25 to 35 ms a path not in memory:'s
 -- 'stock 5079 ms' are about 28.5 ms for each of its 178 loads, 'Asset loaded' lines 25 ms apart). Gives the object in
 -- memory (or nil) with whether object_at could tell (no pawn for its proof yet: it cannot).
 local function stock_find(p,pc)
@@ -480,7 +480,21 @@ local function stock_find(p,pc)
     if ok and told~=nil then return x,true end
     return nil,false
 end
--- Perf round 15: the controller object_at's proof reads, set around a step of the read or its probe (with_pc) and
+-- The ask and loaded of a Stock.preload over find, with EVE as the world context and callback target. next_uuid()
+-- gives each ask its LatentInfo UUID: the stock preload and the look preload keep ranges of their own.
+local function asks(eve,find,next_uuid)
+    local U=require('core.unreal')
+    return function(p)
+        assert(U.valid(eve),'EVE is gone')
+        Studio.load_async(p,eve,next_uuid())
+    end,function(p)
+        local x,told=find(p)
+        if not told then return nil end
+        if not x then return false end
+        return Studio.done_loading(x)
+    end
+end
+-- The controller object_at's proof reads, set around a step of the read or its probe (with_pc) and
 -- dropped after it: no game object is kept from one pass to the next.
 local step_pc=nil
 local function pc_dropped(...) step_pc=nil; return ... end
@@ -492,14 +506,14 @@ end
 -- Stock.env over stock_find, the walk where it cannot tell; n.soft and n.walk count the finds of each. async: Stock.env's.
 local function stock_env(n,async)
     local U=require('core.unreal')
-    return Stock.env(say,function(p)
+    return Stock.env(log,function(p)
         local x,told=stock_find(p,step_pc)
         if told then n.soft=n.soft+1; return x end
         n.walk=n.walk+1
         return U.valid(StaticFindObject(p))
     end,async)
 end
--- Perf round 19 (run36a 18:16:53.8 to 55.9: 37 'Asset loaded' lines in the read in steps, its mesh units 22 to 27 ms):
+-- Measured in game (to 55.9: 37 'Asset loaded' lines in the read in steps, its mesh units 22 to 27 ms):
 -- a path the preload brought in that is gone again when its unit runs is asked async again, EVE as world context and
 -- callback target as in the preload (closet/equip/studio.lua's Studio.load_async, polled by Studio.done_loading). Its
 -- unit waits for it, STOCK_AGAIN_WAIT s at most. No EVE or no route: loaded at once as before. n.again counts them.
@@ -523,7 +537,7 @@ local function stock_async(n)
 end
 local function read_stock(env)
     local ok,items,why=pcall(function() return Stock.build(env) end)
-    if ok then stock,stock_ok=items or {},why==nil else say('stock: '..tostring(items)) end
+    if ok then stock,stock_ok=items or {},why==nil else log('stock: '..tostring(items)) end
 end
 local stock_work=nil -- The stock read in steps (stock_steps below), or nil.
 local function build_stock()
@@ -532,13 +546,13 @@ local function build_stock()
         local t0,n=os.clock(),{soft=0,walk=0}
         with_pc(read_stock,stock_env(n)) -- read_stock raises nothing: its pcall says why.
         -- The next game check times the read (the preload's probe has its own line).
-        say(('stock: read in %.0f ms: %d find(s) through object_at, %d by the walk (review of 01c37afe)')
+        log(('stock: read in %.0f ms: %d find(s) through object_at, %d by the walk (review of 01c37afe)')
             :format((os.clock()-t0)*1000,n.soft,n.walk))
     end)
 end
 local PACKS_BUDGET=0.004 -- s of pack reading a frame.
 local STOCK_BUDGET=0.004 -- s of the stock's preload or read a frame (below).
--- Perf round 15 (run34: perf round 14's coroutine over Stock.build stopped at its last line: UE4SS v4.0.0 refuses each
+-- Measured in game ('s coroutine over Stock.build stopped at its last line: UE4SS v4.0.0 refuses each
 -- of its functions called on a coroutine thread, print among them, about 4 ms a refusal. Its steps took 90 ms, then
 -- 18 to 22 ms, with the tables never read; then the read at once took 96 ms): Stock.steps' units, STOCK_BUDGET s a
 -- pass, on the game thread (no coroutine): a unit of a kind that took the budget runs alone in its pass. Every line
@@ -556,7 +570,7 @@ local function stock_steps()
         step_pc=nil
         stock_worst=math.max(stock_worst,os.clock()-t)
         if not fine then
-            say('stock: the read in steps stopped ('..tostring(done)..'): read at once')
+            log('stock: the read in steps stopped ('..tostring(done)..'): read at once')
             stock_work=nil
             return
         end
@@ -566,16 +580,15 @@ local function stock_steps()
         local count=0
         for _ in pairs(stock) do count=count+1 end
         local st=stock_stats
-        say(('stock: read in %.0f ms: %d find(s) through object_at, %d by the walk (review of 01c37afe), %d item(s), in '
-            ..'%d pass(es) of %d unit(s), the longest %.0f ms, the slowest unit %.0f ms (%s) (perf round 15: no '
-            ..'coroutine); %d path(s) gone since the preload asked async again, the slowest unit on %s (perf round '
-            ..'19)'):format((os.clock()-stock_t0)*1000,stock_n.soft,stock_n.walk,count,st.steps,st.units,
+        log(('stock: read in %.0f ms: %d find(s) through object_at, %d by the walk (review of 01c37afe), %d item(s), in '
+            ..'%d pass(es) of %d unit(s), the longest %.0f ms, the slowest unit %.0f ms (%s) (no '
+            ..'coroutine); %d path(s) gone since the preload asked async again, the slowest unit on %s'):format((os.clock()-stock_t0)*1000,stock_n.soft,stock_n.walk,count,st.steps,st.units,
             stock_worst*1000,st.slowest*1000,tostring(st.kind),stock_n.again,tostring(st.what or 'no path')))
     end)
     if stock_work==nil and not ended then build_stock(); ended=true end
     return ended
 end
--- Perf round 13 (run32: 'stock 5079 ms' in one closet pass 0.3 s after the first world's ClientRestart, 178
+-- Measured in game ('stock 5079 ms' in one closet pass 0.3 s after the first world's ClientRestart, 178
 -- synchronous LoadAsset calls, a 5.8 s gap of the game: the step waits for EVE in a world, never for SB's loading
 -- screen, so it can freeze play): the paths the stock read would load (Stock.wanted, a find that walks nothing:
 -- core/unreal.lua's object_at) are asked async first through closet/equip/studio.lua's Studio.load_async with EVE as
@@ -598,7 +611,7 @@ local function stock_preloaded()
         local eve=pc and U.valid(pc:K2_GetPawn())
         if not eve then eve_wait=eve_wait or os.clock(); return false end
         if eve_wait then
-            say(('closet stock: the read waited %.1f s for EVE in this world (no walk without her pawn)')
+            log(('closet stock: the read waited %.1f s for EVE in this world (no walk without her pawn)')
                 :format(os.clock()-eve_wait))
             eve_wait=nil
         end
@@ -606,38 +619,29 @@ local function stock_preloaded()
         local function find(p) return stock_find(p,step_pc) end
         local env=stock_env({soft=0,walk=0})
         env.in_memory=function(p) return (find(p)) end
-        -- Perf round 15 (run34: 'probe 43 ms' in the pass of the canvas warm-up's 30 ms): the probe in Stock.steps'
+        -- Measured in game ('probe 43 ms' in the pass of the canvas warm-up's 30 ms): the probe in Stock.steps'
         -- units, STOCK_BUDGET s a pass (false until it ended), its row names looked up in none.
         local probe=Stock.steps(env,{mode='wanted'})
+        local ask,loaded=asks(eve,find,function() uuid=uuid+1; return uuid end)
         stock_step=Stock.preload({wanted=function()
                 local done,paths,why=probe(STOCK_BUDGET)
                 if not done then return false end
                 return paths,why
             end,
-            ask=function(p)
-                assert(U.valid(eve),'EVE is gone')
-                uuid=uuid+1
-                Studio.load_async(p,eve,uuid)
-            end,
-            loaded=function(p)
-                local x,told=find(p)
-                if not told then return nil end
-                if not x then return false end
-                return Studio.done_loading(x)
-            end,
-            clock=os.clock,budget=STOCK_BUDGET,wait=STOCK_WAIT,log=say})
+            ask=ask,loaded=loaded,
+            clock=os.clock,budget=STOCK_BUDGET,wait=STOCK_WAIT,log=log})
     end
     local ok,e=pcall(with_pc,stock_step)
     step_pc=nil
     if not ok then error(e,0) end
     return e
 end
--- Perf round 14 (run33: one 556 ms closet pass at the restore, the earrings' skeleton about 250 ms, the wear's loads
+-- Measured in game (one 556 ms closet pass at the restore, the earrings' skeleton about 250 ms, the wear's loads
 -- 93 ms): the kept look's paths not in memory (a find through object_at, no walk) asked async with EVE as world context
 -- and callback target, polled STOCK_BUDGET s a pass for at most RESTORE_WAIT s, as the stock preload above (its own
 -- LatentInfo UUIDs from RESTORE_UUID, none of the stock's). nil (worn at once): no EVE, no route.
 local RESTORE_WAIT,RESTORE_UUID=5,1000000
--- Perf round 15: the dress's mix again asks through it too (what: 'closet mix again'). Each ask of the Lua load takes
+-- The dress's mix again asks through it too (what: 'closet mix again'). Each ask of the Lua load takes
 -- a UUID of its own: an action of an earlier call may still wait in a paused world.
 local uuid=RESTORE_UUID
 function look_preload(paths,what)
@@ -647,6 +651,7 @@ function look_preload(paths,what)
     local eve=pc and U.valid(pc:K2_GetPawn())
     if not eve then return nil end
     local function find(p) return stock_find(p,pc) end
+    local ask,loaded=asks(eve,find,function() uuid=uuid+1; return uuid end)
     return Stock.preload({what=what or 'closet restore',
         wanted=function()
             local out={}
@@ -657,21 +662,11 @@ function look_preload(paths,what)
             end
             return out
         end,
-        ask=function(p)
-            assert(U.valid(eve),'EVE is gone')
-            uuid=uuid+1
-            Studio.load_async(p,eve,uuid)
-        end,
-        loaded=function(p)
-            local x,told=find(p)
-            if not told then return nil end
-            if not x then return false end
-            return Studio.done_loading(x)
-        end,
-        -- Review of round 21: a path not in after its wait goes to Dress.LATE (Studio.late); the poll goes past it and
+        ask=ask,loaded=loaded,
+        -- Review: a path not in after its wait goes to Dress.LATE (Studio.late); the poll goes past it and
         -- the wear never loads it on the game thread.
         late=Studio.late and function(p,took) return Studio.late(p,took,find) end,
-        clock=os.clock,budget=STOCK_BUDGET,wait=RESTORE_WAIT,log=say})
+        clock=os.clock,budget=STOCK_BUDGET,wait=RESTORE_WAIT,log=log})
 end
 local ready=false -- The catalogue was merged into Fits at least once this Lua load.
 local phase=nil -- The read in steps: 'read' (packs), 'stock' (the preload, in a world), 'stock read', 'merge', or nil.
@@ -692,7 +687,7 @@ local function keys_tick()
     end
     local fine,done=pcall(key_step)
     if fine and not done then return true end
-    if not fine then say('closet key icons: the async load stopped ('..tostring(done)..'): held as found') end
+    if not fine then log('closet key icons: the async load stopped ('..tostring(done)..'): held as found') end
     key_held=true
     return true
 end
@@ -703,9 +698,9 @@ local icons_left=true -- Framed squares still to preload (closet/equip/icons.lua
 -- catalogue (once, not a wait) reads it again at once, which says the line if the list is still missing.
 local boot_why=nil
 local scan=M.closet_packs.scan
-M.closet_packs.scan=function()
+M.closet_packs.scan=function(fresh)
     boot_why=nil
-    local catalogue,report=scan()
+    local catalogue,report=scan(fresh)
     last=catalogue or {}
     if not stock_ok then build_stock() end
     merge()
@@ -735,26 +730,26 @@ local function packs_tick()
         if not phase and changed then merge() end -- A load check that changed the catalogue.
     elseif phase=='stock' and hud then -- Stock.read finds the game's tables in a world only.
         if not stock_ok and not stock_preloaded() then return end
-        -- Perf round 15 (run34: 'stock 90.0, packs 92.0' in the pass of the preload's last poll, the read's first step
+        -- Measured in game ('stock 90.0, packs 92.0' in the pass of the preload's last poll, the read's first step
         -- added to it): the read begins at the next pass.
         phase='stock read'
-        if not stock_ok then say('closet stock: the read begins a pass after the preload ended (perf round 15)') end
+        if not stock_ok then log('closet stock: the read begins a pass after the preload ended') end
     elseif phase=='stock read' and hud then
         if not stock_ok and not stock_steps() then return end
-        -- Perf round 14 (review of c36bb66e): the merge in a pass of its own, the restore (it waits for ready) after.
+        -- (review of c36bb66e): the merge in a pass of its own, the restore (it waits for ready) after.
         phase='merge'
     elseif phase=='merge' then
         merging=merging or Fits.use_steps(merged_catalogue())
         merge_passes=merge_passes+1
         if not merging(PACKS_BUDGET) then return end
-        say(('closet packs: merged in %d pass(es) (perf round 18)'):format(merge_passes))
+        log(('closet packs: merged in %d pass(es)'):format(merge_passes))
         merging,merged_at,merge_passes=nil,pass_n,0
         ready,phase=true,nil
     -- The hints' key icons in a world once the catalogue is in (keys_tick above). Review of 57f3c169: never a LoadAsset
     -- in a world (about 55 ms, a frame over 16 ms while the player is in control): the async load has none.
     elseif keys_left and hud and not phase then
         keys_left=keys_tick()
-    -- Perf round 6 (run20: icons 15-16 ms a frame on a menu): then the framed squares of the catalogue, one a frame, on
+    -- Measured in game (icons 15-16 ms a frame on a menu): then the framed squares of the catalogue, one a frame, on
     -- the title screen only (an import in a world is a frame over 16 ms while the player is in control).
     elseif icons_left and not hud and M.at_title==true then
         icons_left=icons.preload_next(last)
@@ -764,13 +759,13 @@ end
 -- steps goes on, so the caller tries again later. Else (a page, a wear) a read not ended is ended now, under a guard
 -- of its own, one line said. A stock read that failed is made again at the next call in a world (a map load).
 M.closet_packs.once=function(wait)
-    if ready and wait and in_pass and merged_at==pass_n then return false end -- Perf round 18: a pass after the merge.
+    if ready and wait and in_pass and merged_at==pass_n then return false end -- A pass after the merge.
     if ready then -- A load check going on keeps the catalogue it began with.
         if not stock_ok and M.hud_shown and not phase then
             M.guarded('closet stock',function() build_stock(); merge() end)
         end
         if boot_why and not wait then
-            say(('closet packs: the boot read found %s (the DLL lists the packs at its start): read again at once')
+            log(('closet packs: the boot read found %s (the DLL lists the packs at its start): read again at once')
                 :format(boot_why))
             M.guarded('closet packs',M.closet_packs.scan)
         end
@@ -780,7 +775,7 @@ M.closet_packs.once=function(wait)
         if not phase then M.closet_packs.begin(nil,true); phase='read' end
         return false
     end
-    if phase then say('closet packs: needed before the read in steps ended: read at once') end
+    if phase then log('closet packs: needed before the read in steps ended: read at once') end
     M.guarded('closet packs',M.closet_packs.scan)
     return ready
 end
@@ -805,10 +800,10 @@ local function open_equip()
     if M.tell then M.tell(function(t) return t.closet.equip.no_open end) end
 end
 local dress_tick,dress_stop,dress_restore=M.closet.tick,M.closet.stop,M.closet.restore
--- Perf round 18: the paint layers' next pass after a held one ('options', then 'colour'), nil when none waits; its
+-- The paint layers' next pass after a held one ('options', then 'colour'), nil when none waits; its
 -- line said once a Lua load.
 local paint_next,paint_said=nil,false
-local tint_said=false -- Perf round 19: the world tint's wait for a world said once a Lua load.
+local tint_said=false -- The world tint's wait for a world said once a Lua load.
 -- Each part of a closet pass under a guard of its own, timed (closet/timer.lua): main/frame.lua calls the restore,
 -- then the tick, each frame; the tick ends the pass, said when it took over closet/timer.lua's BUDGET.
 local function run(part,name,f,...) return timer.part(part,M.guarded,name,f,...) end
@@ -823,10 +818,10 @@ M.closet.tick=function()
     run('dress','closet',dress_tick)
     run('head','closet head',head.tick) -- Its own watchdog, also with no body mixed; before the options layer.
     run('head parts','closet head parts',head.parts_tick) -- SB's own hair's parts, with or without a closet look.
-    -- Perf round 16: in a frame a restore or mix again stage wore, the paint layers wait for the next. A dress with no
-    -- held (tests/lua/main/fixture.lua's stub) never holds them. Perf round 18: the head part's watchdog re-wear holds
-    -- them too (review of round 16). The pass after a held one paints the options layer alone, the next the colour and
-    -- shape layers (run35: 'options 5.0 ... colour 10.0' in one 17 ms pass after the restore's body).
+    -- In a frame a restore or mix again stage wore, the paint layers wait for the next. A dress with no
+    -- held (tests/lua/main/fixture.lua's stub) never holds them.: the head part's watchdog re-wear holds
+    -- them too. The pass after a held one paints the options layer alone, the next the colour and
+    -- shape layers ('options 5.0 ... colour 10.0' in one 17 ms pass after the restore's body).
     local held=(M.closet.held and M.closet.held()) or (head.held and head.held())
     local paint_options,paint_colour=not held,not held
     if held then paint_next='options'
@@ -834,8 +829,7 @@ M.closet.tick=function()
         paint_colour,paint_next=false,'colour'
         if not paint_said then
             paint_said=true
-            log('closet: after a held frame the options layer paints a frame before the colour and shape layers (perf '
-                ..'round 18)')
+            log('closet: after a held frame the options layer paints a frame before the colour and shape layers')
         end
     elseif paint_next=='colour' then paint_options,paint_next=false,nil end
     if paint_options then run('options','closet options',options.tick) end
@@ -844,12 +838,12 @@ M.closet.tick=function()
     run('equip','closet equip',M.closet_equip.tick) -- The page: list, salon, then the studio.
     run('icons','closet icons',frame_icons)
     if paint_colour then run('colour','closet colour',colour.tick) end
-    -- Perf round 19 (run36a 18:16:04.53: 'world tint 7.0' on the title, the title's EVE read and painted): in a world
+    -- Measured in game ('world tint 7.0' on the title, the title's EVE read and painted): in a world
     -- only, as the restore and the world comrades.
     if in_world() then run('world tint','closet world tint',world_tint.tick)
     elseif not tint_said then
         tint_said=true
-        log('closet world tint: waits for a world (perf round 19)')
+        log('closet world tint: waits for a world')
     end
     for i=1,#world_parts do local p=world_parts[i]; run(p[1],p[2],p[3].tick) end
     if paint_colour then run('shape','closet shape',shape.tick) end
@@ -934,9 +928,9 @@ equip=function(M,Ui)
             equip.icons.drop(file)
             local path,tex=equip.icons.path(file)
             if path then equip.salon.reicon(fit,path,tex) end
-            -- B29: in place, the selection kept (a refill moved it to SB's first row). B39: tex on the drawn entries.
+            -- In place, the selection kept (a refill moved it to SB's first row).: tex on the drawn entries.
             equip.list.reicon(fit,tex)
-            return tex -- B39: the region page's rows take it too (closet/equip/page.lua).
+            return tex -- The region page's rows take it too (closet/equip/page.lua).
         end,
         pause_page=equip.pause_page,lap=equip.lap,room=equip.room,log=equip.log,page_model=pm,master=equip.master,
         words=equip.words,

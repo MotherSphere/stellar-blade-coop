@@ -26,28 +26,28 @@ local Comrades=require('closet.equip.comrades')
 local Debug=require('closet.debug')
 local Pace=require('closet.pace')
 local Studio={FIND=1} -- s between two walks for the studio while none is found (FindAllOf walks every object).
--- Perf round: a tick whose quiet signature (Studio.quiet) is unchanged does nothing; a full tick still runs RECHECK s
+-- A tick whose quiet signature (Studio.quiet) is unchanged does nothing; a full tick still runs RECHECK s
 -- after a change, then at spans that double (RECHECK_MAX) (SB may set a material on a component whose mesh stayed: no
 -- signature sees that).
 Studio.RECHECK=1
--- Perf round 13 (run32: studio 0.2 KB a pass idle on the top screen, 0.3-0.4 on an idle list): a RECHECK that found the
+-- Measured in game (studio 0.2 KB a pass idle on the top screen, 0.3-0.4 on an idle list): a RECHECK that found the
 -- studio as it was doubles the span to the next one, up to RECHECK_MAX s; any change starts again at RECHECK. The
 -- painters skip a paint whose key stayed (closet/colour.lua, options.lua, shape.lua) and the quiet values hold the
 -- full tick's other inputs: a recheck of a still studio paints nothing new.
 Studio.RECHECK_MAX=8
--- Perf round 3 (run17: studio 30-60 ms on a new look): a new look's painters run one a tick (options, then colour,
+-- Measured in game (studio 30-60 ms on a new look): a new look's painters run one a tick (options, then colour,
 -- then shape), each later tick going on with the ones before; false: all three in one tick (tests of the result).
 Studio.SPLIT=true
--- Perf round 5 (run19: studio 2.4 KB of garbage a pass idle): s between two full-name checks of the kept studio inside
+-- Measured in game (studio 2.4 KB of garbage a pass idle): s between two full-name checks of the kept studio inside
 -- closet passes (its address and IsValid each pass), as closet/equip/buttons.lua's Buttons.NAMED.
 Studio.NAMED=0.25
--- Perf round 9: s between two reads of the watched meshes (SB's re-dress of Mesh_Body seen within it while a look of
+-- S between two reads of the watched meshes (SB's re-dress of Mesh_Body seen within it while a look of
 -- ours shows; another component within one turn of FIELDS reads).
 Studio.HOT=0.05
--- Perf round 6 (run20: studio 111 ms in the pass after the Hair Salon closed, the cause not in the log): a tick that
+-- Measured in game (studio 111 ms in the pass after the Hair Salon closed, the cause not in the log): a tick that
 -- took Studio.SLOW s or more says its parts (the studio read, the values read, what it ran).
 Studio.SLOW=0.016
--- Perf round 6 (run20: warm 69-70 ms, one synchronous LoadAsset of a whole package in a frame): the rested row's
+-- Measured in game (warm 69-70 ms, one synchronous LoadAsset of a whole package in a frame): the rested row's
 -- assets are asked through SB's async UKismetSystemLibrary::LoadAsset (Ghidra 26123051: exec 0x14482ba40
 -- SBO_Kismet_execLoadAsset; its action's base ctor 0x1442bfcb0 SBO_LoadAssetActionBase_Ctor calls RequestAsyncLoad
 -- FUN_1445c5440 and keeps the handle at +0x108/+0x110, so the load starts inside the call), then polled each frame
@@ -59,7 +59,7 @@ Studio.SLOW=0.016
 -- after ASYNC_WAIT s or no flag table: the one-load-a-frame warm below. false: that warm only.
 Studio.ASYNC=true
 Studio.ASYNC_WAIT=1.0
--- Round 21 (run37c 19:21:55-57: two textures of AiK_CH48_8866 the game does not have, then 'warm 59.0', 'warm 54.0'
+-- Measured in game (two textures of AiK_CH48_8866 the game does not have, then 'warm 59.0', 'warm 54.0'
 -- and options ticks of 112 and 110 ms, each a synchronous load on the game thread): a path asked async is never loaded
 -- on the game thread after its ask. The engine's route, read in Ghidra on build 26123051 (2 Dec 2026):
 --   SBO_Streamable_StreamInternal 0x1445c4fc0 asks SBO_LoadPackageAsync 0x1429c3970 for a path not in memory. The
@@ -72,7 +72,7 @@ Studio.ASYNC_WAIT=1.0
 --   and SBO_LoadAssetAction_OnLoaded 0x1442c0010 answers FSoftObjectPath::ResolveObject: a find of the path, the
 --   same find Studio.object makes. So such a path's async load ends without its object at once.
 -- The closet cannot see the action's end (no callback is bound; a paused world skips it). It reads the find: a path
--- in memory waits until it is loaded through (the loader ends a package it took). Review of round 21: that is no proof
+-- in memory waits until it is loaded through (the loader ends a package it took). review: that is no proof
 -- the game lacks a path. SBO_Zen_LoadPackage only queues a package it has (a 0x40 request at +0x48, no package object
 -- in that call), so one behind other loads (fast row browsing, the stock preload at a world entry, a slow disk) has no
 -- object and no package either. Studio.late below: a path not in memory after ASYNC_WAIT s whose package is not in
@@ -117,7 +117,7 @@ Studio.COLOUR=Comrades.lily.colour
 
 local function body_of(studio) return studio.MeshBody end -- [V pass2] MeshBody +0x358, Mesh_Body.
 local mesh_of=Tints.mesh_of
--- The GameMenu studio, or nil. Perf round 5 (run19: studio 27-36 ms on the Equipment page's first show, a FindAllOf
+-- The GameMenu studio, or nil. Measured in game (studio 27-36 ms on the Equipment page's first show, a FindAllOf
 -- walk of every object at each menu open): once a studio was found its class is kept, and later finds ask the engine's
 -- class hash for that class's actors (core/unreal.lua U.actors_of: GetAllActorsOfClass, a walk until proven). None
 -- found there: the walk as before.
@@ -160,7 +160,7 @@ function Studio.new(o)
     local said,again_said=false,false -- 'no studio' logged; a failed put-on-again logged.
     local painted=nil -- dress.applied() at the last paint.
     local stage=3 -- The painters the look shown has had their first paint from: 1 options, 2 colour, 3 shape.
-    -- Perf round 7 (run21: 'tick took 1747.0 ms ... eve paint 1747.0' on TK_REKU251226A): a paint of the look runs as a
+    -- Measured in game ('tick took 1747.0 ms ... eve paint 1747.0' on TK_REKU251226A): a paint of the look runs as a
     -- job inside a closet/pace.lua span of Pace.BUDGET s a tick; a painter stopped at the budget goes on at the next
     -- tick. job: {on, n (the painters it runs: 1 options, 2 colour, 3 shape), at (the one under way), go (that one
     -- goes on), colour (the colour painter's parts once read)}. pend: the options painter waits for a finish texture's
@@ -183,7 +183,7 @@ function Studio.new(o)
     local paint_options,answers=o.options.painter(route)
     local paint_colour=o.colour.painter(answers)
     local paint_shape=o.shape.painter(answers)
-    -- The kept studio while it lives under its full name, else nil. No walk. Perf round 4 (run18: about 3.8 KB of
+    -- The kept studio while it lives under its full name, else nil. No walk. Measured in game (about 3.8 KB of
     -- garbage a closet pass idle on the grid): read once a closet pass (o.pass: its number, nil outside one); the
     -- dress, the head and the camera ask it many times a frame.
     local pass=o.pass or function() return nil end
@@ -197,7 +197,7 @@ function Studio.new(o)
             local ok,at=pcall(U.address,a)
             if not ok then at=nil end
             local now=clock()
-            -- Perf round 5: inside passes the address says it; the full name at most once a Studio.NAMED s.
+            -- Inside passes the address says it; the full name at most once a Studio.NAMED s.
             if not (p~=nil and live_a and at~=nil and at==live_addr and now<named_at+Studio.NAMED) then
                 if U.text(a:GetFullName())~=named then a=nil end
                 live_addr,named_at=at,now
@@ -208,7 +208,7 @@ function Studio.new(o)
         return live_a
     end
     local dress,head
-    -- Perf round 18 (run35d 16:30:14: 'dress: wear took 15.0 ms: loads 0.0, head 12.0, sweep 0.0, set 3.0' in the
+    -- Measured in game ('dress: wear took 15.0 ms: loads 0.0, head 12.0, sweep 0.0, set 3.0' in the
     -- hover's pass of the menu open, 23 ms): with SPLIT a look shown on a studio dress with no plan (the menu open,
     -- SB's row before) goes on in the studio's ticks, none in the pass of its show (wait_pass, nil outside a pass):
     -- its head pieces in one tick, its body in the next, as closet/dress.lua's restore does. headed: the choices whose
@@ -237,6 +237,7 @@ function Studio.new(o)
         -- A new dress drops the old one's state with no engine call.
         function c.new()
             c.dress=Dress.new({log=log,her=live,body=c.body_of,watch=false,parts=false,fits=o.fits,packs=o.packs,
+                character=Comrades[kind].id,
                 toggles=o.toggles,clock=clock,paused=never,busy=function() return nil end})
         end
         -- Its state of an earlier studio dropped: hover (a fit, false for SB's row, nil off its list), on (the fit its
@@ -349,7 +350,7 @@ function Studio.new(o)
         for _,c in ipairs(components(a)) do dump_materials(c, tag) end
     end
     local tinted,stock_parts,parts_key=tints.tinted,tints.stock_parts,Tints.parts_key
-    -- Perf round 5 (run19: each RECHECK built the stock parts, their key and strings again): a side's stock parts and
+    -- Measured in game (each RECHECK built the stock parts, their key and strings again): a side's stock parts and
     -- key ('stock <parts_key>') kept while its body component and that component's mesh keep their addresses, as the
     -- world tint does (closet/tints.lua Tints.world).
     local stock_kept={}
@@ -362,11 +363,11 @@ function Studio.new(o)
         local parts=stock_parts(body,side)
         k={b=b,m=m,parts=parts,key='stock '..parts_key(parts)}
         stock_kept[side]=k
-        -- B18: SB's own costume on a comrade's body, told to its world comrade (closet/comrade_world.lua's learn).
+        -- SB's own costume on a comrade's body, told to its world comrade (closet/comrade_world.lua's learn).
         if mesh and side~='eve' and o.sb_mesh then o.sb_mesh(side,mesh_of(body)) end
         return parts,k.key
     end
-    -- Perf round 6 (run20: studio 111 ms after the Hair Salon closed, a new studio dressed in one tick): with SPLIT a
+    -- Measured in game (studio 111 ms after the Hair Salon closed, a new studio dressed in one tick): with SPLIT a
     -- tick makes at most one wear (EVE's first, then one comrade a tick) and paints nothing in the tick of EVE's wear.
     -- wore: a wear ran this tick; what: the tick's last step for the slow line (no string a quiet tick).
     local wore,what=false,nil
@@ -377,13 +378,13 @@ function Studio.new(o)
         if want==nil then want=c.worn elseif want==false then want=nil end
         return want
     end
-    -- Perf round 10 (run25: studio 12.4 KB a pass and 0.4 ms idle): a wear that waits for SB to show the comrade (no
+    -- Measured in game (studio 12.4 KB a pass and 0.4 ms idle): a wear that waits for SB to show the comrade (no
     -- body or no mesh on it) sets c.hidden. Off its list (no hover) that leaves the studio quiet: its mesh is watched
     -- (quiet), so the mesh SB gives it later starts a full tick that wears it.
     local function hide(c)
         if not c.hidden then c.hidden=true; log('studio: '..c.kind..' waits for a mesh on '..c.comp) end
     end
-    local back_said=false -- Perf round 14: a comrade's own mesh asked async before its put-back, said once.
+    local back_said=false -- A comrade's own mesh asked async before its put-back, said once.
     local function comrade_tick(c,a)
         local body=U.valid(c.body_of(a))
         if not body then hide(c); return end
@@ -394,19 +395,19 @@ function Studio.new(o)
                 -- is dropped with no engine call, so it never puts an older costume over SB's.
                 local plan=c.dress.plan()
                 local ours=plan and plan.body and mesh_of(body)==plan.body.mesh
-                -- Perf round 14 (review of 9b653e71, run33 09:43:48: 'Asset loaded' 83 ms into the pass, then 'drone:
+                -- (review of 9b653e71: 'Asset loaded' 83 ms into the pass, then 'drone:
                 -- SB's own Drone back'): the put-back loaded SB's own mesh synchronously. It is asked async first, as
-                -- SB's suit on Mesh_Body (sb_body): ours stays on until it is in. Review of round 21: past ASYNC_WAIT it
+                -- SB's suit on Mesh_Body (sb_body): ours stays on until it is in. review: past ASYNC_WAIT it
                 -- is asked again (route.ask), never loaded here. With no async route, the put-back loads it as before.
                 local own=ours and c.dress.own()
                 if own and own~='' and not route.find(own) and route.ask(own,true) then
                     if not back_said then
                         back_said=true
-                        log("studio: a comrade's own mesh asked async before it is put back (perf round 14)")
+                        log("studio: a comrade's own mesh asked async before it is put back")
                     end
                     return
                 end
-                -- Perf round 14 (run33 09:43:48: 'tick took 85.0 ms ... then eve paint 85.0' as the Drone's list
+                -- Measured in game ('tick took 85.0 ms ... then eve paint 85.0' as the Drone's list
                 -- closed, SB's own Drone put back in that tick): a comrade's look given back counts as its wear (SPLIT:
                 -- EVE's paint waits for the next tick) and the slow line names it.
                 wore,what=true,'comrade back '..c.kind
@@ -467,7 +468,7 @@ function Studio.new(o)
         end
         return table.concat(out,'|')
     end
-    -- Whether path is the mesh of a fit of ours (a pack suit, a hand fit). Perf round 4 (run18: studio 19-22 ms once a
+    -- Whether path is the mesh of a fit of ours (a pack suit, a hand fit). Measured in game (studio 19-22 ms once a
     -- second): the set of every fit's mesh, made again when the catalogue (Fits.PACKS) or its revision (Fits.REV: a
     -- variant pick changes a fit inside Fits.PACKS in place) changed; a catalogue with no revision is walked each time.
     local meshes,meshes_of,meshes_rev=nil,nil,nil
@@ -496,9 +497,9 @@ function Studio.new(o)
         if not m then return end
         if not fit_mesh(m) then sb_suit=m; return end
         if ours or not sb_suit then return end
-        -- Perf round 8 (run22: the full tick 92 and 142 ms on the new studio after the Hair Salon, one synchronous
+        -- Measured in game (the full tick 92 and 142 ms on the new studio after the Hair Salon, one synchronous
         -- LoadAsset of SB's suit unloaded meanwhile): a suit not loaded through is asked async and our mesh stays on
-        -- until it is in. Review of round 21: past ASYNC_WAIT it is asked again (route.ask), never loaded here. With no
+        -- until it is in. review: past ASYNC_WAIT it is asked again (route.ask), never loaded here. With no
         -- async route, the synchronous load below.
         if not route.find(sb_suit) and route.ask(sb_suit,true) then sb_wait=true; return end
         local mesh=Dress.usable(sb_suit)
@@ -510,7 +511,7 @@ function Studio.new(o)
     -- What a tick reads, as one string with no GetFullName: the studio, each watched component's mesh object (Mesh_Body,
     -- the head components, each comrade's body, Comrades.SEEN), the look shown and each comrade's want, the dresses'
     -- generations, the catalogue and the layers' values (options changes, each palette's and the shape's words).
-    -- Perf round 3 (per-frame garbage: about 25 strings and 20 closures a pass): the values go into a kept array, each
+    -- (per-frame garbage: about 25 strings and 20 closures a pass): the values go into a kept array, each
     -- object by its address, compared value by value with the one kept after the last quiet full tick.
     local function addr(x)
         if x==nil then return false end
@@ -518,7 +519,7 @@ function Studio.new(o)
         if ok then return at end
         return x
     end
-    -- The studio's components by field, kept for the studio object they were read on (perf round 4: each read of a
+    -- The studio's components by field, kept for the studio object they were read on (each read of a
     -- component field was a new UE4SS object a frame, nine a tick); its meshes are read each tick.
     local comps,comps_of={},nil
     local function mesh_read(a,field)
@@ -533,7 +534,7 @@ function Studio.new(o)
         return addr(m)
     end
     local function words_of(layer) return layer and layer.wanted and layer.wanted() or '' end
-    -- Perf round 5 (run19: studio 2.4 KB a pass idle, its nine SkeletalMesh reads a tick): the watched components'
+    -- Measured in game (studio 2.4 KB a pass idle, its nine SkeletalMesh reads a tick): the watched components'
     -- meshes (seen, by field) are read one a tick in turn, Mesh_Body each tick while a look of ours shows (choices),
     -- a comrade's body each tick while our outfit is on it (c.on) or previewed (c.hover), and all of them on the tick after a show, a comrade's preview or a new studio (seen_all). SB's own re-dress of
     -- a head or comrade component is seen within one turn (FIELDS ticks).
@@ -542,9 +543,9 @@ function Studio.new(o)
     for _,f in ipairs(Comrades.SEEN) do fields[#fields+1]=f end
     for _,c in ipairs(comrades) do fields[#fields+1]=c.comp end
     local seen,seen_of,seen_all,turn={},nil,true,0
-    -- Perf round 9 (run23: studio 0.6 KB a pass idle, two SkeletalMesh reads a frame): the meshes are read at most
+    -- Measured in game (studio 0.6 KB a pass idle, two SkeletalMesh reads a frame): the meshes are read at most
     -- once a Studio.HOT s (fresh); the frames between compare the meshes read last.
-    -- Perf round 18 (round 16 review: 'equip/studio' 0.1 KB a pass idle on every screen): that rest stays. A quiet tick
+    -- (review: 'equip/studio' 0.1 KB a pass idle on every screen): that rest stays. A quiet tick
     -- builds no string or table. UE4SS makes a new object at each read of an object property (tests/lua/closet/equip/
     -- fakes.lua F.engine): Mesh_Body (a look of ours shown) and each comrade body that wears ours or is previewed, once
     -- a Studio.HOT s, one other watched component in turn, the studio's full name once a Studio.NAMED s and the
@@ -590,13 +591,13 @@ function Studio.new(o)
     local quiet_ok,recheck_at=false,-math.huge -- read_kept holds the values after a full tick that left nothing waiting.
     local recheck_gap,gap_said=Studio.RECHECK,false -- s from a recheck that changed nothing to the next one.
     local recheck_i=0 -- The RECHECK's last target: 1..#comrades a comrade, 0 none (EVE ends it).
-    -- Perf round 5 (run19: studio 27-36 ms on the first show, every comrade's stock read in one tick): a full tick takes
+    -- Measured in game (studio 27-36 ms on the first show, every comrade's stock read in one tick): a full tick takes
     -- EVE, each comrade whose list shows or that wears or waits for a look of ours, and one other comrade in turn (its
     -- stock read); full_n counts those others ticked since the studio stopped being quiet, which needs each of them
     -- once.
     local full_i,full_n=0,0
     local t_found,t_read=0,0
-    local later_said=false -- Perf round 18's line said.
+    local later_said=false -- 's line said.
     -- Rank 1 of the hide-option map (UE4SS-user39.log: each Equipment page option press re-wore the whole look, a
     -- 'closet: N pieces of' line a press; the body showed a frame without its options, colours and shape): the look
     -- show put on, {words (Dress.words), fits={[fit]=its table: a variant pick puts a new one in Fits.PACKS},
@@ -683,7 +684,7 @@ function Studio.new(o)
         end
         said=false
         pcall(sb_body,actor,true) -- SB's suit read before ours goes on.
-        seen_all=true -- Perf round 5: every watched mesh read at the next tick.
+        seen_all=true -- Every watched mesh read at the next tick.
         local words=Dress.words(c)
         local was,now=worn_look,worn_of(c,words)
         worn_look=nil -- Kept again once the look is on (or waits for the ticks).
@@ -699,7 +700,7 @@ function Studio.new(o)
             if not later_said then
                 later_said=true
                 log("studio: a first look goes on in the studio's ticks: its head pieces, then its body"
-                    .." (perf round 18)")
+                    )
             end
             return true,'studio: the look goes on at the next ticks'
         end
@@ -709,15 +710,15 @@ function Studio.new(o)
         return true,why
     end
     function self.showing() return choices end
-    -- Perf round 4 (review of 2dbaa8da: a rested hover still loaded its pack's assets in the wear's frame, 50-109 ms
-    -- in run17): fit's mesh, physics asset, AnimBP and materials found in memory, or one of them loaded (closet/dress.lua's
+    -- (review of 2dbaa8da: a rested hover still loaded its pack's assets in the wear's frame, 50-109 ms
+    -- in): fit's mesh, physics asset, AnimBP and materials found in memory, or one of them loaded (closet/dress.lua's
     -- resolve), a call. True once every one is in memory and this call loaded none. The page then wears it.
-    -- Perf round 5 (run18: warm 175-192 ms, one frame): the materials first (each brings its textures), then the
+    -- Measured in game (warm 175-192 ms, one frame): the materials first (each brings its textures), then the
     -- physics asset and the AnimBP, the mesh last: its load then finds its materials in memory, so no single load pulls
     -- the whole outfit. A path is looked up by its soft object path (core/unreal.lua U.object_at: a name-hash find,
     -- never a load or a walk) once that is proven, else by StaticFindObject; a missing one is loaded with no second
     -- find (Dress.resolve's cold).
-    -- Each load here is one synchronous LoadAsset in its frame (review of 989101e8). Perf round 6: the async route
+    -- Each load here is one synchronous LoadAsset in its frame (review of 989101e8).: the async route
     -- (Studio.ASYNC above) goes first; this is its fallback. SB's async UKismetSystemLibrary::LoadAsset (Ghidra
     -- 26123051: name table 0x1465b5ca0, exec 0x14482ba40) takes an FOnAssetLoaded delegate and an FLatentActionInfo,
     -- whose Lua marshalling is not checked in game yet. StaticFindObject
@@ -751,9 +752,9 @@ function Studio.new(o)
         return done
     end
     local async=nil -- The async warm going on: {t0, n}, or nil.
-    -- Round 21: the key Dress.GONE keeps for p (an anim class: its Blueprint's asset, closet/head/wear.lua's class_of).
+    -- The key Dress.GONE keeps for p (an anim class: its Blueprint's asset, closet/head/wear.lua's class_of).
     local function gone_key(p) return p:match('_C$') and p:sub(1,-3) or p end
-    -- Round 21: whether p, asked async took s ago, is not in after its wait (Studio.late above, kept in Dress.LATE by
+    -- Whether p, asked async took s ago, is not in after its wait (Studio.late above, kept in Dress.LATE by
     -- the path asked: an anim class by its '_C' path, as closet/head/wear.lua's class_of finds it). One line a Lua load.
     local late_said=false
     local function late(p,took)
@@ -761,7 +762,7 @@ function Studio.new(o)
         if not late_said then
             late_said=true
             log('studio: a path not in after its async wait goes to Dress.LATE: found once it is in, never loaded on '
-                ..'the game thread (round 21)')
+                ..'the game thread')
         end
         return true
     end
@@ -786,10 +787,10 @@ function Studio.new(o)
     -- context) and waited for; no studio, async off or a raise: not waited for (loaded in the paint).
     -- Review of 1cd3c7b4: an ask is dropped once its path is found or its wait is out, so a later unload (a second
     -- Hair Salon trip of the same Lua load) is asked async again instead of loaded synchronously.
-    -- Round 21: a finish waits while it is in memory and still loading; one not in after its wait (late above) answers
+    -- A finish waits while it is in memory and still loading; one not in after its wait (late above) answers
     -- false, 'late': the caller leaves it out with no load and keeps nothing (a later find brings it back).
     -- own: SB's own mesh put back (a comrade's own, SB's suit on Mesh_Body), a cooked asset the game has. Review of
-    -- round 21 (run22: the tick 92 and 142 ms with one synchronous LoadAsset of SB's suit): it is waited for until the
+    -- Measured in game (the tick 92 and 142 ms with one synchronous LoadAsset of SB's suit): it is waited for until the
     -- find answers, asked async again each ASYNC_WAIT s (a load freed before the find saw it), never loaded by the
     -- caller while this route works. Our mesh stays on meanwhile.
     local route_asked={}
@@ -810,7 +811,7 @@ function Studio.new(o)
             if not own_said then
                 own_said=true
                 log(("studio: SB's own mesh not in after %.1f s: asked async again, no load on the game thread "
-                    ..'(round 21)'):format(took))
+                    ):format(took))
             end
         end
         local a=not async_off and live()
@@ -825,7 +826,7 @@ function Studio.new(o)
             warm_fit,warm_paths,warm_i,async=fit,{},1,nil
             local f=(o.fits or Fits).get(fit)
             local added={}
-            -- Round 21: a path in Dress.GONE is never asked again. One in Dress.LATE is (a slow one, or one freed since)
+            -- A path in Dress.GONE is never asked again. One in Dress.LATE is (a slow one, or one freed since)
             -- with no wait for it (Studio.late).
             local function add(p)
                 if type(p)=='string' and p~='' and not added[p] and not Dress.GONE[gone_key(p)] then
@@ -834,7 +835,7 @@ function Studio.new(o)
                 end
             end
             if f then
-                -- Perf round 7 (run21: the async warm asked TK_REKU251226A's mesh alone, then its first paint loaded
+                -- Measured in game (the async warm asked TK_REKU251226A's mesh alone, then its first paint loaded
                 -- 28 finish textures in one tick, 1747 ms): the finish textures of the current values and the
                 -- variant's Parameters textures come in with the rest.
                 if o.options and o.options.assets then for _,p in ipairs(o.options.assets(fit)) do add(p) end end
@@ -844,13 +845,13 @@ function Studio.new(o)
                 for _,m in ipairs(type(f.Materials)=='table' and f.Materials or {}) do add(m) end
                 add(f.PhysicsAsset)
                 add(f.PonyPhysics) -- A pack hair's collision (Fits.pack: the variant's), resolved by the head wear.
-                -- Perf round 7 (run21: every BG3Hair warm waited ASYNC_WAIT s, then a 49 ms sync load): a cooked
+                -- Measured in game (every BG3Hair warm waited ASYNC_WAIT s, then a 49 ms sync load): a cooked
                 -- package keeps the AnimBP's generated class '<path>_C', never an object at the Blueprint's own path,
                 -- so the poll never saw that one. The class path is asked and polled (closet/head/wear.lua's class_of
                 -- resolves the same '_C').
                 local anim=f.AnimationBP
                 if type(anim)=='string' and anim~='' then add(anim:match('_C$') and anim or anim..'_C') end
-                add(Dress.SKELETONS[f.Mesh]) -- B24: a pack mesh's skeleton put on by Dress.usable, in before the wear.
+                add(Dress.SKELETONS[f.Mesh]) -- A pack mesh's skeleton put on by Dress.usable, in before the wear.
                 add(f.Mesh)
             end
             local a=Studio.ASYNC and not async_off and #warm_paths>0 and live()
@@ -868,7 +869,7 @@ function Studio.new(o)
             end
         end
         if async then
-            -- Round 21: no load on the game thread after the asks. Each path waits until it is loaded through or is not
+            -- No load on the game thread after the asks. Each path waits until it is loaded through or is not
             -- in after its wait (late above); a path still loading waits on, never loaded here.
             local took,all=clock()-async.t0,true
             for _,p in ipairs(warm_paths) do
@@ -902,7 +903,7 @@ function Studio.new(o)
     -- A walk for the studio only while the page shows a look of ours or a comrade's list (choices, a hover): a saved
     -- comrade choice alone never walks (FindAllOf walks every object; the tick runs each frame, menu open or not).
     local full_tick,eve_tick
-    local split_said=false -- Perf round 14: the comrade tick's split said once.
+    local split_said=false -- The comrade tick's split said once.
     local function tick()
         local a=(choices or hovered()) and studio() or live()
         t_found=clock()
@@ -912,7 +913,7 @@ function Studio.new(o)
         t_read=now
         if quiet_ok and same(read_now,read_kept) then
             if now<recheck_at then return end -- Nothing changed: no paint.
-            -- Perf round 4 (run18: studio 19-22 ms once a second): the RECHECK of a quiet studio takes one target a
+            -- Measured in game (studio 19-22 ms once a second): the RECHECK of a quiet studio takes one target a
             -- tick (each comrade, then EVE), never all in one frame.
             recheck_i=recheck_i+1
             what='recheck'
@@ -923,7 +924,7 @@ function Studio.new(o)
                 recheck_at=now+recheck_gap
                 if not gap_said then
                     gap_said=true
-                    log(('studio: a recheck that found nothing changed waits twice as long, up to %d s (perf round 13)')
+                    log(('studio: a recheck that found nothing changed waits twice as long, up to %d s')
                         :format(Studio.RECHECK_MAX))
                 end
                 return
@@ -963,7 +964,7 @@ function Studio.new(o)
         local eve=nil
         if Studio.SPLIT and choices and not dress.plan() then
             eve=eve_tick(a)
-            if dress.plan() or wore then return false end -- Worn, or its head pieces or its wait (perf round 18).
+            if dress.plan() or wore then return false end -- Worn, or its head pieces or its wait.
         end
         local stock=0
         for _,c in ipairs(comrades) do
@@ -977,18 +978,18 @@ function Studio.new(o)
             local c=comrades[full_i]
             if not (c.on or c.hover~=nil or want_of(c)~=c.on) then comrade_tick(c,a); full_n=full_n+1; break end
         end
-        -- Perf round 14: a comrade's wear or look given back in this tick (SPLIT): EVE's tick at the next one.
+        -- A comrade's wear or look given back in this tick (SPLIT): EVE's tick at the next one.
         if eve==nil and Studio.SPLIT and wore then
             if not split_said then
                 split_said=true
-                log("studio: a comrade's wear or its own look back has its tick, EVE's at the next (perf round 14)")
+                log("studio: a comrade's wear or its own look back has its tick, EVE's at the next")
             end
             return false
         end
         if eve==nil then eve=eve_tick(a) end
         return eve and full_n>=stock
     end
-    -- Perf round 7: the time an EVE tick spent in each step, said when the tick took Studio.SLOW s or more. lap(name)
+    -- The time an EVE tick spent in each step, said when the tick took Studio.SLOW s or more. lap(name)
     -- ends the step under way and starts name (nil: none).
     local STEPS={'body','wear','differs','again','parts','tinted','options','colour','shape'}
     local spent,step,step_at={},nil,0
@@ -1047,7 +1048,7 @@ function Studio.new(o)
         if first then
             if clock()<wear_at then return false end
             if wait_pass~=nil and wait_pass==pass() then wore,what=true,'eve waits'; return false end
-            if Studio.SPLIT and headed~=choices then -- Perf round 18: the head pieces first, in a tick of their own.
+            if Studio.SPLIT and headed~=choices then -- The head pieces first, in a tick of their own.
                 headed=choices
                 local f=o.fits or Fits
                 -- 'auto': the studio dress's body rule (nothing sets another on it).
@@ -1075,7 +1076,7 @@ function Studio.new(o)
             return false
         end
         again_said=false
-        -- Its first paint at the next tick. Perf round 8 (run22: again 84 and options 4 ms in one tick): a dress made
+        -- Its first paint at the next tick. Measured in game (again 84 and options 4 ms in one tick): a dress made
         -- again too, and the slow line keeps naming the again.
         if (first or ran_again) and Studio.SPLIT then return false end
         what='eve paint'
@@ -1091,7 +1092,7 @@ function Studio.new(o)
             base=stock_parts(body_of(a),'eve')
             key=key..' stock '..parts_key(base)
         end
-        -- The colour painter's parts, read in its own step (perf round 7: the tint read of every slot ran in the
+        -- The colour painter's parts, read in its own step (the tint read of every slot ran in the
         -- options painter's tick before).
         local function colour_of()
             lap('tinted')
@@ -1138,7 +1139,7 @@ function Studio.new(o)
     function self.comrade(kind,fit)
         local c=comrade_of(kind)
         if c then
-            if c.hover~=fit then seen_all=true end -- Perf round 5: every watched mesh read at the next tick.
+            if c.hover~=fit then seen_all=true end -- Every watched mesh read at the next tick.
             c.hover=fit
         end
     end
@@ -1155,8 +1156,6 @@ function Studio.new(o)
     end
     function self.comrade_worn(kind) local c=comrade_of(kind); return c and c.worn end
     function self.lily(fit) return self.comrade('lily',fit) end
-    function self.lily_wear(fit) return self.comrade_wear('lily',fit) end
-    function self.lily_worn() return self.comrade_worn('lily') end
     -- How many slots of the stock look on the side shown (a comrade on its Clothes list, else EVE) have a tint
     -- parameter (nil: none read yet): closet/equip/page_model.lua's Global colours, else its no-tint line.
     function self.stock_tints()

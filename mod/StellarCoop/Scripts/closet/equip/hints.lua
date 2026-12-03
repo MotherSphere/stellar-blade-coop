@@ -32,6 +32,7 @@
 -- with SB's bar): see Hints.layout. Hints.width(hint, keyed) -> its estimated width by its glyphs and label columns
 -- (keyed: its key draws as SB's key icon), so a long label never runs under its neighbour.
 local U=require('core.unreal')
+local Widget=require('closet.equip.widget')
 local Parts=require('ui.kit.parts')
 local Debug=require('closet.debug')
 local Hints={}
@@ -76,12 +77,19 @@ function Hints.asset_path(s)
     local p=s:match("'(.-)'") or s
     return p:find('^/') and p or nil
 end
+-- An object path in memory, or nil: core/unreal.lua's object_at (a name-hash find, no walk) once it can tell, else
+-- UE4SS's StaticFindObject (a walk of the object array: 25 to 35 ms in game for a path not in memory).
+local function find(p)
+    local ok,x,told=pcall(function() return U.object_at(p,U.controller()) end)
+    if ok and told~=nil then return x end
+    return U.valid(StaticFindObject(p))
+end
 -- A UI action's Gamepad_ key from InputSettings' ActionMappings (read once a Lua load, at the first need), or nil.
 local pad_keys=nil
 function Hints.pad_key(a)
     if not pad_keys then
         -- Kept only after a whole walk of a found InputSettings: a failed read is tried again at the next need.
-        local s=U.valid(StaticFindObject(Hints.INPUT))
+        local s=find(Hints.INPUT)
         if not s then return nil end
         local keys={}
         local ok=pcall(U.each,s.ActionMappings,function(_,m)
@@ -98,21 +106,33 @@ function Hints.pad_key(a)
     return pad_keys[a]
 end
 -- A pad key's PlayStation texture path: the AssetPath of SB's UIKeyImageAssetTable row Hints.PS_ROW..key, or nil.
+-- The table is found once and kept while it lives. One that neither is in memory nor loads is asked once a Lua load.
+local key_images,key_images_lost=nil,false -- {o, full}
 function Hints.ps_path(key)
-    local dt=U.valid(StaticFindObject(Hints.KEY_IMAGES))
-    if not dt and type(LoadAsset)=='function' then
-        pcall(LoadAsset,Hints.KEY_IMAGES)
-        dt=U.valid(StaticFindObject(Hints.KEY_IMAGES))
+    local c=key_images
+    local dt=c and U.valid(c.o)
+    if dt and U.text(dt:GetFullName())~=c.full then dt=nil end
+    if not dt and not key_images_lost then
+        dt=find(Hints.KEY_IMAGES)
+        if not dt and type(LoadAsset)=='function' then
+            pcall(LoadAsset,Hints.KEY_IMAGES)
+            dt=find(Hints.KEY_IMAGES)
+        end
+        key_images=dt and {o=dt,full=U.text(dt:GetFullName())} or nil
+        key_images_lost=dt==nil
     end
     local row=dt and U.value_of(dt:FindRow(Hints.PS_ROW..key))
     return row and Hints.asset_path(U.text(row.AssetPath)) or nil
 end
 -- A texture by path: in memory, else after LoadAsset; nil when neither.
 function Hints.ps_texture(p)
-    local t=U.valid(StaticFindObject(p))
-    if not t and type(LoadAsset)=='function' then pcall(LoadAsset,p); t=U.valid(StaticFindObject(p)) end
+    local t=find(p)
+    if not t and type(LoadAsset)=='function' then pcall(LoadAsset,p); t=find(p) end
     return t
 end
+-- Said once a Lua load; one constant, so the quiet frame's once() makes no string.
+local PS_LINE="equip hints: SB reads a pad with no PlayStation glyphs: our pad hints get SB's PlayStation \z
+    textures (one scheme, Schizo 3 Dec 2026)"
 local WIDGETS='/Script/UMG.Default__WidgetBlueprintLibrary' -- Create(pc, class, pc) [R ui/kit/online_page.lua:462]
 -- SB's keyboard key icons [R ui/kit/kit.lua KEY; game logs: KeyIcon_KeyBoard_F8, _Enter, _G].
 Hints.KEY='/Game/Art/UI/Texture/Interaction/PC/KeyIcon_KeyBoard_'
@@ -120,7 +140,7 @@ Hints.SB_HINT='WB_Common_IndicatorBtnDefault_C' -- SB's own hints, the class of 
 Hints.SB_BAR='WB_Common_Indicator_C' -- SB's hint bar [V P4 log SALON_UP; research: WB_Common_Indicator].
 local IMAGE='/Script/UMG.Image'
 function Hints.key_path(k) return Hints.KEY..k..'.KeyIcon_KeyBoard_'..k end
--- The keys our lines draw (closet/equip/page.lua's key= hints), preloaded one a frame (preload_next): run17's first
+-- The keys our lines draw (closet/equip/page.lua's key= hints), preloaded one a frame (preload_next):'s first
 -- show spent about 55 of its 66 ms of hints in one LoadAsset of KeyIcon_KeyBoard_C.
 Hints.KEYS={'C','V','BackSpace','F','Right','G','N','P','Enter','Escape'}
 -- Copy of closet/equip/icons.lua's holder: RF_Public; EInternalObjectFlags::RootSet [R ui/kit/pause_tab.lua:51].
@@ -146,24 +166,8 @@ function Hints.width(h,keyed)
     local key=h.key and (keyed and Hints.GLYPH or math.max(Hints.GLYPH,columns((h.text or h.key)..'  ')*Hints.COLUMN)) or 0
     return Hints.PAD+glyphs*Hints.GLYPH+key+columns(h[1])*Hints.COLUMN
 end
--- Copied from closet/equip/buttons.lua's images: the Images of w's tree by name. A Collapsed (1) or Hidden (2) widget
--- and its children are left out: SB's icon_ps_3 holds a key texture in its collapsed SizeBox_3 (dump of 8ed5d184).
-local function images(w)
-    local out={}
-    local function go(v)
-        v=U.valid(v)
-        if not v then return end
-        local ok,vis=pcall(function() return tonumber(v:GetVisibility()) end)
-        if ok and (vis==1 or vis==2) then return end
-        if v:IsA(U.find(IMAGE)) then out[U.text(v:GetFName())]=v end
-        local n=0
-        pcall(function() n=tonumber(v:GetChildrenCount()) or 0 end)
-        for i=0,n-1 do go(v:GetChildAt(i)) end
-    end
-    local tree=U.valid(w and w.WidgetTree)
-    if tree then go(tree.RootWidget) end
-    return out
-end
+-- The Images of w's tree by name, a Collapsed or Hidden widget and its children left out (closet/equip/widget.lua).
+local function images(w) return Widget.images(w,true) end
 local function resource(img)
     local ok,r=pcall(function() return U.text(U.valid(img.Brush.ResourceObject):GetFullName()) end)
     return ok and r or 'none'
@@ -271,23 +275,23 @@ function Hints.layout(list,o)
     return out
 end
 
--- Perf round (hints 2-3 ms each frame in run16): a line found drawn, placed and measured is not read again (its
+-- Measured in game (hints 2-3 ms each frame in): a line found drawn, placed and measured is not read again (its
 -- widths, SB's bar, the layout) for QUIET s while the list and the pause menu object stay the same.
 Hints.QUIET=0.25
--- Perf round 10 (the first show's hints 10 ms in run19, a Create each hint): a line is drawn a part a frame. A show
+-- (the first show's hints 10 ms in, a Create each hint): a line is drawn a part a frame. A show
 -- makes hints until BUDGET s passed (one at least); the next show of the same line, menu and places goes on.
 Hints.BUDGET=0.004
--- Perf round 12 (run31: hints 0.2 KB a pass idle): our hints and SB's bars are checked by address, their full names
+-- Measured in game (hints 0.2 KB a pass idle): our hints and SB's bars are checked by address, their full names
 -- (a new string each) once a Hints.NAMED s, the pause menu's for SB's bars too.
 Hints.NAMED=1
--- Perf round 13 (run32: hints 0.3 KB a pass idle on the top screen, SB's bars read each Hints.QUIET s): s between two
+-- Measured in game (hints 0.3 KB a pass idle on the top screen, SB's bars read each Hints.QUIET s): s between two
 -- checks of a quiet line while the page reads no input (show's still).
 Hints.STILL=1
 function Hints.new(o)
     local log=o.log or function() end
     local clock=o.clock or os.clock
     local quiet_s,quiet_m,quiet_until=nil,nil,-math.huge
-    -- Perf round 9 (run23: hints 0.2 KB a pass idle): SB's bar width the quiet line was laid out on; at the end of a
+    -- Measured in game (hints 0.2 KB a pass idle): SB's bar width the quiet line was laid out on; at the end of a
     -- QUIET s the same line on the same menu over the same bar with its hints alive rests again with no layout.
     local quiet_bar=nil
     local still_said,quiet_long=false,false -- quiet_long: the quiet window is a Hints.STILL one.
@@ -305,7 +309,7 @@ function Hints.new(o)
         if k.named and now<k.named then
             if not named_said then
                 named_said=true
-                log('equip hints: hints checked by address, full names once a Hints.NAMED s (perf round 12)')
+                log('equip hints: hints checked by address, full names once a Hints.NAMED s')
             end
             return true
         end
@@ -371,7 +375,7 @@ function Hints.new(o)
         if not pick then log("equip hints: no SB hint with 'View Stats' or a key icon to dump") return end
         for _,l in ipairs(pick) do log("equip hints: SB's "..l) end
     end
-    -- Each key's texture {o, full}, or false: none (asked once a key). B3 (game check of 0a043523: a crash at
+    -- Each key's texture {o, full}, or false: none (asked once a key). (game check of 0a043523: a crash at
     -- SB+0x3c777d7 in FUN_143c776d0 under FUN_142c90750, the Slate paint that reads a widget's brush at +0x2d8 and
     -- that brush's ResourceObject at +0x48, here a freed object): a key icon only
     -- our hints draw is held only by our hint's Image, so the collector frees it once that hint is gone. A cached
@@ -393,7 +397,7 @@ function Hints.new(o)
             else t=U.valid(key_texture(k)) end
             c=t and {o=t,full=full(t)} or false
             texs[k]=c
-            if t then pcall(hold,t,find) end -- Kept alive: B3's freed texture is not found again at each later hint.
+            if t then pcall(hold,t,find) end -- Kept alive: the freed texture is not found again at each later hint.
         end
         if not c then once('equip hints: no key icon '..Hints.key_path(k)..': its text kept') end
         return c and c.o or nil
@@ -403,8 +407,8 @@ function Hints.new(o)
     local ps_path=o.ps_path or Hints.ps_path
     local ps_texture=o.ps_texture or Hints.ps_texture
     -- Each UI action's PlayStation texture {o, full}, or false: none (found once an action, held as the key icons
-    -- are: B3's freed brush resource).
-    local glyphs={}
+    -- are: the freed brush resource).
+    local glyphs,glyphs_menu={},nil -- glyphs_menu: the pause menu's full name its misses were asked in.
     local function ps_glyph(a)
         local c=glyphs[a]
         if c and not (U.valid(c.o) and full(c.o)==c.full) then c=nil end
@@ -418,7 +422,7 @@ function Hints.new(o)
                 pcall(hold,t)
                 log('equip hints: PlayStation glyph of '..a..': '..key..' '..p)
             else
-                log('equip hints: no PlayStation glyph for '..a..' (pad key '..tostring(key)..', texture '
+                once('equip hints: no PlayStation glyph for '..a..' (pad key '..tostring(key)..', texture '
                     ..tostring(p)..'): its glyph stays SB\'s')
             end
         end
@@ -477,7 +481,7 @@ function Hints.new(o)
             end
         end
     end
-    -- SB's shown hint bar's width in menu m (SB_BAR widgets found once a menu): 0 none shown, nil shown and not
+    -- SB's shown hint bar's width in menu m (its bar found once a menu): 0 none shown, nil shown and not
     -- measured or wider than our half. One line a width a Lua load names the bar, its desired size and its slot.
     local bars,bars_in={},nil
     local bars_at,bars_till=nil,-math.huge -- The menu's address and when its full name is read again.
@@ -489,10 +493,15 @@ function Hints.new(o)
             bars_at,bars_till=m_at,now+Hints.NAMED
             if bars_in~=menu then
                 bars,bars_in={},menu
-                U.each(FindAllOf and FindAllOf(Hints.SB_BAR) or {},function(_,w)
+                -- The menu's WB_Common_Indicator, read by name as SB reads it (closet/equip/page.lua's hint_bars);
+                -- the walk only for a menu without it.
+                local okb,named=pcall(function() return U.valid(m.WB_Common_Indicator) end)
+                local function add(_,w)
                     w=U.valid(w)
                     if w then bars[#bars+1]={w=w,full=full(w),at=id_of(w),named=now+Hints.NAMED} end
-                end)
+                end
+                if okb and named then add(nil,named)
+                else U.each(FindAllOf and FindAllOf(Hints.SB_BAR) or {},add) end
             end
         end
         local most=0
@@ -553,7 +562,7 @@ function Hints.new(o)
         for i,k in ipairs(Hints.KEYS) do out[i]=Hints.key_path(k) end
         return out
     end
-    -- The line's signature as a number (perf round 3: a string of the whole line was built every frame): ver goes up
+    -- The line's signature as a number (a string of the whole line was built every frame): ver goes up
     -- when a hint's label, glyphs, id or key differ from the last call's line, kept flat in prev (5 values a hint).
     local ver,prev,prev_n=0,{},-1
     local function version(list)
@@ -576,10 +585,7 @@ function Hints.new(o)
         -- A pad with no PlayStation glyphs: the line is drawn again with SB's PlayStation textures (ps_draw).
         local psd=list and o.ps and o.ps()==false or false
         local s=list and v*2+(psd and 1 or 0) or nil
-        if psd then
-            once("equip hints: SB reads a pad with no PlayStation glyphs: our pad hints get SB's PlayStation "..
-                'textures (one scheme, Schizo 3 Dec 2026)')
-        end
+        if psd then once(PS_LINE) end
         local m=o.master and U.valid(o.master())
         local m_id=m and id_of(m)
         if s==quiet_s and m_id==quiet_m and s~=nil then
@@ -589,7 +595,7 @@ function Hints.new(o)
                 quiet_until,quiet_long=clock()+(still and Hints.STILL or Hints.QUIET),still==true
                 if still and not still_said then
                     still_said=true
-                    log('equip hints: a quiet line checked once a Hints.STILL s with no input (perf round 13)')
+                    log('equip hints: a quiet line checked once a Hints.STILL s with no input')
                 end
                 return
             end
@@ -616,8 +622,11 @@ function Hints.new(o)
         drop()
         now,placed=list,p
         if not (list and m) then return end
-        -- A new line asks again for the actions that had no PlayStation glyph (SB may have loaded its table since).
-        for a,c in pairs(glyphs) do if c==false then glyphs[a]=nil end end
+        -- A new pause menu asks again for the actions that had no PlayStation glyph; a new line of the same menu does not.
+        if menu~=glyphs_menu then
+            glyphs_menu=menu
+            for a,c in pairs(glyphs) do if c==false then glyphs[a]=nil end end
+        end
         rest={i=1,at=at,list=list,s=s,menu=menu,m=m,psd=psd}
         return build()
     end
@@ -653,7 +662,7 @@ function Hints.new(o)
                         if not okd then once('equip hints: PlayStation glyphs: '..tostring(e)) end
                     end
                     if h[2]=='None' and not name then
-                        -- B20: SB's hint draws a white dot on its key Image for the action 'None'; words alone collapse
+                        -- SB's hint draws a white dot on its key Image for the action 'None'; words alone collapse
                         -- that Image's SizeBox (SizeBox_1 > Overlay_0 > icon_ps, dump of 635127f9).
                         local img=key_image() and images(w)[key_image()]
                         local box=img

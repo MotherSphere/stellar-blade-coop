@@ -3,7 +3,7 @@
 -- SBO License 1.0 or later, in LICENSE and at github.com/MotherSphere/stellar-blade-coop; NOTICE adds a permission.
 -- The closet's native input reads (main/boot.lua's M.pad_bits, M.pad_levels, M.held_keys, M.nav_held, M.mouse_wheel,
 -- M.nav_presses, M.left_clicks and M.wheel_reads.held) as the Equipment page and its camera call them.
--- Perf round 6 (run20: equip/frame 11.3 KB a pass on an idle grid): each read pushes up to 1024 arguments
+-- Measured in game (equip/frame 11.3 KB a pass on an idle grid): each read pushes up to 1024 arguments
 -- (coop_keys) or 390 (coop_levels, six times). The frame's Lua thread starts each frame with a small stack, so those
 -- pushes grow it again every frame. A kept coroutine once held a stack that stayed grown. The mod may hold no
 -- coroutine (tests/lua/online/partner/puppet_test.lua: UE4SS refuses every call from one), so the reads run on the
@@ -13,14 +13,14 @@
 -- grows it; the next game check reads the f_reads lap. The mouse wheel and arrow presses consume: never kept for a
 -- pass, a read that found nothing waits REST s. The left clicks consume: each call reads.
 local M={}
--- Run36 (88f40fb2: equip/f_rd_in 3.4 KB a pass idle at 0.03 s): with no coroutine each native read grows the
+-- Measured in game (88f40fb2: equip/f_rd_in 3.4 KB a pass idle at 0.03 s): with no coroutine each native read grows the
 -- frame's fresh thread. The at-rest keep is 0.1 s now (closet only): a press or a stick move starts up to 0.1 s
 -- later. shortcut: StellarCoop.dll's reads push up to 1024 arguments (main/boot.lua, a shared piece). A read that
 -- hands its value back would end this keep. That needs a shared-piece change with MotherSphere's permission.
--- Perf round 11 (run31: f_reads 0.4 KB a pass idle): s the six pad levels stay kept while all of them read at rest
+-- Measured in game (f_reads 0.4 KB a pass idle): s the six pad levels stay kept while all of them read at rest
 -- (main/boot.lua's M.pad_levels makes a table each read). A push is seen within it.
 M.REST=0.1
--- Perf round 13 (run32: f_reads 0.3 KB a pass idle): levels each within DRIFT of rest (a stick a level or two off its
+-- Measured in game (f_reads 0.3 KB a pass idle): levels each within DRIFT of rest (a stick a level or two off its
 -- centre) are kept REST s as at rest, the values read handed back. Every reader has a larger dead zone: the camera's
 -- Cam.DEAD 0.2 and trigger release 0.15 (closet/equip/camera.lua), the page's slider repeat 0.5 (closet/equip/page.lua).
 M.DRIFT=0.1
@@ -75,14 +75,14 @@ function M.new(o)
                     rest_till=now+M.REST
                     if not said then
                         said=true
-                        if o.log then o.log(('closet reads: pad levels at rest kept %.2f s (perf round 11)'):format(M.REST)) end
+                        if o.log then o.log(('closet reads: pad levels at rest kept %.2f s'):format(M.REST)) end
                     end
                 elseif near(a1) and near(a2) and near(a3) and near(a4) and near(a5) and near(a6) then
                     rest_till=now+M.REST
                     if not drift_said then
                         drift_said=true
                         if o.log then
-                            o.log(('closet reads: pad levels within %.2f of rest kept %.2f s (perf round 13)'):format(
+                            o.log(('closet reads: pad levels within %.2f of rest kept %.2f s'):format(
                                 M.DRIFT,M.REST))
                         end
                     end
@@ -94,7 +94,7 @@ function M.new(o)
     end
     -- The wheel (130 arguments) and the arrow presses (290) after a read that found nothing (0 notches; 0 up and 0
     -- down) wait REST s before the next native call: the native part counts what comes meanwhile and hands it to that
-    -- call. nil (not in front) is never kept. The left clicks (18 arguments) read at each call: page.lua's B40 front
+    -- call. nil (not in front) is never kept. The left clicks (18 arguments) read at each call: page.lua's front
     -- check reads their nil or number at once.
     local wheel_till,press_till=-math.huge,-math.huge
     function self.mouse_wheel()

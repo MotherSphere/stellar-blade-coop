@@ -4,7 +4,7 @@
 -- The closet's native input reads (closet/reads.lua): reads shaped as main/boot.lua's (1024 and 390 arguments
 -- through select), each frame on a fresh Lua thread as UE4SS's frame callback runs. The mod holds no coroutine
 -- (tests/lua/online/partner/puppet_test.lua), so the reads run on that thread: an idle frame inside REST s of a read at
--- rest makes no native call and its stack does not grow (perf round 6: 11.3 KB a pass in run20). The reads that do not
+-- rest makes no native call and its stack does not grow (11.3 KB a pass in). The reads that do not
 -- consume are kept for the pass, the others never.
 local run=dofile('tests/lua/closet/run.lua')
 local Reads=require('closet.reads')
@@ -118,7 +118,7 @@ local tests={
     end,
     -- The wheel and the arrow presses consume: a read that found nothing waits REST s (the native part counts what
     -- comes meanwhile); a read that found some reads again at the next call; nil (not in front) is never kept. The
-    -- left clicks read at each call (page.lua's B40 front check).
+    -- left clicks read at each call (page.lua's front check).
     consuming_reads_wait_rest_s_after_nothing=function()
         local now,wheel,u,d,front=0,0,0,0,true
         local calls={wheel=0,presses=0,clicks=0}
@@ -160,7 +160,7 @@ local tests={
         eq(none.pad_levels(),nil,'no native levels: nil')
         eq(none.nav_presses(),nil,'no arrow presses: nil')
     end,
-    -- Perf round 11 (run31: f_reads 0.4 KB a pass idle): levels all at rest stay kept REST s across passes (boot's
+    -- Measured in game (f_reads 0.4 KB a pass idle): levels all at rest stay kept REST s across passes (boot's
     -- read makes a table each time); a level off rest reads each pass.
     levels_at_rest_are_kept_rest_s_across_passes=function()
         local calls,n,now,said={},1,0,{}
@@ -170,7 +170,7 @@ local tests={
         r.pad_levels()
         for p=2,4 do n=p; now=now+0.009; r.pad_levels() end
         eq(calls.pad_levels,1,'at rest: kept inside REST s')
-        eq(said[1],'closet reads: pad levels at rest kept 0.10 s (perf round 11)')
+        eq(said[1],'closet reads: pad levels at rest kept 0.10 s')
         n=5; now=now+Reads.REST; r.pad_levels()
         eq(calls.pad_levels,2,'read again after REST s')
         local lv=B.pad_levels
@@ -179,7 +179,7 @@ local tests={
         n=7; now=now+0.009; local _,y=r.pad_levels()
         eq(calls.pad_levels,4,'off rest: each pass reads') eq(y,0.5)
     end,
-    -- Perf round 13 (run32: f_reads 0.3 KB a pass idle): a stick or trigger that drifts a level or two off rest (each
+    -- Measured in game (f_reads 0.3 KB a pass idle): a stick or trigger that drifts a level or two off rest (each
     -- level under Reads.DRIFT, below every reader's dead zone) is kept REST s as at rest; the values read come back.
     levels_that_drift_near_rest_are_kept_rest_s=function()
         local calls,n,now,said={},1,0,{}
@@ -191,7 +191,7 @@ local tests={
         local x,y=r.pad_levels()
         for p=2,4 do n=p; now=now+0.009; r.pad_levels() end
         eq(calls.pad_levels,1,'a drift: kept inside REST s') eq(x,1/32) eq(y,-2/32)
-        eq(said[#said],('closet reads: pad levels within %.2f of rest kept %.2f s (perf round 13)'):format(Reads.DRIFT,
+        eq(said[#said],('closet reads: pad levels within %.2f of rest kept %.2f s'):format(Reads.DRIFT,
             Reads.REST))
         B.pad_levels=function() lv(); return Reads.DRIFT+0.05,0,0,0,0,0 end
         n=5; now=now+Reads.REST; r.pad_levels()

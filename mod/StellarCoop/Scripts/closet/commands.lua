@@ -139,7 +139,7 @@ function Commands.new(o)
             return true,'closet: diagnostic dumps '..word
         elseif sub=='rescan' then
             if extra then return false,Commands.USE end
-            return true,Packs.line(select(2,o.packs.scan()))
+            return true,Packs.line(select(2,o.packs.scan(true)))
         end
         return false,Commands.USE
     end

@@ -125,9 +125,6 @@ end
 Slots.IS_REGION = {}
 for _, region in ipairs(Slots.REGIONS) do Slots.IS_REGION[region] = true end
 
-Slots.ADULT_MENU = {}
-for _, menu in ipairs(Slots.MENUS) do Slots.ADULT_MENU[menu[1]] = menu[2] end
-
 function Slots.known(id) return Slots.BY_ID[id] ~= nil end
 function Slots.layer(id) return Slots.BY_ID[id] and Slots.BY_ID[id].layer end
 function Slots.group(id) return Slots.BY_ID[id] and Slots.BY_ID[id].group end
@@ -136,10 +133,6 @@ function Slots.kind(id) return Slots.BY_ID[id] and Slots.BY_ID[id].kind end
 function Slots.menu(id) return Slots.BY_ID[id] and Slots.BY_ID[id].menu end
 function Slots.hidden(id) return Slots.BY_ID[id] and Slots.BY_ID[id].hidden end
 function Slots.glyph(id) return Slots.BY_ID[id] and Slots.BY_ID[id].glyph end
--- Whether a piece in this slot is a component of its own, one of the ghost's parts.
-function Slots.costs_part(id) return Slots.kind(id) == 'mesh' end
--- Whether the slot sits in the adult menu.
-function Slots.adult(id) return Slots.ADULT_MENU[Slots.menu(id)] == true end
 
 -- The slot ids of one menu region, in LIST order (its screen order), the hidden slots left out.
 function Slots.in_menu(menu)

@@ -167,9 +167,9 @@ function Options.new(o)
     local seen_head=nil -- head.applied() as last painted.
     local clock,due=o.clock or os.clock,0 -- The next read back of the shape keys written.
     local names,textures={},{} -- FNames by text; finish textures by path (false: does not load).
-    -- Round 21: closet/dress.lua's Dress.GONE (closet/wiring.lua gives it): paths the game does not have, never loaded.
+    -- Closet/dress.lua's Dress.GONE (closet/wiring.lua gives it): paths the game does not have, never loaded.
     local gone=o.gone or {}
-    -- Review of round 21: closet/dress.lua's Dress.LATE and Dress.found (closet/wiring.lua gives them): paths not in
+    -- Review: closet/dress.lua's Dress.LATE and Dress.found (closet/wiring.lua gives them): paths not in
     -- after their async wait, found with no load. late_said: their line said once a path.
     local late,found_late,late_said=o.late or {},o.found or function() return nil end,{}
     local function fname(text)
@@ -302,12 +302,12 @@ function Options.new(o)
         end
     end
     -- A finish's texture, nil when it does not load (said once; a texture the engine freed is found again).
-    -- route (the studio painter's, perf round 7: run21's 1747 ms tick loaded TK_REKU251226A's 28 finishes one by one):
+    -- route (the studio painter's 1747 ms tick loaded TK_REKU251226A's 28 finishes one by one):
     -- {find=fn(path)->obj|nil, a lookup with no load; ask=fn(path)->true while an async load of it is under way}.
     -- A texture not in memory is then asked and left for a later paint (route.waiting); one still not in after the
     -- ask's wait is loaded here as before (said in the log).
-    -- Round 21 (run37c 19:21:57: 'not in after its async load: loaded in this frame', then 'does not load' in studio
-    -- ticks of 112 and 110 ms): a path in Dress.GONE is left out with no load. Review of round 21: one not in after its
+    -- Measured in game ('not in after its async load: loaded in this frame', then 'does not load' in studio
+    -- ticks of 112 and 110 ms): a path in Dress.GONE is left out with no load. review: one not in after its
     -- async wait (the route's 'late', or in Dress.LATE: o.late, found with no load by o.found) is left out of this paint
     -- with no load and nothing kept, so a later paint finds it once it is in.
     local function texture(path,route)
@@ -326,14 +326,14 @@ function Options.new(o)
         end
         if left then
             textures[path]=false
-            log('options: '..tostring(path)..' left out with no load: '..left..' (round 21)')
+            log('options: '..tostring(path)..' left out with no load: '..left)
             return nil
         end
         if why=='late' then
             if not late_said[path] then
                 late_said[path]=true
                 log('options: '..tostring(path)..' left out of this paint: not in after its async wait, found once '
-                    ..'it is in, never loaded on the game thread (round 21)')
+                    ..'it is in, never loaded on the game thread')
             end
             return nil
         end
@@ -484,7 +484,7 @@ function Options.new(o)
     end
     -- {[fit]={[slot]=shown}}: every toggle's value, a follower's its leader's, for the outfits with a kept toggle in
     -- the variant they wear or a follower. Callers only read it.
-    -- Round 21 (run37c 19:21:56: 'head: wear took 30.0 ms: ... plan 30.0' in a pass where the collector ran): each call
+    -- Measured in game ('head: wear took 30.0 ms: ... plan 30.0' in a pass where the collector ran): each call
     -- walked every pack's toggles and made a table a toggle (Fits.leader's), about 320 KB and 1.8 ms a call on 402
     -- packs in lua5.4; a wear asks it three or four times. The map is kept until a value changes (changed), a variant
     -- or parts read changes a fit (Fits.REV) or the catalogue changes (Fits.PACKS).
@@ -493,7 +493,7 @@ function Options.new(o)
         if kept_toggles and kept_at==changed and kept_rev==Fits.REV and kept_packs==Fits.PACKS then
             if not toggles_said then
                 toggles_said=true
-                log('options: the toggles map kept until a value, a variant or the catalogue changes (round 21)')
+                log('options: the toggles map kept until a value, a variant or the catalogue changes')
             end
             return kept_toggles
         end
@@ -652,7 +652,7 @@ function Options.new(o)
         end
     end
     -- The finish textures fit's current values paint (each TextureOptions control's option, a follower's its
-    -- leader's), known missing ones left out: closet/equip/studio.lua's warm asks them before the wear (perf round 7).
+    -- leader's), known missing ones left out: closet/equip/studio.lua's warm asks them before the wear.
     function self.assets(fit)
         local f,out=Fits.get(fit),{}
         local list=f and type(f.Controls)=='table' and f.Controls.TextureOptions
@@ -672,7 +672,7 @@ function Options.new(o)
     end
     -- Every material value and shape key of each worn pack outfit on its component, kept in state st ({slots, morphs,
     -- owned, held}). Returns the values written and how many parts it painted.
-    -- Perf round 7: r (a run, the studio painter's) keeps the paint's place. Each slot value or shape key is a unit;
+    -- R (a run, the studio painter's) keeps the paint's place. Each slot value or shape key is a unit;
     -- once closet/pace.lua's span is spent (Pace.over, asked before each unit but a call's first) the paint stops and
     -- answers nil. The next call with the same r skips the units done (no engine call) and goes on. Outside a span it
     -- runs through in one call.
@@ -758,9 +758,9 @@ function Options.new(o)
     -- or replaces what the tick set, and the reverse. paint(parts,again) -> how many parts it painted; again (a new look
     -- on those parts: its instances and curves are new) forgets its state first, as the tick does at each new look.
     -- The second value answers holds, owns and shaped for this painter's state (the studio's colour and shape painters).
-    -- Perf round (as closet/colour.lua's painter): a paint with the same parts (component, fit, mesh), the same values
+    -- Measured in game (as closet/colour.lua's painter): a paint with the same parts (component, fit, mesh), the same values
     -- (changed) and the same catalogue as the last one makes no engine call; again always paints.
-    -- Perf round 7: route is texture()'s (the studio painter's), nil: a finish loads in the paint. paint(parts,again,
+    -- Route is texture()'s (the studio painter's), nil: a finish loads in the paint. paint(parts,again,
     -- go_on) also answers more: 'budget' when the paint stopped at its span's budget (a later call with go_on and the
     -- same parts key goes on from there, again ignored), 'wait' when a finish waits for its async load (painted at the
     -- next call), else false.

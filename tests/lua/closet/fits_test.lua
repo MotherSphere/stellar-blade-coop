@@ -205,7 +205,7 @@ local tests = {
         eq(Fits.pack_line({Pack = 'AiK_CH55_9855'}, 'AiK_CH55_9855'), '', 'no readable line: not the raw id')
     end,
 }
--- Perf round 18 (run35d 16:29:37.11: the merge's 'packs 16.0'): Fits.use_steps makes Fits.use's pack fits, at least
+-- Measured in game (the merge's 'packs 16.0'): Fits.use_steps makes Fits.use's pack fits, at least
 -- one a call while under its budget. It sets Fits.ITEMS and Fits.PACKS at its last call only.
 tests.use_in_steps_makes_the_same_fits = function()
     local catalogue = {}

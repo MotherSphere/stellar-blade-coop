@@ -28,7 +28,7 @@
 -- Facts:
 --   WB_Equip_LookButton_C: the class of SB's WB_Equip_LookButton1, made by WidgetBlueprintLibrary's Create(pc, class,
 --     pc) in a HorizontalBox added to WB_Equip_Set > WB_Equip_MainTab > Overlay_MainTab > VerticalBox_0 (inside
---     WB_Equip_MainTab's own WidgetTree: found by property, GetWidgetFromName, else a walk of that tree, as the probe
+--     WB_Equip_MainTab's own WidgetTree: found by property, else a walk of that tree, as the probe
 --     found it) [V P4 log P6]: it draws in SB's style, the pad
 --     and the arrows reach it from SB's buttons both ways, SetUserFocus answers nil, IsHovered reads the mouse, SB's
 --     Confirm on it opens SB's Nano Suit list (held by the native hold) [V P4 log P6, BUTTON pick].
@@ -52,24 +52,24 @@
 --     sb_hovered() -> bool, sb_tile(hover) -> SB's tile name|nil, info() -> string,
 --     focus(region), forget(), stop()}
 local U=require('core.unreal')
+local Widget=require('closet.equip.widget')
 local Rows=require('closet.equip.rows')
 local Buttons={}
 Buttons.UNLOCK=1 -- s between two unlocks of SB's tiles while ours stay (SB may lock one again).
--- Perf round 3 (run17: buttons 199 ms in the first show's pass): a build runs one step a tick (the finds, our rows,
--- the icon name, SB's tiles unlocked, then the tiles, the moves, the Comrades moves; perf round 18). false: every step
+-- Measured in game (buttons 199 ms in the first show's pass): a build runs one step a tick (the finds, our rows,
+-- the icon name, SB's tiles unlocked, then the tiles, the moves, the Comrades moves). false: every step
 -- in one tick (tests that check the result, not the spread). The page ticks a running build each frame (building()).
 Buttons.SPREAD=true
--- s between two full-name checks of one of our kept widgets inside closet passes (perf round 4). Perf round 12
--- (run31: buttons 0.3 KB, f_focus 3.4 KB a pass idle, a full name a string): 1 s, was 0.25.
+-- s between two full-name checks of one of our kept widgets inside closet passes.
+-- (buttons 0.3 KB, f_focus 3.4 KB a pass idle, a full name a string): 1 s, was 0.25.
 Buttons.NAMED=1
 local EMPTY={} -- Never written: an empty list to walk with no table made.
-Buttons.FIRST=2 -- Steps of a spread build's first tick: the finds and our rows (B15).
+Buttons.FIRST=2 -- Steps of a spread build's first tick: the finds and our rows.
 
 Buttons.REGIONS={'head','torso','arms','hips','legs','body'}
 Buttons.PRESETS='presets' -- The Presets button: always shown, first (a fixed place under Earring).
 local WIDGETS='/Script/UMG.Default__WidgetBlueprintLibrary' -- Create(pc, class, pc) [R ui/kit/online_page.lua:462]
 local HBOX='/Script/UMG.HorizontalBox' -- [V P4 log P6]
-local IMAGE='/Script/UMG.Image'
 -- GetLocalSize(Geometry), LocalToViewport(WorldContext, Geometry, Local, out Pixel, out Viewport): UMG engine API.
 local SLATE='/Script/UMG.Default__SlateBlueprintLibrary'
 -- GetViewportWidgetGeometry(WorldContext): the geometry whose local units GetMousePositionOnViewport gives [V Ghidra
@@ -84,7 +84,7 @@ local LOOK={
     'WB_Equip_LookButton1','WB_Equip_LookButton2','WB_Equip_LookButton3','WB_Equip_LookButton4',
     'WB_Equip_LookButton5','WB_Equip_LookButton6','WB_Equip_LookButton7',
 }
--- Perf round 18 (run35: a build's first tick 13-17 ms): the names a build looks up under the main tab. The first one
+-- Measured in game (a build's first tick 13-17 ms): the names a build looks up under the main tab. The first one
 -- that is no property of the tab is read with all of them in one walk of the tab's own tree (VerticalBox_0, its rows,
 -- SB's tiles; the tiles' own trees not entered). find's walk for a name enters every SB tile's tree on its way: the
 -- unlock made seven of them a build, our rows and SB's moves walked for the Comrades title again.
@@ -96,8 +96,8 @@ local SMALL_ROW=4 -- Our half-width tiles in one row: as wide as SB's row of two
 -- Our tiles' cells on screen in the kit pointer's units (GetMousePositionOnViewport, the units of EquipPage.AT), for a
 -- click hit test with no geometry read (P11: GetCachedGeometry reads 0 while paused). x, y: the top left of our first
 -- row's first cell; w: one row's width (SB's two cells of 148, [P4 log mouse]: SB's tiles at x 166, 314 and y 1170,
--- 1318); a cell is w / tiles to a row, square, without gaps. y from the screenshot of our compact tiles (scratchpad
--- icons_compact.jpg, fitted on those P4 points): our first row's centre about 174 below Hair's.
+-- 1318); a cell is w / tiles to a row, square, without gaps. y from a screenshot of our compact tiles, fitted on those
+-- P4 points: our first row's centre about 174 below Hair's.
 -- shortcut: placed from the P4 mouse points and one screenshot, tune them at the game check from the 'grid click by
 -- place' line.
 -- Fractions of the viewport in the pointer's units (its viewport widget's local size), so another resolution or DPI
@@ -124,14 +124,7 @@ local ESCAPE,EXPLICIT=0,1
 -- as Escape (logged once).
 
 local function full(x) return U.text(x:GetFullName()) end
--- A named widget: the BP variable, else UUserWidget.GetWidgetFromName by the same name.
-local function child(w,name)
-    if not w then return nil end
-    local x=U.valid(w[name])
-    if x then return x end
-    local ok,y=pcall(function() return w.GetWidgetFromName and w:GetWidgetFromName(FName(name)) end)
-    return ok and U.valid(y) or nil
-end
+local child=Widget.child -- A named widget: the BP variable.
 local function children_count(w) return tonumber(w:GetChildrenCount()) end
 local WALK_CAP=2000 -- Widgets read at most by one walk.
 -- child(w, name), else a walk of w's WidgetTree (user widgets into their own tree, panels into their children) for a
@@ -155,23 +148,7 @@ local function find(w,name)
     go(w)
     return hit
 end
--- The Image widgets of w's own tree by name (user widgets inside it are not entered).
-local function images(w)
-    local out={}
-    local function go(v)
-        v=U.valid(v)
-        if not v then return end
-        if v:IsA(U.find(IMAGE)) then out[U.text(v:GetFName())]=v end
-        -- Only a UPanelWidget has children: UE4SS answers the name on any other widget (an Image) with a
-        -- TrivialObject that is not callable, so the count is read under pcall as find's walk reads it.
-        local n=0
-        pcall(function() n=tonumber(v:GetChildrenCount()) or 0 end)
-        for i=0,n-1 do go(v:GetChildAt(i)) end
-    end
-    local tree=U.valid(w and w.WidgetTree)
-    if tree then go(tree.RootWidget) end
-    return out
-end
+local images=Widget.images -- The Image widgets of w's own tree by name.
 -- The UMG Buttons of w's tree and of the user widgets inside it (the game check of fc15cdc1: the mouse lit our tile
 -- while hovered() read none on the copy and its own Buttons), read once at its creation.
 local function inner_buttons(w)
@@ -302,7 +279,7 @@ function Buttons.new(o)
     local log=o.log or function() end
     local clock=o.clock or os.clock
     local m_named={} -- The master's address, full name and its time (self.tick).
-    -- Perf round 10 (run30: buttons 0.3 KB a pass idle): WB_Equip_MainTab kept by the master's address (at) for a
+    -- Measured in game (buttons 0.3 KB a pass idle): WB_Equip_MainTab kept by the master's address (at) for a
     -- Buttons.NAMED s (t).
     local m_tab={}
     local menu=nil -- The pause menu at the last tick (the controller's last fallback).
@@ -319,7 +296,7 @@ function Buttons.new(o)
     local sb_rules={} -- {w, full, dir, rule (nil: not read)} by full name and direction: SB's rules before ours.
     local told={}
     local function once(m) if not told[m] then told[m]=true; log(m) end end
-    -- Perf round (buttons 19-21 ms a pass in run16): the widgets found by name under the main tab and SB's tiles'
+    -- Measured in game (buttons 19-21 ms a pass in): the widgets found by name under the main tab and SB's tiles'
     -- inner Buttons, kept for the pause menu (each find walks up to WALK_CAP widgets); the unlock runs at most once
     -- a Buttons.UNLOCK s while our tiles stay, the Comrades moves only when VerticalBox_0's child count changed.
     local found,unlock_at,nav_n={},-math.huge,nil
@@ -346,7 +323,7 @@ function Buttons.new(o)
         go(w,true)
         if tab and not told.collect then
             told.collect=true
-            log(('equip buttons: one walk of %s (%d widgets) found %s (perf round 18)'):format(
+            log(('equip buttons: one walk of %s (%d widgets) found %s'):format(
                 tostring(U.text(w:GetFName())),seen,#hits>0 and table.concat(hits,', ') or 'none'))
         end
     end
@@ -362,9 +339,9 @@ function Buttons.new(o)
         found[name]=x
         return x
     end
-    -- A kept widget still ours: valid under its full name. Perf round: read once a closet pass (o.pass: its number,
+    -- A kept widget still ours: valid under its full name. Read once a closet pass (o.pass: its number,
     -- nil outside one); focused() and hovered() ask each button each frame.
-    -- Perf round 4 (run18: about 8 full names a frame idle on the grid): inside a pass the address and IsValid say it,
+    -- Measured in game (about 8 full names a frame idle on the grid): inside a pass the address and IsValid say it,
     -- the full name is compared at most once a Buttons.NAMED s (another object at a freed one's address shows then).
     local pass=o.pass or function() return nil end
     local function live(k)
@@ -416,7 +393,7 @@ function Buttons.new(o)
         for _,r in ipairs(rows) do if live(r) then r.w:RemoveFromParent() end end
         kept,rows={},{}
     end
-    -- B15 (run18: SB's Comrades tiles showed dim slot icons): the textures of the Images of SB's tiles in the rows
+    -- Measured in game (SB's Comrades tiles showed dim slot icons): the textures of the Images of SB's tiles in the rows
     -- add_rows takes out and puts back, read before it ({img, tile, name, tex, was}); kept_images puts a changed one's
     -- texture back and adds the change to back for the build's line. The engine may build a widget again when
     -- it is added back; whether that resets a tile's icon is not read yet: the line tells at the next game check.
@@ -498,7 +475,7 @@ function Buttons.new(o)
     -- SB's rule in direction dir on h before ours: kept once per widget and direction. One that is not Escape (or
     -- not read) goes into said for the log.
     local function keep_sb(h,dir,said)
-        local name=full(h) -- Perf round 6: one full name for the key and the record.
+        local name=full(h) -- One full name for the key and the record.
         local key=name..' '..dir
         if sb_rules[key] then return end
         local ok,rule=pcall(function()
@@ -513,17 +490,17 @@ function Buttons.new(o)
     end
     -- The explicit moves of Buttons.links on our tiles, SB's Earring and Hair row (the row of LookButton3) and SB's
     -- first row after the Comrades title.
-    -- Perf round 6 (run19: the first build's moves step took 21 ms): part 'top' and 'low' set the moves from SB's
-    -- tiles above and below ours (their own rules read and kept first, perf round 9: a step each), part 'ours' the
+    -- Measured in game (the first build's moves step took 21 ms): part 'top' and 'low' set the moves from SB's
+    -- tiles above and below ours (their own rules read and kept first: a step each), part 'ours' the
     -- moves from our tiles, each its own build step; nil all.
-    -- Perf round 8 (run22: our moves 41 ms in one step): only, the moves from our tile only alone; rows, SB's rows
+    -- Measured in game (our moves 41 ms in one step): only, the moves from our tile only alone; rows, SB's rows
     -- around ours ({top, low}) read once a build and kept for its steps.
     local function around(vb,lb3)
         local title=find_kept(vb,TITLE)
         local at=title and tonumber(vb:GetChildIndex(title)) or -1
         return {top=sb_row(lb3:GetParent()),low=at>=0 and sb_row(vb:GetChildAt(at+1)) or {}}
     end
-    -- acc: a list SB's rules before ours go into (perf round 18: the build says them in one line at its end), else
+    -- acc: a list SB's rules before ours go into (the build says them in one line at its end), else
     -- they are said here.
     local function navigate(vb,lb3,per,part,only,rows,acc)
         rows=rows or around(vb,lb3)
@@ -661,9 +638,9 @@ function Buttons.new(o)
         end)
         if not ok then once('equip buttons: no small tile: '..tostring(e)) end
     end
-    -- Perf round 18 (run35: 'build of 6 tiles in 33 steps, 93.0 ms, first tick 17.0 ms, slowest step tile 1 glyph
+    -- Measured in game ('build of 6 tiles in 33 steps, 93.0 ms, first tick 17.0 ms, slowest step tile 1 glyph
     -- 13.0 ms'; the second launch: SB's moves above 11.0 ms): the build is a plan of steps {fn(b, k), what, k}, one a
-    -- tick. The first tick holds the finds and our rows (B15). SB's seven tiles are unlocked one a step after the icon
+    -- tick. The first tick holds the finds and our rows. SB's seven tiles are unlocked one a step after the icon
     -- name (the first read of a tile's inner Buttons walks its tree). A tile takes three steps: Create, its glyph's
     -- texture (a PNG import the first time a Lua load), then the glyph and its inner Buttons. SB's moves go one SB tile
     -- a step. A step may add steps: SB's rows around ours add the moves, the Comrades rows one step a Comrades move.
@@ -700,7 +677,7 @@ function Buttons.new(o)
         kept_images(b.snap,b.back)
     end
     local function icon_step(b)
-        -- B15: SB's Comrades images read again a step later (a widget built again at its next draw).
+        -- SB's Comrades images read again a step later (a widget built again at its next draw).
         kept_images(b.snap,b.back)
         if #b.snap>0 then log(("equip buttons: SB's Comrades images through our rows: %d kept, %d put back%s"):format(
             #b.snap-#b.back,#b.back,
@@ -711,7 +688,7 @@ function Buttons.new(o)
         unlock_name(b.main,LOOK[k])
         if k==#LOOK then unlock_at=clock()+Buttons.UNLOCK end
     end
-    -- One tile in three steps, in id order (under() maps kept's index to its cell). Perf round 9 (run23: a tile step
+    -- One tile in three steps, in id order (under() maps kept's index to its cell). Measured in game (a tile step
     -- 11-14 ms): Create, AddChild and its size in one step.
     local function tile_step(b,t)
         local hb=b.boxes[math.ceil(t/b.per)]
@@ -736,12 +713,12 @@ function Buttons.new(o)
         end
         b.path,b.tex=nil,nil
     end
-    -- Perf round 9: SB's moves from the row above ours, then from the row below. Perf round 18: one SB tile a step.
+    -- SB's moves from the row above ours, then from the row below.: one SB tile a step.
     local function above(b,c) navigate(b.vb,b.lb3,b.per,'top',c,b.rows,b.said) end
     local function below(b,c) navigate(b.vb,b.lb3,b.per,'low',c,b.rows,b.said) end
     local function ours_step(b,j) navigate(b.vb,b.lb3,b.per,'ours',j,b.rows) end -- One tile's moves a step.
-    -- Perf round 6 (run20: the Comrades moves step took 135 ms after the Hair Salon, each SetNavigationRuleExplicit
-    -- rebuilds the widget's Slate navigation): one Comrades move a step. Perf round 9 (run23: the first Comrades step
+    -- Measured in game (the Comrades moves step took 135 ms after the Hair Salon, each SetNavigationRuleExplicit
+    -- rebuilds the widget's Slate navigation): one Comrades move a step. Measured in game (the first Comrades step
     -- 80 ms): the Comrades rows are read in a step of their own.
     local function comrades_move(b,i)
         local l=b.links[i]
@@ -802,7 +779,7 @@ function Buttons.new(o)
     -- A build is running: the page ticks it each frame, not only at its list reads.
     function self.building() return build~=nil end
     -- The buttons for o.shown() on the live pause menu, made again when the menu or the regions changed.
-    -- still (closet/equip/page.lua: no input for its SENSE s, the pointer and the wheel still): perf round 13 (run32:
+    -- still (closet/equip/page.lua: no input for its SENSE s, the pointer and the wheel still): Measured in game (
     -- buttons 0.3 KB a pass idle on the top screen) SB's tiles are not unlocked again. SB's lock check FUN_141dd0d00
     -- (FUN_141dd0f00 on its 14 tiles) runs in its list open FUN_141dc0110, in FUN_141db5590, in its logic's vtable
     -- entry FUN_141db38a0 and at the end of an unlock presentation FUN_141dbd430 [V Ghidra 26123051]; the page counts
@@ -811,7 +788,7 @@ function Buttons.new(o)
         local m=o.master and U.valid(o.master())
         if not m then return end
         menu=m
-        -- Perf round 8 (run22: buttons 0.3 KB a pass idle): the master by address each read, by full name at most
+        -- Measured in game (buttons 0.3 KB a pass idle): the master by address each read, by full name at most
         -- once a Buttons.NAMED s.
         local got,at=pcall(U.address,m)
         local now=clock()
@@ -841,7 +818,7 @@ function Buttons.new(o)
                 if not still then unlock_look(main)
                 elseif not told.still then
                     told.still=true
-                    log("equip buttons: SB's tiles not unlocked again on still reads (perf round 13)")
+                    log("equip buttons: SB's tiles not unlocked again on still reads")
                 end
             end
             local vb=main and find_kept(main,'VerticalBox_0')
@@ -859,15 +836,15 @@ function Buttons.new(o)
         if #ids==0 or clock()<miss_at then return end
         build={ids=ids,step=0,main=main}
         plan(build)
-        -- B15 (run18: the Comrades tiles showed SB's dim slot icons once add_rows ran frames after the page's first
+        -- Measured in game (the Comrades tiles showed SB's dim slot icons once add_rows ran frames after the page's first
         -- read, c0d66a87 and de54309a): the finds and our rows (SB's Comrades rows taken out and put back) run in the
-        -- build's first tick, as before the spread; the other steps follow one a frame (perf round 18: the unlock too).
+        -- build's first tick, as before the spread; the other steps follow one a frame (the unlock too).
         local b=build
         repeat step() until not build or (Buttons.SPREAD and build.step>=Buttons.FIRST)
         b.first=b.spent
     end
     -- The region of our button with the pad's or keys' focus, or nil.
-    -- Perf round 9 (run23: f_focus 0.9 KB a pass idle, 12 focus calls a read with SB's tile focused): our rows are
+    -- Measured in game (f_focus 0.9 KB a pass idle, 12 focus calls a read with SB's tile focused): our rows are
     -- asked first (HasFocusedDescendants, as focus_seen); the tiles only when one row holds the focus.
     local function row_focused()
         if #rows==0 then return true end -- No row of ours kept: the tiles are asked as before.
@@ -876,7 +853,7 @@ function Buttons.new(o)
         end
         return false
     end
-    -- Perf round 16 (run34: f_focus 0.5 KB a pass idle on the top screen with SB's tile focused, one engine call a row
+    -- Measured in game (f_focus 0.5 KB a pass idle on the top screen with SB's tile focused, one engine call a row
     -- of ours a frame): focus_seen asks SB's tile that held the keys' focus at its last look first (sbf: {w, inside}),
     -- one engine call a frame while it keeps it. false: none of SB's tiles held it; looked for again after the page's
     -- next full read (focused).
@@ -893,7 +870,7 @@ function Buttons.new(o)
                 k.inside=true
                 if k.id and not told.inside then
                     told.inside=true
-                    log('equip buttons: a focus inside our tile asked first while it stays (perf round 14)')
+                    log('equip buttons: a focus inside our tile asked first while it stays')
                 end
                 return true
             end
@@ -928,9 +905,9 @@ function Buttons.new(o)
     -- Review of 807ecca5 (a stick move or a key tap shorter than a frame moves the focus with no input the page sees):
     -- the page's frames between its reads ask this, not focused(). Our focused button, or nil, with one read a row of
     -- ours (HasFocusedDescendants) while the focus is on SB's tiles, and one read of prev while prev keeps it.
-    -- Perf round 14 (run33: f_focus 0.5 KB a pass idle on the top screen with our Presets tile focused): prev's tile
+    -- Measured in game (f_focus 0.5 KB a pass idle on the top screen with our Presets tile focused): prev's tile
     -- is asked first; while it keeps the focus no row is read (one or two engine calls a frame, not three or four).
-    -- Perf round 14 (review of f8cdcb06): prev's tile asks first the call that found its focus last (k.inside: a
+    -- (review of f8cdcb06): prev's tile asks first the call that found its focus last (k.inside: a
     -- widget inside the tile held it), so a kept focus is one engine call a frame.
     function self.focus_seen(prev)
         if #rows==0 then return nil end
@@ -941,8 +918,7 @@ function Buttons.new(o)
                         -- Review of f8cdcb06: a flag, not once() (its line made by '..' each call: 123 bytes a frame).
                         if not told.first then
                             told.first=true
-                            log('equip buttons: our focused tile asked first, no row read while it keeps the focus '..
-                                '(perf round 14)')
+                            log('equip buttons: our focused tile asked first, no row read while it keeps the focus')
                         end
                         return prev
                     end
@@ -954,7 +930,7 @@ function Buttons.new(o)
         if sbf then
             if not told.sb_first then
                 told.sb_first=true
-                log("equip buttons: SB's focused tile asked first, no row read while it keeps the focus (perf round 16)")
+                log("equip buttons: SB's focused tile asked first, no row read while it keeps the focus")
             end
             return nil
         end

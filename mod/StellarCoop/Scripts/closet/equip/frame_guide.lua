@@ -15,7 +15,7 @@ local FrameGuide={}
 
 -- Over EVE's part of the Equipment page's studio (x 2112 to 3840 of 3840, the whole height [R closet/thumbs.lua
 -- SNAP_W]): centred there, 1400 high. Only when her place does not project (closet/equip/page.lua's frame_start):
--- game check of 694dd072 (B19), it showed empty background there.
+-- game check of 694dd072, it showed empty background there.
 FrameGuide.BOX={x=2276,y=380,s=1400}
 FrameGuide.SCREEN={w=3840,h=2160} -- The root canvas's units [R closet/thumbs.lua SCREEN].
 FrameGuide.MIN=300 -- Units: the least side, so a far-away spot still gives a square to aim.
@@ -35,7 +35,7 @@ function FrameGuide.lines(box)
         {x+t,y,l,s},{x+2*t,y,l,s},{x,y+t,s,l},{x,y+2*t,s,l}}
 end
 
--- B19: the square centred at x, y (SCREEN units) with half side half, its side within MIN and the screen's height,
+-- The square centred at x, y (SCREEN units) with half side half, its side within MIN and the screen's height,
 -- then moved inside the screen; whole units.
 function FrameGuide.place(x,y,half,screen)
     screen=screen or FrameGuide.SCREEN

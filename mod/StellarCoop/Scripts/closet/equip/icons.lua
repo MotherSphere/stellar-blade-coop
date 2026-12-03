@@ -17,7 +17,7 @@
 -- A pack image is never framed while a row is built (game check of 77d1e14c: 4520 ms on the salon's open frame). The
 -- row takes the pack image and its fit waits; frame_next frames one waiting icon a call (closet/wiring.lua: one a
 -- frame while the salon or a list shows, never on the frame it opens).
--- B12 (run10 to run14: 6151 to 6300 ms on the first open of SB's Nano Suit list in a game session): rows import their
+-- Measured in game (to: 6151 to 6300 ms on the first open of SB's Nano Suit list in a game session): rows import their
 -- framed or preview PNG only while this engine frame's imports took under BUDGET; a later row takes its slot's glyph
 -- and its file waits for frame_next like a framing. frame_next does one waiting icon a call, also when its image does
 -- not load (it went on to the next: 37 images at about 170 ms each in one call). pass() says a frame over SLOW.
@@ -29,7 +29,7 @@ local Fits=require('closet.fits')
 local Thumbs=require('closet.thumbs')
 local Slots=require('closet.slots')
 local Icons={}
-Icons.BUDGET=0.004 -- s of PNG imports a frame (perf round 3: 0.03 let one frame import for 30 ms of a fill).
+Icons.BUDGET=0.004 -- s of PNG imports a frame (0.03 let one frame import for 30 ms of a fill).
 Icons.SLOW=0.05 -- s of icon work in one frame that is said.
 Icons.PRELOAD=96 -- Framed squares imported at most by preload_next (256x256 each).
 Icons.PRELOAD_CHECKS=16 -- File checks at most a preload_next call.
@@ -45,7 +45,7 @@ local HERE=(package.searchpath('closet.equip.icons',package.path) or ''):match('
 local SEP=HERE:sub(-1)~='' and HERE:sub(-1) or '\\'
 local GLYPHS=HERE..'..'..SEP..'ui'..SEP..'icons'..SEP
 -- KismetRenderingLibrary's ImportFileAsTexture2D(WorldContextObject, Filename) [R closet/ui/view.lua:301-316]: a new
--- transient texture, its object path read with GetFullName. Run35c review [V Ghidra, build 26123051]: its exec
+-- transient texture, its object path read with GetFullName. Review [V Ghidra, build 26123051]: its exec
 -- 0x1447fc790 (native entry 0x1465a3180) hands only the file name to its body FUN_144267a10: the controller we pass
 -- as the world context never becomes the texture's outer (closet/thumbs.lua's kept: a rooted holder keeps no world).
 local RENDER='/Script/Engine.Default__KismetRenderingLibrary'
@@ -71,7 +71,7 @@ end
 function Icons.new(o)
     local log=o.log
     local import=o.import or default_import
-    -- Perf round 5 (run19: a sort step's fill opened 2 or 3 files a row, about 15 ms): each file's answer kept for the
+    -- Measured in game (a sort step's fill opened 2 or 3 files a row, about 15 ms): each file's answer kept for the
     -- Lua load while Thumbs.REV stays (closet/thumbs.lua bumps it at each file write or removal); a dropped file, a new
     -- framed icon and a new REV check again.
     local file_exists=o.exists or default_exists
@@ -84,12 +84,12 @@ function Icons.new(o)
     end
     local clock=o.clock or os.clock
     local spent,done=0,{import=0,frame=0} -- This frame's icon work: its time and what it did.
-    local files={} -- Fits whose framed or preview file waits for its import (B12).
+    local files={} -- Fits whose framed or preview file waits for its import.
     local cache,said={},{}
     local waiting,wanted,framed,total={},{},0,0 -- Fits in frame order, fit -> pack image, framed and asked this load.
     local failed={} -- Fits whose pack image did not load: their rows take their slot's glyph.
     local stages={} -- Fit -> its lookup's stage over calls (closet/thumbs.lua's ensure_framed), with its time.
-    -- B15 (game check of 0e3cff2c: most CNS Head rows drew a generic suit outline): each fit's icon decision, said
+    -- Game check of 0e3cff2c: most CNS Head rows drew a generic suit outline: each fit's icon decision, said
     -- once a Lua load (its OutfitImage path, the framed file, the glyph's reason). Whether the image loads is said by
     -- frame_next ('framed N of M' or 'did not load'): a lookup here of a path not in memory costs 4 to 35 ms a row
     -- [R core/unreal.lua found].
@@ -151,11 +151,11 @@ function Icons.new(o)
         local slot=row.slot or row.fit and (Fits.get(row.fit) or {}).Slot
         if row.fit then
             if o.folder then
-                -- B17 (game log b15): most head and face packs name SB's generic item icon as their OutfitImage (a suit
+                -- A game log: most head and face packs name SB's generic item icon as their OutfitImage (a suit
                 -- outline). A pack's image under SB's own UI textures takes its slot's glyph; its framed square only
                 -- when Make preview made it (Thumbs.made_file), not when it was framed from that image.
                 local image=type(row.icon)=='string' and (row.icon:match("^%w+'(.*)'$") or row.icon) or ''
-                -- B17b: an outfit pack (no known slot, or FullOutfit) keeps SB's costume picture: it fits its slot.
+                -- An outfit pack (no known slot, or FullOutfit) keeps SB's costume picture: it fits its slot.
                 local outfit=Slots.BY_ID[slot]==nil or slot==Slots.FULL_OUTFIT
                 local stock=not outfit and image:find('^/Game/Art/UI/') and (Fits.get(row.fit) or {}).Origin~='original'
                 -- Square 256x256 cache first (note 32): pack thumbs are taller and overflowed SB's frame.
@@ -250,7 +250,7 @@ function Icons.new(o)
                 :format(fit,tostring(wanted[fit]),st.ms,st.steps or 0))
         end
     end
-    -- Perf round 6 (run20: icons 15-16 ms a frame, one PNG import that cannot be split): the framed squares imported
+    -- Measured in game (icons 15-16 ms a frame, one PNG import that cannot be split): the framed squares imported
     -- before a menu shows, one a call (closet/wiring.lua: one a frame on the title screen, after the hints' key
     -- icons). catalogue: the pack catalogue {[fit id]=item}; the hair fits first (the Hair Salon shows all its tiles at
     -- once), then by id; at most Icons.PRELOAD files (each texture is GPU memory) and PRELOAD_CHECKS file checks a

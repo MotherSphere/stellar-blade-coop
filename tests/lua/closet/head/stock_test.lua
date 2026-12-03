@@ -137,7 +137,7 @@ local function live()
 end
 
 local tests = {
-    -- Perf round 13 (run32: 'stock 5079 ms' at the first world, 178 synchronous loads): Stock.wanted names the paths
+    -- Measured in game ('stock 5079 ms' at the first world, 178 synchronous loads): Stock.wanted names the paths
     -- Stock.build would load that are not in memory, in its order, loads none and says nothing; the real read after it
     -- still says its lines.
     wanted_names_the_paths_to_load_and_loads_none = function()
@@ -158,7 +158,7 @@ local tests = {
         eq(wanted[1], '/Game/A/MI.MI', 'in the read order') eq(wanted[2], Stock.FACE_MESH) eq(#wanted, n + 1)
         ok(loads == 0, 'the env made nothing at its build')
     end,
-    -- Perf round 15 (run34: perf round 14's coroutine over Stock.build stopped in game): Stock.steps runs the read in
+    -- Measured in game ('s coroutine over Stock.build stopped in game): Stock.steps runs the read in
     -- units on the caller's thread, to the budget a step: a load of 5 ms one a step, a new kind at the start of a step,
     -- the tables found again in each step that reads them. Its answers are Stock.build's.
     the_read_runs_in_units_a_slow_kind_one_a_step = function()
@@ -186,7 +186,7 @@ local tests = {
         same(items, Stock.build(live()), "Stock.build's items")
         eq(step(0.004), true, 'done stays done')
     end,
-    -- Perf round 19 (run36a: the preload's paths gone again when their units ran, 37 synchronous loads, mesh units of
+    -- Measured in game (the preload's paths gone again when their units ran, 37 synchronous loads, mesh units of
     -- 22 to 27 ms): a unit whose load answers false (not in yet) ends its step and runs again at the next one; the read
     -- ends with Stock.build's items.
     the_unit_of_a_path_not_in_waits_for_the_next_step = function()
@@ -207,7 +207,7 @@ local tests = {
         same(items, Stock.build(live()), "Stock.build's items")
         eq(stats.what ~= nil and type(stats.what), 'string', "the slowest unit's path")
     end,
-    -- Perf round 19: with an async route the env asks a path not in memory async and answers false until it is in
+    -- With an async route the env asks a path not in memory async and answers false until it is in
     -- (loaded true), for at most its wait; then, or with no route, LoadAsset as before.
     the_env_asks_a_path_not_in_memory_async = function()
         local saved = LoadAsset
@@ -292,7 +292,7 @@ local tests = {
         StaticFindObject, FName, EFindName = saved[1], saved[2], saved[3]
         ok(good, why)
     end,
-    -- Perf round 13: the preload runs a step a frame: the probe alone, then the asks and the polls each to the budget;
+    -- The preload runs a step a frame: the probe alone, then the asks and the polls each to the budget;
     -- it ends once every path is in, at its wait, at an ask that raises or a load that cannot be told.
     the_preload_asks_then_waits_a_step_a_frame = function()
         local now, asked, lines = 0, {}, {}
@@ -330,7 +330,7 @@ local tests = {
         eq(make({wanted = function() return nil, 'no table' end})(), true, 'no tables: the read as before')
         ok(lines[#lines]:find('no table', 1, true), lines[#lines])
         eq(make({wanted = function() return {} end})(), true, 'nothing to load')
-        -- Perf round 14: the restore's preload (closet/wiring.lua) names its own lines.
+        -- The restore's preload (closet/wiring.lua) names its own lines.
         local restore = Stock.preload({what = 'closet restore', wanted = function() return {'/a'} end,
             ask = function() end, loaded = function() return true end, clock = function() return now end,
             budget = 0.004, wait = 10, log = function(m) lines[#lines + 1] = m end})
@@ -339,7 +339,7 @@ local tests = {
         restore() eq(restore(), true)
         ok(lines[#lines]:find('^closet restore: 1 path%(s%) in after'), lines[#lines])
     end,
-    -- Review of round 21 (run37a 19:18:46.92: 'closet key icons: 5 of 5 path(s) not in after 5 s', then 9 of 10 found
+    -- Review ('closet key icons: 5 of 5 path(s) not in after 5 s', then 9 of 10 found
     -- 190 ms later): with o.late the poll goes past a path not in after its wait; the others are counted. At the wait's
     -- end each path left gets the verdict, a budget a step; the line says no load follows. Without o.late, as before.
     the_preload_polls_past_a_late_path = function()
@@ -360,7 +360,7 @@ local tests = {
         now = now + 1
         eq(step(), true, "past '/a' once it is late: '/b' and '/c' counted")
         eq(lines[#lines]:match('^closet key icons: 2 of 3 path%(s%) in after %d+ ms, 1 not in after their wait: found '
-            .. 'once in, never loaded on the game thread %(round 21%)$') ~= nil, true, lines[#lines])
+            .. 'once in, never loaded on the game thread$') ~= nil, true, lines[#lines])
         -- The wait's end: each path left gets the verdict; one still loading is counted.
         in_mem, verdicts, now = {['/c'] = true}, {}, 0
         step = make(function(p) verdicts[#verdicts + 1] = p; return p == '/a' and now >= 5 end)
@@ -371,9 +371,9 @@ local tests = {
         eq(step(), true)
         same(verdicts, {'/a', '/a', '/b', '/b'}, "each path left asked, '/c' in")
         eq(lines[#lines], 'closet key icons: 2 of 3 path(s) not in after 5 s, 1 of them still loading: found once in, '
-            .. 'never loaded on the game thread (round 21)')
+            .. 'never loaded on the game thread')
     end,
-    -- Perf round 15 (run34: 'probe 43 ms' in one pass): the probe runs in steps. wanted answers false while it goes on,
+    -- Measured in game ('probe 43 ms' in one pass): the probe runs in steps. wanted answers false while it goes on,
     -- each call a step of the preload; the asks start at the step after it ended; its line gives its time and steps.
     -- Stock.steps' wanted mode is that probe: Stock.wanted's paths, a 5 ms find one a step, no name looked up.
     the_preload_probe_runs_in_steps = function()
@@ -399,8 +399,8 @@ local tests = {
             return Stock.wanted(e)
         end
         local n = #none_in()
-        ok(lines[1]:find(('^closet stock: %d path%%(s%%) to load asked async before the read %%(perf round 13; probe '
-            .. '%%d+ ms in %d pass%%(es%%), perf round 15%%)$'):format(n, steps)), lines[1])
+        ok(lines[1]:find(('^closet stock: %d path%%(s%%) to load asked async before the read %%(probe '
+            .. '%%d+ ms in %d pass%%(es%%)%%)$'):format(n, steps)), lines[1])
         eq(texts, 0, 'no name looked up by the probe')
         eq(step(), false) eq(#asked, n, 'the asks at the step after it')
         -- Its paths are Stock.wanted's, each find of 5 ms in a step of its own.
@@ -554,7 +554,7 @@ local tests = {
         ok(Stock.items(r)['SB.Hair_001'], 'the hair stays, no raise')
     end,
 
-    -- Perf round 18: the catalogue in parts (Stock.item_parts): its making or one part that raises fails the read.
+    -- The catalogue in parts (Stock.item_parts): its making or one part that raises fails the read.
     a_raising_catalogue_is_a_failed_read = function()
         local env = live()
         local parts_was = Stock.item_parts
@@ -572,7 +572,7 @@ local tests = {
         eq(why2, 'stock: bad part', 'a part that raises')
         ok(items2['SB.Hair_024'] and not items2['SB.Hair_001'], 'the cut hairs only again')
     end,
-    -- Perf round 18 (run35d: 'the slowest unit 21 ms (items)', a 22 ms pass): the catalogue runs a unit a row (kind
+    -- Measured in game ('the slowest unit 21 ms (items)', a 22 ms pass): the catalogue runs a unit a row (kind
     -- items), the suits a unit of their own (kind suits); a step stops between them at its budget.
     the_catalogue_runs_in_units_a_row = function()
         local env = live()
@@ -641,9 +641,9 @@ local tests = {
         local items = assert(Stock.build(env))
         ok(items['SB.Hair_001'] and items['SB.Ponytail_None'] and items['SB.Hair_024'] and items['SB.Hair_025'],
             'stock and cut')
-        -- Perf round 18's line (said once a Lua load: an earlier check may have said it).
+        -- 's line (said once a Lua load: an earlier check may have said it).
         for i = #log, 1, -1 do
-            if log[i]:find('^stock: the catalogue in %d+ unit%(s%), the suits in one of their own %(perf round 18%)$') then
+            if log[i]:find('^stock: the catalogue in %d+ unit%(s%), the suits in one of their own$') then
                 table.remove(log, i)
             end
         end

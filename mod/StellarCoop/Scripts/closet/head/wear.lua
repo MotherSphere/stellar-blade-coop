@@ -18,8 +18,8 @@
 --     as it is (see below). A face mesh on another skeleton than the body mesh's is worn and said once per wear
 --     (closet.head.face_rig).
 --   Eyes: a colour-only part on Mesh_Face (no call here): parts() lists it with the slots its controls paint (4 and 7
---     on EVE's own face), the options layer paints them. Only while the face worn is EVE's own (eyes_locked); else
---     left unworn (unworn()) and logged once per wear.
+--     on EVE's own face), the options layer paints them. Only while the face worn is EVE's own; else left unworn and
+--     logged once per wear.
 --   SBAccSlot1: an EarringL fit's mesh, AnimBP class (a stock row's AnimAssetPath) and physics asset by SBHair's rule.
 --     An EarringL fit with no mesh (closet/head/stock.lua's EARRING_NONE, a preset's empty earring slot) hides it by
 --     SetVisibility: SB's own earring stays on it unseen until the piece goes (give_back shows it again).
@@ -156,8 +156,8 @@ end
 local function class_of(path)
     local cls=path:match('_C$') and path or path..'_C'
     local bp=cls:sub(1,-3)
-    -- Round 21: a Blueprint in Dress.GONE (Dress.resolve's load found nothing) is never looked up or loaded again; three
-    -- lookups of a class not in memory each walked and loaded before. Review of round 21: a class not in after its
+    -- A Blueprint in Dress.GONE (Dress.resolve's load found nothing) is never looked up or loaded again; three
+    -- lookups of a class not in memory each walked and loaded before. review: a class not in after its
     -- async wait (Dress.LATE, closet/equip/studio.lua's warm) is found once it is in (Dress.resolve), never loaded.
     if Dress.GONE[bp] then return nil end
     if Dress.LATE[cls] then return resolve(cls,CLASS) end
@@ -377,9 +377,9 @@ function Head.new(o)
     -- it.
     local hide_pony=false
     local due,wrong,fights,stopped,applied=0,0,{},false,0
-    -- Perf round 15: waiting: the step of the re-wear's preload (o.preload) going on; preloaded: that preload ended.
+    -- Waiting: the step of the re-wear's preload (o.preload) going on; preloaded: that preload ended.
     local waiting,preloaded=nil,false
-    local held_at=nil -- Perf round 18: the frame (o.frame) of the watchdog's last re-wear (self.held).
+    local held_at=nil -- The frame (o.frame) of the watchdog's last re-wear (self.held).
     local said={} -- Variant materials that did not load, said once.
     -- Hair parts: o.toggles (closet/options.lua's toggles()), o.read_parts(fit) (closet/head/parts.lua's read), and
     -- own_cut {c=, path=, sig=}: SB's own hair's parts this hid (parts_tick: EVE's head only).
@@ -387,7 +387,6 @@ function Head.new(o)
     local read_parts=o.read_parts
     local own_cut=nil
     local unworn={} -- 'fit:slot' -> slot: the choices of list the last wear left off (plan's skipped).
-    local foreign_faces={} -- fit -> true: faces found on another skeleton (the menu's note).
     -- SB's face accessories hidden while a Glasses fit with no mesh is worn (hide_face): path -> component.
     local face_hidden,hide_face={},false
     -- Each face accessory of SB's on eve that shows, hidden (see the header). Returns how many.
@@ -417,7 +416,7 @@ function Head.new(o)
         face_hidden={}
     end
 
-    -- SB's face mesh on this EVE as first read (path), or nil. Game log b15: the studio's Mesh_Face_Jali read with no
+    -- SB's face mesh on this EVE as first read (path), or nil. A game log: the studio's Mesh_Face_Jali read with no
     -- mesh gave none back on Face: None ('Mesh_Face shown back', then 'face no mesh'): a black face.
     local face_own=nil
     local reread_said=false
@@ -718,7 +717,7 @@ function Head.new(o)
     -- watchdog); say: a face put on that is not on the body's skeleton is said on screen (a wear, once).
     -- Returns true and whether anything changed, or nil and why (nothing changed then).
     local function dress_up(eve,force,say)
-        -- Perf round 18 (run35: the restore's head-pieces frame 17 ms): a wear over Dress.SLOW names its phases.
+        -- Measured in game (the restore's head-pieces frame 17 ms): a wear over Dress.SLOW names its phases.
         local t0=Dress.now()
         game_hair=nil
         capture(eve,force)
@@ -727,7 +726,7 @@ function Head.new(o)
         if not targets then return nil,why end
         local t2,t3=Dress.now(),nil
         local changed,lines,rig=false,{},nil
-        -- Perf round 18 (run35: the restore's body frame 'head 14-15' right after its head-pieces frame wore the same
+        -- Measured in game (the restore's body frame 'head 14-15' right after its head-pieces frame wore the same
         -- list): with each target on with its key and nothing to take off, no asset is found and nothing called.
         if force or not unchanged(targets) then
             local assets={}
@@ -808,7 +807,6 @@ function Head.new(o)
             if say then log('head: not worn: '..s.fit..' ('..s.slot..'): '..s.why) end
         end
         if rig then
-            foreign_faces[rig]=true
             log('head: '..rig..'\'s face mesh is not on EVE\'s skeleton: it may not move')
             tell(function(t) return t.closet.head.face_rig end)
         end
@@ -858,7 +856,7 @@ function Head.new(o)
         if changed then applied=applied+1 end
         return true
     end
-    -- Round 21 (run37a 19:18:42.22: 'plan 7.0' in the restore's head frame): what a wear of choices reads before it plans
+    -- Measured in game ('plan 7.0' in the restore's head frame): what a wear of choices reads before it plans
     -- (the hair's parts, closet/head/parts.lua), read now so a wear at a later frame plans with it in memory.
     function self.prepare(choices)
         for _,c in ipairs(choices or {}) do
@@ -943,13 +941,13 @@ function Head.new(o)
         if not field or field=='' then return end
         local f={}
         for x in (field..'|'):gmatch('([^|]*)|') do f[#f+1]=x end
-        -- Perf round 15 (run34 12:44:08: 57 ms before this line after a save load): the EVE the line names is looked
+        -- Measured in game (57 ms before this line after a save load): the EVE the line names is looked
         -- for as the EVE of now by her path. A StaticFindObject of the kept path walked the whole object array: after a
         -- load that EVE is gone (a path not in memory).
         local now=her()
         local eve=now and path_of(now)==f[1] and now or nil
         local lines={}
-        if now and not eve then lines[1]='the EVE of the line is gone (a load), no walk for her (perf round 15)' end
+        if now and not eve then lines[1]='the EVE of the line is gone (a load), no walk for her' end
         -- The made pieces first: their sweep needs only the mesh the line names.
         for i=2,#f do
             local n,state,own=decode(f[i])
@@ -1007,23 +1005,6 @@ function Head.new(o)
         return out
     end
 
-    -- Whether the Eyes row is locked (no tile wears): the face worn (face, a Face fit's id; else the closet's Face
-    -- piece, else her Mesh_Face's mesh now) is not EVE's own.
-    function self.eyes_locked(face)
-        local mesh
-        if face then
-            local f=fits.get(face)
-            mesh=f and f.Mesh
-        else
-            local w=parts[FACE] and parts[FACE].worn
-            mesh=w and not w.colour_only and w.mesh
-            local eve=not mesh and her()
-            local c=eve and components(eve)[FACE]
-            if c then mesh=mesh_of(c) end
-        end
-        return not own_face(mesh or nil)
-    end
-
     -- Once a second while a piece is worn (see the header).
     local function check(now)
         local eve=her()
@@ -1041,7 +1022,7 @@ function Head.new(o)
         if not next(changed) then wrong,preloaded=0,false; return end
         wrong=wrong+1
         if wrong<2 then return end
-        -- Perf round 15 (run34 12:44:10.6: about 90 ms of this re-wear before its first line after a save load, the
+        -- Measured in game (about 90 ms of this re-wear before its first line after a save load, the
         -- pieces' meshes no longer in memory): their meshes asked async first (o.preload); the re-wear goes on at the
         -- frame after they are in. No route: at once, as before.
         if o.preload and not preloaded then
@@ -1053,7 +1034,7 @@ function Head.new(o)
             local asked,step=pcall(o.preload,paths,'closet head again')
             if asked and type(step)=='function' then
                 waiting=step
-                log("head: the pieces' meshes asked async first, worn again at a frame after they are in (perf round 15)")
+                log("head: the pieces' meshes asked async first, worn again at a frame after they are in")
                 return
             end
         end
@@ -1082,11 +1063,11 @@ function Head.new(o)
         local ok,why=dress_up(eve,changed)
         if ok then
             applied=applied+1
-            -- Review of round 16 (78010ada's re-wear: head 6, options 4 and colour 6 in one frame): the paint layers
+            -- Review (78010ada's re-wear: head 6, options 4 and colour 6 in one frame): the paint layers
             -- wait for the frame after it (self.held).
             held_at=o.frame and o.frame()
             log('the game changed her head ('..tostring(what)..'): the closet\'s pieces again'
-                ..(held_at and '. The paint layers at the next frame (perf round 18)' or ''))
+                ..(held_at and '. The paint layers at the next frame' or ''))
         else
             log('head: not worn again: '..tostring(why))
         end
@@ -1169,7 +1150,7 @@ function Head.new(o)
         list,stopped,hide_pony={},false,false
     end
     function self.applied() return applied end
-    -- Perf round 18: true in the frame (o.frame) the watchdog wore the pieces again, as closet/dress.lua's held:
+    -- True in the frame (o.frame) the watchdog wore the pieces again, as closet/dress.lua's held:
     -- closet/wiring.lua paints the options, colour and shape layers at a later frame. Always false with no o.frame.
     function self.held() return held_at~=nil and held_at==o.frame() end
     -- Her ponytail as she shows it now, as the stock fit that shows the same (closet/presets.lua's snapshot):
@@ -1192,19 +1173,6 @@ function Head.new(o)
         for _,choice in ipairs(list) do
             if not unworn[choice.fit..':'..choice.slot] then out[choice.fit]=choice.slot end
         end
-        return out
-    end
-    -- {[fit]=true} for each face a wear found on another skeleton than EVE's: the mesh is read at the wear, so the menu
-    -- knows no face before it was worn once.
-    function self.foreign_faces()
-        local out={}
-        for fit in pairs(foreign_faces) do out[fit]=true end
-        return out
-    end
-    -- {[fit]=slot} for each choice of the list worn that is not on her (a made slot, Eyes on another face).
-    function self.unworn()
-        local out={}
-        for k,slot in pairs(unworn) do out[k:sub(1,-#slot-2)]=slot end
         return out
     end
     return self

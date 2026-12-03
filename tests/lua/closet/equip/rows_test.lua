@@ -181,7 +181,7 @@ return run('rows', {
             eq(rows[1].text, 'Hoops')
         end)
     end,
-    -- B22: the Earring list's sorts as the Nano Suit list's: Custom keeps the pack earrings (with their favourite),
+    -- The Earring list's sorts as the Nano Suit list's: Custom keeps the pack earrings (with their favourite),
     -- Stock the stock earrings SB does not own. A hair list ignores the filter.
     earring_rows_follow_the_custom_and_stock_filters = function()
         with({e = head('EarringL', 'Hoops', 'custom'), ['SB.Earring_X'] = head('EarringL', 'Studs', 'original'),

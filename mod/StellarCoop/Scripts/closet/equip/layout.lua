@@ -2,20 +2,20 @@
 -- SPDX-License-Identifier: LicenseRef-SBO-1.0-or-later
 -- SBO License 1.0 or later, in LICENSE and at github.com/MotherSphere/stellar-blade-coop; NOTICE adds a permission.
 -- Stellar Closet inside SB's Equipment page: the layout of SB's detail panel (WB_DetailSelect) under our tiles and
--- rows (B32, B37). SB draws the panel's layout by EventNotification on it [V Ghidra 26123051: FUN_141db7710, SB's grid
+-- rows (). SB draws the panel's layout by EventNotification on it [V Ghidra 26123051: FUN_141db7710, SB's grid
 -- tile, queues 'ShowDetail', 'HideDetail' or 'CollapseDetail', then 'UnEquipedDetail' (its second argument 0: an empty
 -- slot), 'EquipedDetail' (sent at once through FUN_1422a71b0) or 'InfoDetail' (its fourth argument set, 0x141db7934),
 -- then 'Refresh'; SBO_EquipInven_SetIndicator (FUN_141dce9a0), SB's list row, tests its second argument (the row worn,
 -- 0x141dcec44): 'EquipedDetail' (0x141dcec98) with the hint type UnEquip for a worn row, 'InfoDetail' (0x141dcee35)
 -- with Equip for a row not worn; the queue runs FUN_1422b88b0, which finds the widget and calls EventNotification
--- through FUN_1427e4c60]. B37 (game check of ffff77e3): our tiles took 'EquipedDetail' and drew SB's 'E Equipped'
+-- through FUN_1427e4c60]. (game check of ffff77e3): our tiles took 'EquipedDetail' and drew SB's 'E Equipped'
 -- badge. The badge is Blueprint data, not in the exe: it is found at run time from SB's own toggle. The widgets the
 -- panel draws a Layout.LEARN s after our first send of each of the two layouts are read once a Lua load; one line names
 -- those drawn under one and not the other (each TextBlock with its text).
 -- The hook is on WB_DetailSelect's class (UE4SS hooks a function, every instance): an event counts only when its
--- context is the panel the page writes, compared by address (round 14 review). For that panel it keeps now, the
+-- context is the panel the page writes, compared by address. For that panel it keeps now, the
 -- panel's last layout (SB's or ours); sb, SB's own last layout; touched, an event of SB's of any name after our last
--- send (its 'Refresh' or 'ShowDetail' may draw SB's layout again from SB's own data). B32 (game check of ffff77e3: the
+-- send (its 'Refresh' or 'ShowDetail' may draw SB's layout again from SB's own data). (game check of ffff77e3: the
 -- console opened and closed over our Presets tile left SB's 'No equipped Earrings.'): the old state kept SB's last
 -- layout name alone, from any WB_DetailSelect. Our tile sent its layout only while that name was
 -- 'UnEquipedDetail'. Our own give-back at the focus loss left the panel in SB's empty layout with no record of it, so
@@ -29,17 +29,17 @@
 -- o: {log, say=fn(key, line) (once a key), register_hook (default RegisterHook), debug=fn -> bool, where=fn -> text,
 --     changed=fn() (SB's event on the panel: the page writes it again), off=fn -> bool (coop off: the hook idles),
 --     clock=fn (default os.clock)}
--- Layout.new(o) -> {hook(d), want(d, name, cause, bug) -> bool sent, back(d, cause, bug) -> bool sent,
+-- Layout.new(o) -> {hook(d), want(d, name, cause) -> bool sent, back(d, cause) -> bool sent,
 --     stale(name) -> bool, tick() (the page each frame: the toggle read when due), state() -> text, forget()}
--- cause names the place in the send's line, bug its tag ('B32').
+-- cause names the place in the send's line.
 local U=require('core.unreal')
 local Layout={}
 Layout.NAMES={UnEquipedDetail=true,EquipedDetail=true,InfoDetail=true}
 Layout.ROOT='Overlay_Root' -- WB_DetailSelect's root, bound by name [V Ghidra FUN_141dc24b0, logic +0xb8].
 Layout.CAP=80 -- Widgets a walk of the panel names at most.
 Layout.AGAIN=0.5 -- s after our send before a touch of SB's alone (no layout name) sends ours again.
-Layout.LEARN=0.1 -- s after our send at which the panel's drawn widgets are read for the toggle (B37).
-Layout.TOGGLE={EquipedDetail=true,InfoDetail=true} -- The two layouts whose drawn widgets are compared (B37).
+Layout.LEARN=0.1 -- s after our send at which the panel's drawn widgets are read for the toggle.
+Layout.TOGGLE={EquipedDetail=true,InfoDetail=true} -- The two layouts whose drawn widgets are compared.
 local TEXT='/Script/UMG.TextBlock'
 
 local function addr(x)
@@ -60,7 +60,7 @@ local function drawn(d)
         pcall(function() n=tonumber(w:GetChildrenCount()) or 0 end)
         for i=0,n-1 do go(w:GetChildAt(i),depth+1) end
     end
-    local ok=pcall(function() go(d[Layout.ROOT] or d:GetWidgetFromName(FName(Layout.ROOT)),0) end)
+    local ok=pcall(function() go(d[Layout.ROOT],0) end)
     return ok and out or nil
 end
 -- The labels of set's widgets not in but, sorted, or 'none'.
@@ -70,8 +70,8 @@ local function labels(set,but)
     table.sort(out)
     return #out>0 and table.concat(out,', ') or 'none'
 end
-Layout.seen={} -- [layout] = drawn(d) a LEARN s after our first send of it this Lua load (B37); found: the line said.
--- B37 stars (game check of ffff77e3: the three stars of SB's last item on our tiles and Custom rows; open): SB's panel
+Layout.seen={} -- [layout] = drawn(d) a LEARN s after our first send of it this Lua load; found: the line said.
+-- Stars (game check of ffff77e3: the three stars of SB's last item on our tiles and Custom rows; open): SB's panel
 -- filler writes two Blueprint variables of the panel by name, EnumRarity (the item's rarity byte) and the bool Equip
 -- (the item worn), Text_Grade's text from the rarity's ESBItemRarityType name, then sends the panel 'Refresh' [V Ghidra
 -- 26123051: FUN_141dc6b70 finds 'EnumRarity' (0x145c2b940, LEA at 0x141dc6d76) and 'Equip' (0x145c2b718, LEA at
@@ -79,7 +79,7 @@ Layout.seen={} -- [layout] = drawn(d) a LEARN s after our first send of it this 
 -- FUN_1426339f0 at 0x141dc70bc, then 'Refresh' (DAT_146f52fb0) at once at 0x141dc713d]. Our layouts write none of
 -- them, so the panel keeps SB's last item's. The stars' widget is Blueprint data: no exe value names one that draws
 -- none. One line a cause (our tile or row kind) a Lua load names what the panel keeps, for the next game check.
--- B37 stars, round 2 (run34: 'the panel keeps SB's last item's EnumRarity 3, Equip true, Text_Grade 'Rare' not drawn';
+-- Stars, Measured in game ('the panel keeps SB's last item's EnumRarity 3, Equip true, Text_Grade 'Rare' not drawn';
 -- the stars still drawn): ESBItemRarityType reads None 0, Common 1, Uncommon 2, Rare 3, Epic 4, Legendary 5 [V Ghidra
 -- 26123051: its names table at 0x145e2bba0]. How the Blueprint draws the stars from EnumRarity is BP data, not in the
 -- exe, so nothing hides them yet. With coop closet debug on, a Layout.LEARN s after the first send of a Lua load,
@@ -113,7 +113,7 @@ function Layout.tree(d)
     go(d,0)
     return lines
 end
--- B37 stars, round 3 (run35 dump, debug on): SB draws its last item's three stars on WB_DetailSelect's Image 'grade'
+-- Stars (a dump with debug on): SB draws its last item's three stars on WB_DetailSelect's Image 'grade'
 -- (brush grade_3) in the Overlay 'OR_Grade' (with Grade_Bar and Text_Grade, both Hidden); the Arabic layout has
 -- 'Grade_ar' in 'OR_Grade_Ar'. Both Overlays are Blueprint data: no exe string names them, while 'Text_Grade' is one
 -- [V Ghidra 26123051: search_strings 'OR_Grade' and 'Grade_ar' find none; 'Text_Grade' at 0x145c2aab8].
@@ -121,7 +121,7 @@ end
 -- tree), kept by d's address: a later call on the same panel reads no tree. closet/equip/list.lua's List.detail hides
 -- them with SB's other detail lines on our tiles and rows; closet/equip/detail.lua gives each back when SB's own item
 -- shows. say(line): one line a Lua load names how each was found (none while a panel has no tree to read).
--- Review of 3c50eee8 (closet/thumbs.lua's run35c note: IsValid passes on a reused pointer): the panel's and each
+-- Review of 3c50eee8 (closet/thumbs.lua's note: IsValid passes on a reused pointer): the panel's and each
 -- star's full names are kept when found. The first call after Layout.GAP s with none uses them only while each still
 -- has its name (closet/thumbs.lua's same): a widget the engine put at a freed panel's address is read again, one line a
 -- Lua load through say. The calls of an idle tile (one a List.QUIET s) and of each pass after a change read no name.
@@ -173,7 +173,7 @@ function Layout.stars(d,say)
     if say and (n>0 or #out>0) and not Layout.stars_said then -- A panel with no tree read says nothing.
         Layout.stars_said=true
         say(("equip layout: SB's stars on WB_DetailSelect: %s (%d widgets walked), Hidden with SB's other detail "..
-            'lines on ours (B37 stars)'):format(table.concat(how,', '),n))
+            'lines on ours (stars)'):format(table.concat(how,', '),n))
     end
     return out
 end
@@ -198,7 +198,7 @@ function Layout.new(o)
     local s={at=nil,now=nil,sb=nil,ours=false,touched=false}
     local watch=nil -- nil: not tried this Lua load; true: hooked; else why not.
     local sending=false -- Our own EventNotification runs: the hook counts it as ours.
-    local kept_said={} -- The causes whose B37 stars line was said.
+    local kept_said={} -- The causes whose stars line was said.
     local self={}
     function self.state()
         return ('now %s, sb %s, ours %s, touched %s'):format(tostring(s.now),tostring(s.sb),tostring(s.ours),
@@ -232,23 +232,22 @@ function Layout.new(o)
             reg(path..':EventNotification',event)
         end)
         watch=ok or tostring(err)
-        log(ok and "equip: SB's detail layouts watched (EventNotification on WB_DetailSelect) (B32)"
+        log(ok and "equip: SB's detail layouts watched (EventNotification on WB_DetailSelect)"
             or "equip: SB's detail layouts not watched: "..tostring(err))
     end
-    local function send(d,name,cause,bug)
+    local function send(d,name,cause)
         sending=true
         local fine,err=pcall(function() d:EventNotification(name) end)
         sending=false
         if fine then s.now,s.touched,s.sent_at=name,false,clock() end
-        say('layout '..name..' '..cause,cause..': '..name..' '..(fine and 'sent' or tostring(err))..
-            (bug and ' ('..bug..')' or ''))
+        say('layout '..name..' '..cause,cause..': '..name..' '..(fine and 'sent' or tostring(err)))
         if debug() then
             log(('equip layout: sent %s (%s, at %s; %s); the panel draws %s'):format(name,cause,where(),self.state(),
                 labels(drawn(d))))
         end
         if fine and Layout.TOGGLE[name] and not kept_said[cause] then
             kept_said[cause]=true
-            log(("equip layout: %s: the panel keeps SB's last item's %s (B37 stars, open)"):format(cause,kept(d)))
+            log(("equip layout: %s: the panel keeps SB's last item's %s (stars, open)"):format(cause,kept(d)))
         end
         if fine and Layout.TOGGLE[name] and not Layout.seen[name] then
             s.learn={name=name,d=d,at=clock()+Layout.LEARN}
@@ -259,12 +258,12 @@ function Layout.new(o)
         end
         return fine
     end
-    -- The B37 stars tree dump (coop closet debug), a Layout.LEARN s after the send that asked it.
+    -- The stars tree dump (coop closet debug), a Layout.LEARN s after the send that asked it.
     local function dump(x)
         local ok,lines=pcall(Layout.tree,x.d)
         if not ok then log('equip layout: WB_DetailSelect tree not read: '..tostring(lines)); return end
         local n=#lines
-        log(("equip layout: WB_DetailSelect tree after %s's send, %d widget(s), %s (debug, B37 stars): depth name class "..
+        log(("equip layout: WB_DetailSelect tree after %s's send, %d widget(s), %s (debug, stars): depth name class "..
             "visibility 'text' brush"):format(x.cause,n,kept(x.d)))
         for i=1,n,Layout.DUMP_LINE do
             log(('equip layout: tree %d-%d: %s'):format(i,math.min(n,i+Layout.DUMP_LINE-1),
@@ -282,7 +281,7 @@ function Layout.new(o)
         local e,i=Layout.seen.EquipedDetail,Layout.seen.InfoDetail
         if e and i and not Layout.found then
             Layout.found=true
-            log(("equip layout: drawn under 'EquipedDetail' alone: %s; under 'InfoDetail' alone: %s (B37: SB's "..
+            log(("equip layout: drawn under 'EquipedDetail' alone: %s; under 'InfoDetail' alone: %s (SB's "..
                 'Equipped badge found by its toggle)'):format(labels(e,i),labels(i,e)))
         end
     end
@@ -292,20 +291,20 @@ function Layout.new(o)
     function self.stale(name)
         return s.now~=name or s.touched and clock()>=(s.sent_at or -math.huge)+Layout.AGAIN
     end
-    function self.want(d,name,cause,bug)
+    function self.want(d,name,cause)
         self.hook(d)
         if not self.stale(name) then return false end
         s.ours=s.ours or s.now~=name
-        return send(d,name,cause,bug)
+        return send(d,name,cause)
     end
-    function self.back(d,cause,bug)
+    function self.back(d,cause)
         self.hook(d)
         if not (s.ours and s.sb) then s.ours=false; return false end
         s.ours=false
         if s.now==s.sb then return false end
-        return send(d,s.sb,cause,bug)
+        return send(d,s.sb,cause)
     end
-    -- The pause menu went: its panel's state is no longer known (the hook stays). Round 20 review: Layout.stars' kept
+    -- The pause menu went: its panel's state is no longer known (the hook stays). review: Layout.stars' kept
     -- panel and stars go with it (no engine call).
     function self.forget()
         s.at,s.now,s.sb,s.ours,s.touched,s.learn,s.dump=nil,nil,nil,false,false,nil,nil

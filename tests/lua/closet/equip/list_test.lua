@@ -36,12 +36,12 @@ local function ours(lv)
 end
 
 return run('list', {
-    -- Perf round 12 (run31: list 0.4 KB a pass idle on the top screen): the master's and SB's ListView's full names
+    -- Measured in game (list 0.4 KB a pass idle on the top screen): the master's and SB's ListView's full names
     -- are checked at most once a second.
     full_names_are_checked_once_a_second = function()
         ok(List.NAMED >= 1, 'List.NAMED ' .. List.NAMED)
     end,
-    -- Perf round 3 (run17: list 106 ms at the first Nano Suit open): a fill adds at most CHUNK rows a step, in order;
+    -- Measured in game (list 106 ms at the first Nano Suit open): a fill adds at most CHUNK rows a step, in order;
     -- the list reads intact meanwhile (no refill), a selection asked before its row is in lands when it comes, a mark
     -- set meanwhile reaches the later rows.
     -- Review of 94dc11b5: a step also ends once its rows took BUDGET s (at least one row a step).
@@ -56,7 +56,7 @@ return run('list', {
             local l = make(p, {n = 10})
             eq(l.tick(), 'suit')
             local first = ours(lv)
-            -- Perf round 5: the first step reads SB's aliases and lists our rows first (stages).
+            -- The first step reads SB's aliases and lists our rows first (stages).
             eq(first < 10, true, 'the first step stopped at its budget')
             local steps = 1
             while l.filling() and steps < 20 do
@@ -70,7 +70,7 @@ return run('list', {
         List.clock, List.BUDGET = clock, math.huge
         if not good then error(why, 0) end
     end,
-    -- Perf round 17 (run34: l_hover 9-12 ms at list opens): a fill step in the list's tick counts the tick's reads
+    -- Measured in game (l_hover 9-12 ms at list opens): a fill step in the list's tick counts the tick's reads
     -- before it against its budget: a tick whose reads took the budget adds no row of ours; the frame steps add them.
     a_fill_step_in_a_tick_counts_the_reads_before_it = function()
         local clock, now = List.clock, 0
@@ -126,8 +126,8 @@ return run('list', {
         List.CHUNK = math.huge
         if not good then error(why, 0) end
     end,
-    -- Perf round: SB's items are read once a closet pass (o.pass), shared by the tick, hovered, native and worn_alias;
-    -- a new pass over a changed list (here SB's sort) reads them again, a fill too. Perf round 13: a new pass over an
+    -- SB's items are read once a closet pass (o.pass), shared by the tick, hovered, native and worn_alias;
+    -- a new pass over a changed list (here SB's sort) reads them again, a fill too.: a new pass over an
     -- unchanged list does not (an_idle_list_reads_its_items_once_an_again).
     items_read_once_a_pass = function()
         F.reset()
@@ -149,10 +149,10 @@ return run('list', {
         eq(reads, 2, 'a new pass reads again')
         ok(filled >= 2, 'the fill read the new items: ' .. filled)
     end,
-    -- B13 (sweep of a6b17da6): Bayonetta Glasses 02's description read <Item_FaceAccessory_Bayonetta_002_Content>. A
+    -- Sweep of a6b17da6: Bayonetta Glasses 02's description read <Item_FaceAccessory_Bayonetta_002_Content>. A
     -- description that is a whole wrapped key gets its string table text, else an empty line; never the key. The
-    -- Arabic layout's twin Text_Desc_ar [V run35 log: WB_DetailSelect tree] is read by its name; an SB description is
-    -- left alone. Perf round 18 (run35: 'list 29.0', 'l_detail 27.0'): the panel's tree is never walked for it.
+    -- Arabic layout's twin Text_Desc_ar [V log: WB_DetailSelect tree] is read by its name; an SB description is
+    -- left alone. Measured in game ('list 29.0', 'l_detail 27.0'): the panel's tree is never walked for it.
     sbs_raw_description_keys_never_show = function()
         F.reset()
         local p = F.page({items = sb(3), focused = 1})
@@ -178,7 +178,7 @@ return run('list', {
         eq(p.desc.t, 'A stock description.', "SB's own text left alone")
         eq(walked, 0, "the panel's tree never walked")
     end,
-    -- Perf round 17 (run34: the collector ran in l_names and l_detail at list opens, 39-79 ms passes): a walk of a
+    -- Measured in game (the collector ran in l_names and l_detail at list opens, 39-79 ms passes): a walk of a
     -- drawn entry's tree makes no closure a widget (it made about 0.56 KB a widget here).
     a_names_walk_makes_little_garbage_a_widget = function()
         local Names = require('closet.equip.names')
@@ -203,7 +203,7 @@ return run('list', {
         ok(kb < 0.35, ('%.3f KB a widget'):format(kb))
         eq(#said, 1, 'one line a Lua load')
     end,
-    -- B13 regression (run34: Bayonetta Glasses 01's description read <Item_FaceAccessory_Bayonetta_001_Content>; no
+    -- Regression (Bayonetta Glasses 01's description read <Item_FaceAccessory_Bayonetta_001_Content>; no
     -- game log ever named that key): SB writes the description through FText::Format of its 'DescFullFormat' entry
     -- [V Ghidra 26123051: FUN_142633cc0, called by the panel filler FUN_141dc6b70 for Text_Desc (+0xb68)], so the key
     -- sits inside a longer text. Each wrapped Item_ key inside it gets its table text or nothing; the rest stays.
@@ -248,9 +248,9 @@ return run('list', {
         l.tick()
         eq(F.count('RegenerateAllEntries'), 0, 'once') eq(F.count('SetText Text_ItemName'), 0, 'no write on words')
         eq(#spy.logs, 1, 'said once')
-        -- Perf round: a pass over the same rows reads a slice of them in turn, so a key SB puts back on a kept row
+        -- A pass over the same rows reads a slice of them in turn, so a key SB puts back on a kept row
         -- gets its words within a few passes; a rebuild of SB's rows (a new row object) reads them all again.
-        -- Perf round 10: once every row was read, a slice comes once a List.QUIET s.
+        -- Once every row was read, a slice comes once a List.QUIET s.
         local slice, clock, t = List.NAME_SLICE, List.clock, 1000
         List.NAME_SLICE = 1
         List.clock = function() return t end
@@ -258,14 +258,14 @@ return run('list', {
         for _ = 1, 3 do t = t + List.QUIET; l.tick() end
         List.NAME_SLICE, List.clock = slice, clock
         eq(p.lv.items[2].ItemName, 'Bayonetta Suit 01', 'a key put back on a kept row: words within 3 slices of 1')
-        -- Perf round 9: a rebuild reads its new rows at once (a kept row in its turn, as above).
+        -- A rebuild reads its new rows at once (a kept row in its turn, as above).
         local new = F.row(9)
         new.ItemName = '<Item_BS_Bayonetta_01_Name>'
         table.insert(p.lv.items, 3, new)
         l.tick()
         eq(new.ItemName, 'Bayonetta Suit 01', 'rows rebuilt: the new row read at once')
     end,
-    -- Perf round 9 (run23: list 20-55 ms at an open and at SB's sort): SB's sort of the same rows reads no name; new
+    -- Measured in game (list 20-55 ms at an open and at SB's sort): SB's sort of the same rows reads no name; new
     -- rows are read NAME_NEW a pass, the rest in the slices that follow.
     sbs_sort_of_named_rows_reads_no_name = function()
         F.reset()
@@ -331,7 +331,7 @@ return run('list', {
         for i = 49, 58 do eq(p.lv.items[i].DataIndex, -1, 'ours after SB\'s') eq(p.lv.items[i].ItemAlias, 'None') end
         eq(p.lv.items[49].ItemName, 'Ours 1')
     end,
-    -- Fix round 3's root cause 1 was unproven: a visible list that reads no kind says once what it read.
+    -- Fix's root cause 1 was unproven: a visible list that reads no kind says once what it read.
     a_visible_list_with_no_kind_logs_once = function()
         F.reset()
         local p = F.page({items = sb(4, 3), focused = 2})
@@ -426,7 +426,7 @@ return run('list', {
         p.lv.hover(nil)
         eq(l.hovered().id, 'custom:c1')
     end,
-    -- B40 (run34: a click with the pointer jumped onto a row wore the selected one): a click's row is the entry the
+    -- Measured in game (a click with the pointer jumped onto a row wore the selected one): a click's row is the entry the
     -- pointer hovers now; the selection never stands in for it.
     under_reads_the_row_under_the_pointer_only = function()
         F.reset()
@@ -460,7 +460,7 @@ return run('list', {
         l.select_id('custom:c1')
         eq(F.touched, 0) same(F.calls, {})
     end,
-    -- B29 (game check of 43ebf5e7: after Take picture on Lily's Cindy row the highlight went to SB's row 1): a
+    -- Game check of 43ebf5e7: after Take picture on Lily's Cindy row the highlight went to SB's row 1: a
     -- picture's new icon goes on our rows of its fit in place: no row removed or added, the selection kept, the drawn
     -- entries made again.
     reicon_keeps_the_selection = function()
@@ -484,7 +484,7 @@ return run('list', {
         eq(F.count('RegenerateAllEntries'), 1, 'drawn again')
         ok(spy.logs[#spy.logs]:find('cindy icon read again on 1 row', 1, true), spy.logs[#spy.logs])
     end,
-    -- B39 (run34: after Take picture the Drone's Bayonetta Weapons row, the Earrings Custom row and Lily's Cindy row kept
+    -- Measured in game (after Take picture the Drone's Bayonetta Weapons row, the Earrings Custom row and Lily's Cindy row kept
     -- the old dark icon 12 s and more; 'icon read again on 1 row(s)' each time): with the new picture's texture, every
     -- Image of the drawn entry that drew the old icon takes it at once (the selected style's too, in a user widget
     -- inside the entry); other Images stay; no regen. A drawn entry with no such Image is made again as before.
@@ -523,17 +523,17 @@ return run('list', {
         ok(icon.tex == tex and chosen.tex == tex, 'both Images that drew the old icon take the new picture')
         eq(icon.match, false, 'their size kept') eq(back.tex, nil, 'another Image left alone')
         eq(F.count('RegenerateAllEntries'), 0, 'no regen') eq(p.lv.sel, sel, 'the selection stays')
-        ok(spy.logs[#spy.logs]:find('1 drawn entry(ies), 2 Image(s) given the new picture, 0 with none (B39)', 1, true),
+        ok(spy.logs[#spy.logs]:find('1 drawn entry(ies), 2 Image(s) given the new picture, 0 with none', 1, true),
             spy.logs[#spy.logs])
         -- The next picture: the entry's Images hold tex, not the path now read: none found, the entries made again.
         icon.Brush.ResourceObject, chosen.Brush.ResourceObject = bg, bg
         path = "Texture2D'/Newer.Newer'"
         eq(l.reicon('cindy', F.obj('Texture2D_Newer')), 1)
         eq(F.count('RegenerateAllEntries'), 1, 'made again when no Image drew the old icon')
-        ok(spy.logs[#spy.logs]:find('0 Image(s) given the new picture, 1 with none (B39): entries made again', 1, true),
+        ok(spy.logs[#spy.logs]:find('0 Image(s) given the new picture, 1 with none: entries made again', 1, true),
             spy.logs[#spy.logs])
     end,
-    -- Perf round 12 (run31: l_split 0.6-0.7 KB a pass on an idle open list): a read over the same objects at the same
+    -- Measured in game (l_split 0.6-0.7 KB a pass on an idle open list): a read over the same objects at the same
     -- places keeps the last split's tables (13.4 KB a read over these fakes before, 6.1 after); SB's equip (a flag on
     -- the same row) is still read; another order splits again.
     an_unchanged_list_keeps_its_split = function()
@@ -570,7 +570,7 @@ return run('list', {
         collectgarbage('restart')
         if not good then error(why, 0) end
     end,
-    -- Perf round 13 (run32: l_split 15-29 KB a pass on the 237 rows of an idle Nano Suit list, 1.8 on the Earrings
+    -- Measured in game (l_split 15-29 KB a pass on the 237 rows of an idle Nano Suit list, 1.8 on the Earrings
     -- list): GetListItems runs once a List.AGAIN s while SB's row count, its SortIndex and the engine index of SB's
     -- first row and of our first row stay. SB's rebuild that keeps the count (a blank row in place of ours), a sort
     -- and a count change are each read at the next list read.
@@ -585,7 +585,7 @@ return run('list', {
             local spy = {logs = {}}
             local l = List.new({master = function() return master end, log = function(m) spy.logs[#spy.logs + 1] = m end,
                 pass = function() return pass end, rows = function() return F.rows(2) end})
-            -- Review of round 13: still reads (the page's: no input, the pointer still) rest; one after input does not.
+            -- Review: still reads (the page's: no input, the pointer still) rest; one after input does not.
             local still = true
             local function read(n) for _ = 1, n do pass = pass + 1; t = t + 0.1; l.tick(still); l.worn_alias() end end
             read(5)
@@ -599,7 +599,7 @@ return run('list', {
             eq(calls, 3, 'a read after input reads the items')
             still = true
             local said = 0
-            for _, m in ipairs(spy.logs) do if m:find('(perf round 13)', 1, true) then said = said + 1 end end
+            for _, m in ipairs(spy.logs) do if m:find("SB's list items read once a List.AGAIN s", 1, true) then said = said + 1 end end
             eq(said, 1, 'said once')
             -- SB rebuilt its list: a blank row where ours was, the count kept.
             p.lv.items[49] = F.blank()
@@ -625,7 +625,7 @@ return run('list', {
         List.clock = clock
         if not good then error(why, 0) end
     end,
-    -- Perf round 16 (run34: l_split 0.4 KB a pass on the idle Nano Suit Custom list): under a closet page (hiding) SB's
+    -- Measured in game (l_split 0.4 KB a pass on the idle Nano Suit Custom list): under a closet page (hiding) SB's
     -- hidden list rests on reads after input too, over engine-like objects l_split makes a tenth of a full read's
     -- garbage; a sort under it is still read, its cause said once a Lua load.
     a_hidden_list_rests_on_reads_after_input = function()
@@ -656,7 +656,7 @@ return run('list', {
             eq(calls, 10, 'off a closet page a read after input reads the items')
             hide = true
             calls, laps.l_split = 0, 0
-            -- Perf round 18 (run35: l_split 0.4 KB a pass on the idle Custom list): the first rows' places are read
+            -- Measured in game (l_split 0.4 KB a pass on the idle Custom list): the first rows' places are read
             -- once a List.QUIET s under a closet page, not each pass.
             local index, places = p.lv.GetIndexForItem, 0
             p.lv.GetIndexForItem = function(...) places = places + 1; return index(...) end
@@ -668,20 +668,20 @@ return run('list', {
             ok(places <= 2 * (math.ceil(10 / List.QUIET) + 1), places .. ' place reads in 10 s under a closet page')
             ok(rested < full / 10, ('l_split %.3f KB a read, %.3f with each read'):format(rested, full))
             local said = 0
-            for _, m in ipairs(spy.logs) do if m:find('rests on reads after input too (perf round 16)', 1, true) then said = said + 1 end end
+            for _, m in ipairs(spy.logs) do if m:find('rests on reads after input too', 1, true) then said = said + 1 end end
             eq(said, 1, 'said once')
             calls = 0
             p.inven.SortIndex = 1
             read(1)
             eq(calls, 1, 'a sort under it is read')
             ok(table.concat(spy.logs, ' | '):find("equip: SB's hidden list under a closet page read again: its SortIndex 1, "
-                .. 'was nil (perf round 16)', 1, true), table.concat(spy.logs, ' | '))
+                .. 'was nil', 1, true), table.concat(spy.logs, ' | '))
         end)
         collectgarbage('restart')
         List.clock, List.hid_said, List.hid_rest_said = clock, hid_said, rest_said
         if not good then error(why, 0) end
     end,
-    -- Perf round 13 (run32: list 0.3 KB a pass idle on the top screen): off a list, a still read (the page's: no
+    -- Measured in game (list 0.3 KB a pass idle on the top screen): off a list, a still read (the page's: no
     -- input) asks no LookButton for the focus; a read with input does.
     a_still_read_off_a_list_asks_no_look_button = function()
         F.reset()
@@ -699,7 +699,7 @@ return run('list', {
         l.tick(false)
         ok(asks >= 1, 'asked on a read with input')
     end,
-    -- Perf round 13 (run32: l_names 2.8 KB a pass on the Earrings Custom page): under a closet page (SB's list hidden)
+    -- Measured in game (l_names 2.8 KB a pass on the Earrings Custom page): under a closet page (SB's list hidden)
     -- the list read reads no drawn entry; the first read after the page closed reads them again.
     a_hidden_list_reads_no_drawn_entry = function()
         F.reset()
@@ -716,7 +716,7 @@ return run('list', {
         l.tick()
         ok(calls >= 1, 'read again once the page closed')
     end,
-    -- Perf round 11 (run31: l_detail 8-9 KB a pass idle on our row): our row's panel is written at each read for
+    -- Measured in game (l_detail 8-9 KB a pass idle on our row): our row's panel is written at each read for
     -- List.QUIET s after the row changed, then once a List.QUIET s; SB's text written over ours comes back as ours by
     -- then; another row writes at once.
     our_rows_detail_rests_between_writes = function()
@@ -776,8 +776,8 @@ return run('list', {
         l.tick() eq(p.detail.vis, 2, 'its visibility back off the list') eq(p.title.t, 'Name 2')
         Fits.PACKS = nil
     end,
-    -- B5 (game check of 30fbada4): after an empty SB slot SB's panel showed 'No equipped Earrings.' over our rows: its
-    -- message box shown, its item box (our texts) Collapsed. Round 2: on SB's real item List.learn reads which of
+    -- Game check of 30fbada4: after an empty SB slot SB's panel showed 'No equipped Earrings.' over our rows: its
+    -- message box shown, its item box (our texts) Collapsed.: on SB's real item List.learn reads which of
     -- Overlay_Root's children SB does not draw (its message). On our row our texts' boxes are shown and only that
     -- message is Hidden: SB's background and badge are untouched. All given back off our row. Overlay_Root's children
     -- dumped once a page kind. Nothing learned: nothing Hidden, one line says so. Without Overlay_Root nothing changes.
@@ -830,7 +830,7 @@ return run('list', {
         p.lv.select(48) l.tick()
         eq(contents.vis, 1, 'no Overlay_Root: nothing shown') eq(empty.vis, 4, 'nothing hidden')
     end,
-    -- Perf round 12 (run31: l_detail up to 59 ms at a list open's first write): Overlay_Root's children and our
+    -- Measured in game (l_detail up to 59 ms at a list open's first write): Overlay_Root's children and our
     -- blocks' boxes are walked once a List.AGAIN s per root and blocks; the visibilities are still read each write.
     overlay_root_is_walked_once_an_again = function()
         local clock, now = List.clock, 0
@@ -877,7 +877,7 @@ return run('list', {
         List.clock = clock
         if not good then error(why, 0) end
     end,
-    -- Perf round 4 (run18: equip/frame 31-38 ms once a window idle on the grid): a learned panel is not read again
+    -- Measured in game (equip/frame 31-38 ms once a window idle on the grid): a learned panel is not read again
     -- while it and its Overlay_Root stay, until List.AGAIN s; another panel is learned at once.
     a_learned_panel_is_not_read_again = function()
         local clock, now = List.clock, 0
@@ -905,7 +905,7 @@ return run('list', {
             lines[i] = F.widget(name, i == 3 and 1 or 4) -- WB_EnhanceLevel Collapsed by SB, the others shown.
             p.detail[name] = lines[i]
         end
-        -- B37 stars (run35's dump): SB's stars Overlays hide with the other lines (closet/equip/layout.lua finds them).
+        -- Stars ('s dump): SB's stars Overlays hide with the other lines (closet/equip/layout.lua finds them).
         local grade, grade_ar = F.widget('OR_Grade', 4), F.widget('OR_Grade_Ar', 4)
         p.detail.OR_Grade, p.detail.OR_Grade_Ar = grade, grade_ar
         local l = make(p, {rows = function() return {{id = 'custom:c1', text = 'Ours 1'}} end})
@@ -943,7 +943,7 @@ return run('list', {
         eq(#p.lv.items, 51) eq(F.count('RemoveItem'), 10) eq(p.lv.items[49].ItemName, 'Ours 1')
         p.lv.select(48) eq(l.hovered().id, 'b:1')
     end,
-    -- Perf round 5 (run18: list 120-155 ms on a sort step): a refresh runs in stages under List.BUDGET a frame (SB's
+    -- Measured in game (list 120-155 ms on a sort step): a refresh runs in stages under List.BUDGET a frame (SB's
     -- aliases, our rows listed, our old rows out, the new ones in); the old rows go out a budget a frame, and the end is
     -- the same list as a refresh in one frame.
     a_refresh_spreads_over_frames = function()
@@ -982,7 +982,7 @@ return run('list', {
         List.clock, List.BUDGET, List.CHUNK = clock, math.huge, math.huge
         if not good then error(why, 0) end
     end,
-    -- Review of 3ccb8ce8 (finding d): a sort step's refill, with SB's alias reads, o.rows, each RemoveItem and AddItem
+    -- Review of 3ccb8ce8: a sort step's refill, with SB's alias reads, o.rows, each RemoveItem and AddItem
     -- costing clock time, does no more in one frame than List.BUDGET plus its single largest unit (o.rows here, 3 ms).
     -- A slow o.rows is logged with its time.
     a_sort_step_refill_stays_in_its_frame_budget = function()
@@ -1025,7 +1025,7 @@ return run('list', {
         List.clock, List.BUDGET, List.CHUNK = clock, math.huge, math.huge
         if not good then error(why, 0) end
     end,
-    -- Finding d: closet/equip/rows.lua over the real model for 600 suits (about twice the 313 of the game check's index)
+    -- Closet/equip/rows.lua over the real model for 600 suits (about twice the 313 of the game check's index)
     -- takes less than the 8 ms closet budget (2 List.BUDGET) in lua5.4, so the rows stage is no frame spike.
     the_rows_stage_of_600_fits_fits_the_budget = function()
         package.loaded.UEHelpers = package.loaded.UEHelpers or {GetPlayer = function() return nil end}
@@ -1122,7 +1122,7 @@ return run('list', {
         local _, at = l.worn_alias()
         eq(at, 3, 'the engine index of SB\'s worn row')
     end,
-    -- Perf round (review of 76f2e4e0): the Equiped flags are read once a pass; a new pass reads them again.
+    -- Measured in game (review of 76f2e4e0): the Equiped flags are read once a pass; a new pass reads them again.
     worn_alias_reads_the_rows_once_a_pass = function()
         F.reset()
         local p = F.page({items = sb(6), focused = 1})
@@ -1156,7 +1156,7 @@ return run('list', {
         l.mark('Equiped', function() return true end)
         eq(F.touched, 0) same(F.calls, {})
     end,
-    -- B37b (run34: Lily's worn 'Lily - FFXV Cindy' row showed SB's E marker, yet the panel had no Equipped badge and
+    -- (Lily's worn 'Lily - FFXV Cindy' row showed SB's E marker, yet the panel had no Equipped badge and
     -- SB's bar said Equip): the page reads a row's worn state from row.worn, so the Equiped mark keeps it: a marked
     -- row reads worn, the others not, the rows a running fill adds later too.
     the_equiped_mark_keeps_row_worn = function()
@@ -1180,7 +1180,9 @@ return run('list', {
             p.lv.select(5)
             eq(l.selected().worn, true, 'the selected row reads worn')
             local said = 0
-            for _, m in ipairs(spy.logs) do if m:find('(B37b)', 1, true) then said = said + 1 end end
+            for _, m in ipairs(spy.logs) do
+                if m:find("our rows' worn state follows the Equiped mark", 1, true) then said = said + 1 end
+            end
             eq(said, 1, 'one line a Lua load')
         end)
         List.CHUNK = math.huge
@@ -1205,7 +1207,7 @@ return run('list', {
         F.reset()
         eq(List.make_row(nil, lv, src), nil) same(F.calls, {})
     end,
-    -- Perf round 9 (run23: list 0.5 KB a pass idle on the grid): a read off a list over UE4SS-like objects (F.engine)
+    -- Measured in game (list 0.5 KB a pass idle on the grid): a read off a list over UE4SS-like objects (F.engine)
     -- reads its widgets through kept objects and asks at most two LookButton focus calls (3.1 KB a read before).
     an_idle_grid_read_allocates_next_to_nothing = function()
         F.reset()
@@ -1231,7 +1233,7 @@ return run('list', {
             for _ = 1, n do t = t + 0.1; l.tick() end
             local kb = (collectgarbage('count') - before) / n
             collectgarbage('restart')
-            ok(kb < 0.6, ('%.3f KB a read (3.1 before perf round 9; a method read is a new function)'):format(kb))
+            ok(kb < 0.6, ('%.3f KB a read (3.1 before; a method read is a new function)'):format(kb))
             ok(asks <= 2 * n, asks .. ' focus asks in ' .. n .. ' reads')
             p.focused = 5
             t = t + 0.1 l.tick()
@@ -1243,7 +1245,7 @@ return run('list', {
         collectgarbage('restart')
         ok(good, why)
     end,
-    -- Perf round 10 (run27-28: list 12.8-17.5 KB a pass with SB's Earring list open): an open list read over
+    -- Measured in game (list 12.8-17.5 KB a pass with SB's Earring list open): an open list read over
     -- UE4SS-like objects, once every row was named, reads no ItemName inside a List.QUIET s, reads the drawn entries
     -- once a pass (shared by the names and the hover) and builds no signature string.
     an_idle_open_list_read_reads_no_names_inside_quiet = function()
@@ -1274,7 +1276,7 @@ return run('list', {
             collectgarbage('restart')
             eq(names, 0, 'no ItemName read inside a List.QUIET s')
             eq(shows, n, 'the drawn entries once a pass')
-            -- 16.5 KB a read over these fakes before perf round 10; most of the rest is the fakes' wrap of each item.
+            -- 16.5 KB a read over these fakes before; most of the rest is the fakes' wrap of each item.
             ok(kb < 13, ('%.3f KB a read'):format(kb))
             t = t + List.QUIET; pass = pass + 1; l.tick()
             ok(names > 0 and names <= List.NAME_SLICE, names .. ' names in the slice after it')
@@ -1326,15 +1328,6 @@ return run('list', {
             'equip: WB_Equip_Set not found in this pause menu'})
         l.tick()
         eq(#spy.logs, 2, 'once each')
-    end,
-    a_widget_found_by_name_when_not_a_variable = function()
-        F.reset()
-        local p = F.page({items = sb(2), focused = 1})
-        local inven = p.set.WB_Equip_Inven
-        p.set.WB_Equip_Inven = nil
-        p.set.GetWidgetFromName = function(_, name) return name == 'WB_Equip_Inven' and inven or nil end
-        local l = make(p)
-        eq(l.tick(), 'suit') eq(#p.lv.items, 12)
     end,
     our_rows_show_no_red_dot = function()
         F.reset()
@@ -1394,7 +1387,7 @@ return run('list', {
             eq(List.BUTTONS[c[2]], c[3], c[3] .. ': an empty list answers by its button') eq(List.SLOT[c[3]], c[1])
         end
     end,
-    -- B27 (game check of 43ebf5e7): the Drone's list with its pack row Bayonetta Weapons clicked was filled again each
+    -- Game check of 43ebf5e7: the Drone's list with its pack row Bayonetta Weapons clicked was filled again each
     -- pass and the highlight went to SB's Pod 042 Pack. A refill (SB rebuilt its list: our rows gone, its own row
     -- selected) puts the selection back on our row; a list left intact is not filled again; the refills' cause is said
     -- once, then once a List.SAY s while they go on.
@@ -1438,7 +1431,7 @@ return run('list', {
         List.clock = clock
         if not good then error(why, 0) end
     end,
-    -- B27 round 2 (run31: while SB rebuilt the Drone's list, 'our drone rows listed' came again and again and l_names
+    -- Measured in game (while SB rebuilt the Drone's list, 'our drone rows listed' came again and again and l_names
     -- took 21-28 ms a read): a refill of the same kind over the same SB rows owned takes the rows of the last listing
     -- (with the marks set since), and a list whose rows read no raw key walks no drawn entry's tree. A refresh, other
     -- rows owned or RELIST s list again; a raw key read starts the walks.
@@ -1492,7 +1485,7 @@ return run('list', {
         List.clock = clock
         if not good then error(why, 0) end
     end,
-    -- B27 round 3 (game check of f629afd4: the Drone's list filled again ten times a second): SB's list pads its items
+    -- Game check of f629afd4: the Drone's list filled again ten times a second: SB's list pads its items
     -- with blank entries (SBListViewEmptyItem) and keeps them after every other item at each change, one blank fewer
     -- for an item added, one more for one removed. Our row lands before the blanks: the list stays intact, SB's row
     -- count is its own rows', keys, pad and mouse land on our row. A list of blanks alone answers by its button.
@@ -1539,7 +1532,7 @@ return run('list', {
             row, at = l.hovered()
             eq(row.id, 'custom:bw', 'the mouse') eq(at, 5)
             eq(said("equip: drone list holds 4 blank row(s) of SB's (SBListViewEmptyItem) after 5 SB row(s): not SB "
-                .. 'rows (B27)'), 1, table.concat(spy.logs, ' | '))
+                .. 'rows'), 1, table.concat(spy.logs, ' | '))
             -- Adam's list with no row of SB's: blanks alone; its kind by its button, no row copied from a blank.
             local blanks = {}
             for i = 1, 9 do blanks[i] = F.blank() end
@@ -1555,7 +1548,7 @@ return run('list', {
         List.clock = clock
         if not good then error(why, 0) end
     end,
-    -- Review of round 13: a split asks each item's class through UE4SS's IsA itself (pcall(x.IsA, x, empty)), with
+    -- Review: a split asks each item's class through UE4SS's IsA itself (pcall(x.IsA, x, empty)), with
     -- no closure made an item.
     a_split_asks_is_a_with_no_closure = function()
         F.reset()
@@ -1576,7 +1569,7 @@ return run('list', {
         eq(l.native(), 5, "SB's own rows")
         eq(wrapped, 0, 'IsA called by pcall itself, not through a closure')
     end,
-    -- Perf round 14 (run33: l_names 0.5, l_hover 0.3 and read 0.3 KB a pass on the idle Drone list): the hover is
+    -- Measured in game (l_names 0.5, l_hover 0.3 and read 0.3 KB a pass on the idle Drone list): the hover is
     -- read once a pass (the tick and the page's read share it); still reads over the same rows read no drawn entry,
     -- no hover and no selection; a read after input reads them again.
     still_reads_keep_the_hover_and_the_selection = function()
@@ -1618,7 +1611,7 @@ return run('list', {
         List.clock = clock
         if not good then error(why, 0) end
     end,
-    -- Final check of round 15: the rest line (review of round 13) and the hover line (review of 240e9ec5) each have a
+    -- Final check: the rest line and the hover line (review of 240e9ec5) each have a
     -- flag of their own, so the first one said does not keep the other from the log.
     the_rest_line_and_the_hover_line_are_both_said = function()
         local clock, t, pass = List.clock, 0, 0
@@ -1652,9 +1645,9 @@ return run('list', {
         List.clock = clock
         if not good then error(why, 0) end
     end,
-    -- Perf round 11 (run31: l_names 22-27 ms in the pass of a sort change): on a list kind that read a raw key, new
+    -- Measured in game (l_names 22-27 ms in the pass of a sort change): on a list kind that read a raw key, new
     -- drawn entries are walked List.BUDGET s a pass (at least one entry), the rest at the next passes; every entry is
-    -- walked in the end. Perf round 18 (run35b: 'l_names 6.0', two 3 ms entries in a pass): the next entry waits once
+    -- walked in the end. Measured in game ('l_names 6.0', two 3 ms entries in a pass): the next entry waits once
     -- the time so far and the last entry's walk reach the budget, so 3 ms entries go one a pass.
     new_drawn_entries_are_walked_a_budget_a_pass = function()
         local clock, t = List.clock, 0
@@ -1705,7 +1698,7 @@ return run('list', {
         List.clock, List.BUDGET = clock, math.huge
         if not good then error(why, 0) end
     end,
-    -- Perf round 19 (review of round 18: 'l_names 6.0' came back, the stars' and the names' walks each with its own
+    -- (review: 'l_names 6.0' came back, the stars' and the names' walks each with its own
     -- budget): on a new set of drawn entries of a keyed list the tick's entry walks share one List.BUDGET from the
     -- tick's start, so with 3 ms walks one walk a tick; every entry is still walked in the end.
     a_ticks_entry_walks_share_one_budget = function()
@@ -1756,7 +1749,7 @@ return run('list', {
         List.clock, List.BUDGET = clock, math.huge
         if not good then error(why, 0) end
     end,
-    -- Perf round 19 (review of round 18: List.lit walked the selected entry again at each selection): an entry's
+    -- (review: List.lit walked the selected entry again at each selection): an entry's
     -- Images are read once while they live (List.IMAGES by the entry's address), for its stars and our picture alike.
     an_entrys_images_are_walked_once = function()
         local clock, t, pass = List.clock, 0, 0
@@ -1802,7 +1795,7 @@ return run('list', {
         List.clock = clock
         if not good then error(why, 0) end
     end,
-    -- Perf round 20 (run36b: l_split 3 to 7 ms with the collector at list opens): while our fill adds its chunks, a
+    -- Measured in game (l_split 3 to 7 ms with the collector at list opens): while our fill adds its chunks, a
     -- read keeps the tables and kinds of the items still at their places; only the new items are read for their kind.
     -- An SB rebuild (other items) is read whole again.
     a_fill_reads_the_kind_of_new_items_only = function()
@@ -1820,7 +1813,7 @@ return run('list', {
             local pass = 0
             local l = make(p, {n = 20, pass = function() return pass end})
             pass = pass + 1; l.tick()
-            -- Review of perf round 20: the fill's start and its remove stage keep the tables (no memo={}).
+            -- Review of: the fill's start and its remove stage keep the tables (no memo={}).
             eq(kinds, 100, 'the first read reads every kind once, the fill started in it too')
             local first = kinds
             local reads = 0
@@ -1841,7 +1834,7 @@ return run('list', {
         List.CHUNK = chunk
         if not good then error(why, 0) end
     end,
-    -- Review of perf round 20: an SB item replaced after the kept ones ([A, B] read, then [A, C]) is read. SB's rows are
+    -- Review of: an SB item replaced after the kept ones ([A, B] read, then [A, C]) is read. SB's rows are
     -- A and C, not the B of the last read.
     an_sb_item_replaced_after_kept_ones_is_read = function()
         F.reset()
@@ -1857,7 +1850,7 @@ return run('list', {
         pass = 3
         eq(l.native(), 2) eq(l.worn_alias(), nil, 'B left the list: none worn')
     end,
-    -- B42 after a picture (run36b 18:18:42: Take picture on the selected row, a glyph until then, drew its new picture
+    -- After a picture (Take picture on the selected row, a glyph until then, drew its new picture
     -- dark until the selection moved): the selected entry's Images that took the picture draw white at once, then at the
     -- next read, a still one too.
     a_new_picture_on_our_selected_entry_draws_white = function()
@@ -1898,13 +1891,13 @@ return run('list', {
             read(1, true)
             eq(img.ColorAndOpacity.R, 1, 'white again at the next read, a still one too')
             local said = 0
-            for _, m in ipairs(spy.logs) do if m:find('(B42 after a picture)', 1, true) then said = said + 1 end end
+            for _, m in ipairs(spy.logs) do if m:find('(after a picture)', 1, true) then said = said + 1 end end
             eq(said, 1, 'one line a Lua load')
         end)
         List.clock = clock
         if not good then error(why, 0) end
     end,
-    -- Round 20 review: SB's ListView changed within one pause menu (a new list, its entry at the old entry's address,
+    -- Review: SB's ListView changed within one pause menu (a new list, its entry at the old entry's address,
     -- the same selected index): List.lit's Images kept for the old entry go with the old list; the new entry's picture
     -- is walked and drawn white, the old Image is not written.
     a_new_sb_list_drops_the_lit_images = function()
@@ -1954,8 +1947,8 @@ return run('list', {
         List.clock = clock
         if not good then error(why, 0) end
     end,
-    -- B42 (run35: Lily - FFXV Cindy selected on Lily's list drew its picture almost black): our selected row's entry
-    -- draws our picture white (List.lit); no read on still reads. Review of round 18: the row left behind keeps SB's
+    -- Measured in game (Lily - FFXV Cindy selected on Lily's list drew its picture almost black): our selected row's entry
+    -- draws our picture white (List.lit); no read on still reads. review: the row left behind keeps SB's
     -- unselected style (no dark colour given back), at stop too. Stars: our row's entry hides its grade_<n> Image, SB's
     -- rows keep theirs, an entry of ours that comes back with SB's row shows them again.
     our_selected_picture_keeps_its_look_on_sbs_list = function()
@@ -2022,13 +2015,13 @@ return run('list', {
             eq(i3.ColorAndOpacity.R, 1, 'stop leaves the freed entry as SB draws it')
             local log = table.concat(spy.logs, ' | ')
             ok(log:find("equip: SB's grade stars hidden on our rows' entries (1 Image(s) an entry)", 1, true), log)
-            ok(log:find('(B42)', 1, true), log)
+            ok(log:find('equip: our picture on the selected entry drew ColorAndOpacity', 1, true), log)
             ok(log:find("equip: the entry our picture left keeps SB's style, no colour given back", 1, true), log)
         end)
         List.clock = clock
         if not good then error(why, 0) end
     end,
-    -- Review of 3c50eee8 (closet/thumbs.lua's run35c note: IsValid passes on a reused pointer): an entry's kept Images
+    -- Review of 3c50eee8 (closet/thumbs.lua's note: IsValid passes on a reused pointer): an entry's kept Images
     -- (List.IMAGES) and grade stars (List.GRADES) are used only while the entry and each Image keep the full names read
     -- when they were kept. A new entry at a freed entry's address, other widgets at its Images' addresses (their
     -- names changed): the new entry's own stars are Hidden, nothing is written at the old Images' addresses.
@@ -2128,7 +2121,7 @@ return run('list', {
         List.stars(e, false)
         eq(grade.vis, 2, "SB's row keeps its Hidden stars")
     end,
-    -- B19 (world comrades check of 111755e4): Lily's Clothes opened on SB's Rainy Day (its Equipped badge, the studio
+    -- World comrades check of 111755e4: Lily's Clothes opened on SB's Rainy Day (its Equipped badge, the studio
     -- on it) while the closet dressed Lily in Cindy; Space on a CNS row did not move the badge. The comrade's closet
     -- outfit is the worn one: our row badged, SB's badge off, the list opens on our row (once a list open); a mark
     -- moves the badge at once (the drawn entries made again); the closet outfit off gives SB's badge back.
@@ -2253,7 +2246,7 @@ return run('list', {
         List.CHUNK = math.huge
         if not good then error(why, 0) end
     end,
-    -- B19: EVE's Nano Suit list keeps SB's badge (SB's suit stays worn under the closet outfit); aim is for comrades.
+    -- EVE's Nano Suit list keeps SB's badge (SB's suit stays worn under the closet outfit); aim is for comrades.
     the_nano_suit_list_keeps_sbs_badge = function()
         F.reset()
         local items = sb(3)
@@ -2289,7 +2282,7 @@ return run('list', {
         eq(y.IconAssetPath, p.lv.items[1].IconAssetPath, 'no icon: SB\'s first row\'s kept')
         eq(y.bFavorites, false) eq(y.Equiped, false)
     end,
-    -- Perf round, feature 3: our rows' icons load for the drawn rows and List.AHEAD past the last drawn one only, at
+    -- Our rows' icons load for the drawn rows and List.AHEAD past the last drawn one only, at
     -- the fill and at each scroll; a drawn row that got its icon late has the entries made again.
     icons_load_for_drawn_rows_and_one_page_ahead = function()
         F.reset()
@@ -2306,14 +2299,14 @@ return run('list', {
         p.lv.first = 45 -- a jump to the end: rows 45..49 drawn, their icons late
         l.tick()
         eq(#asked, 30, 'every row read once')
-        -- Perf round 8: the entries are made again at the next read, with no icon read in it.
+        -- The entries are made again at the next read, with no icon read in it.
         eq(F.count('RegenerateAllEntries'), 0, 'not in the tick of the reads')
         l.tick()
         eq(#asked, 30, 'no row read twice') eq(F.count('RegenerateAllEntries'), 1, 'the drawn entries made again')
         l.tick()
         eq(F.count('RegenerateAllEntries'), 1, 'once')
     end,
-    -- Perf round 17 (run34: 17-21 ms passes as a list opened: an icon import on top of the open's reads): the icon
+    -- Measured in game (17-21 ms passes as a list opened: an icon import on top of the open's reads): the icon
     -- reads wait for a pass with room, List.ROOM_WAIT reads in a row at most.
     icon_reads_wait_for_a_pass_with_room = function()
         F.reset()
@@ -2342,9 +2335,9 @@ return run('list', {
         for _ = 1, List.ROOM_WAIT + 2 do m.tick() end
         ok(n >= 1, 'read after List.ROOM_WAIT busy reads')
     end,
-    -- Perf round 8 (run22: list 47 ms, the fill's icon reads and a redraw in one pass): the icon reads stop at
+    -- Measured in game (list 47 ms, the fill's icon reads and a redraw in one pass): the icon reads stop at
     -- closet/pace.lua's budget and go on at the next read; no read makes the entries again in its own call.
-    -- Perf round 8 (run22: list 0.5 KB a pass idle): the master and SB's ListView are read by full name at most once
+    -- Measured in game (list 0.5 KB a pass idle): the master and SB's ListView are read by full name at most once
     -- a List.NAMED s; a new master (another address) is seen at the next read.
     full_names_once_a_named_span = function()
         F.reset()

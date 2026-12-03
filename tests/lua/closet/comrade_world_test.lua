@@ -87,10 +87,10 @@ local function world(o)
     package.loaded['closet.tints'] = nil
     package.loaded['closet.comrade_world'] = nil
     local Fits = require('closet.fits')
-    Fits.use({['l.suit'] = {UniqueFitID = 'l.suit', DisplayName = 'l.suit', Slot = 'FullOutfit',
+    Fits.use({['l.suit'] = {UniqueFitID = 'l.suit', DisplayName = 'l.suit', Slot = 'FullOutfit', CharacterID = 'LILY',
         File = '~mods\\P\\p.dekcns.json', Variants = {{Mesh = LSUIT, HiddenMats = {}}},
         UserConfigs = {MaterialToggles = {}}},
-        ['a.suit'] = {UniqueFitID = 'a.suit', DisplayName = 'a.suit', Slot = 'FullOutfit',
+        ['a.suit'] = {UniqueFitID = 'a.suit', DisplayName = 'a.suit', Slot = 'FullOutfit', CharacterID = 'ADAM',
         File = '~mods\\P\\a.dekcns.json', Variants = {{Mesh = ASUIT, HiddenMats = {}}},
         UserConfigs = {MaterialToggles = {}}}})
     w.eve = character(w, 'EVE', 1, EVE_SUIT)
@@ -154,7 +154,7 @@ run('comrade_world_test', {
         eq(w.lily.body.hidden['0:2'], nil, 'shown again')
         eq(#w.sets, sets, 'still not worn again')
     end),
-    -- Perf round 14 (run33: 'lily world 117 ms', its wear's loads 106 ms): with a preload route her outfit's mesh is
+    -- Measured in game ('lily world 117 ms', its wear's loads 106 ms): with a preload route her outfit's mesh is
     -- asked async first, a step a pass; she wears it at the pass after the preload ended.
     her_choice_is_asked_async_before_it_is_worn = done(function()
         local asked, steps = nil, 0
@@ -169,9 +169,9 @@ run('comrade_world_test', {
         eq(steps, 2) eq(path(w.lily.body), LILY_OWN, 'the preload ended: worn at the next pass')
         w.now = w.now + 0.1; w.L.tick()
         eq(path(w.lily.body), LSUIT, 'worn after the preload')
-        eq(count(w, 'lily: world l.suit asked async before it is worn (perf round 14)'), 1)
+        eq(count(w, 'lily: world l.suit asked async before it is worn'), 1)
     end),
-    -- Perf round 14 (review of 63d0962f: the preload's state outlived a map change, so the second load of the same fit
+    -- (review of 63d0962f: the preload's state outlived a map change, so the second load of the same fit
     -- in a Lua load wore it with a synchronous load, 'lily world 108 ms' after a warp): the Lily found again after a
     -- map change has her outfit's mesh asked again first; its skeleton too when Dress.SKELETONS puts one on it.
     her_choice_is_asked_async_again_after_a_map_change = done(function()
@@ -197,7 +197,7 @@ run('comrade_world_test', {
             eq(path(again.body), LILY_OWN, 'not worn while it loads')
             for _ = 1, 3 do w.now = w.now + 0.1; w.L.tick() end
             eq(path(again.body), LSUIT, 'the new Lily dressed')
-            eq(count(w, "lily: the world comrade's preload dropped with her (perf round 14)"), 1)
+            eq(count(w, "lily: the world comrade's preload dropped with her"), 1)
         end)
         Dress.SKELETONS[LSUIT] = nil
         if not good then error(why, 0) end
@@ -208,14 +208,14 @@ run('comrade_world_test', {
         eq(path(w.lily.body), LSUIT, 'her closet outfit on her body')
         eq(path(w.eve.body), EVE_SUIT, 'EVE is never dressed') eq(path(w.npc.body), NPC)
         eq(count(w, 'lily: world l.suit on Class ' .. LEVEL .. 'Lily.Body'), 1)
-        -- Perf round 19 (run36a: 'lily world 16.0', her wear and paint in one tick): her paint at the next pass.
+        -- Measured in game ('lily world 16.0', her wear and paint in one tick): her paint at the next pass.
         eq(#colours(w), 0, 'no paint in the pass of her wear')
         w.L.tick()
         local c = colours(w)
         eq(c[#c].parts[1].c, w.lily.body, 'her own palette paints her')
         eq(path(w.adam.body), ADAM_OWN, 'Adam untouched by her choice')
     end),
-    -- Perf round 19 (run36a 18:16:56.79: 'restore 6.0, lily world 16.0' in a 22 ms pass): her wear waits for a pass
+    -- Measured in game ('restore 6.0, lily world 16.0' in a 22 ms pass): her wear waits for a pass
     -- with room (ROOM_WAIT passes at most) and her paint comes at the pass after it; one line says it.
     her_wear_waits_for_a_pass_with_room = done(function()
         local room = false
@@ -227,7 +227,7 @@ run('comrade_world_test', {
         eq(path(w.lily.body), LSUIT, 'worn in a pass with room') eq(#colours(w), 0, 'no paint in it')
         w.L.tick()
         ok(#colours(w) > 0, 'painted at the next pass')
-        eq(count(w, 'lily: world wear in a pass with room, its paint at the next pass (perf round 19)'), 1)
+        eq(count(w, 'lily: world wear in a pass with room, its paint at the next pass'), 1)
         room = false
         w = world({worn = 'l.suit', room = function() return room end})
         for _ = 1, require('closet.comrade_world').ROOM_WAIT do w.L.tick() end
@@ -243,7 +243,7 @@ run('comrade_world_test', {
         eq(count(w, 'lily: world candidate Class ' .. LEVEL .. 'EVE'), 0, 'the player is no candidate')
         eq(count(w, 'lily: no world Lily'), 1, 'said once')
         eq(path(w.lily.body), LILY_OWN, 'nothing dressed')
-        -- Perf round 18 (run35a: 16 candidate lines for each of the three comrades in one pass at the world entry): the
+        -- Measured in game (16 candidate lines for each of the three comrades in one pass at the world entry): the
         -- next comrade's walk on that map lists none.
         local Fits = require('closet.fits')
         local drone = require('closet.comrade_world').new({log = function(m) w.log[#w.log + 1] = m end, fits = Fits,
@@ -290,13 +290,13 @@ run('comrade_world_test', {
         w.L.tick()
         eq(path(w.lily.body), NEW_COSTUME, "SB's newest costume back, not the older one")
     end),
-    -- Perf round 11 (run31: lily world 0.3 KB a pass): an unchanged world Lily rests a whole second between reads;
+    -- Measured in game (lily world 0.3 KB a pass): an unchanged world Lily rests a whole second between reads;
     -- SB's equip of her costume (seek) reads at the next tick.
     a_rested_lily_reads_once_a_second_and_at_once_after_an_sb_equip = done(function()
         local w = world({worn = 'l.suit'})
         w.L.tick() w.L.tick()
         eq(require('closet.comrade_world').READ, 1)
-        eq(count(w, 'lily: world look rests 1.0 s between reads (perf round 11)'), 1)
+        eq(count(w, 'lily: world look rests 1.0 s between reads'), 1)
         w.lily.body.SkeletalMesh = w.assets[NEW_COSTUME]
         w.now = w.now + 0.5 w.L.tick()
         eq(path(w.lily.body), NEW_COSTUME, 'not read again inside the second')
@@ -340,7 +340,7 @@ run('comrade_world_test', {
         for t = 10901, 14500, 0.5 do walk_at(t) end
         eq(walks, 4 * LilyWorld.TRIES, 'a new choice: TRIES walks again')
     end),
-    -- Perf round 9 (run23: lily world 0.3 KB a pass idle): with her look, palette and options unchanged, the frames
+    -- Measured in game (lily world 0.3 KB a pass idle): with her look, palette and options unchanged, the frames
     -- inside READ s read nothing (no full name, no mesh, no material count) and allocate next to nothing; a palette
     -- change still paints at the next frame.
     an_unchanged_world_lily_reads_nothing_between_reads = done(function()
@@ -365,7 +365,7 @@ run('comrade_world_test', {
         w.now = w.now + 0.01 w.L.tick()
         ok(#w.paints > paints, 'a palette change paints at once')
     end),
-    -- Perf round 10 (run30: lily, adam and drone world 0.3 KB a pass each): with no world comrade found, the frames
+    -- Measured in game (lily, adam and drone world 0.3 KB a pass each): with no world comrade found, the frames
     -- between walks take the kept palette words (colour.wanted), never a rebuilt string (colour.words).
     no_world_comrade_allocates_nothing_between_walks = done(function()
         local built = 0
@@ -397,13 +397,13 @@ run('comrade_world_test', {
     end),
     stop_gives_sbs_lily_back = done(function()
         local w = world({worn = 'l.suit'})
-        w.L.tick() w.L.tick() -- Her wear, then her paint (perf round 19).
+        w.L.tick() w.L.tick() -- Her wear, then her paint.
         w.L.stop()
         eq(path(w.lily.body), LILY_OWN, "SB's costume back")
         local c = colours(w)
         same(c[#c].parts, {}, 'her palette given back')
     end),
-    -- B18 (run24: Adam's recolour reached only the studio): Adam has no GetEquip call in the exe. The costume SB shows
+    -- Measured in game (Adam's recolour reached only the studio): Adam has no GetEquip call in the exe. The costume SB shows
     -- on the studio's Adam_Mesh_Body (learn) finds the world Adam, kept in his file for a new session.
     adam_is_found_by_the_costume_seen_on_the_studio = done(function()
         local file = {}
@@ -428,7 +428,7 @@ run('comrade_world_test', {
         eq(path(w.lily.body), LILY_OWN, 'Lily untouched') eq(path(w.eve.body), EVE_SUIT, 'EVE never dressed')
         eq(count(w, 'adam: world Adam Class ' .. LEVEL .. 'Adam, body Class ' .. LEVEL .. 'Adam.Body'), 1)
         eq(count(w, 'adam: world a.suit on Class ' .. LEVEL .. 'Adam.Body'), 1)
-        w.L.tick() -- Perf round 19: his paint at the pass after his wear.
+        w.L.tick() -- His paint at the pass after his wear.
         local c = colours(w)
         eq(c[#c].parts[1].c, w.adam.body, 'his own palette paints him')
     end),
@@ -463,7 +463,7 @@ run('comrade_world_test', {
         w.L.learn(ADAM_OWN)
         eq(count(w, 'costume'), 0, 'Lily is found by SB\'s call only')
     end),
-    -- Perf round 18 (run35d 16:29:36: 'lily world 72.0, adam world 25.0' in one pass): a walk reads
+    -- Measured in game ('lily world 72.0, adam world 25.0' in one pass): a walk reads
     -- ComradeWorld.BUDGET s of candidates a pass (at least one). It goes on at the next passes.
     a_walk_goes_on_over_passes = done(function()
         local w = world({worn = 'l.suit'})
@@ -477,13 +477,13 @@ run('comrade_world_test', {
             eq(count(w, 'lily: world Lily'), 1, 'Lily read in the next pass')
             w.L.tick()
             eq(path(w.lily.body), LSUIT, 'her choice on her body')
-            ok(count(w, 'lily: a world walk took') == 1 and count(w, 'in steps of 0.0 ms a pass (perf round 18)') == 1,
+            ok(count(w, 'lily: a world walk took') == 1 and count(w, 'in steps of 0.0 ms a pass') == 1,
                 table.concat(w.log, '\n'))
         end)
         CW.BUDGET = budget
         ok(good, why)
     end),
-    -- Perf round 18 (run35a: 'lily: a world walk took 17.0 ms' on the title): no walk outside a world (o.world, the
+    -- Measured in game ('lily: a world walk took 17.0 ms' on the title): no walk outside a world (o.world, the
     -- wiring's M.hud_shown); in a world it walks at once.
     no_walk_outside_a_world = done(function()
         local in_world = false
@@ -497,7 +497,7 @@ run('comrade_world_test', {
         w.L.tick() w.L.tick()
         eq(walks, 1, 'walked once in the world') eq(path(w.lily.body), LSUIT)
     end),
-    -- Perf round 18: one comrade's walk a pass (ComradeWorld.turns over the closet pass); the others wait for their
+    -- One comrade's walk a pass (ComradeWorld.turns over the closet pass); the others wait for their
     -- own pass. Outside a pass every kind may walk.
     one_comrade_walks_a_pass = done(function()
         local CW = require('closet.comrade_world')

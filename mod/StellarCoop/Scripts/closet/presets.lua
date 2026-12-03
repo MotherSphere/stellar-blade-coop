@@ -131,7 +131,18 @@ function Presets.new(o)
     -- n -> {name, look=choices, opts={[fit]={variant, words}}, colour={words}, shape={words}, keep={...}}; fit -> true.
     local presets,favs={},{}
     local loaded,said_unread=false,false
+    local v1=nil -- An older file whose backup was not written: each write tries the backup first.
+    -- The file written: true, or false and why (nothing written: the caller puts its change back).
     local function keep()
+        if v1 then
+            local saved,why=false,'no backup store'
+            if o.backup then saved,why=o.backup.save(v1) end
+            if saved~=true then
+                log('presets: '..Presets.BACKUP..' not written ('..tostring(why)..'): '..Presets.FILE..' left as it is')
+                return false,Presets.BACKUP..' not written: '..tostring(why)
+            end
+            v1=nil
+        end
         local out={'v2'}
         for fit in pairs(favs) do out[#out+1]='fav '..Fits.word(fit) end
         for n,p in pairs(presets) do
@@ -148,9 +159,13 @@ function Presets.new(o)
             for what in pairs(p.keep or {}) do out[#out+1]=n..' keep='..what end
         end
         table.sort(out)
-        if #out==1 then return store.clear() end
-        local saved,why=store.save(table.concat(out,'\t'))
-        if saved==false then log('presets: '..Presets.FILE..' not written: '..tostring(why)) end
+        local saved,why
+        if #out==1 then saved,why=store.clear() else saved,why=store.save(table.concat(out,'\t')) end
+        if saved==false then
+            log('presets: '..Presets.FILE..' not written: '..tostring(why))
+            return false,Presets.FILE..' not written: '..tostring(why)
+        end
+        return true
     end
     local function read(line)
         local v2=false
@@ -204,6 +219,7 @@ function Presets.new(o)
                 local count=0
                 for _ in pairs(presets) do count=count+1 end
                 if saved~=true then
+                    v1=line
                     log('presets: '..Presets.BACKUP..' not written ('..tostring(why)..'): '..Presets.FILE..
                         ' left as it is, '..count..' older presets read')
                 else
@@ -388,7 +404,7 @@ function Presets.new(o)
         table.sort(out)
         return table.concat(out,'	')
     end
-    -- A snapshot without its head: no head choice, no values of a fit worn only there, no SB word of a head slot. B9
+    -- A snapshot without its head: no head choice, no values of a fit worn only there, no SB word of a head slot.
     -- (game check of 30fbada4): an older preset's keep=head leaves the worn head as it is, so it is no part of the
     -- look that preset compares.
     local function headless(s)
@@ -403,7 +419,7 @@ function Presets.new(o)
         return {look=look,opts=opts,colour=s.colour,shape=s.shape,sb=sb,keep=s.keep}
     end
     -- The presets EVE wears now: {[n]=true} for each n whose snapshot her look still equals, else nil (Schizo, 1 Dec
-    -- 2026: any change to her look leaves the loaded preset; the preset itself changes only by overwrite). B20: every
+    -- 2026: any change to her look leaves the loaded preset; the preset itself changes only by overwrite).: every
     -- match, so a preset saved from the look is marked next to an older keep=head one that matches on the body.
     function self.worn()
         if not ensure() then return nil end
@@ -427,7 +443,8 @@ function Presets.new(o)
         local p=snapshot()
         p.name=clean(name)
         presets[n]=p
-        keep()
+        local saved,why=keep()
+        if not saved then presets[n]=nil; return nil,'closet: '..why end
         log('presets: '..label(n)..' saved: '..#p.look..' choice(s), '..#p.colour..' colour(s), '..#p.shape..
             ' shape value(s)')
         return n,'closet: '..label(n)..' saved'
@@ -437,10 +454,11 @@ function Presets.new(o)
         if not ensure() then return false,UNREAD end
         n=tonumber(n)
         if not presets[n] then return false,'closet: no preset '..tostring(n) end
-        local p=snapshot()
-        p.name=presets[n].name
+        local p,was=snapshot(),presets[n]
+        p.name=was.name
         presets[n]=p
-        keep()
+        local saved,why=keep()
+        if not saved then presets[n]=was; return false,'closet: '..why end
         log('presets: '..label(n)..' overwritten')
         return true,'closet: '..label(n)..' overwritten'
     end
@@ -503,9 +521,10 @@ function Presets.new(o)
         if not ensure() then return false,UNREAD end
         n=tonumber(n)
         if not presets[n] then return false,'closet: no preset '..tostring(n) end
-        local was=label(n)
+        local was,p=label(n),presets[n]
         presets[n]=nil
-        keep()
+        local saved,why=keep()
+        if not saved then presets[n]=p; return false,'closet: '..why end
         log('presets: '..was..' deleted')
         return true,'closet: '..was..' deleted'
     end
@@ -514,8 +533,10 @@ function Presets.new(o)
         if not ensure() then return false,UNREAD end
         n=tonumber(n)
         if not presets[n] then return false,'closet: no preset '..tostring(n) end
+        local was=presets[n].name
         presets[n].name=clean(name)
-        keep()
+        local saved,why=keep()
+        if not saved then presets[n].name=was; return false,'closet: '..why end
         log('presets: preset '..n..' is '..label(n))
         return true,'closet: preset '..n..' is '..label(n)
     end
@@ -539,8 +560,10 @@ function Presets.new(o)
     function self.fav(fit)
         if type(fit)~='string' or fit=='' then return false,Presets.USE end
         if not ensure() then return false,UNREAD end
-        favs[fit]=not favs[fit] or nil
-        keep()
+        local was=favs[fit]
+        favs[fit]=not was or nil
+        local saved,why=keep()
+        if not saved then favs[fit]=was; return false,'closet: '..why end
         local line2='closet: '..fit..(favs[fit] and ' is a favourite' or ' is not a favourite')
         log('presets: '..line2)
         return true,line2

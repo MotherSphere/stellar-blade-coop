@@ -83,7 +83,7 @@ local tests = {
         r.p.fit(r.eve, r.body, r.own)
         same(r.pin.attaches, {}, 'never attached') same(r.pin.transforms, {}, 'never moved')
     end,
-    -- Perf round 8: own as a lookup (the dress's, which can load the mesh) is called only for a body with no socket.
+    -- Own as a lookup (the dress's, which can load the mesh) is called only for a body with no socket.
     own_as_a_lookup_runs_only_with_no_socket = function()
         local r = rig()
         local looks = 0

@@ -141,85 +141,6 @@ local tests = {
         ok(good, why)
     end,
 
-    tabs_leave_out_the_adult_menu = function()
-        local t = new().tabs()
-        eq(#t, 9, 'tab count')
-        for _, id in ipairs(t) do ok(id ~= 'intimate', 'intimate listed') end
-        eq(t[1], 'full', 'first') eq(t[#t], 'weapon', 'last')
-        local a = new({adult = true}).tabs()
-        eq(#a, 10, 'adult count') eq(a[7], 'intimate', 'intimate place')
-    end,
-
-    colour_is_the_second_tab = function()
-        eq(new().tabs()[2], 'colour', 'Colour right after Full outfit')
-        eq(new({adult = true}).tabs()[2], 'colour', 'with the adult menu too')
-        same({table.unpack(new({adult = true}).tabs(), 1, 10)},
-            {'full', 'colour', 'head', 'torso', 'arms', 'hips', 'intimate', 'legs', 'body', 'weapon'}, 'the order')
-    end,
-
-    -- The fitting tabs (Torso..Body and Intimate) are Beta; Full outfit, Colour, Head and Weapon are not.
-    fitting_tabs_carry_beta = function()
-        local t = new({adult = true}).tabs()
-        same(t.beta, {torso = true, arms = true, hips = true, intimate = true, legs = true, body = true},
-            'the Beta tabs')
-    end,
-
-    the_colour_tab_lists_the_four_roles = function()
-        same(new().rows('colour'), {{role = 'primary'}, {role = 'secondary'}, {role = 'accent'}, {role = 'glow'}},
-            'Primary, Secondary, Accent, Glow')
-    end,
-
-    -- The Body tab: one row per shape name (closet/shape.lua's rows) right below the Body row; none without names.
-    the_body_tab_lists_the_shape_rows_below_the_body = function()
-        local names = {'Butt', 'Hips'}
-        local rows = new({shapes = function() return names end}).rows('body')
-        eq(rows[1].slot, 'BaseBody', 'the body choice first')
-        same(rows[2], {morph = 'Butt'}, 'then the shape rows') same(rows[3], {morph = 'Hips'})
-        eq(rows[4].slot, 'SkinSuit', 'then the other body slots')
-        eq(#rows, #Slots.in_menu('body') + 2, 'one row per name')
-        names = {}
-        rows = new({shapes = function() return names end}).rows('body')
-        eq(rows[2].slot, 'SkinSuit', 'no name: no shape row')
-        eq(new().rows('body')[2].slot, 'SkinSuit', 'no shape layer: no shape row')
-        for _, r in ipairs(new({shapes = function() return {'Butt'} end}).rows('torso')) do
-            eq(r.morph, nil, 'other tabs list no shape row')
-        end
-    end,
-
-    rows_mark_soon_and_empty = function()
-        local m = new()
-        local function state(tab, slot)
-            for _, r in ipairs(m.rows(tab)) do if r.slot == slot then return r.state end end
-        end
-        eq(state('head', 'Face'), 'soon') eq(state('torso', 'Necklace'), 'empty')
-        eq(state('torso', 'Chest'), 'pieces') eq(state('arms', 'Fingernails'), 'pieces')
-        eq(#m.rows('torso'), #Slots.in_menu('torso'), 'one row per slot')
-    end,
-
-    a_pack_head_item_lights_its_row = function()
-        local function it(id, slot)
-            return {UniqueFitID = id, DisplayName = id, Slot = slot, File = 'P.dekcns.json',
-                Variants = {{Mesh = '/Game/P/V.V', HiddenMats = {}}}, UserConfigs = {MaterialToggles = {}}}
-        end
-        Fits.use({f = it('f', 'Face'), g = it('g', 'Glasses'), m = it('m', 'Mask'), h = it('h', 'Headwear'),
-            e = it('e', 'EarringL')})
-        local good, why = pcall(function()
-            local state = {}
-            for _, r in ipairs(new().rows('head')) do state[r.slot] = r.state end
-            for _, slot in ipairs({'Face', 'Glasses', 'Mask', 'Headwear', 'EarringL'}) do
-                eq(state[slot], 'pieces', slot)
-            end
-        end)
-        Fits.use(nil)
-        ok(good, why)
-    end,
-
-    head_rows_skip_hidden_slots = function()
-        local ids = {}
-        for _, r in ipairs(new().rows('head')) do ids[#ids + 1] = r.slot end
-        same(ids, {'Face', 'Hair', 'Ponytail', 'Eyes', 'EarringL', 'Glasses', 'Headwear', 'Mask'}, 'the head rows')
-    end,
-
     full_tab_lists_outfits = function()
         local m = new({installed = function(f) return f == CH27 end})
         local rows = m.rows('full')
@@ -369,9 +290,6 @@ local tests = {
 
     basebody_lists_fits_with_skin = function()
         local m = new({installed = function(f) return f == CH27 end})
-        local state
-        for _, r in ipairs(m.rows('body')) do if r.slot == 'BaseBody' then state = r.state end end
-        eq(state, 'pieces', 'a fit with Skin gives the Body row tiles')
         local t = m.tiles('BaseBody')
         eq(#t, 3, 'None, then each fit with Skin')
         same(t[1], {none = true}, 'None: the body rule picks the body')
@@ -404,7 +322,7 @@ local tests = {
         local m = new({installed = function(f) asked = asked + 1; return f == CH27 end})
         local t = m.tiles('Chest')
         eq(#t, 3, 'tiles')
-        eq(asked, 0, 'perf round: counting tiles loads no mesh (locked read on first use)')
+        eq(asked, 0, 'counting tiles loads no mesh (locked read on first use)')
         same(t[1], {none = true}, 'none')
         eq(t[2].fit, CH27) eq(t[2].name, 'Maid top') eq(t[2].outfit, 'Ocean Maid') eq(t[2].pack, 'AiK')
         eq(t[2].locked, false) eq(t[3].fit, CH46) eq(t[3].locked, true)
@@ -476,9 +394,7 @@ local tests = {
     hair_rows_list_stock_then_custom = function()
         with_heads(function()
             local asked = {}
-            local m, row, names = new({installed = function(id) asked[#asked + 1] = id return true end}), nil, {}
-            for _, r in ipairs(m.rows('head')) do if r.slot == 'Hair' then row = r end end
-            eq(row.state, 'pieces')
+            local m, names = new({installed = function(id) asked[#asked + 1] = id return true end}), {}
             eq(#asked, 0, 'no installed call yet')
             for _, t in ipairs(m.tiles('Hair')) do names[#names + 1] = t.none and 'none' or t.fit end
             same(names, {'none', 'SB.Hair_001', 'SB.Hair_Nier_002', 'b'}, 'none, stock, then pack')
@@ -568,25 +484,21 @@ local tests = {
             Skin = {[0] = {'HeadNeck'}}, Pieces = {{Slot = 'Chest', Name = 'Suit top', Materials = {1}},
                 {Slot = 'Necklace', Name = 'Suit necklace', Materials = {2}}}}
         local good, why = pcall(function()
-            local m = new({adult = true})
+            local m = new()
             local full = {}
             for _, r in ipairs(m.rows('full')) do if r.whole then full[r.whole] = true end end
             ok(full.ZZ_ORIG and full[CH27], 'Full outfit lists the Original suit with the Custom ones')
             local n = 0
-            for _, tab in ipairs(m.tabs()) do
-                for _, r in ipairs(tab ~= 'full' and m.rows(tab) or {}) do
-                    -- Stock hair is listed on the Head tab (Schizo's decision): head slots are not in this rule.
-                    for _, t in ipairs(r.slot and Slots.group(r.slot) ~= 'head' and m.tiles(r.slot) or {}) do -- The Colour tab's rows have no tiles.
-                        ok(t.fit ~= 'ZZ_ORIG', tab .. ' ' .. r.slot .. ': an Original tile')
-                        n = n + (t.fit and 1 or 0)
-                    end
+            for _, entry in ipairs(Slots.LIST) do
+                -- Stock hair is listed on the Head tab (Schizo's decision): head slots are not in this rule.
+                for _, t in ipairs(Slots.group(entry[1]) ~= 'head' and m.tiles(entry[1]) or {}) do
+                    ok(t.fit ~= 'ZZ_ORIG', entry[1] .. ': an Original tile')
+                    n = n + (t.fit and 1 or 0)
                 end
             end
             ok(n > 0, 'Custom tiles listed')
             eq(m.tiles('Chest')[2].fit, CH27, 'the Custom tops stay')
-            local state
-            for _, r in ipairs(m.rows('torso')) do if r.slot == 'Necklace' then state = r.state end end
-            eq(state, 'empty', 'a slot only the Original suit fills has no pieces')
+            eq(#m.tiles('Necklace'), 1, 'a slot only the Original suit fills: None alone')
         end)
         Fits.BY_ID.ZZ_ORIG = nil
         ok(good, why)

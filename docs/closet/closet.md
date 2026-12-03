@@ -21,7 +21,7 @@ together. A full-body outfit overrides the body slots. It leaves the head, the h
 | `coop closet colour off` | Turns every role off, forgets their colours and deletes `coop-closet-colour.txt` |
 | `coop closet shape <morph> <0-100>` | Sets one body shape value (a morph target name of the worn meshes) in percent, in steps of 10. `0` takes it off. See [Body shape](#body-shape) |
 | `coop closet shape off` | Sets every body shape value back to 0 and deletes `coop-closet-shape.txt` |
-| `coop closet rescan` | Reads every installed CNS-format pack again and answers how many packs, reused packs, outfits and failed packs it found. See [Importing CNS-format packs](cns-import.md#the-pack-catalogue) |
+| `coop closet rescan` | Reads every installed CNS-format pack again (none taken from the index) and answers how many packs, reused packs, outfits and failed packs it found. See [Importing CNS-format packs](cns-import.md#the-pack-catalogue) |
 | `coop closet option <fit> variant <n>` | Sets the variant a pack outfit wears (1 is the pack's first). See [Outfit options](#outfit-options) |
 | `coop closet option <fit> toggle <slot> on\|off` | Shows or hides the piece on one material slot (a number) of a pack outfit in the variant it wears. See [Outfit options](#outfit-options) |
 | `coop closet preset save [name]` | Keeps the closet's whole look as a new preset. See [Presets and favourites](#presets-and-favourites) |
@@ -121,6 +121,7 @@ The files in `mod/StellarCoop/Scripts/closet/equip/` put the closet on the pause
 | `equip/region_list.lua` | A region's page or the Custom sort: our own instance of SB's list widget in SB's list box, each slot's None row then its pieces. Icons are read from the first drawn row to two pages on, again at each scroll |
 | `equip/hints.lua` | A line of the game's key hints above its hint bar: the studio camera's keys and the closet's sort |
 | `equip/detail.lua` | Our row's or tile's name in SB's detail panel. SB's text goes back when the cursor leaves |
+| `equip/widget.lua` | The widget reads the Equipment page's files share: a named widget by its property, the Images of a widget's tree |
 | `equip/icons.lua` | The icons of our rows and tiles: a preview picture or a glyph imported once as a texture |
 | `equip/page_model.lua` | The closet's pages: Colour and options, a preset's page, the name page, the Yes/No pages, the Shape page and a region page's rows |
 | `equip/page.lua` | The page's controller: hover, select and wear on our rows and tiles, the favourite key, the Colour key, the page stack, the native hold, camera mode and preview pictures |
@@ -428,7 +429,7 @@ role's hue. A piece whose glow is off keeps it off. The glow of a piece in anoth
 watch's) keeps the pack's colour. A piece whose material has no such parameter keeps its look. A slot with a colour
 control of its pack outfit belongs to the outfit's options (see [Outfit options](#outfit-options)): the palette never
 paints it.
-The palette goes on again after every wear, preview, revert and mix again, in the same frame. A role set back to Off
+The palette goes on again after every wear and mix again, in the same frame. A role set back to Off
 gives each slot its own material back. Nothing changes while Tachy Mode pauses the mix. `coop off` and
 `coop closet off` give EVE her own materials back. Reset Stellar Closet sets every role back to Off.
 
@@ -535,7 +536,7 @@ A mesh without morph targets cannot be refitted at run time.
 
 A name EVE's body has goes on her body with `SetMorphTarget`. Every added piece whose mesh has the same name follows
 it: the engine adds the body's morphs to each follower by name. A name her body lacks goes on each added piece that
-has it. A value of 0 takes the name off. The shape goes on again in the same frame after every wear, preview, revert
+has it. A value of 0 takes the name off. The shape goes on again in the same frame after every wear
 and mix again. It also goes on again when a value changes. Once a second the closet reads its names back with
 `GetMorphTarget`. Gun mode rebuilds her body by putting another body mesh on and hers back in one frame, which empties
 the morph curves. A name that reads 0 is gone and puts the whole shape on again. So does a name that reads the value

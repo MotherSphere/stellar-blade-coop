@@ -92,6 +92,20 @@ local function near(got, want, what)
 end
 
 local tests = {
+    -- A palette file refused at the first read (a lock, errno not 2) is read again before a change: one change never
+    -- writes over the roles the file holds. While it stays unread the change is refused.
+    a_palette_file_not_read_is_never_overwritten = function()
+        local r = rig('primary=on:0,1,0 secondary=on:1,0,0')
+        local locked = true
+        local load = r.store.load
+        r.store.load = function() if locked then return nil, 'Permission denied', 13 end return load() end
+        r.c = r.Colour.new({dress = r.dress, store = r.store, log = function(m) r.log[#r.log + 1] = m end})
+        local okd = r.c.set('primary', 'off')
+        eq(okd, false, 'refused while unread') eq(r.file, 'primary=on:0,1,0 secondary=on:1,0,0', 'the file kept')
+        locked = false
+        ok(r.c.set('primary', 'off'))
+        eq(r.file, 'primary=off:0,1,0 secondary=on:1,0,0', 'read first, then the one change written')
+    end,
     -- painter(): the palette on another parts list (the Equipment page's studio), as the tick puts it on dress.parts().
     painter_paints_the_given_parts = function()
         local r = rig()
@@ -106,7 +120,28 @@ local tests = {
         ok(studio.mats[3].mid, 'the studio top has an instance')
         same(studio.mats[3].values, r.body.mats[3].values, 'tinted as the tick tinted the pawn')
     end,
-    -- Perf round 7: inside a closet/pace.lua span the painter stops at the budget, answers 'budget' and goes on at the
+    -- The world tint calls its painter with the same parts table each frame: with the palette, the look and the
+    -- options' revision unchanged the call makes no key and asks no address.
+    a_painter_called_again_unchanged_reads_nothing = function()
+        local r = rig()
+        r.c.set('primary', 'crimson')
+        local paint = r.c.painter()
+        local parts = r.parts
+        eq(paint(parts), 1)
+        local asked = 0
+        local addr = r.body.GetAddress
+        r.body.GetAddress = function(self) asked = asked + 1; return addr(self) end
+        eq(paint(parts), 1, 'the same count') eq(asked, 0, 'no address read')
+        r.c.set('primary', 'silver')
+        paint(parts)
+        ok(asked > 0, 'a palette change paints again')
+        asked = 0
+        paint(parts) eq(asked, 0)
+        r.gen = r.gen + 1
+        paint(parts)
+        ok(asked > 0, 'a new look paints again')
+    end,
+    -- Inside a closet/pace.lua span the painter stops at the budget, answers 'budget' and goes on at the
     -- next call with go_on; the split paint ends as one paint does.
     a_paced_painter_goes_on_over_calls = function()
         local Pace = require('closet.pace')
@@ -743,7 +778,7 @@ local function hair_rig()
     r.done = function() Fits.PACKS.hair_y = nil end
     return r
 end
--- Perf round 18 (run35b 16:13:27: 'eve steps (ms): differs 2.0, colour 18.0', then 'colour 19.0', a studio row move
+-- Measured in game ('eve steps (ms): differs 2.0, colour 18.0', then 'colour 19.0', a studio row move
 -- with every role off): a head slot a hair's maps reach gets no instance and no read while no role they map is on.
 tests.a_head_slot_with_no_mapped_role_on_is_left_alone = function()
     local r = hair_rig()
@@ -761,7 +796,7 @@ tests.a_head_slot_with_no_mapped_role_on_is_left_alone = function()
     ok(r.hair.mats[0] == r.lock, 'Primary off: the hair gets its material back')
     r.done()
 end
--- Perf round 18: a new instance reads only the parameters it writes, once each (eight reads a slot before).
+-- A new instance reads only the parameters it writes, once each (eight reads a slot before).
 tests.a_new_instance_reads_only_what_it_writes = function()
     local r = rig()
     r.c.set('primary', 'crimson')
@@ -777,7 +812,7 @@ tests.a_new_instance_reads_only_what_it_writes = function()
     r.c.tick()
     same(r.body.mats[7].reads, {GLOW}, 'Dermal: its glow only')
 end
--- Perf round 18: a painter's new look (again) that keeps a component whose slot still wears the painter's instance
+-- A painter's new look (again) that keeps a component whose slot still wears the painter's instance
 -- takes that record again: no instance made, no value read, no value sent again. Its values and material from before
 -- still come back when its role goes off.
 tests.a_new_look_takes_a_kept_slots_instance_again = function()
@@ -801,11 +836,11 @@ tests.a_new_look_takes_a_kept_slots_instance_again = function()
     near(mid.values.RootColor, {R = 0.1, G = 0.2, B = 0.3, A = 0.5}, 'and its RootColor from before')
     ok(r.body.mats[3] == top2, 'the new body slot gets its own material back')
     local said = 0
-    for _, l in ipairs(r.log) do if l:find('(perf round 18)', 1, true) then said = said + 1 end end
+    for _, l in ipairs(r.log) do if l:find("a kept slot's instance again", 1, true) then said = said + 1 end end
     eq(said, 1, 'its line said once')
     r.done()
 end
--- Perf round 18: a kept record taken again on a slot the options layer also writes (holds) sends its values again:
+-- A kept record taken again on a slot the options layer also writes (holds) sends its values again:
 -- the options paint of the new look may have written over them.
 tests.a_taken_slot_the_options_layer_holds_is_written_again = function()
     local r = hair_rig()
