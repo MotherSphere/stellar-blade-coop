@@ -70,7 +70,8 @@ return run('hints', {
         local made = F.paths[Parts.CLASS.hint].make
         F.paths[Parts.CLASS.hint].make = function()
             local w = made()
-            local root, img, img2 = F.panel('Overlay'), F.panel('Image_ps'), F.panel('Image_ps_2')
+            -- Tree names in the other order than the fields: the fields pick the Images (icon_ps, icon_ps_2).
+            local root, img, img2 = F.panel('Overlay'), F.panel('Image_z'), F.panel('Image_a')
             for _, i in ipairs({img, img2}) do
                 i.Brush = {ResourceObject = glyph(XBOX .. 'Gamepad_FaceButton_Bottom')}
                 function i:SetBrushFromTexture(t) self.tex = t end
@@ -78,6 +79,7 @@ return run('hints', {
             end
             w.WidgetTree = F.obj('WidgetTree', {RootWidget = root})
             w.glyph, w.glyph2 = img, img2
+            w.icon_ps, w.icon_ps_2 = img, img2
             -- SB's SetResourceAction: the UI action it reads (probe 11), the second glyph's box only with an action.
             function w:SetResourceAction(a)
                 self.icon = a
@@ -126,6 +128,10 @@ return run('hints', {
         eq(said, 1, 'one line') eq(none, 1, 'the miss said once')
         h.show({{'Apply', 'UI_FaceButton_Top'}})
         eq(#loads, n, 'a texture found again is not loaded again')
+        -- A miss is asked again on a new line: the key read now gives the glyph.
+        KEYS.UI_LeftTrigger = 'Gamepad_LeftTrigger'
+        h.show({{'Pan', 'UI_LeftTrigger', 'UI_RightThumbstick'}})
+        ok(p.root.children[1].glyph.tex == tex[DS .. 'Gamepad_LeftTrigger'], 'the missed glyph drawn on a new line')
         ps = true; h.show(line)
         k = p.root.children
         eq(k[1].icon, 'Negative') eq(k[1].glyph.tex, nil, "a DualSense: SB's own glyph")
@@ -145,21 +151,24 @@ return run('hints', {
             {ActionName = 'UI_SpecialLeft', Key = {KeyName = 'Gamepad_Special_Left'}}}
         local rows = {Default_PS5_Gamepad_FaceButton_Bottom = {AssetPath =
             "Texture2D'/Game/Art/UI/Texture/Interaction/DualSense/KeyIcon_DualSense_Gamepad_FaceButton_Bottom.KeyIcon_DualSense_Gamepad_FaceButton_Bottom'"}}
-        local asked = {}
+        table.insert(mappings, 1, {ActionName = 'UI_Broken', Key = {}})
+        local asked, up = {}, false
         StaticFindObject = function(p)
             asked[#asked + 1] = p
-            if p == Hints.INPUT then return F.obj('InputSettings', {ActionMappings = mappings}) end
+            if p == Hints.INPUT then return up and F.obj('InputSettings', {ActionMappings = mappings}) or nil end
             if p == Hints.KEY_IMAGES then
                 return F.obj('UIKeyImageAssetTable', {FindRow = function(_, k) return rows[k] end})
             end
         end
         local good, why = pcall(function()
-            eq(Hints.pad_key('UI_FaceButton_Bottom'), 'Gamepad_FaceButton_Bottom', 'the first pad key')
+            eq(Hints.pad_key('UI_FaceButton_Bottom'), nil, 'no InputSettings yet')
+            up = true
+            eq(Hints.pad_key('UI_FaceButton_Bottom'), 'Gamepad_FaceButton_Bottom', 'read again once it is there')
             eq(Hints.pad_key('UI_SpecialLeft'), 'Gamepad_Special_Left')
             eq(Hints.pad_key('UI_Nothing'), nil)
             local n = 0
             for _, p in ipairs(asked) do if p == Hints.INPUT then n = n + 1 end end
-            eq(n, 1, 'InputSettings read once')
+            eq(n, 2, 'InputSettings read until found, then kept')
             eq(Hints.ps_path('Gamepad_FaceButton_Bottom'), '/Game/Art/UI/Texture/Interaction/DualSense/'
                 .. 'KeyIcon_DualSense_Gamepad_FaceButton_Bottom.KeyIcon_DualSense_Gamepad_FaceButton_Bottom')
             eq(Hints.ps_path('Gamepad_DPad_Up'), nil, 'no row')

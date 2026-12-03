@@ -8,9 +8,10 @@
 -- [V P4 log P11]. The line is made again when the hints, their places or the pause menu change; a freed widget is never read (U.valid then the full name). Never a notice.
 --
 -- o: {master=fn -> the pause menu|nil, controller=fn (default core/unreal.lua's), log, ps=fn -> false while SB reads a
---     pad whose glyphs are not PlayStation's (nil: no such read), and for tests key_texture=fn(key) -> Texture2D|nil,
+--     pad whose glyphs are not PlayStation's (nil: no such read). For tests: key_texture=fn(key) -> Texture2D|nil,
 --     pad_key=fn(ui_action) -> Gamepad_ key|nil, ps_path=fn(key) -> texture path|nil, ps_texture=fn(path),
---     sb_hints=fn -> SB's WB_Common_IndicatorBtnDefault_C widgets, sb_bar=fn(menu) -> the width of SB's shown hint bar (0: none shown, nil: shown and not measured)}
+--     sb_hints=fn -> SB's WB_Common_IndicatorBtnDefault_C widgets,
+--     sb_bar=fn(menu) -> the width of SB's shown hint bar (0: none shown, nil: shown and not measured)}
 -- Hints.new(o) -> {show(list), shown() -> list|nil, hovered() -> id|nil, stop()}: list {{label, icon, icon2, id=,
 -- key=, text=, short=, base=}, ...} right to left from Hints.RIGHT (nil or empty: no line). icon 'None' draws the
 -- label alone (the keyboard's words). A hint with an id is clickable: hovered() gives the id of the one under the
@@ -79,15 +80,20 @@ end
 local pad_keys=nil
 function Hints.pad_key(a)
     if not pad_keys then
-        pad_keys={}
+        -- Kept only after a whole walk of a found InputSettings: a failed read is tried again at the next need.
         local s=U.valid(StaticFindObject(Hints.INPUT))
-        if s then
-            U.each(s.ActionMappings,function(_,m)
+        if not s then return nil end
+        local keys={}
+        local ok=pcall(U.each,s.ActionMappings,function(_,m)
+            -- A row that cannot be read is skipped; the others are kept.
+            local okr,name,key=pcall(function()
                 m=U.value_of(m)
-                local name,key=U.text(m.ActionName),U.text(m.Key.KeyName)
-                if key:find('^Gamepad_') and not pad_keys[name] then pad_keys[name]=key end
+                return U.text(m.ActionName),U.text(m.Key.KeyName)
             end)
-        end
+            if okr and name and key and key:find('^Gamepad_') and not keys[name] then keys[name]=key end
+        end)
+        if not ok then return nil end
+        pad_keys=keys
     end
     return pad_keys[a]
 end
@@ -418,8 +424,9 @@ function Hints.new(o)
         end
         return c and c.o or nil
     end
-    -- After SB filled hint w of h: SB's PlayStation textures on its shown pad glyph Images in name order (action 1,
-    -- then action 2).
+    -- After SB filled hint w of h: SB's PlayStation textures on its pad glyph Images, icon_ps for action 1 and
+    -- icon_ps_2 for action 2 (the widget's fields, probe 11). An Image is used only while shown with an Interaction
+    -- glyph; without those fields the shown glyph Images in name order are used.
     local function ps_draw(w,h)
         local acts={}
         local ok1,a1=pcall(function() return U.text(w.InputAction1) end)
@@ -432,8 +439,15 @@ function Hints.new(o)
             if r:find(Hints.GLYPHS,1,true) and not r:find('KeyIcon_KeyBoard_',1,true) then names[#names+1]=name end
         end
         table.sort(names)
+        local glyph={}
+        for _,name in ipairs(names) do glyph[name]=true end
+        local field={'icon_ps','icon_ps_2'}
         for i,a in pairs(acts) do
-            local img=names[i] and all[names[i]]
+            -- The field's Image by its name in the tree (a UE4SS object read twice is two Lua values).
+            local okf,fname=pcall(function() local f=U.valid(w[field[i]]) return f and U.text(f:GetFName()) end)
+            local img
+            if okf and fname then img=glyph[fname] and all[fname] or nil
+            else img=names[i] and all[names[i]] end
             local t=img and ps_glyph(a)
             if t then img:SetBrushFromTexture(t,false)
             elseif not img then once('equip hints: no pad glyph Image '..i..' in our hint for '..a..": SB's glyph") end
@@ -602,6 +616,8 @@ function Hints.new(o)
         drop()
         now,placed=list,p
         if not (list and m) then return end
+        -- A new line asks again for the actions that had no PlayStation glyph (SB may have loaded its table since).
+        for a,c in pairs(glyphs) do if c==false then glyphs[a]=nil end end
         rest={i=1,at=at,list=list,s=s,menu=menu,m=m,psd=psd}
         return build()
     end
