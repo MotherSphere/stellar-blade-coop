@@ -23,8 +23,7 @@ G.en={
             ..'controller, for the function wheel. On the Online tab, Host a session opens Create a session: pick Who can join '
             ..'and the session rules, then Start. Find a session lists the open sessions you can join.\nWith '
             ..'Invitation, send the 7-character code from Copy my code. A player who is not on your Steam friends '
-            ..'list waits until you accept them.\nF6: status\nF8: leave the session\nEnter: chat (tap D-pad Left on '
-            ..'a controller)\nAt a camp phone booth, F5 opens the co-op line on the Online tab.'},
+            ..'list waits until you accept them.\nF6: status\nF8: leave the session\nEnter: chat\nAt a camp phone booth, F5 opens the co-op line on the Online tab.'},
         {title='Co-op saves',
          body='Shared enemies, shared quests, Night Operation, Doro races and Leviathan run on co-op saves. These '
             ..'are copies of your saves made by the mod. It never writes to your own save files and backs them up '
@@ -76,8 +75,7 @@ G.fr={
             ..'session : choisissez Qui peut rejoindre et les règles de la session, puis Lancer. Trouver une session '
             ..'liste les sessions ouvertes que vous pouvez rejoindre.\nAvec Sur invitation, envoyez le code de 7 '
             .."caractères donné par Copier mon code. Une personne absente de votre liste d'amis Steam attend que "
-            .."vous l'acceptiez.\nF6 : état\nF8 : quitter la session\nEntrée : discussion (touchez D-pad Left à la "
-            .."manette)\nPrès d'une cabine téléphonique de camp, F5 ouvre la ligne co-op dans l'onglet En ligne."},
+            .."vous l'acceptiez.\nF6 : état\nF8 : quitter la session\nEntrée : discussion\nPrès d'une cabine téléphonique de camp, F5 ouvre la ligne co-op dans l'onglet En ligne."},
         {title='Sauvegardes co-op',
          body="Les ennemis partagés, les quêtes partagées, l'opération nocturne, les courses de Doro et Leviathan "
             ..'fonctionnent sur des sauvegardes co-op. Ce sont des copies de vos sauvegardes faites par le mod. Il '
@@ -132,8 +130,7 @@ G.ar={
             ..'التحكم، لفتح عجلة الوظائف. في تبويب "أونلاين"، يفتح "استضافة جلسة" "إنشاء جلسة": اختر "من يمكنه الانضمام" وقواعد '
             ..'الجلسة، ثم "بدء". ويعرض "البحث عن جلسة" الجلسات المفتوحة التي يمكنك الانضمام إليها.\nمع "بدعوة"، '
             ..'استخدم "نسخ رمز الانضمام" وأرسل الرمز المكوّن من 7 أحرف وأرقام. ومن ليس في قائمة أصدقائك على Steam '
-            ..'ينتظر حتى تقبله.\nF6: الحالة\nF8: مغادرة الجلسة\nEnter: الدردشة (اضغط D-pad Left ضغطة قصيرة في يد '
-            ..'التحكم)\nعند كشك الهاتف في المخيم، يفتح F5 خط اللعب التعاوني في تبويب "أونلاين".'},
+            ..'ينتظر حتى تقبله.\nF6: الحالة\nF8: مغادرة الجلسة\nEnter: الدردشة\nعند كشك الهاتف في المخيم، يفتح F5 خط اللعب التعاوني في تبويب "أونلاين".'},
         {title='ملفات الحفظ التعاونية',
          body='تعمل مشاركة الأعداء ومشاركة المهام والتشغيل الليلي وسباقات دورو وLeviathan على ملفات الحفظ التعاونية. '
             ..'وهي نسخ من ملفات حفظك يصنعها التعديل. لا يكتب التعديل أبدًا في ملفات حفظك الأصلية، ويأخذ نسخة احتياطية '
@@ -184,7 +181,7 @@ G.da={
             ..'kan deltage og sessionsreglerne. Vælg derefter Start. Find en session viser de åbne sessioner, du kan '
             ..'deltage i.\nVed Invitation sender du koden på 7 tegn fra Kopiér min kode. En spiller, der ikke er på '
             ..'din Steam-venneliste, venter, til du accepterer vedkommende.\nF6: status\nF8: forlad '
-            ..'sessionen\nEnter: chat (tryk kort på D-pad Left på en controller)\nVed en lejrs telefonboks åbner F5 '
+            ..'sessionen\nEnter: chat\nVed en lejrs telefonboks åbner F5 '
             ..'co-op-linjen på fanen Online.'},
         {title='Gemte co-op-spil',
          body='Delte fjender, delte quests, Natmission, Doro-løb og Leviathan kører på gemte co-op-spil. Det er '
@@ -237,7 +234,7 @@ G.de={
             ..'„Wer darf beitreten“ und die Sitzungsregeln, dann „Starten“. „Sitzung finden“ listet die offenen '
             ..'Sitzungen, denen du beitreten kannst.\nBei „Einladung“ schickst du den 7-stelligen Code aus „Meinen '
             ..'Code kopieren“. Wer nicht auf deiner Steam-Freundesliste steht, wartet, bis du ihn annimmst.\nF6: '
-            ..'Status\nF8: Sitzung verlassen\nEnter: Chat (am Controller D-pad Left kurz drücken)\nAn der '
+            ..'Status\nF8: Sitzung verlassen\nEnter: Chat\nAn der '
             ..'Telefonzelle eines Lagers öffnet F5 die Koop-Leitung im Tab „Online“.'},
         {title='Koop-Speicherstände',
          body='Gemeinsame Gegner, gemeinsame Quests, der nächtliche Einsatz, Doro-Rennen und Leviathan brauchen '
@@ -295,7 +292,7 @@ G.es={
             ..'Quién puede unirse y las reglas de la sesión; luego elige Empezar. Buscar una sesión muestra las '
             ..'sesiones abiertas a las que puedes unirte.\nCon Invitación, envía el código de 7 caracteres que da '
             ..'Copiar mi código. Quien no esté en tu lista de amigos de Steam espera a que lo aceptes.\nF6: '
-            ..'estado\nF8: salir de la sesión\nIntro: chat (en el mando, toca D-pad Left)\nEn una cabina telefónica '
+            ..'estado\nF8: salir de la sesión\nIntro: chat\nEn una cabina telefónica '
             ..'de campamento, F5 abre la línea co-op en la pestaña En línea.'},
         {title='Partidas co-op',
          body='Los enemigos compartidos, las misiones compartidas, la operación nocturna, las carreras de Doro y '
@@ -351,7 +348,7 @@ G['es-MX']={
             ..'Quién puede unirse y las reglas de la sesión; después elige Comenzar. Buscar una sesión muestra las '
             ..'sesiones abiertas a las que puedes unirte.\nCon Invitación, usa Copiar mi código y envía el código de '
             ..'7 caracteres. Quien no esté en tu lista de amigos de Steam espera a que aceptes la solicitud.\nF6: '
-            ..'estado\nF8: salir de la sesión\nEnter: chat (en un control, toca D-pad Left)\nEn la cabina telefónica '
+            ..'estado\nF8: salir de la sesión\nEnter: chat\nEn la cabina telefónica '
             ..'de un campamento, F5 abre la línea co-op en la pestaña En línea.'},
         {title='Partidas co-op',
          body='Los enemigos compartidos, las misiones compartidas, la operación nocturna, las carreras de Doro y '
@@ -408,7 +405,7 @@ G.fi={
             ..'istunto: valitse Kuka voi liittyä ja istunnon säännöt, sitten Aloita. Etsi istunto näyttää avoimet '
             ..'istunnot, joihin voit liittyä.\nKun valintana on Kutsu, lähetä 7-merkkinen koodi kohdasta Kopioi '
             ..'koodini. Pelaaja, joka ei ole Steam-kaverilistallasi, odottaa, kunnes hyväksyt hänet.\nF6: tila\nF8: '
-            ..'poistu istunnosta\nEnter: keskustelu (ohjaimella napauta D-pad Left)\nLeirin puhelinkopilla F5 avaa '
+            ..'poistu istunnosta\nEnter: keskustelu\nLeirin puhelinkopilla F5 avaa '
             ..'co-op-linjan Online-välilehdelle.'},
         {title='Co-op-tallennukset',
          body='Jaetut viholliset, jaetut tehtävät, Yöoperaatio, Doro-kilvat ja Leviathan toimivat '
@@ -463,7 +460,7 @@ G.it={
             ..'sessione»: scegli «Chi può unirsi» e le regole della sessione, poi «Avvia». «Trova una sessione» '
             ..'elenca le sessioni aperte a cui puoi unirti.\nCon «Invito», invia il codice di 7 caratteri preso con '
             ..'«Copia il mio codice». Chi non è tra i tuoi amici di Steam aspetta che tu lo accetti.\nF6: stato\nF8: '
-            ..'lascia la sessione\nInvio: chat (sul controller tocca D-pad Left)\nVicino alla cabina telefonica di '
+            ..'lascia la sessione\nInvio: chat\nVicino alla cabina telefonica di '
             ..'un accampamento, F5 apre la linea co-op nella scheda «Online».'},
         {title='Salvataggi co-op',
          body="Nemici condivisi, missioni condivise, l'operazione notturna, gare di Doro e Leviathan richiedono i "
@@ -516,8 +513,8 @@ G.ja={
         {title='一緒に遊ぶ',
          body='ゲームプレイ中にF5を押すと、SBOメニューが「オンライン」タブで開きます。F1を長押しするか、コントローラーではD-pad Rightを長押しすると、ファンクションホイールが開きます。「オンライン」タブで「セッション'
             ..'をホスト」を選ぶと「セッションを作成」が開きます。「参加できる人」とセッションのルールを選び、「開始」を選んでください。「セッションを探す」には参加できるセッションが表示されます。\n「招待」の場合は、「'
-            ..'自分のコードをコピー」で7文字のコードを相手に送ります。Steamのフレンドでない人は、あなたが承認するまで待ちます。\nF6：状態\nF8：セッションから退出\nEnter：チャット（コントローラーでは'
-            ..'D-pad Leftを短く押す）\nキャンプの電話ボックスでは、F5で「オンライン」タブの協力プレイ回線が開きます。'},
+            ..'自分のコードをコピー」で7文字のコードを相手に送ります。Steamのフレンドでない人は、あなたが承認するまで待ちます。\nF6：状態\nF8：セッションから退出\nEnter：チャット'
+            ..'\nキャンプの電話ボックスでは、F5で「オンライン」タブの協力プレイ回線が開きます。'},
         {title='協力プレイ用セーブ',
          body='敵の共有、クエスト共有、夜間オペレーション、ドロレース、Leviathanは協力プレイ用セーブで動きます。'
             ..'協力プレイ用セーブは、MODが作るセーブデータのコピーです。MODは元のセーブデータに書き込まず、'
@@ -562,8 +559,8 @@ G.ko={
         {title='함께 플레이하기',
          body="월드에서 F5를 누르면 SBO 메뉴가 '온라인' 탭으로 열립니다. F1을 길게 누르거나 컨트롤러는 D-pad Right를 길게 누르면 기능 휠이 열립니다. '온라인' 탭에서 '세션 열기'는 "
             .."'세션 만들기'를 엽니다. '참가 가능 대상'과 세션 규칙을 고른 뒤 '시작'을 누르세요. '세션 찾기'에는 참가할 수 있는 세션이 표시됩니다.\n'초대'로 설정했다면 '내 코드 "
-            .."복사'로 7자리 코드를 복사해 보내세요. Steam 친구가 아닌 사람은 수락할 때까지 기다립니다.\nF6: 상태\nF8: 세션 나가기\nEnter: 채팅(컨트롤러는 D-pad "
-            .."Left 짧게 누르기)\n캠프의 공중전화에서는 F5가 '온라인' 탭의 코옵 회선을 엽니다."},
+            .."복사'로 7자리 코드를 복사해 보내세요. Steam 친구가 아닌 사람은 수락할 때까지 기다립니다.\nF6: 상태\nF8: 세션 나가기\nEnter: 채팅"
+            .."\n캠프의 공중전화에서는 F5가 '온라인' 탭의 코옵 회선을 엽니다."},
         {title='코옵 세이브',
          body='적 공유, 퀘스트 공유, 야간 작전, 도로 레이스, Leviathan은 코옵 세이브에서 작동합니다. 코옵 세이브는 '
             ..'모드가 만든 세이브 사본입니다. 모드는 원래 세이브 파일에 절대 쓰지 않으며, 첫 사본을 만들기 전에 원래 '
@@ -611,7 +608,7 @@ G.nl={
             ..'kies Wie mag meedoen en de sessieregels, daarna Starten. Een sessie zoeken toont de open sessies '
             ..'waaraan je kunt meedoen.\nBij Uitnodiging stuur je de code van 7 tekens uit Mijn code kopiëren. Wie '
             ..'niet in je Steam-vriendenlijst staat, wacht tot je die speler accepteert.\nF6: status\nF8: sessie '
-            ..'verlaten\nEnter: chat (tik op D-pad Left op een controller)\nBij een telefooncel in een kamp opent F5 '
+            ..'verlaten\nEnter: chat\nBij een telefooncel in een kamp opent F5 '
             ..'de co-oplijn op het tabblad Online.'},
         {title='Opgeslagen co-opgames',
          body='Gedeelde vijanden, gedeelde quests, de nachtelijke missie, Dororaces en Leviathan werken op '
@@ -665,8 +662,8 @@ G.no={
             ..'på en kontroller, for funksjonshjulet. På fanen «Online» åpner «Vær vert for en økt» «Opprett en økt»: velg «Hvem '
             ..'kan bli med» og reglene for økten, deretter «Start». «Finn en økt» viser de åpne øktene du kan bli '
             ..'med i.\nMed «Invitasjon» sender du koden på 7 tegn fra «Kopier koden min». En som ikke står på '
-            ..'Steam-vennelisten din, venter til du godtar forespørselen.\nF6: status\nF8: forlat økten\nEnter: chat '
-            ..'(trykk kort på D-pad Left på en kontroller)\nVed telefonkiosken i en leir åpner F5 co-op-linjen på '
+            ..'Steam-vennelisten din, venter til du godtar forespørselen.\nF6: status\nF8: forlat økten\nEnter: chat'
+            ..'\nVed telefonkiosken i en leir åpner F5 co-op-linjen på '
             ..'fanen «Online».'},
         {title='Co-op-lagringer',
          body='Delte fiender, delte oppdrag, nattoperasjonen, Doro-løp og Leviathan krever co-op-lagringer. Det er '
@@ -719,7 +716,7 @@ G.pl={
             ..'„Kto może dołączyć” i zasady sesji, a potem „Rozpocznij”. „Znajdź sesję” pokazuje otwarte sesje, do '
             ..'których możesz dołączyć.\nPrzy ustawieniu „Zaproszenie” wyślij 7-znakowy kod z „Kopiuj mój kod”. '
             ..'Osoba spoza twojej listy znajomych Steam czeka, aż ją przyjmiesz.\nF6: status\nF8: opuść '
-            ..'sesję\nEnter: czat (na padzie stuknij D-pad Left)\nPrzy budce telefonicznej w obozie F5 otwiera linię '
+            ..'sesję\nEnter: czat\nPrzy budce telefonicznej w obozie F5 otwiera linię '
             ..'co-op na karcie „Online”.'},
         {title='Zapisy co-op',
          body='Wspólni wrogowie, wspólne zadania, nocna operacja, wyścigi Doro i Leviathan działają na zapisach '
@@ -772,7 +769,7 @@ G.pt={
             ..'as regras da sessão; depois escolhe Começar. Procurar uma sessão mostra as sessões abertas em que '
             ..'podes entrar.\nCom Convite, usa Copiar o meu código e envia o código de 7 caracteres. Quem não '
             ..'estiver na tua lista de amigos Steam espera até o aceitares.\nF6: estado\nF8: sair da sessão\nEnter: '
-            ..'chat (num comando, toca em D-pad Left)\nNa cabine telefónica de um acampamento, F5 abre a linha co-op '
+            ..'chat\nNa cabine telefónica de um acampamento, F5 abre a linha co-op '
             ..'no separador Online.'},
         {title='Dados guardados co-op',
          body='Os inimigos partilhados, as missões partilhadas, a operação noturna, as corridas de Doro e Leviathan '
@@ -827,8 +824,8 @@ G['pt-BR']={
             ..'controle, para a roda de funções. Na aba Online, Hospedar uma sessão abre Criar uma sessão: escolha Quem pode '
             ..'entrar e as regras da sessão, depois Começar. Encontrar uma sessão mostra as sessões abertas em que '
             ..'você pode entrar.\nCom Convite, envie o código de 7 caracteres de Copiar meu código. Quem não está na '
-            ..'sua lista de amigos do Steam espera até você aceitar.\nF6: status\nF8: sair da sessão\nEnter: chat '
-            ..'(toque em D-pad Left no controle)\nNa cabine telefônica de um acampamento, F5 abre a linha co-op na '
+            ..'sua lista de amigos do Steam espera até você aceitar.\nF6: status\nF8: sair da sessão\nEnter: chat'
+            ..'\nNa cabine telefônica de um acampamento, F5 abre a linha co-op na '
             ..'aba Online.'},
         {title='Jogos salvos co-op',
          body='Inimigos compartilhados, missões compartilhadas, Operação Noturna, corridas de Doro e Leviathan usam '
@@ -885,8 +882,8 @@ G.ru={
             ..'где вы выбираете "Кто может присоединиться" и правила сессии, затем "Начать". "Найти сессию" '
             ..'показывает открытые сессии, к которым можно присоединиться.\nПри значении "По приглашению" отправьте '
             ..'код из 7 символов, полученный через "Скопировать мой код". Игрок не из вашего списка друзей Steam '
-            ..'ждёт, пока вы его примете.\nF6: статус\nF8: покинуть сессию\nEnter: чат (на контроллере коротко '
-            ..'нажмите D-pad Left)\nУ телефонной будки в лагере F5 открывает линию кооператива на вкладке "Онлайн".'},
+            ..'ждёт, пока вы его примете.\nF6: статус\nF8: покинуть сессию\nEnter: чат'
+            ..'\nУ телефонной будки в лагере F5 открывает линию кооператива на вкладке "Онлайн".'},
         {title='Кооперативные сохранения',
          body='Общие враги, общие задания, ночная операция, гонки Доро и Leviathan требуют кооперативных сохранений. '
             ..'Это копии ваших сохранений, которые создает мод. Он никогда не записывает в ваши собственные файлы '
@@ -940,7 +937,7 @@ G.sv={
             ..'kan gå med och sessionsreglerna, sedan Starta. Hitta en session visar de öppna sessioner du kan gå '
             ..'med i.\nMed Inbjudan skickar du den 7 tecken långa koden från Kopiera min kod. Någon som inte finns '
             ..'bland dina Steam-vänner väntar tills du accepterar personen.\nF6: status\nF8: lämna sessionen\nEnter: '
-            ..'chatt (tryck kort på D-pad Left på handkontrollen)\nVid en telefonkiosk i ett läger öppnar F5 '
+            ..'chatt\nVid en telefonkiosk i ett läger öppnar F5 '
             ..'co-op-linjen på fliken Online.'},
         {title='Sparfiler för co-op',
          body='Delade fiender, delade uppdrag, nattinsatsen, Dorolopp och Leviathan körs på co-op-sparfiler. Det är '
@@ -993,7 +990,7 @@ G.th={
             ..'[ใครเข้าร่วมได้] และกฎของเซสชัน แล้วกด [เริ่ม] ส่วน [ค้นหาเซสชัน] '
             ..'จะแสดงเซสชันที่คุณเข้าร่วมได้\nถ้าเลือก [คำเชิญ] ให้ใช้ [คัดลอกโค้ดของฉัน] แล้วส่งโค้ด 7 '
             ..'ตัวให้อีกฝ่าย คนที่ไม่ใช่เพื่อน Steam ของคุณจะรอจนกว่าคุณจะกดรับ\nF6: สถานะ\nF8: ออกจากเซสชัน\nEnter: '
-            ..'แชท (บนคอนโทรลเลอร์ให้แตะ D-pad Left)\nที่ตู้โทรศัพท์ในแคมป์ F5 จะเปิดสายโคออปในแท็บ [ออนไลน์]'},
+            ..'แชท\nที่ตู้โทรศัพท์ในแคมป์ F5 จะเปิดสายโคออปในแท็บ [ออนไลน์]'},
         {title='เซฟ co-op',
          body='ศัตรูร่วม แชร์เควสต์ ปฏิบัติการกลางคืน โดโรเรซ และ Leviathan ทำงานบนเซฟ co-op ซึ่งเป็นสำเนาเซฟของคุณที่ม็อดสร้างขึ้น '
             ..'ม็อดไม่เขียนลงไฟล์เซฟของคุณเองเลย และสำรองไฟล์เหล่านั้นไว้ก่อนคัดลอกครั้งแรก\nที่เมนูหลัก ให้เลือกเล่น co-op (สำเนา) '
@@ -1040,8 +1037,8 @@ G.tr={
             .."kumandada D-pad Right'ı basılı tut. Çevrimiçi sekmesinde Oturum kur, Oturum oluştur ekranını açar: Kimler "
             .."katılabilir ayarını ve oturum kurallarını seç, sonra Başlat'a bas. Oturum bul, katılabileceğin açık "
             ..'oturumları listeler.\nDavet seçiliyse Kodumu kopyala ile aldığın 7 karakterlik kodu gönder. Steam '
-            ..'arkadaşın olmayan biri, sen kabul edene kadar bekler.\nF6: durum\nF8: oturumdan ayrıl\nEnter: sohbet '
-            .."(kumandada D-pad Left'e kısa bas)\nBir kampın telefon kulübesinde F5, co-op hattını Çevrimiçi "
+            ..'arkadaşın olmayan biri, sen kabul edene kadar bekler.\nF6: durum\nF8: oturumdan ayrıl\nEnter: sohbet'
+            .."\nBir kampın telefon kulübesinde F5, co-op hattını Çevrimiçi "
             ..'sekmesinde açar.'},
         {title='Co-op kayıtları',
          body='Ortak düşmanlar, ortak görevler, Gece Operasyonu, Doro yarışları ve Leviathan co-op kayıtlarında '
@@ -1089,8 +1086,8 @@ G['zh-Hans']={
          body='Stellar Blade Online让好友的EVE通过Steam加入你的世界。目前一个房间最多4名玩家，目标是100名。\n随时可在SBO菜单的“帮助”标签页（F5）中再次打开本指南。'},
         {title='一起玩',
          body='在游戏世界中按F5会在“在线”标签页打开SBO菜单。按住F1（手柄上按住D-pad Right）打开功能轮盘。在“在线”标签页，“创建房间”会打开设置界面：选择“谁可以加入”和房间规则，然后选“开始”。“查找房间”'
-            ..'会列出你可以加入的房间。\n选择“邀请”时，用“复制我的房间码”复制7位房间码，发给对方。不是你Steam好友的玩家要等你接受。\nF6：状态\nF8：离开房间\nEnter：聊天（手柄上轻按D-pad '
-            ..'Left）\n在营地的电话亭旁，F5会在“在线”标签页打开合作线路。'},
+            ..'会列出你可以加入的房间。\n选择“邀请”时，用“复制我的房间码”复制7位房间码，发给对方。不是你Steam好友的玩家要等你接受。\nF6：状态\nF8：离开房间\nEnter：聊天'
+            ..'\n在营地的电话亭旁，F5会在“在线”标签页打开合作线路。'},
         {title='合作存档',
          body='共享敌人、共享任务、暗夜行动、Doro竞速和Leviathan都需要合作存档。合作存档是模组复制的存档副本。'
             ..'模组从不写入你自己的存档文件，并会在首次复制前备份它们。\n在主菜单中选择合作（使用副本）'
@@ -1128,8 +1125,8 @@ G['zh-Hant']={
          body='Stellar Blade Online讓好友的EVE透過Steam加入你的世界。目前一個房間最多4名玩家。目標是100名玩家。\n隨時可從SBO選單的「說明」分頁（F5）再次開啟本指南。'},
         {title='一起遊玩',
          body='在遊戲世界中按F5會在「線上」分頁開啟SBO選單。按住F1（控制器請長按D-pad Right）開啟功能輪盤。在「線上」分頁，「建立房間」會開啟設定畫面：選擇「誰可以加入」和房間規則，再選「開始」。「尋找房間」會'
-            ..'列出你可以加入的房間。\n選擇「邀請」時，把「複製我的代碼」取得的7字元代碼傳給對方。不是你Steam好友的人要等你接受。\nF6：狀態\nF8：離開房間\nEnter：聊天（控制器請輕按D-pad Le'
-            ..'ft）\n在營地的電話亭，F5會在「線上」分頁開啟合作線路。'},
+            ..'列出你可以加入的房間。\n選擇「邀請」時，把「複製我的代碼」取得的7字元代碼傳給對方。不是你Steam好友的人要等你接受。\nF6：狀態\nF8：離開房間\nEnter：聊天'
+            ..'\n在營地的電話亭，F5會在「線上」分頁開啟合作線路。'},
         {title='合作存檔',
          body='共享敵人、共享任務、夜間行動、Doro競速和Leviathan都使用合作存檔。合作存檔是模組製作的存檔複本。'
             ..'模組絕不會寫入你自己的存檔檔案，並會在第一次轉換前先備份。\n在主選單可選擇合作（複本）'

@@ -85,15 +85,15 @@ end
 -- hide too), the game pauses or shows the mouse cursor (UI-DESIGN 7.4: a game screen keeps its keys; the friend's
 -- photo pause too), our HUD hides or the kit turns off. While the co-op menu covers the feed, the menu shows the newest
 -- notice (notice()). No engine call here, and nothing to log with: the text goes to the model and the screen only.
--- The pad (spec 6.9, 6.10): open_pad opens the box (D-pad Left tapped: open_pad('keys'); open_pad() with no start: the
--- strip, no menu row calls it and the keyboard's Replies key shows the strip too); while the box is open the pad's
--- words go to pad(). The strip is a 3x3 grid of the 8 quick replies and Keyboard: the D-pad picks (left and right wrap
--- over the 9), A sends the reply as its id (Quick.encode) and keeps the box open, A on Keyboard or Down on the last row
--- opens the keyboard, B closes. The keyboard (online/session/chat/keys.lua): A types the focused key in the same box
--- the physical keyboard types in, B deletes one character and closes on an empty line, Y types a space, LB is shift, RB
--- the accents page; its Send key sends as Enter does, its Replies key goes back to the strip. A click acts on the chip
--- or key under the mouse. The box opened by Enter shows no pad layer until a pad word, Tab (replies()) or a click,
--- which show the strip with the mouse cursor; Tab again or Esc (main/keys.lua) hide it, the typing kept.
+-- The pad (spec 6.9, 6.10): open_pad opens the box (the function wheel's Chat: open_pad('keys'); open_pad() with no
+-- start: the strip, no menu row calls it and the keyboard's Replies key shows the strip too); while the box is open the
+-- pad's words go to pad(). The strip is a 3x3 grid of the 8 quick replies and Keyboard: the D-pad picks (left and right
+-- wrap over the 9), A sends the reply as its id (Quick.encode) and keeps the box open, A on Keyboard or Down on the
+-- last row opens the keyboard, B closes. The keyboard (online/session/chat/keys.lua): A types the focused key in the
+-- same box the physical keyboard types in, B deletes one character and closes on an empty line, Y types a space, LB is
+-- shift, RB the accents page; its Send key sends as Enter does, its Replies key goes back to the strip. A click acts on
+-- the chip or key under the mouse. The box opened by Enter shows no pad layer until a pad word, Tab (replies()) or a
+-- click, which show the strip with the mouse cursor; Tab again or Esc (main/keys.lua) hide it, the typing kept.
 local T=require('ui.text')
 local Keys=require('online.session.chat.keys')
 local ChatPad=require('online.session.ui.chat_pad')
@@ -219,8 +219,8 @@ function Chat.view(o)
         draw()
         return true
     end
-    -- D-pad Left tapped: open_pad('keys'); open_pad() with no start: the strip (no menu row calls it; the keyboard's
-    -- Replies key shows the strip too). open() with the mouse cursor shown; its answer.
+    -- The function wheel's Chat: open_pad('keys'); open_pad() with no start: the strip (no menu row calls it; the
+    -- keyboard's Replies key shows the strip too). open() with the mouse cursor shown; its answer.
     function self.open_pad(start)
         local ok,why,en=self.open(true)
         if ok then mode,chip=(start=='keys' and 'keys' or 'strip'),1; pad_draw() end
@@ -349,5 +349,16 @@ function Chat.view(o)
         pad_view.hide()
     end
     return self
+end
+-- The function wheel's Chat (main/functions.lua gathers it as M.chat_wheel): the box opened on its pad keyboard, the
+-- pad's way to type now that D-pad Left tapped opens nothing. box: function() -> Chat.view's or nil.
+function Chat.entry(box)
+    return {title=function(w) return w.row.chat end,run=function()
+        local b=box()
+        if not b then return false,'chat: no chat box' end
+        local ok,why,en=b.open_pad('keys')
+        if ok then return true,'chat: opened' end
+        return false,'chat: '..tostring(en or 'not opened'),why
+    end}
 end
 return Chat

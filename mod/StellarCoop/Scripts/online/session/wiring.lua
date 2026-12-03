@@ -4,7 +4,8 @@
 -- The online session's wiring (online/session/): the chat, the phone booths, the session notices, the session screens.
 return {
 uses={'online.partner','online.lobby'},
-exports={'chat','booth','paks_notice','dlcs_notice','cycle_notice','box','code_box','sessions','create','approval'},
+exports={'chat','booth','paks_notice','dlcs_notice','cycle_notice','box','code_box','sessions','create','approval',
+    'chat_wheel'},
 new=function(M)
 local print,log=M.print,M.log
 -- The session chat's model (online/session/chat.lua, memory only, never logged): her lines come from coop-chat.txt,
@@ -16,6 +17,8 @@ local print,log=M.print,M.log
 M.chat=require('online.session.chat').new(nil,M.settings and M.settings.chat)
 -- The camp phone booths near EVE (online/session/booth.lua): the menu key opens the co-op line at one.
 M.booth=require('online.session.booth').new(log)
+-- The function wheel's Chat (main/functions.lua gathers it): the box read at the release, built after this.
+M.chat_wheel=require('online.session.chat').entry(function() return M.box end)
 if M.link then
     local T=require('ui.text')
     -- A notice naming mods (a list of core/link.lua's mods()): the file names (no folders) of the first two that fit,

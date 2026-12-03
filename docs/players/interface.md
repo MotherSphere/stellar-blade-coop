@@ -16,7 +16,7 @@ The [Online page](#pause-menu) of the game's pause menu stays as it was.
 | --- | --- | --- |
 | The [function wheel](#function-wheel) | F1 held (`closet_key`, the Settings row "Function wheel") | D-pad Right held 1 s |
 | The SBO menu on its Online tab | F5 (`menu_key`, the Settings row "Online menu") | (none) |
-| [Chat](#session-chat) on its keyboard | Enter opens the box without the strip | A tap of D-pad Left (let go within 0.3 s, no other D-pad direction held) |
+| [Chat](#session-chat) on its keyboard | Enter opens the box without the strip | The Chat entry of the function wheel |
 
 Within 3 m of a camp phone booth every opener of the menu opens the Online tab ([Co-op line](#co-op-line)). In the
 [SBO lobby](../online/lobby.md#the-lobby-menu) world F5 opens the lobby menu. There View held sits EVE down on a hall
@@ -46,8 +46,8 @@ The key hints at the bottom of the menu (Move, Select, Back) are the game's own 
 the icons are the keys the game's own key map gives those actions. If that widget cannot be made, the menu shows its
 own key images instead and `UE4SS.log` says that the part is left out until the mod reloads.
 
-The HUD's item column shows the menu's entry: a chat glyph (a speech bubble), then the D-pad Left glyph on a
-controller or Enter's key cell on a keyboard. The entry shows with the Stellar Closet module on or off.
+The HUD's item column shows the menu's entry: a chat glyph (a speech bubble), then Enter's key cell on a keyboard. On
+a controller it shows the chat glyph alone. The entry shows with the Stellar Closet module on or off.
 
 ### Online tab
 
@@ -295,8 +295,8 @@ yet.
 ### Controller
 
 A controller drives the SBO menu, the [chat](#session-chat) box, the [join popups](#join-popups) and the [co-op saves'
-question](playing-with-a-friend.md#co-op-saves). A tap of D-pad Left opens chat on its keyboard, in a world with the
-game's HUD shown. View is also the game's Scan button: the game still gets the press. The controller in the menu has not
+question](playing-with-a-friend.md#co-op-saves). A tap of D-pad Left stays the game's: it opens nothing of the mod.
+Chat on a controller is the Chat entry of the [function wheel](#function-wheel). View is also the game's Scan button: the game still gets the press. The controller in the menu has not
 been tested in game yet. Outside the menu, D-pad Right held for 1 s opens the [function wheel](#function-wheel), in a
 world with none of the mod's screens or the game's menus open; the game still gets the press as D-pad Right.
 
@@ -343,8 +343,7 @@ it sees: `pad: XInput pads connected: 0` (the slots, 0 to 3), `pad: no XInput pa
 `pad: no XInput in System32: the controller works only through Slate's handler`. At coop off the mod gives the game's
 input back and reads XInput: `pad: Slate's handler given back (coop off); XInput instead`. The `engine=` line of
 `coop-status.txt` says which one it reads, `pad=slate` or `pad=xinput`. `UE4SS.log` says `[StellarCoop] pad: menu` each
-time a View hold reaches an open screen of the mod; `[StellarCoop] pad: chat` each time a tap of D-pad Left asks for
-chat; `[StellarCoop] pad: function wheel` each time a D-pad Right hold asks for the function wheel;
+time a View hold reaches an open screen of the mod; `[StellarCoop] pad: function wheel` each time a D-pad Right hold asks for the function wheel;
 `[StellarCoop] pad: wheel` each time a D-pad Left hold asks for the [emote wheel](#emote-wheel), or
 `pad: wheel ignored: <why>`. With an older `StellarCoop.dll` it says
 `Native pad unavailable (no controller in the co-op menu): <why>` once, and the keyboard works as before.
@@ -483,8 +482,7 @@ The watchdog has not been tested in game yet.
 Hold F2 to open the emote wheel at the centre of the screen, in the look of the game's own item wheel. Point at an
 emote with the mouse and release F2: EVE plays it, as `coop emote <name>` does. On a controller, hold D-pad Left for
 0.3 s, point with the right stick and release D-pad Left. The game keeps running and the camera stays still while the
-wheel is open. A tap of D-pad Left (let go before 0.3 s) opens [chat](#chat-on-a-controller) on its keyboard, with
-the Stellar Closet module on or off.
+wheel is open. A tap of D-pad Left (let go before 0.3 s) stays the game's.
 
 | Input | Keyboard and mouse | Controller |
 | --- | --- | --- |
@@ -524,7 +522,7 @@ nothing pointed at closes it. A tap of D-pad Right is still gun mode. The slots,
 2. Bike: the same as F3 or `coop bike`.
 3. Warp to Xion: `coop xion`.
 4. Warp to last camp.
-5. Blank.
+5. Chat: the chat box on its on-screen keyboard (see [Chat on a controller](#chat-on-a-controller)).
 6. Blank.
 
 Warp to Xion needs the optional `zSBO_Xion` test pak. Without it the entry says so and travels nowhere.
@@ -559,7 +557,7 @@ typed while the strip shows.
 
 ### Chat on a controller
 
-A tap of D-pad Left opens the box on its keyboard. Its Replies key opens the quick-reply strip. The mouse cursor shows,
+The Chat entry of the [function wheel](#function-wheel) opens the box on its keyboard. Its Replies key opens the quick-reply strip. The mouse cursor shows,
 so the keys and the chips take clicks too. The box opened by Enter shows the strip at the first controller button, at
 Tab or at a left click.
 
@@ -599,8 +597,8 @@ keeps working. Other scripts than the Latin one need the keyboard and the input 
   the lines typed before. With nobody connected, leaving the lobby world clears the history as the end of a session
   does, and a warp to another hall, the hop to an arena or the return to Xion each leave it.
 - While you host or have joined an online session and nobody is connected yet, the box opens too. Your lines stay on
-  your screen, with the same grey notice once. The pad chat (the D-pad Left tap, the quick-reply strip, the on-screen
-  keyboard) works then.
+  your screen, with the same grey notice once. The pad chat (the function wheel's Chat, the quick-reply strip, the
+  on-screen keyboard) works then.
 - Outside an online session and the PvP lobby, Enter shows `Chat needs a session or the PvP lobby.`, at most once every 10 s.
 - `chat=off` in [coop-settings.txt](settings.md#coop-settingstxt), or the Chat section of the Settings tab, hides your
   friend's lines and sends none. Enter then shows `Chat is off (SBO menu, Settings, Chat).`

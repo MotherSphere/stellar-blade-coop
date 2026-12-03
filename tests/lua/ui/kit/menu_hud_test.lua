@@ -9,10 +9,10 @@
 package.path='mod/StellarCoop/Scripts/?.lua;'..package.path
 local H=require('ui.kit.menu_hud')
 local P='/Game/Art/UI/Texture/Interaction/'
-assert(H.glyph_path(P..'XB/KeyIcon_XboxOne_Gamepad_DPad_Up.KeyIcon_XboxOne_Gamepad_DPad_Up','F1')
-    ==P..'XB/KeyIcon_XboxOne_Gamepad_DPad_Left.KeyIcon_XboxOne_Gamepad_DPad_Left')
-assert(H.glyph_path(P..'PS/KeyIcon_DualShock4_Gamepad_DPad_Up.KeyIcon_DualShock4_Gamepad_DPad_Up',nil)
-    ==P..'PS/KeyIcon_DualShock4_Gamepad_DPad_Left.KeyIcon_DualShock4_Gamepad_DPad_Left','the pad glyph with no key')
+-- A pad: no button glyph. D-pad Left tapped opens nothing; the chat is the function wheel's Chat there.
+assert(H.glyph_path(P..'XB/KeyIcon_XboxOne_Gamepad_DPad_Up.KeyIcon_XboxOne_Gamepad_DPad_Up','F1')==nil)
+assert(H.glyph_path(P..'PS/KeyIcon_DualShock4_Gamepad_DPad_Up.KeyIcon_DualShock4_Gamepad_DPad_Up',nil)==nil,
+    'no pad glyph with no key')
 assert(H.glyph_path(P..'PC/KeyIcon_KeyBoard_Q.KeyIcon_KeyBoard_Q','F1')
     ==P..'PC/KeyIcon_KeyBoard_F1.KeyIcon_KeyBoard_F1')
 assert(H.glyph_path(P..'PC/KeyIcon_KeyBoard_Q.KeyIcon_KeyBoard_Q',nil)==nil,'no keyboard glyph with no closet key')
@@ -167,7 +167,7 @@ do
     assert(math.abs(d.lead()-(40+H.GAP+H.ARROW_W+H.ARROW_PAD+32*1.25+H.SPACE))<0.01,'its lead: '..tostring(d.lead()))
     assert(h.overlay.named.closetholder and not h.overlay.named.gunmoderifleslot,'Closet-named widgets only')
 end
--- 2. No closet key (none): the keyboard shows neither glyph nor key cell. The pad shows its D-pad Left.
+-- 2. No closet key (none): the keyboard shows neither glyph nor key cell. The pad shows no glyph either.
 do
     now=0; world()
     local h=hud()
@@ -179,7 +179,7 @@ do
     W.new('Texture2D',nil,P..'XB/KeyIcon_XboxOne_Gamepad_DPad_Up.KeyIcon_XboxOne_Gamepad_DPad_Up')
     h.pad.vis=4
     ticks(d,10,nil)
-    assert(glyph.tex==xb_left and glyph.vis==4,'the pad\'s D-pad Left with no closet key')
+    assert(glyph.tex~=xb_left and glyph.vis==1,'no D-pad Left glyph on the pad: the tap opens nothing')
     assert(cell.vis==1,'no key cell on the pad')
     assert(h.overlay.named.closetslot.named.closetarrow.vis==1,'no arrow on the pad: its glyph points by itself')
     assert(math.abs(d.lead()-(40+H.GAP+32*1.25+H.SPACE))<0.01,'the pad\'s lead has no arrow: '..tostring(d.lead()))

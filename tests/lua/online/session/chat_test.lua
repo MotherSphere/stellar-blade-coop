@@ -521,4 +521,22 @@ os.date=date
 -- The line helpers live in core/line.lua: these names are its functions.
 local Line=require('core.line')
 assert(Chat.clean==Line.clean and Chat.wrap==Line.wrap and Chat.columns==Line.columns)
+-- Chat.entry: the function wheel's Chat (main/functions.lua gathers it as M.chat_wheel), the pad's way to the chat
+-- keyboard now that D-pad Left tapped opens nothing. Its title is the menu's Chat row word; run opens the box on its
+-- keyboard (open_pad('keys')), a refusal's words shown, no box a refusal.
+do
+    local T=require('ui.text')
+    local asked
+    local box={open_pad=function(m) asked=m; return true end}
+    local e=Chat.entry(function() return box end)
+    assert(e.title(T.en)==T.en.row.chat)
+    local ok,message,shown=e.run()
+    assert(ok==true and asked=='keys' and shown==nil,'opened on its keyboard')
+    box.open_pad=function() return false,'Pas de session','No session' end
+    ok,message,shown=e.run()
+    assert(ok==false and message=='chat: No session' and shown=='Pas de session','a refusal: its words shown')
+    box=nil
+    ok,message=e.run()
+    assert(ok==false and message=='chat: no chat box','no box: refused')
+end
 stdout:write('chat_test ok\n')

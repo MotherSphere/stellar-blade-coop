@@ -1110,7 +1110,7 @@ package.loaded['online.session.chat']={new=function(lines,on)
         end),
         send=spy('send',function() return true end),active=function() return chat_active end,
         enable=function() end,lines=function() return chat_feed or {} end,take=function() return table.remove(chat_out,1) end}
-end,view=Chat.view,clean=Chat.clean,wrap=Chat.wrap}
+end,view=Chat.view,clean=Chat.clean,wrap=Chat.wrap,entry=Chat.entry}
 package.loaded.version='v9-test'
 USAGE='Use: coop puppet | host [public|friends|invitation|closed] | invite | list [public|friends] | '
     ..'join [lobby id|code|row] | copy | '

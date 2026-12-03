@@ -8,7 +8,7 @@ dofile('tests/lua/main/fixture.lua')
 local CAT=require('ui.text').en.online_page.cat
 -- An XInput pad (the native part reads it; pad_test tests its events): each frame up to 8 events, routed as the keys
 -- route theirs. With nothing open in a world, View held does nothing (quietly nothing while the game is paused) and the
--- D-pad Left tap (14) opens the chat keyboard, its refusal said on screen; F5 opens the SBO menu; the menu takes the
+-- D-pad Left tap (14) opens nothing and says nothing; F5 opens the SBO menu; the menu takes the
 -- six navigation words, LB and RB change its tab, B closes it, View held on its Online tab closes it and asks for
 -- nothing else; the co-op saves' question takes up, down, select and back; Y is taken and does nothing, as nothing here
 -- has a Refresh; the Online tab's event (12) goes to the pause tab only. The host's question takes the D-pad, A and B
@@ -32,8 +32,9 @@ local CAT=require('ui.text').en.online_page.cat
     pad(1); assert(focus()=='Host a session')
     pad(7); assert(not kit_shown.sbo_menu and not kit_shown.chat
         and not table.concat(chat_calls,'|'):find('Chat needs',1,true),'View held on the Online tab: the menu closes')
-    pad(14); assert(fed()=='Chat needs a session or the PvP lobby.' and not kit_shown.sbo_menu,
-        'D-pad Left tapped outside a session: why, on screen')
+    local fed_n=#chat_calls
+    pad(14); assert(#chat_calls==fed_n and not kit_shown.sbo_menu and not kit_shown.chat,
+        'D-pad Left tapped: nothing opens, nothing said')
     key('F5'); pad(6)
     assert(not kit_shown.sbo_menu and kit_sounds[#kit_sounds]=='close' and kit_sounds[#kit_sounds-1]=='back',
         'B on the Online tab closes it')
@@ -838,11 +839,10 @@ end)()
     assert(not logged('error'),'the stub takes no key and raises nothing')
 end)()
 
--- the_closet_tap_opens_the_chat_keyboard: the pad's closet event (D-pad Left tapped, the native part's 14) opens the
--- chat box on its keyboard, under the bike's refusals (our HUD hidden, one of our screens open, the game paused or on
--- one of its screens) and not while spectate watches: those logged only. A refusal of chat's own (no session) is said
--- on screen: the tap shows nothing else. With the SBO menu open the tap does nothing (it is the tab's left); with the
--- chat box open it goes to the box as its left. An off closet module does not matter: the tap is chat's.
+-- the_closet_tap_does_nothing: the pad's closet event (D-pad Left tapped, the native part's 14) opens nothing in the
+-- world (SB binds CrossKey_Left to it; main/pass.lua asks closet off, so the native part should not send it). One
+-- that still comes is logged only: no chat, no closet, nothing on screen. With the chat box open it goes to the box as
+-- its left.
 ;(function()
     local Loader=require('main.loader')
     local M
@@ -853,52 +853,21 @@ end)()
     Loader.run=run
     kit_ready=true; quarter()
     local function pad(...) for _,e in ipairs({...}) do pd.q[#pd.q+1]=e end; loops[1].f() end
-    local up,box_open,opened,boxed,answer=false,false,{},{},{true}
-    local real={is_open=M.menu.is_open,open_pad=M.box.open_pad,box_open=M.box.is_open,pad=M.box.pad}
-    M.menu.is_open=function() return up end
-    M.box.open_pad=function(m) opened[#opened+1]=tostring(m); return table.unpack(answer) end
+    local box_open,opened,boxed=false,{},{}
+    local real={open_pad=M.box.open_pad,open=M.box.open,box_open=M.box.is_open,pad=M.box.pad}
+    M.box.open_pad=function(m) opened[#opened+1]=tostring(m); return true end
+    M.box.open=function() opened[#opened+1]='open'; return true end
     M.box.is_open=function() return box_open end
     M.box.pad=function(word) boxed[#boxed+1]='pad '..word end
     assert(M.PAD[14]=='closet')
+    local n=#chat_calls
     pad(14)
-    assert(opened[1]=='keys' and logged('pad: chat'),'nothing open: the chat keyboard')
-    up=true
-    local n=#printed
-    pad(14)
-    assert(#opened==1 and #printed==n,"the menu open: the tap is the tab's left, nothing logged")
-    up=false
-    kit_paused=true
-    pad(14)
-    assert(#opened==1 and logged('pad: chat ignored: the game is paused or shows one of its screens'))
-    kit_paused=false
-    M.spectate={watching=function() return true end,switch=function() end}
-    pad(14)
-    assert(#opened==1 and logged('pad: chat ignored: spectate is watching'),'spectating: left switches the member')
-    M.spectate=nil
-    M.hud_shown=false
-    pad(14)
-    assert(#opened==1 and logged('pad: chat ignored: our HUD is not shown'))
-    M.hud_shown=true
-    answer={false,'Chat needs a session or the PvP lobby.','Chat needs a session or the PvP lobby.'}
-    pad(14)
-    assert(#opened==2 and fed()=='Chat needs a session or the PvP lobby.','a refusal: said on screen')
-    answer={true}
+    assert(#opened==0 and logged('pad: D-pad Left tap ignored') and #chat_calls==n,'nothing open: nothing opens')
     box_open=true
     pad(3,14)
-    assert(boxed[#boxed]=='pad left' and #opened==2,'the chat box open: the tap is its left, nothing opens')
+    assert(boxed[#boxed]=='pad left' and #opened==0,'the chat box open: its left, nothing opens')
     box_open=false
-    M.off_modules.closet='boom'
-    pad(14)
-    assert(#opened==3 and opened[3]=='keys','the closet module off: the tap still opens chat')
-    M.off_modules.closet=nil
-    -- The host's question: the tap does nothing.
-    link_mode,link_pending='host',{id='76561198000000030',name='Nine'}
-    quarter(); assert(kit_shown.ask)
-    pad(14)
-    assert(#opened==3 and kit_shown.ask and logged('pad: chat ignored: one of our screens is open'),
-        "under the host's question: nothing")
-    coop('ui','reset'); link_mode,link_pending='none',nil
-    M.menu.is_open,M.box.open_pad,M.box.is_open,M.box.pad=real.is_open,real.open_pad,real.box_open,real.pad
+    M.box.open_pad,M.box.open,M.box.is_open,M.box.pad=real.open_pad,real.open,real.box_open,real.pad
 end)()
 
 -- View held 1 s (event 7) on the routes of spec 6.9: nothing open, nothing; in the lobby world near a seat (seat_hint

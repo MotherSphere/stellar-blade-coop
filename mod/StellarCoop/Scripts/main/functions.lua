@@ -3,14 +3,14 @@
 -- SBO License 1.0 or later, in LICENSE and at github.com/MotherSphere/stellar-blade-coop; NOTICE adds a permission.
 -- The function wheel: one page of SLOTS slots on the kit's wheel (ui/kit/wheel.lua, the runtime's M.wheel), held open
 -- by D-pad Right (main/input.lua) or closet_key (main/keys.lua). Each slot is a module's entry (M.gunmode_wheel,
--- M.bike_wheel, M.sboxion_wheel, M.camp_wheel: {title=function(words) -> its name or nil, run=function() -> ok,
--- message, shown}). An entry that is absent, off (its stub gives no title) or whose title raises is a blank slot. The
--- release runs the entry pointed at, resolved again then: one off since the open runs nothing. A fight or a cutscene
--- (guard) refuses the open and closes the open wheel. Refusals and the entries' shown words go on screen. Logs
+-- M.bike_wheel, M.sboxion_wheel, M.camp_wheel, M.chat_wheel: {title=function(words) -> its name or nil, run=function()
+-- -> ok, message, shown}). An entry that is absent, off (its stub gives no title) or whose title raises is a blank
+-- slot. The release runs the entry pointed at, resolved again then: one off since the open runs nothing. A fight or a
+-- cutscene (guard) refuses the open and closes the open wheel. Refusals and the entries' shown words go on screen. Logs
 -- functions: lines.
 local T=require('ui.text')
 local F={}
-F.NAMES={'gunmode_wheel','bike_wheel','sboxion_wheel','camp_wheel'}
+F.NAMES={'gunmode_wheel','bike_wheel','sboxion_wheel','camp_wheel','chat_wheel'}
 F.SLOTS=6
 -- An entry's name in w's words, or nil: absent, off or raising.
 local function title(e,w)

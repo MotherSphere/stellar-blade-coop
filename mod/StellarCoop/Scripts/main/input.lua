@@ -90,11 +90,9 @@ end
 -- (tab_left, tab_right) and Y (refresh); an open lobby screen takes the six, LB and RB on C's settings. While the menu
 -- waits for a key only back acts: it stops the wait (menu.nav). The co-op saves' question takes up, down, select and
 -- back. A pad alone is never stuck anywhere.
--- closet (D-pad Left tapped, the native part's event 14, after its left) opens the chat box on its keyboard
--- (online/session/chat.lua's open_pad('keys')), under the function wheel's refusals and not while spectate watches
--- (D-pad Left switches the member then): those are logged only. A refusal of chat's own (no session, chat off) is said
--- on screen. With the SBO menu open the tap does nothing: its left moved in the menu's tab. With the chat box open its
--- left went to the box.
+-- closet (D-pad Left tapped, the native part's event 14, after its left) opens nothing: SB binds CrossKey_Left to that
+-- button and main/pass.lua asks closet off, so it should not come. One that still comes is logged only. The chat
+-- keyboard is the function wheel's Chat. With the chat box open its left went to the box.
 -- function wheel (D-pad Right held 1 s, the native part's event bike) opens the function wheel (main/functions.lua),
 -- in a world with our HUD shown, none of our screens open (the host's question, the Sessions screen and the Create a
 -- session screen included) and the game neither paused nor showing one of its own screens, such as its inventory or
@@ -161,22 +159,7 @@ function M.pad_event(what)
         if M.off then return M.report(false,M.OFF) end
         return M.functions.press('pad')
     end
-    if what=='closet' then
-        if M.menu.is_open() then return end -- Its left moved in the tab.
-        local why=M.approval.is_open() and 'one of our screens is open'
-            or not M.hud_shown and 'our HUD is not shown'
-            or (M.lobby.is_open() or M.code_box.is_open() or M.box.is_open()
-                or M.saves_ui.is_open() or M.open_screen()~=nil) and 'one of our screens is open'
-            or M.kit~=nil and M.kit.paused(true) and 'the game is paused or shows one of its screens'
-            or M.spectate and M.spectate.watching() and 'spectate is watching'
-        if why then log('pad: chat ignored: '..why); return end
-        log('pad: chat')
-        if M.off then return M.report(false,M.OFF) end
-        -- The D-pad Left tap: the chat keyboard, its refusals said.
-        local ok,refused,en=M.box.open_pad('keys')
-        if not ok and refused then M.say(refused,en) end
-        return
-    end
+    if what=='closet' then return log('pad: D-pad Left tap ignored') end
     if M.approval.is_open() then return M.approval.nav(what) end
     local screen=M.open_screen()
     if screen and not M.lobby.is_open() then
