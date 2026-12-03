@@ -2890,6 +2890,17 @@ function EquipPage.new(o)
             -- allocator: f_sb SB's list frame, f_reads the native reads, f_cam the camera, f_focus our tiles' focus
             -- and hover, f_tile the detail panel, f_top the top hold and hint waits, f_line the hint line, f_label
             -- SB's sort label, f_input the page's input, f_send the hold sent.
+            -- Perf round 18 (run35 idle: top screen f_focus 0.5, f_reads, f_cam, f_tile 0.1 each; Custom list f_sb,
+            -- f_reads, f_cam, f_tile 0.1 each, KB a pass). What stays, and why. f_focus: buttons.focus_seen's one
+            -- engine call a frame (closet/equip/buttons.lua): a focus move no input showed (a stick move, a key tap
+            -- under a frame) is seen at the next frame (review of 807ecca5: the hold before an Enter or A reaches SB's
+            -- Confirm on our tile; B26's top view). f_reads: SB's list shown read at each list read with no input (one
+            -- IsVisible a TICK: SB's list closed with no input seen within a read) and closet/reads.lua's pad levels.
+            -- f_sb: SB's list under a closet page read once a TICK with no input (perf round 14: shown again by SB, it
+            -- is Hidden within a TICK). f_tile: the detail panel written again once a List.QUIET s (SB's refill writes
+            -- over it, perf round 9). f_rd_in and f_cam: closet/reads.lua's native reads and closet/equip/studio.lua's
+            -- actor(); camera.lua's own tick makes no garbage (camera_test). page.lua makes no table or string a frame
+            -- in these laps (page_test's idle grid bounds).
             lap('f_sb')
             local bits=o.pad_bits and o.pad_bits() or 0
             local r=(bits//4)%2 -- R3 [R main/boot.lua M.pad_bits: 4 R3]
