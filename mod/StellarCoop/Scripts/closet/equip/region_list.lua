@@ -843,8 +843,8 @@ function RegionList.new(o)
             -- white now, then at the next ticks for RegionList.LIT_FOR s (light), as after a change of the selection.
             local lk=cur.lk or {gen=-1,till=-math.huge}
             cur.lk=lk
-            lk.imgs,lk.at,lk.gen,lk.e,lk.due=lit.imgs,sat,cur.gen,address_of(lit.e),true
-            lk.till=clock()+RegionList.LIT_FOR
+            lk.imgs,lk.at,lk.gen,lk.e=lit.imgs,sat,cur.gen,address_of(lit.e)
+            lk.till=clock()+RegionList.LIT_FOR -- light runs again at each tick until then.
             pcall(List.lit,lit.e,nil,lk,log)
             cur.calm=false
             once('region list: the selected entry given a new picture draws it white at once (B42 after a picture)')
