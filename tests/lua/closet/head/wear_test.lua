@@ -903,6 +903,25 @@ local tests = {
         eq(w.eve.hair.SkeletalMesh, h07, 'worn again')
         ok(w.last():find('the game changed her head', 1, true), w.last())
     end,
+    -- Review of round 16 (78010ada's re-wear: head 6, options 4 and colour 6 in one frame): with o.frame the head part
+    -- holds the paint layers in the frame its watchdog wore the pieces again (closet/wiring.lua reads held).
+    the_watchdog_rewear_holds_the_paint_layers_a_frame = function()
+        local w = world()
+        local frame = 0
+        w.head = Head.new({log = function(m) w.logs[#w.logs + 1] = m end, fits = fits,
+            paused = function() return w.paused end, clock = function() return w.now end,
+            frame = function() return frame end})
+        ok(w.wear({hair('SB.Hair_001'), tail('SB.Ponytail_None')}))
+        ok(not w.head.held(), 'a wear of the dress holds nothing here (the dress holds its own stages)')
+        w.eve.hair.SkeletalMesh = nier
+        frame = 1 w.tick(1)
+        ok(not w.head.held(), 'nothing worn again yet')
+        frame = 2 w.tick(1)
+        eq(w.eve.hair.SkeletalMesh, h07, 'worn again') ok(w.head.held(), 'held in that frame')
+        ok(w.last():find('. The paint layers at the next frame (perf round 18)', 1, true), w.last())
+        frame = 3
+        ok(not w.head.held(), 'the paint layers at the frame after')
+    end,
     -- Review of round 16: a new wear drops the watchdog's re-wear preload: its old step is not polled again, and an
     -- ended one does not skip the next re-wear's own ask.
     a_new_wear_drops_the_rewear_preload = function()

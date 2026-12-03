@@ -76,14 +76,16 @@ local function read_parts(fit)
     return require('closet.head.parts').read(fit,{log=function(m) print('[StellarCoop][CL] '..tostring(m)..'\n') end})
 end
 local look_preload -- Below: the restore's async preload of the kept look (perf round 14).
+-- Perf round 15: main/frame.lua calls M.closet.restore once a frame outside the closet pass, then the dress tick calls
+-- it again inside the pass: frames counts the first, so both calls of a frame read one number (the dress's o.frame, the
+-- head part's too).
+local frames=0
 local head=require('closet.head.wear').new({log=function(m) print('[StellarCoop][CL] '..tostring(m)..'\n') end,
     preload=function(paths,what) if look_preload then return look_preload(paths,what) end end, -- Perf round 15.
+    frame=function() return frames end, -- Perf round 18: its held.
     fits=require('closet.fits'),paused=paused,read_parts=read_parts,
     toggles=function() return M.closet_options.toggles() end,
     tell=function(build) if M.tell then M.tell(build) end end})
--- Perf round 15: main/frame.lua calls M.closet.restore once a frame outside the closet pass, then the dress tick calls
--- it again inside the pass: frames counts the first, so both calls of a frame read one number (the dress's o.frame).
-local frames=0
 M.closet=require('closet.dress').new({
     preload=function(paths,what) if look_preload then return look_preload(paths,what) end end,
     frame=function() return frames end,
@@ -743,6 +745,9 @@ local function open_equip()
     if M.tell then M.tell(function(t) return t.closet.equip.no_open end) end
 end
 local dress_tick,dress_stop,dress_restore=M.closet.tick,M.closet.stop,M.closet.restore
+-- Perf round 18: the paint layers' next pass after a held one ('options', then 'colour'), nil when none waits; its
+-- line said once a Lua load.
+local paint_next,paint_said=nil,false
 -- Each part of a closet pass under a guard of its own, timed (closet/timer.lua): main/frame.lua calls the restore,
 -- then the tick, each frame; the tick ends the pass, said when it took over closet/timer.lua's BUDGET.
 local function run(part,name,f,...) return timer.part(part,M.guarded,name,f,...) end
@@ -758,17 +763,29 @@ M.closet.tick=function()
     run('head','closet head',head.tick) -- Its own watchdog, also with no body mixed; before the options layer.
     run('head parts','closet head parts',head.parts_tick) -- SB's own hair's parts, with or without a closet look.
     -- Perf round 16: in a frame a restore or mix again stage wore, the paint layers wait for the next. A dress with no
-    -- held (tests/lua/main/fixture.lua's stub) never holds them.
-    local held=M.closet.held and M.closet.held()
-    if not held then run('options','closet options',options.tick) end
+    -- held (tests/lua/main/fixture.lua's stub) never holds them. Perf round 18: the head part's watchdog re-wear holds
+    -- them too (review of round 16). The pass after a held one paints the options layer alone, the next the colour and
+    -- shape layers (run35: 'options 5.0 ... colour 10.0' in one 17 ms pass after the restore's body).
+    local held=(M.closet.held and M.closet.held()) or (head.held and head.held())
+    local paint_options,paint_colour=not held,not held
+    if held then paint_next='options'
+    elseif paint_next=='options' then
+        paint_colour,paint_next=false,'colour'
+        if not paint_said then
+            paint_said=true
+            log('closet: after a held frame the options layer paints a frame before the colour and shape layers (perf '
+                ..'round 18)')
+        end
+    elseif paint_next=='colour' then paint_options,paint_next=false,nil end
+    if paint_options then run('options','closet options',options.tick) end
     -- The salon's permission dropped at an unpaused frame (no engine call while it is not set).
     if armed and not game_paused() then armed=false end
     run('equip','closet equip',M.closet_equip.tick) -- The page: list, salon, then the studio.
     run('icons','closet icons',frame_icons)
-    if not held then run('colour','closet colour',colour.tick) end
+    if paint_colour then run('colour','closet colour',colour.tick) end
     run('world tint','closet world tint',world_tint.tick)
     for i=1,#world_parts do local p=world_parts[i]; run(p[1],p[2],p[3].tick) end
-    if not held then run('shape','closet shape',shape.tick) end
+    if paint_colour then run('shape','closet shape',shape.tick) end
     run('probe','closet probe',probe.tick)
     run('thumbs','closet thumbs',thumbs.tick)
     timer.finish()

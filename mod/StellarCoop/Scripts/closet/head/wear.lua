@@ -345,7 +345,8 @@ local function foreign(body,mesh) return body_skeleton(body,mesh)==false end
 -- body component, default actor.Mesh), names ({[known name]=component name}, default EVE's own). The Equipment page's
 -- studio (BP_Studio_GameMenu_C) names them {SBHair='Mesh_Frindge',SBPonytail='Mesh_Ponytail',Mesh_Face=
 -- 'Mesh_Face_Jali',SBAccSlot1='Mesh_Acc1'} and has no SBPonytailShort [V P3 log:104-125]. preload(paths, what) (or nil):
--- closet/wiring.lua's async route (closet/dress.lua's o.preload), its step or nil.
+-- closet/wiring.lua's async route (closet/dress.lua's o.preload), its step or nil. frame (or nil): a number that
+-- changes once a frame (closet/wiring.lua's, as closet/dress.lua's o.frame): self.held.
 function Head.new(o)
     local log=o.log
     local her=o.her or her
@@ -369,6 +370,7 @@ function Head.new(o)
     local due,wrong,fights,stopped,applied=0,0,{},false,0
     -- Perf round 15: waiting: the step of the re-wear's preload (o.preload) going on; preloaded: that preload ended.
     local waiting,preloaded=nil,false
+    local held_at=nil -- Perf round 18: the frame (o.frame) of the watchdog's last re-wear (self.held).
     local said={} -- Variant materials that did not load, said once.
     -- Hair parts: o.toggles (closet/options.lua's toggles()), o.read_parts(fit) (closet/head/parts.lua's read), and
     -- own_cut {c=, path=, sig=}: SB's own hair's parts this hid (parts_tick: EVE's head only).
@@ -1010,7 +1012,11 @@ function Head.new(o)
         local ok,why=dress_up(eve,changed)
         if ok then
             applied=applied+1
-            log('the game changed her head ('..tostring(what)..'): the closet\'s pieces again')
+            -- Review of round 16 (78010ada's re-wear: head 6, options 4 and colour 6 in one frame): the paint layers
+            -- wait for the frame after it (self.held).
+            held_at=o.frame and o.frame()
+            log('the game changed her head ('..tostring(what)..'): the closet\'s pieces again'
+                ..(held_at and '. The paint layers at the next frame (perf round 18)' or ''))
         else
             log('head: not worn again: '..tostring(why))
         end
@@ -1093,6 +1099,9 @@ function Head.new(o)
         list,stopped,hide_pony={},false,false
     end
     function self.applied() return applied end
+    -- Perf round 18: true in the frame (o.frame) the watchdog wore the pieces again, as closet/dress.lua's held:
+    -- closet/wiring.lua paints the options, colour and shape layers at a later frame. Always false with no o.frame.
+    function self.held() return held_at~=nil and held_at==o.frame() end
     -- Her ponytail as she shows it now, as the stock fit that shows the same (closet/presets.lua's snapshot):
     -- SB.Ponytail_None while SBPonytail is hidden (bHidePonyTail, a suit's row, the closet's hide) or has no mesh,
     -- SB.Ponytail_Short while it wears the short mesh (the game marks it by that name, see the header), else

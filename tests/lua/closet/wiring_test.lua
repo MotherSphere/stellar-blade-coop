@@ -39,6 +39,7 @@ local function wire(raising, real)
         ['closet.head.wear'] = {new = function(o)
             given.head = o
             local h = part('head'); h.ponytail = function() return 'SB.Ponytail_Long' end
+            h.held = function() return given.head_held == true end
             h.parts_tick = function() if given.ticked then given.ticked[#given.ticked + 1] = 'head parts' end end
             return h
         end},
@@ -727,11 +728,24 @@ local tests = {
         M.closet.tick()
         ok(contains(given.ticked, 'dress'), 'the dress ticks')
         for _, p in ipairs({'options', 'colour', 'shape'}) do ok(not contains(given.ticked, p), p .. ' waits') end
+        -- Perf round 18 (run35: 'options 5.0 ... colour 10.0' in one 17 ms pass after the restore's body): the options
+        -- layer at the next frame, the colour and shape layers at the one after.
         given.held, given.ticked = false, {}
         M.closet.tick()
-        for _, p in ipairs({'options', 'colour', 'shape'}) do
-            ok(contains(given.ticked, p), p .. ' at the next frame')
-        end
+        ok(contains(given.ticked, 'options'), 'options at the next frame')
+        for _, p in ipairs({'colour', 'shape'}) do ok(not contains(given.ticked, p), p .. ' waits a frame more') end
+        given.ticked = {}
+        M.closet.tick()
+        ok(not contains(given.ticked, 'options'), 'options painted the frame before')
+        for _, p in ipairs({'colour', 'shape'}) do ok(contains(given.ticked, p), p .. ' at the frame after') end
+        given.ticked = {}
+        M.closet.tick()
+        for _, p in ipairs({'options', 'colour', 'shape'}) do ok(contains(given.ticked, p), p .. ' each frame again') end
+        -- The head part's watchdog re-wear holds them too.
+        given.head_held, given.ticked = true, {}
+        M.closet.tick()
+        for _, p in ipairs({'options', 'colour', 'shape'}) do ok(not contains(given.ticked, p), p .. ': head held') end
+        eq(type(given.head.frame), 'function', "the head part reads the wiring's frame")
         same(logged, {}, 'nothing raised')
     end,
     -- Review of round 16: closet/dress.lua's module lines (its resolve's 'is not in this game') go through main.lua's
