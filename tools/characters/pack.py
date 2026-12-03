@@ -9,15 +9,47 @@
 # Run retoc from its own folder (it loads the game's Oodle from there). The stage is a new folder under --work. The
 # script checks that retoc lists only SB/Content/Art/Character/SBO/ paths and that retoc verify passes. It does not
 # install anything.
-import os, sys, shutil, subprocess, tempfile
+#
+#   python3 -I pack.py --install --out <folder> [--game <Stellar Blade folder>]
+#
+# copies the three files of --out into SB/Content/Paks/~mods and checks each copy's sha256. It refuses while a
+# SB-Win64 process runs. tools/install.py --pak copies only the hall lobby pak, so this pak goes in here.
+import hashlib, os, sys, shutil, subprocess, tempfile
 
 NAME = 'zSBO_Characters_P'
 REL = os.path.join('SB', 'Content', 'Art', 'Character', 'SBO')
+GAME = '/mnt/Jeux/SteamLibrary/steamapps/common/StellarBlade'
+
+def running_game():
+    for pid in filter(str.isdigit, os.listdir('/proc')):
+        try:
+            with open('/proc/%s/comm' % pid) as f:
+                if f.read().startswith('SB-Win64'): return True
+        except OSError: pass
+    return False
+
+def sha256(path):
+    with open(path, 'rb') as f: return hashlib.sha256(f.read()).hexdigest()
+
+def install(out, game):
+    mods = os.path.join(game, 'SB', 'Content', 'Paks', '~mods')
+    if not os.path.isdir(os.path.dirname(mods)): sys.exit('No Paks folder at ' + os.path.dirname(mods))
+    files = [os.path.join(out, NAME + '.' + ext) for ext in ('pak', 'ucas', 'utoc')]
+    if missing := [p for p in files if not os.path.isfile(p)]: sys.exit('missing ' + ', '.join(missing))
+    if running_game(): sys.exit('Close Stellar Blade first: its paks must not change under it.')
+    os.makedirs(mods, exist_ok=True)
+    for p in files:
+        dest = os.path.join(mods, os.path.basename(p))
+        shutil.copyfile(p, dest)
+        if sha256(dest) != sha256(p): sys.exit(dest + ' does not hash like ' + p)
+        print('installed', dest, sha256(dest))
 
 def main(a):
     def arg(k):
         if k not in a: sys.exit('missing ' + k)
         return os.path.abspath(os.path.expanduser(a[a.index(k) + 1]))
+    if '--install' in a:
+        return install(arg('--out'), arg('--game') if '--game' in a else GAME)
     cooked, retoc, work, out = arg('--cooked'), arg('--retoc'), arg('--work'), arg('--out')
     src = os.path.join(cooked, REL)
     if not os.path.isdir(src): sys.exit('nothing cooked at ' + src)

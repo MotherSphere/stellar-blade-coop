@@ -13,7 +13,7 @@ work folder you name.
 | `blender/rebind.py` | Blender 5.x, background. Builds an armature with EVE's bone names, parents and local rotations and with the character's joint positions. Moves the weights by bone name through the map, copies EVE's breast and hip spring weights onto the body, keeps materials, shape keys and vertex colours. Writes `<asset>.fbx` per mesh, `manifest.json` and `rebind.log`. Exits 1 when its self-check fails |
 | `maps/<id>.json` | One file per character: output asset names and folder, material slots in order, bones to drop, bones EVE lacks and the EVE bone (or bones, with shares) that gets their weight, the slot that goes rigid on one bone, the spring weight settings |
 | `unreal/import_cook.py` | Run with plain Python. Makes a content-only Unreal 4.26 project named `SB` when the folder has none, imports the FBX files on a stand-in of EVE's skeleton into the map's folder, then cooks that folder for `LinuxNoEditor` |
-| `pack.py` | Packs the cooked `/Game/Art/Character/SBO/` folder, and nothing else, into `zSBO_Characters_P` with retoc. Installs nothing |
+| `pack.py` | Packs the cooked `/Game/Art/Character/SBO/` folder, and nothing else, into `zSBO_Characters_P` with retoc. With `--install`, copies its three files into `SB/Content/Paks/~mods` (refused while the game runs) |
 | `verify.py` | Reads the meshes back from the pak with eve-extract and checks them against the manifest and EVE's skeleton |
 
 ## How a mesh is rebuilt
@@ -46,6 +46,7 @@ python3 -I tools/characters/pack.py --cooked <work>/ue/SB/Saved/Cooked/LinuxNoEd
 python3 -I tools/characters/verify.py --manifest <work>/build/kaya/manifest.json --pak <work>/out --paks <game>/SB/Content/Paks \
   --eve-extract <eve-extract> --usmap <Mappings.usmap> --oodle <liboodle-data-shared.so> --retoc <retoc> \
   --cooked <work>/ue/SB/Saved/Cooked/LinuxNoEditor --pak-index <list of the game's pak files> --work <work>/verify
+python3 -I tools/characters/pack.py --install --out <work>/out
 ```
 
 The glb and JSON inputs are eve-extract exports of the game's paks (`export` and `json` modes). Run the heavy steps

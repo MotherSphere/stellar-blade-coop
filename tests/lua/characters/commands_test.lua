@@ -9,7 +9,13 @@ package.path='mod/StellarCoop/Scripts/?.lua;'..package.path
 local Commands=require('characters.commands')
 local Roster=require('characters.roster')
 local USE='Use: coop character [<name>|off|list]'
-assert(Roster.list[1]=='tachy' and Roster.list[2]=='raven','The roster starts with tachy and raven')
+assert(Roster.list[1]=='tachy' and Roster.list[2]=='raven' and Roster.list[3]=='kaya','The roster: tachy, raven, kaya')
+-- Kaya is rebuilt on EVE's skeleton in SBO's pak, keeps her own size and hides EVE's hair (hers is in her body).
+local kaya=Roster.get('kaya')
+assert(kaya.name=='Kaya' and kaya.resize==true and kaya.hide_hair==true and kaya.physics==nil,'Kaya row')
+assert(kaya.body=='/Game/Art/Character/SBO/Kaya/SBO_Kaya_Body.SBO_Kaya_Body'
+    and kaya.face=='/Game/Art/Character/SBO/Kaya/SBO_Kaya_Face.SBO_Kaya_Face','Kaya paths')
+assert(not Roster.get('tachy').resize and not Roster.get('raven').resize,'Tachy and Raven have EVE\'s rig')
 for _,id in ipairs(Roster.list) do
     local row=Roster.get(id)
     assert(row and row.id==id and row.name and row.body:find('^/Game/') and row.face:find('^/Game/'),id)
@@ -28,10 +34,10 @@ for _,words in ipairs({{'nobody'},{'tachy','now'},{'off','now'},{'list','now'}})
     assert(not ok and line==USE and #calls==5,tostring(line))
 end
 local ok,line=Cmd.character('list')
-assert(ok and line=='coop character: tachy (Tachy), raven (Raven)' and #calls==5,line)
+assert(ok and line=='coop character: tachy (Tachy), raven (Raven), kaya (Kaya)' and #calls==5,line)
 local bare=Commands.new({})
 ok,line=bare.character('list')
-assert(ok and line=='coop character: tachy (Tachy), raven (Raven)',line)
+assert(ok and line=='coop character: tachy (Tachy), raven (Raven), kaya (Kaya)',line)
 for _,word in ipairs({'tachy','off','status'}) do
     ok,line=bare.character(word)
     assert(not ok and line=='coop character needs the Steam link and the native part',line)

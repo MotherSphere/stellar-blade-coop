@@ -401,17 +401,16 @@ tick(w)
 assert(w.file==nil and count(w,'coop-character.txt: unknown character nobody, dropped')==1)
 own_look(w)
 
--- Real size (characters/size.lua) for a row with resize=true, a made-up row: no roster row has it yet. Its body is on
--- EVE's skeleton; the bone names are read on EVE's body before it changes.
+-- Real size (characters/size.lua) for Kaya, the roster's row with resize=true. Her body is on EVE's skeleton; the bone
+-- names are read on EVE's body before it changes.
 local fake=dofile('tests/lua/characters/skeleton_fake.lua')
-local KAYA={id='kaya',name='Kaya',body='/Game/Art/Character/SBO/Kaya/Kaya_Body.Kaya_Body',face=TACHY.face,
-    resize=true,hide_hair=true}
+local KAYA=Roster.get('kaya')
+assert(KAYA and KAYA.resize and KAYA.hide_hair,'Kaya keeps her size and hides EVE\'s hair')
 local roster_get=Roster.get
--- A second made-up resized row on the same skeleton.
+-- A second resized row on the same skeleton, made up: Kaya is the only one in the roster yet.
 local LILY={id='lily',name='Lily',body='/Game/Art/Character/SBO/Lily/Lily_Body.Lily_Body',face=TACHY.face,
     resize=true,hide_hair=true}
-Roster.get=function(id) if id=='kaya' then return KAYA elseif id=='lily' then return LILY end return roster_get(id) end
-Roster.list[#Roster.list+1]='kaya'
+Roster.get=function(id) if id=='lily' then return LILY end return roster_get(id) end
 Roster.list[#Roster.list+1]='lily'
 local function sized_world(path)
     local w=world()
@@ -419,6 +418,7 @@ local function sized_world(path)
     w.before=w.f.modes()
     w.assets[KAYA.body]=obj(KAYA.body)
     w.assets[KAYA.body].Skeleton=w.f.skeleton
+    w.assets[KAYA.face]=obj(KAYA.face)
     w.assets[LILY.body]=obj(LILY.body)
     w.assets[LILY.body].Skeleton=w.f.skeleton
     for k,v in pairs(w.f.body) do w.eve.Mesh[k]=v end
@@ -495,7 +495,6 @@ ok,line=w.c.put('kaya')
 assert(not ok and line=='EVE could not play as Kaya: boom',line)
 assert(unscaled(w) and count(w,'kaya failed: boom; EVE\'s own look not given back: boom; real size off')==1)
 Roster.get=roster_get
-Roster.list[#Roster.list]=nil
 Roster.list[#Roster.list]=nil
 
 -- The wiring: M.characters with the link, none without; the late reads of the closet and coop wear.
