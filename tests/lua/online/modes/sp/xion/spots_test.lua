@@ -2,18 +2,21 @@
 -- SPDX-License-Identifier: LicenseRef-SBO-1.0-or-later
 -- SBO License 1.0 or later, in LICENSE and at github.com/MotherSphere/stellar-blade-coop; NOTICE adds a permission.
 -- online/modes/sp/xion/spots.lua: the cabinet and vending spots in SBO Xion over a fake EVE, a fake install check and
--- a fake menu. The shipped spots have no coordinates (none read in game yet): no hint, no press. The coordinates
--- below are made up for this test only. Within a spot's radius (3D) on SBO Xion's map the hint gives that spot's word
+-- a fake menu. The shipped spots carry the coordinates read in game, apart by more than both radii. The list
+-- further down is made up for this test only. Within a spot's radius (3D) on SBO Xion's map the hint gives that spot's word
 -- and the press opens SP's page on its rows. Off the map, out of reach or without SP: nothing.
 package.path='mod/StellarCoop/Scripts/?.lua;'..package.path
 local Spots=require('online.modes.sp.xion.spots')
 local W=require('ui.text').en
 
--- Shipped: two spots on SBO Xion's map, a radius of 3 m at most, no coordinates.
+-- Shipped: two spots on SBO Xion's map, a radius of 3 m at most, coordinates read in game.
 assert(#Spots.LIST==2 and Spots.LIST[1].name=='cabinet' and Spots.LIST[2].name=='vending')
 for _,s in ipairs(Spots.LIST) do
-    assert(s.map=='/game/sbo_world/xion_p' and s.at==nil and s.radius>0 and s.radius<=300,s.name)
+    assert(s.map=='/game/sbo_world/xion_p' and #s.at==3 and s.radius>0 and s.radius<=300,s.name)
 end
+local c,v=Spots.LIST[1].at,Spots.LIST[2].at
+local apart=math.sqrt((c[1]-v[1])^2+(c[2]-v[2])^2+(c[3]-v[3])^2)
+assert(apart>Spots.LIST[1].radius+Spots.LIST[2].radius,'The spots do not overlap: '..apart)
 
 local f={installed=true,me=nil,opened={},reads=0}
 local function new(list)
@@ -30,9 +33,12 @@ local function new(list)
 end
 local MAP='/game/sbo_world/xion_p'
 f.me={at={X=0,Y=0,Z=0},map=MAP}
--- The shipped list: inactive wherever EVE stands.
+-- The shipped list: the cabinet where EVE stood for the reading, nothing at the map's origin.
 local shipped=new()
-assert(shipped.hint()==nil and shipped.press()==false and #f.opened==0,'No coordinates: no spot')
+assert(shipped.hint()==nil and shipped.press()==false and #f.opened==0,'Far from both spots: no spot')
+f.me={at={X=c[1],Y=c[2],Z=c[3]},map=MAP}
+assert(shipped.hint().say(W)==W.spmenu.cabinet,'On the shipped cabinet spot')
+f.me={at={X=0,Y=0,Z=0},map=MAP}
 
 -- Made-up coordinates, test only.
 local list={

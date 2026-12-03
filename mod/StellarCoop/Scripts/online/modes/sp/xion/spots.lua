@@ -7,11 +7,13 @@
 local Spots={}
 -- SBO Xion's map. Copy of world.maps.sboxion's D.MAP (world/maps/sboxion/data.lua).
 Spots.MAP='/game/sbo_world/xion_p'
--- at={x,y,z} in cm, read in game with coop xion status (the same actor read as core/where.lua's me()). nil until that
--- reading walk is done: a spot with no at is inactive. rows: the page's row ids the cursor lands on (ui/page.lua).
+-- at={x,y,z} in cm, read in game with coop xion status (the same actor read as core/where.lua's me()) on 3 December
+-- 2026 in the underground district: vending in front of the vending kiosk's two machines (plate_stall_keeper_2 beside
+-- it), the cabinet 3.8 m away between the pillars next to it. rows: the page's row ids the cursor lands on
+-- (ui/page.lua).
 Spots.LIST={
-    {name='cabinet',map=Spots.MAP,at=nil,radius=200,rows='^tier%d'},
-    {name='vending',map=Spots.MAP,at=nil,radius=200,rows='^buy '},
+    {name='cabinet',map=Spots.MAP,at={-84,6875,-962},radius=150,rows='^tier%d'},
+    {name='vending',map=Spots.MAP,at={-385,6648,-962},radius=150,rows='^buy '},
 }
 -- o: me (core/where.lua's), installed (economy.installed), open(pick) (the menu on SP's page, its cursor on the first
 -- row pick is true for), list (tests only; default Spots.LIST).

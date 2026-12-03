@@ -68,10 +68,12 @@ A heading with no row under it is not shown. The page is never empty.
 ### The spots in SBO Xion
 
 Two spots in SBO Xion open SP's page: the cabinet on its first tier row, the vending kiosk on its first shop row.
-Within 2 m of a spot the hint reads `F5  Survival Protocol` or `F5  Beta Seeds shop`. F5, or View held on a pad, opens
-the page there.
+Within 1.5 m of a spot the hint reads `F5  Survival Protocol` or `F5  Beta Seeds shop`. F5, or View held on a pad,
+opens the page there.
 
-The spots' places are not read in game yet. Until then both spots are off: no hint shows and F5 opens the normal menu.
+Both spots are in the underground district, read in game on 3 December 2026. The vending spot is in front of the
+vending kiosk's two machines at (-385, 6648, -962). The cabinet spot is 3.8 m away, between the pillars next to the
+kiosk, at (-84, 6875, -962). There is no cabinet model yet.
 
 The cabinet's tier row starts the run as the page does. EVE first leaves SBO Xion for her last co-op save. After the
 run she stands where that save put her, not at the cabinet.
