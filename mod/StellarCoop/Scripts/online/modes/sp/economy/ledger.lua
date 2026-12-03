@@ -7,7 +7,9 @@
 local Contract=require('online.modes.sp.economy.contract')
 -- UNWRITTEN: pay's and buy's third value when a file or the wallet was not written (the seeds export's change gives
 -- the same).
-local Ledger={UNWRITTEN='unwritten'}
+-- WORLD_KEEP: done world tier lines (pay wt-<n>, one each 30 s of fight.tiers' kills) kept by a rewrite, the newest
+-- ones. fight.tiers asks a wt-<n> key again only at its next batch, so older ones are never read again.
+local Ledger={UNWRITTEN='unwritten',WORLD_KEEP=100}
 
 -- io: points() -> n | nil,why; change(delta) -> total | nil,why[,'unwritten']; read(name) -> text | nil;
 -- write(name,text) -> bool; log(m); ledger_name and bought_name: the two file names. change is never pcalled: a raise
@@ -22,7 +24,22 @@ function Ledger.new(io)
         end
         return list
     end
-    local function save(list) return io.write(io.ledger_name,Contract.ledger_text(list)) end
+    -- The list written whole, all but the newest WORLD_KEEP done world tier lines: the file stays small to parse.
+    local function save(list)
+        local world=0
+        for _,e in ipairs(list) do
+            if e.kind=='pay' and e.state=='done' and e.key:match('^wt%-%d+$') then world=world+1 end
+        end
+        if world>Ledger.WORLD_KEEP then
+            local keep,cut={},world-Ledger.WORLD_KEEP
+            for _,e in ipairs(list) do
+                if cut>0 and e.kind=='pay' and e.state=='done' and e.key:match('^wt%-%d+$') then cut=cut-1
+                else keep[#keep+1]=e end
+            end
+            list=keep
+        end
+        return io.write(io.ledger_name,Contract.ledger_text(list))
+    end
     local function own(id)
         local set=Contract.bought(io.read(io.bought_name))
         set[id]=true

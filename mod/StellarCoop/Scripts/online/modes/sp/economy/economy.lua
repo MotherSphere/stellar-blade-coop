@@ -96,10 +96,12 @@ function Economy.new(o)
             if e.kind=='pay' and e.key==run then return e end
         end
     end
+    local function result_file() return files.read(o.sp_folder..'\\sbo-result.txt') end
     -- sbo-result.txt's run when it is this save's: the result, or nil, why and what to log once (a file that does not
-    -- parse, or cannot be opened), then the result of another save.
-    local function result(id,index)
-        local text,e,code=files.read(o.sp_folder..'\\sbo-result.txt')
+    -- parse, or cannot be opened), then the result of another save. text, e and code: result_file()'s, read here when
+    -- not given.
+    local function result(id,index,text,e,code)
+        if text==nil and code==nil then text,e,code=result_file() end
         if text==nil then
             if code==2 then return nil,'no run to pay' end
             return nil,'sbo-result.txt not read: '..tostring(e),e
@@ -110,6 +112,9 @@ function Economy.new(o)
         return r
     end
 
+    -- The last work that found nothing to do: {ledger name and text, result text and open code, ok, why}. While both
+    -- files hold the same text the next work answers the same without a parse.
+    local quiet=nil
     -- The ledger settled, then sbo-result.txt's run paid when it is this save's and not in the ledger yet: true and
     -- what happened, or false and why it waits.
     local work=guard(function()
@@ -117,6 +122,19 @@ function Economy.new(o)
         if not id then return false,index end
         local nb=busy()
         if nb then return false,nb end
+        local name=ledger_name(id,index)
+        local lt=read(name)
+        local rt,re,rc=result_file()
+        if quiet and quiet.name==name and quiet.ledger==lt and quiet.result==rt and quiet.code==rc then
+            return quiet.ok,quiet.why
+        end
+        quiet=nil
+        -- With no pending line there is nothing to settle: an answer below holds while neither file changes.
+        local calm=not (lt and lt:find(' pending',1,true))
+        local function hold(ok,why)
+            if calm then quiet={name=name,ledger=lt,result=rt,code=rc,ok=ok,why=why} end
+            return ok,why
+        end
         local L=ledger(id,index)
         local _,sw,done=L.settle()
         if sw then -- A ledger line that does not parse: nothing is paid until someone looks at the file.
@@ -130,13 +148,13 @@ function Economy.new(o)
                 o.tell(function(t) return t.spseeds.paid:format(d.amount,total) end)
             end
         end
-        local r,why,key=result(id,index)
+        local r,why,key=result(id,index,rt,re,rc)
         if not r then
             if key~=nil and key~=bad then bad=key o.log(why) end
-            return key==nil,why
+            return hold(key==nil,why)
         end
         local e=listed(id,index,r.run)
-        if e then return true,'run '..r.run..' is in the ledger ('..e.state..')' end
+        if e then return hold(true,'run '..r.run..' is in the ledger ('..e.state..')') end
         local amount=Rules.earned(r)
         local total,pw,mark=L.pay(r.run,amount)
         if total then

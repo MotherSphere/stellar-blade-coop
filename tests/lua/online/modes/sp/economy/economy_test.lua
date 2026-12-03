@@ -88,6 +88,18 @@ f.now=5 f.e.tick()
 assert(f.wallet==90)
 f.now=6 f.e.tick()
 assert(f.wallet==110 and f.told[2]==T.spseeds.paid:format(20,110),f.wallet)
+-- a paid run with no pending line: while neither file changes the tick parses no ledger; a new line parses again
+local Contract=require('online.modes.sp.economy.contract')
+local parse,parsed=Contract.ledger,0
+Contract.ledger=function(...) parsed=parsed+1 return parse(...) end
+f.now=8 f.e.tick()
+local first=parsed
+f.now=10 f.e.tick() f.now=12 f.e.tick()
+assert(first>0 and parsed==first and f.wallet==110,parsed)
+f.files[L]=f.files[L]..'pay r0 5 110 pending\n'
+f.now=14 f.e.tick()
+assert(parsed>first and f.wallet==115,f.wallet)
+Contract.ledger=parse
 
 -- another SteamID's run or another co-op slot's is not paid here
 for _,other in ipairs({{steamid='1111'},{slot='3'}}) do
