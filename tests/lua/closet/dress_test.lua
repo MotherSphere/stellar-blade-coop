@@ -1400,13 +1400,17 @@ local tests = {
     the_restore_waits_for_a_world = function()
         local w = world()
         assert(w.d.wear(A))
-        local in_world, asked = false, 0
-        local d2 = w.Dress.new({log = function(m) w.log[#w.log + 1] = m end, store = w.store,
+        local in_world, asked, reads = false, 0, 0
+        -- Perf round 19 (run36a 18:16:04.53: 'restore 8.0' on the title): the kept line is read in a world only.
+        local store = setmetatable({load = function(...) reads = reads + 1; return w.store.load(...) end},
+            {__index = w.store})
+        local d2 = w.Dress.new({log = function(m) w.log[#w.log + 1] = m end, store = store,
             clock = function() return w.now end, world = function() return in_world end,
             packs = function() asked = asked + 1; return true end})
         w.eve.Mesh:SetSkeletalMesh(w.assets[OWN])
         for _ = 1, 3 do d2.restore(); d2.tick(); w.now = w.now + 1.01 end
         eq(asked, 0, 'no catalogue asked at the title') eq(w.eve.Mesh.SkeletalMesh.path, OWN, 'nothing worn')
+        eq(reads, 0, 'the kept line not read at the title')
         eq(count_of(w, 'restore: waits for a world (perf round 18)'), 1, 'said once')
         in_world = true
         d2.restore()

@@ -1138,15 +1138,16 @@ function Dress.new(o)
     end
     function self.restore()
         if restored then return end
-        local f=kept_fields()
-        if #f==0 then restored=true; return end
         -- Perf round 18 (run35a 16:08:59 'restore 27.0', run35d 16:28:36 'restore 40.0' on the title): the title's EVE
         -- is no world's (o.world: closet/wiring.lua's M.hud_shown). Nothing is read for the restore before a world:
-        -- its first call there began the pack read (closet-index.txt, 1.3 MB) in the restore's part.
+        -- its first call there began the pack read (closet-index.txt, 1.3 MB) in the restore's part. Perf round 19
+        -- (run36a 18:16:04.53: 'restore 8.0' on the title): the kept line too is read in a world only.
         if o.world and not o.world() then
             if not world_said then world_said=true; log('restore: waits for a world (perf round 18)') end
             return
         end
+        local f=kept_fields()
+        if #f==0 then restored=true; return end
         if paused() then return end
         local found,eve=pcall(her)
         if not (found and eve) then return end

@@ -790,6 +790,7 @@ local dress_tick,dress_stop,dress_restore=M.closet.tick,M.closet.stop,M.closet.r
 -- Perf round 18: the paint layers' next pass after a held one ('options', then 'colour'), nil when none waits; its
 -- line said once a Lua load.
 local paint_next,paint_said=nil,false
+local tint_said=false -- Perf round 19: the world tint's wait for a world said once a Lua load.
 -- Each part of a closet pass under a guard of its own, timed (closet/timer.lua): main/frame.lua calls the restore,
 -- then the tick, each frame; the tick ends the pass, said when it took over closet/timer.lua's BUDGET.
 local function run(part,name,f,...) return timer.part(part,M.guarded,name,f,...) end
@@ -825,7 +826,13 @@ M.closet.tick=function()
     run('equip','closet equip',M.closet_equip.tick) -- The page: list, salon, then the studio.
     run('icons','closet icons',frame_icons)
     if paint_colour then run('colour','closet colour',colour.tick) end
-    run('world tint','closet world tint',world_tint.tick)
+    -- Perf round 19 (run36a 18:16:04.53: 'world tint 7.0' on the title, the title's EVE read and painted): in a world
+    -- only, as the restore and the world comrades.
+    if in_world() then run('world tint','closet world tint',world_tint.tick)
+    elseif not tint_said then
+        tint_said=true
+        log('closet world tint: waits for a world (perf round 19)')
+    end
     for i=1,#world_parts do local p=world_parts[i]; run(p[1],p[2],p[3].tick) end
     if paint_colour then run('shape','closet shape',shape.tick) end
     run('probe','closet probe',probe.tick)

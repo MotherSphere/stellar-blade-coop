@@ -667,6 +667,23 @@ local tests = {
         eq(good, false) eq(why, 'closet thumbs: not while the game is paused or shows a screen')
         package.loaded['closet.thumbs'], package.loaded.UEHelpers = nil, helpers
     end,
+    -- Perf round 19 (run36a 18:16:04.53: 'world tint 7.0' on the title, the title's EVE read and painted): the world
+    -- tint ticks in a world only; its wait is said once.
+    the_world_tint_waits_for_a_world = function()
+        local M, _, _, given = wire({})
+        given.ticked = {}
+        M.closet.tick() M.closet.tick()
+        ok(not contains(given.ticked, 'world tint'), 'not at the title')
+        local said = 0
+        for _, l in ipairs(given.printed or {}) do
+            if l:find('closet world tint: waits for a world (perf round 19)', 1, true) then said = said + 1 end
+        end
+        eq(said, 1, 'said once')
+        M.hud_shown = true
+        given.ticked = {}
+        M.closet.tick()
+        ok(contains(given.ticked, 'world tint'), 'in a world')
+    end,
     -- The world stock paint (closet/tints.lua) paints over the dress with the colour layer's palette; the dress's
     -- unpaint reaches it before a closet body goes on.
     the_world_tint_is_wired_to_the_dress = function()
@@ -761,6 +778,7 @@ local tests = {
         eq(type(given.studio.read_parts), 'function', 'the studio reads hair parts')
         ok(given.studio.options and given.studio.colour and given.studio.shape, 'the three layers given')
         given.ticked = {}
+        M.hud_shown = true -- In a world: the world tint ticks there only (perf round 19).
         M.pause_page = function() return 1 end
         M.pause_tab, M.kit.paused = {master = function() return {} end}, function() return true end
         M.closet.tick()
@@ -1025,6 +1043,7 @@ local tests = {
     -- the salon's walk at most every 0.5 s and never while SB's list shows.
     the_list_and_salon_tick_at_their_pace = function()
         local M, _, _, given = wire({})
+        M.hud_shown = true -- In a world: the world tint ticks there only (perf round 19).
         local clock, now = os.clock, 100
         os.clock = function() return now end
         local good, why = pcall(function()
