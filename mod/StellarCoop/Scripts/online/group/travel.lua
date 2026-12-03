@@ -57,6 +57,8 @@
 -- elsewhere): sboxion's leave(), SB's reload of the co-op save; once our map is another, the offer for his map shows
 -- again. Both on its map: no offer and no travel, since nothing teleports inside SBO Xion. Every member there answers
 -- spot? with its ground point. With sboxion off the host there stays in a solo area.
+-- place(x, y, z, yaw), online.staff's teleport (G7): EVE to a place on our map, without a link, a target or a co-op
+-- save; SB's spot warp outside a solo area, K2_TeleportTo inside one (SBO Xion, a Boss Challenge zone).
 local U=require('core.unreal')
 local P=require('core.player')
 local Where=require('core.where')
@@ -259,7 +261,8 @@ function Travel.new(o)
     end
     -- Why a travel cannot start now, and the notice for it (nil: the log only), or nil when it can. calling: again
     -- right before a call, inside the travel under way. target: nil for the follow (a guest toward the host), else
-    -- go()'s member, on our map only.
+    -- go()'s member, on our map only. Its last guards are moment's, below it (place uses them too).
+    local moment
     local function check(calling,target)
         if not linked(target) then return target and 'not a linked member of a session' or 'not a guest in a session' end
         if settings.follow_host=='off' then return 'follow_host=off' end
@@ -288,6 +291,10 @@ function Travel.new(o)
         if target and not (v and (v.life==1 or v.life==6) and v.hp>0) then return 'they are down','busy' end
         if req and not calling then return 'a travel is under way' end
         if now-asked_at<ASK and not calling then return 'one request to the host each 2.5 s' end
+        return moment()
+    end
+    -- The guards of the moment that end check: why our EVE cannot travel now, and busy, or nil.
+    function moment()
         local life=link.life()
         if not (life and (life.state==1 or life.state==6) and life.hp>0) then return 'our EVE is down','busy' end
         if not line('engine'):find(' warp=idle',1,true) then return 'a warp or respawn is under way','busy' end
@@ -780,6 +787,61 @@ function Travel.new(o)
                 if c.m>metres then return nil end
                 if activated(c.alias) then return c.alias end
             end
+        end)
+    end
+    -- G7's staff teleport (online/staff, through the export travel): EVE to x, y, z (whole cm) turned to yaw (whole
+    -- degrees) on our map. The guards of check that are not about the link, the target, the co-op save or the camps;
+    -- then in a solo area (Link.solo: SBO Xion, a Boss Challenge zone, where SB refuses its spot warp) K2_TeleportTo and
+    -- StopMovementImmediately, else SB's spot warp (travel spot, quiet: the log only). true and 'spot' or 'teleport',
+    -- or false and why. A K2 error answers false: it does not turn the follow off.
+    function self.place(x,y,z,yaw)
+        return guard(function()
+            local at={}
+            for i,v in pairs({x,y,z}) do at[i]=math.type(v) and math.tointeger(v) end
+            for i=1,3 do
+                if not at[i] or math.abs(at[i])>MAX_AT then return false,'x, y and z are whole cm within 10000000' end
+            end
+            local turn=math.type(yaw) and math.tointeger(yaw)
+            if not turn or turn<0 or turn>=MAX_YAW then return false,'yaw is a whole degree from 0 to 359' end
+            local state=native()
+            local me=Where.me()
+            local mine=me and me.map
+            local text=not state and 'no travel in the native part (engine off, or coop off)'
+                or state=='refused:fault' and 'the native travel stopped by a fault (coop-link.log)'
+                or not mine and 'no EVE (a load)'
+                or stuck and stuck==mine and 'the last warp never started on this map'
+                or req and 'a travel is under way' or moment()
+            if text then
+                log('travel refused (staff teleport): '..text)
+                return false,text
+            end
+            if Link.solo(link.zone()) then
+                -- world/maps/sboxion/engine.lua's Engine.put, by UE reflection on build 26123051: K2_TeleportTo (exec
+                -- 0x1446b65a0, which calls AActor::TeleportTo 0x143f60390 through vtable +0x548 with no test and no
+                -- check), then StopMovementImmediately on CharacterMovement (exec 0x14488dd80, vtable +0x440).
+                local ok,e=pcall(function()
+                    local eve=U.valid(P.her())
+                    if not eve then return 'no EVE (a load)' end
+                    if eve:K2_TeleportTo({X=at[1],Y=at[2],Z=at[3]},{Pitch=0,Yaw=turn,Roll=0})==false then
+                        return 'the engine refused the place (FindTeleportSpot)'
+                    end
+                    local move=U.valid(eve.CharacterMovement)
+                    if move then move:StopMovementImmediately() end
+                end)
+                local no=not ok and why(e) or e
+                if no then
+                    log('travel: staff teleport refused: '..no)
+                    return false,no
+                end
+                accepted=now
+                log(string.format('travel: staff teleport to %d %d %d',at[1],at[2],at[3]))
+                return true,'teleport'
+            end
+            -- SB's spot warp (game/travel.h: 0x141cdfe70, refused in a type-5 zone by 0x141cf7630).
+            req={probe=true,spot=true,quiet=true,at=now}
+            call_spot(at[1]..' '..at[2]..' '..at[3]..' '..turn)
+            if not req then return false,'the native part did not take travel spot' end
+            return true,'spot'
         end)
     end
     -- coop mxiii's check before it adds its rows: true, or false and why a probe would be refused now.
