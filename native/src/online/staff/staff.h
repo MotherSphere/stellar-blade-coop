@@ -272,13 +272,13 @@ inline Result read(const Call &c, int status, std::string_view body) {
     return {"profile", tidy(name, 48) + "\t" + tidy(list, kMaxList)};
   }
   if (status == 200 && json && c.what == "act") {
-    // Each line sbo-admin printed but the last (its log head), joined with "; ".
+    // Each line sbo-admin printed but its log head (a ban prints the relay's kick line after it), joined with "; ".
     std::vector<std::string> lines;
     std::string said;
     if (f.count("lines") && f["lines"].kind == 'a' && elements(f["lines"].text, lines))
-      for (size_t i = 0; i + 1 < lines.size(); ++i) {
+      for (const std::string &line : lines) {
         std::map<std::string, Value> one; // Each element is a JSON string: read through a one-member object.
-        if (fields("{\"l\":" + lines[i] + "}", one) && one["l"].kind == 's')
+        if (fields("{\"l\":" + line + "}", one) && one["l"].kind == 's' && one["l"].text.rfind("log head ", 0) != 0)
           said += (said.empty() ? "" : "; ") + one["l"].text;
       }
     return {"done", tidy(said.empty() ? std::string("ok") : said, kMaxMessage)};

@@ -89,8 +89,11 @@ int main() {
   assert(r.word == "profile" && r.message == "Ana Lia\tchat #7 2026-12-31 12:00:00, play #9 no end");
   r = read(who, 200, R"({"sanctions":[],"name":{"name":null,"state":"reset"}})");
   assert(r.message == "#0003\t");
-  r = read(act, 200, R"({"ok":true,"lines":["sanction 12 stored","kicked from the relay","log head 9 abc"]})");
-  assert(r.word == "done" && r.message == "sanction 12 stored; kicked from the relay");
+  r = read(act, 200, R"({"ok":true,"lines":["76561198000001003 kicked from the relay","log head 9 abc"]})");
+  assert(r.word == "done" && r.message == "76561198000001003 kicked from the relay");
+  // A ban prints the relay's kick after its log head (SBO-Server api/test/staff.test.ts).
+  r = read(act, 200, R"({"ok":true,"lines":["sanction 1 on 7","log head 3 ab","7: kicked from the relay"]})");
+  assert(r.message == "sanction 1 on 7; 7: kicked from the relay");
   assert(read(act, 200, R"({"ok":true,"lines":["log head 9 abc"]})").message == "ok");
   assert(read(act, 403, R"({"error":"not_staff"})").word == "not_staff");
   r = read(act, 403, R"({"error":"refused","message":"a moderator suspends play for 7 days at most"})");
@@ -120,7 +123,7 @@ int main() {
   assert(d.next().body.find("kick") != std::string::npos && !d.due());
   assert(d.answer(401, R"({"error":"fresh_token"})") && d.due()); // A fresh sign-in, then the same request.
   d.next();
-  assert(!d.answer(200, R"({"ok":true,"lines":["kicked from the relay","head"]})") && !d.due());
+  assert(!d.answer(200, R"({"ok":true,"lines":["kicked from the relay","log head 1 a"]})") && !d.due());
   assert(d.status_line("admin") == "gm=admin note=4:done msg=6b69636b65642066726f6d207468652072656c6179 busy=0");
   // A second 401 ends it as refused; a POST with no answer reads unknown and is not sent again.
   d.ask("kick 3 6162", "admin", slots), d.next(), d.answer(401, "");
