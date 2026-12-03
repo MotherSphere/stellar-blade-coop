@@ -1,0 +1,84 @@
+-- Copyright (C) 2026 MotherSphere and the Stellar Blade Online contributors
+-- SPDX-License-Identifier: LicenseRef-SBO-1.0-or-later
+-- SBO License 1.0 or later, in LICENSE and at github.com/MotherSphere/stellar-blade-coop; NOTICE adds a permission.
+-- online/modes/sp/economy/ledger.lua: pays a run and sells a reward exactly once, crash or not. Each wallet change
+-- has a ledger line (pay <run id> or buy <item id>, the amount, the wallet count before, the state). The line is
+-- written pending before the change and done after it. settle() decides a pending line by the wallet alone.
+local Contract=require('online.modes.sp.economy.contract')
+local Ledger={}
+
+-- io: points() -> n | nil,why; change(delta) -> total | nil,why; read(name) -> text | nil; write(name,text) -> bool;
+-- log(m); ledger_name and bought_name: the two file names. change is never pcalled: a raise leaves the line pending.
+function Ledger.new(io)
+    local self={}
+    local function load() return Contract.ledger(io.read(io.ledger_name)) end
+    local function save(list) return io.write(io.ledger_name,Contract.ledger_text(list)) end
+    local function own(id)
+        local set=Contract.bought(io.read(io.bought_name))
+        set[id]=true
+        return io.write(io.bought_name,Contract.bought_text(set))
+    end
+    local function text(e) return string.format('ledger: %s %s %d, before %d',e.kind,e.key,e.amount,e.before) end
+
+    -- A pending line's new state by the wallet count now, or nil when it cannot be decided yet.
+    local function decide(e,now)
+        if now==e.before+(e.kind=='pay' and e.amount or -e.amount) then
+            if e.kind=='buy' and not own(e.key) then return nil end
+            return 'done'
+        elseif now==e.before then
+            if e.kind=='buy' then return 'dropped' end
+            if not io.change(e.amount) then return nil end
+            return 'done'
+        end
+        return 'unclear'
+    end
+
+    -- Settles every pending line, oldest first; stops at the first one that cannot be decided yet. Returns the count.
+    function self.settle()
+        local list,n=load(),0
+        for _,e in ipairs(list) do
+            if e.state=='pending' then
+                local now=io.points()
+                local state=now and decide(e,now)
+                if not state then break end
+                e.state=state
+                if not save(list) then break end
+                io.log(string.format('%s, wallet was %d: %s',text(e),now,state=='unclear' and 'unclear, nothing changed' or state))
+                n=n+1
+            end
+        end
+        return n
+    end
+
+    local function step(kind,key,amount)
+        local list=load()
+        for _,e in ipairs(list) do
+            if e.kind==kind and e.key==key and (e.state=='done' or e.state=='pending') then
+                return nil,kind=='pay' and 'already paid' or 'already bought'
+            end
+        end
+        local before,why=io.points()
+        if not before then return nil,why end
+        local e={kind=kind,key=key,amount=amount,before=before,state='pending'}
+        list[#list+1]=e
+        if not save(list) then return nil,'ledger not written' end
+        local total,cw=io.change(kind=='pay' and amount or -amount)
+        if not total then
+            -- Nothing spent while the wallet still holds before: the line goes. Otherwise settle() decides it.
+            if io.points()==before then list[#list]=nil save(list) end
+            return nil,cw
+        end
+        if kind=='buy' and not own(key) then return nil,'bought list not written' end
+        e.state='done'
+        if not save(list) then return nil,'ledger not written' end
+        io.log(string.format('%s: done = %d',text(e),total))
+        return total
+    end
+    -- A run's payout: the new total, or nil and why.
+    function self.pay(run,amount) return step('pay',run,amount) end
+    -- A reward bought for price, written into the bought list: the new total, or nil and why.
+    function self.buy(id,price) return step('buy',id,price) end
+    return self
+end
+
+return Ledger

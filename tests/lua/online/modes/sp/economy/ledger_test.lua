@@ -1,0 +1,108 @@
+-- Copyright (C) 2026 MotherSphere and the Stellar Blade Online contributors
+-- SPDX-License-Identifier: LicenseRef-SBO-1.0-or-later
+-- SBO License 1.0 or later, in LICENSE and at github.com/MotherSphere/stellar-blade-coop; NOTICE adds a permission.
+-- online/modes/sp/economy/ledger.lua: a payout and a purchase each happen exactly once, crash or not.
+package.path='mod/StellarCoop/Scripts/?.lua;'..package.path
+local Ledger=require('online.modes.sp.economy.ledger')
+local C=require('online.modes.sp.economy.contract')
+
+-- An in-memory io: files by name and a wallet. f.refuse makes change refuse with that why (f.moved: after it changed
+-- the wallet), f.raise makes it raise, f.fail_after_change makes the next write after a change fail once.
+local function fake(wallet,ledger)
+    local f={files={L=ledger},wallet=wallet,logs={},fails=0}
+    f.io={ledger_name='L',bought_name='B',
+        points=function() return f.wallet end,
+        change=function(d)
+            if f.moved then f.wallet=f.wallet+d end
+            if f.refuse then return nil,f.refuse end
+            if f.raise then error('crash') end
+            f.wallet=f.wallet+d
+            if f.fail_after_change then f.fails=1 end
+            return f.wallet
+        end,
+        read=function(name) return f.files[name] end,
+        write=function(name,text)
+            if f.fails>0 then f.fails=f.fails-1 return false end
+            f.files[name]=text
+            return true
+        end,
+        log=function(m) f.logs[#f.logs+1]=m end}
+    f.ledger=Ledger.new(f.io)
+    return f
+end
+
+-- pay once, then refuse
+local f=fake(10)
+assert(f.ledger.pay('r1',40)==50 and f.wallet==50)
+assert(f.files.L=='pay r1 40 10 done\n',f.files.L)
+local v,why=f.ledger.pay('r1',40)
+assert(v==nil and why=='already paid' and f.wallet==50)
+
+-- crash after the pending write, before change: settle credits
+f=fake(10)
+f.raise=true
+assert(not pcall(f.ledger.pay,'r1',40))
+assert(f.files.L=='pay r1 40 10 pending\n' and f.wallet==10)
+v,why=f.ledger.pay('r1',40)
+assert(v==nil and why=='already paid')
+f.raise=nil
+assert(f.ledger.settle()==1 and f.wallet==50)
+assert(f.files.L=='pay r1 40 10 done\n',f.files.L)
+assert(f.ledger.settle()==0 and f.wallet==50)
+
+-- crash after change, before the done write: settle only marks it done
+f=fake(10)
+f.fail_after_change=true
+v,why=f.ledger.pay('r1',40)
+assert(v==nil and why=='ledger not written' and f.wallet==50)
+assert(f.files.L=='pay r1 40 10 pending\n')
+f.fail_after_change=nil
+assert(f.ledger.settle()==1 and f.wallet==50)
+assert(f.files.L=='pay r1 40 10 done\n')
+
+-- a pending pay while change refuses stays pending
+f=fake(10,'pay r1 40 10 pending\n')
+f.refuse='screen is open'
+assert(f.ledger.settle()==0 and f.files.L=='pay r1 40 10 pending\n' and f.wallet==10)
+
+-- buy
+f=fake(50)
+assert(f.ledger.buy('x',15)==35 and f.wallet==35)
+assert(C.bought(f.files.B).x and f.files.L=='buy x 15 50 done\n')
+v,why=f.ledger.buy('x',15)
+assert(v==nil and why=='already bought' and f.wallet==35)
+
+-- a pending buy with the wallet at before was not charged: dropped, not bought
+f=fake(50,'buy x 15 50 pending\n')
+assert(f.ledger.settle()==1 and f.wallet==50)
+assert(f.files.L=='buy x 15 50 dropped\n' and not C.bought(f.files.B).x)
+
+-- a pending buy with the wallet at before-price was charged: bought, done
+f=fake(35,'buy x 15 50 pending\n')
+f.files.B='a\n'
+assert(f.ledger.settle()==1 and f.wallet==35)
+assert(f.files.L=='buy x 15 50 done\n' and f.files.B=='a\nx\n')
+
+-- any other count: unclear, logged, nothing changed
+f=fake(33,'pay r9 40 10 pending\nbuy y 15 10 pending\n')
+assert(f.ledger.settle()==2 and f.wallet==33 and f.files.B==nil)
+assert(f.files.L=='pay r9 40 10 unclear\nbuy y 15 10 unclear\n',f.files.L)
+assert(#f.logs==2 and f.logs[1]:find('unclear'))
+
+-- change refuses: nil with its why, no pending line left
+f=fake(10)
+f.refuse='screen is open'
+v,why=f.ledger.pay('r1',40)
+assert(v==nil and why=='screen is open' and f.wallet==10)
+assert(#C.ledger(f.files.L)==0)
+v,why=f.ledger.buy('x',5)
+assert(v==nil and why=='screen is open' and #C.ledger(f.files.L)==0 and f.files.B==nil)
+
+-- change refuses after the wallet moved: the line stays pending for settle
+f=fake(10)
+f.refuse,f.moved='not written',true
+v,why=f.ledger.pay('r1',40)
+assert(v==nil and why=='not written' and f.files.L=='pay r1 40 10 pending\n')
+f.refuse,f.moved=nil,nil
+assert(f.ledger.settle()==1 and f.wallet==50 and f.files.L=='pay r1 40 10 done\n')
+print('ledger_test ok')
