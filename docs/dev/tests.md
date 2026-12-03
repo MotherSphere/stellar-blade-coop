@@ -51,7 +51,7 @@ The Lua tests (`vehicles/bike/`: `drive`, `drive_model`, `fetch`, `model`, `off`
 `online/modes/race/ui/`: `hud`; `online/modes/scoreattack/`: `board`, `challenges`, `game`, `model`, `off`, `round`,
 `run`, `scoreattack`, `waves`; `online/modes/fishing/`: `board`, `fishing`, `game`, `model`, `off`, `records`, `round`;
 `online/modes/photohunt/`: `board`, `game`, `model`, `off`, `photohunt`, `records`, `round`, `targets`;
-`online/modes/sp/`: `coop`, `off`, `sp`;
+`online/modes/sp/`: `coop`, `off`, `sp`; `online/modes/sp/economy/`: `contract`, `economy`, `ledger`, `rules`, `shop`;
 `online/saves/`: `off`, `saves`; `online/session/`: `booth`, `chat`, `commands`, `join`, `off`,
 `wiring_cycle`, `wiring_dlc`; `online/session/ui/`: `create`, `create_model`, `sessions`, `sessions_model`;
 `world/daynight/`: `daynight`, `off`, `rule`, `wiring`; `story/together/`: `off`, `snapshot`, `wiring`, `wiring_dump`;
@@ -731,7 +731,17 @@ fails the test. The `main/` tests load `main/fixture.lua` first, with UE4SS stub
   guard on the pass line, `photohunt=off` and a save that is not a co-op one refusing the start;
 - `online/modes/sp/coop_test` covers the host line and the guest line (version `016`), a version that differs,
   a host and guest run on two fake links (ask, bosses, follow, refuse, the link dropping) and a listed join target.
-  `online/modes/sp/sp_test` covers `coop sp` including a public host with `friends_ask=on`;
+  `online/modes/sp/sp_test` covers `coop sp` including a public host with `friends_ask=on`. It also covers the four
+  Beta Seeds words, `buy` by number or by id included;
+- `online/modes/sp/economy/` covers Survival Protocol's Beta Seeds. `rules_test` checks the seeds a run earns per tier
+  and the prices. `contract_test` checks the file formats: SP's result and catalogue, the bought list, the run request
+  and the ledger lines with the count of lines that do not parse. `ledger_test` checks that a payout and a purchase
+  each happen once, crash or not: the pending line settled by the wallet, a busy ledger, a ledger with a line that
+  does not parse, a payout of 0 with no wallet change and the `unwritten` mark. `shop_test` checks the offers, their
+  order and each refusal, with neutral reward names. `economy_test` checks the payout from `sbo-result.txt` on its own
+  save, once, through fake files and a fake `seeds` export: the notices, the unpaid notice on the mark alone, a file
+  that cannot be opened (logged once, no raise), a failed rename that keeps the `.tmp`, `coop-sp-player.txt` written
+  once a Lua load, the console words' bodies and `request()` with its refusals;
 - `online/modes/nightop/recruiter_test` also covers the auto spawn at each Xion load (waits while the spawn point is not
   loaded or EVE is too far, one spawn a load, a guard kept after a Lua reload, none after `coop recruiter off`). It
   checks the arm call right after the spawn and at a guard already there, before any check. It runs the looks every 3 s
