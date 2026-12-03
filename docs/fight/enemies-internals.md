@@ -705,8 +705,8 @@ ends each window itself.
 ### Lines and counters
 
 The changed cc line and the two new lines ride channel 2, reliable, in fight pairs only (never in match lobbies, the
-SBO lobby or the PvP test). They came with protocol 23, which no release used. This build sends them under protocol 31
-(`SBF31`). A game on another protocol does not link with it (see
+SBO lobby or the PvP test). They came with protocol 23, which no release used. This build sends them under protocol 32
+(`SBF32`). A game on another protocol does not link with it (see
 [Steam link: protocol versions](../online/steam-link-internals.md#protocol-versions)).
 
 - `SBF29 cc <gen> <hguid> <effect> <level> <ms>`, both sides: a crowd control or a flinch that rose on the sender's
