@@ -5,10 +5,13 @@
 -- M.nav_presses, M.left_clicks and M.wheel_reads.held) as the Equipment page and its camera call them.
 -- Perf round 6 (run20: equip/frame 11.3 KB a pass on an idle grid): each read pushes up to 1024 arguments
 -- (coop_keys) or 390 (coop_levels, six times). The frame's Lua thread starts each frame with a small stack, so those
--- pushes grew it again every frame. Here every read runs on one kept coroutine: its stack grows once and stays (until
--- a collector cycle shrinks it). The reads that do not consume (pad bits, levels, held keys, menu keys, D-pad held)
--- are also kept for the closet pass (pass() answers its number, nil outside a pass), so the page and the camera read
--- each once a pass. The mouse wheel, arrow presses and left clicks consume: never kept, each call reads.
+-- pushes grow it again every frame. A kept coroutine once held a stack that stayed grown. The mod may hold no
+-- coroutine (tests/lua/online/partner/puppet_test.lua: UE4SS refuses every call from one), so the reads run on the
+-- frame's own thread. Shortcut: the reads that do not consume (pad bits, held keys, menu keys, D-pad held, levels) are
+-- kept for the closet pass (pass() answers its number, nil outside a pass) and kept REST s across passes while they
+-- read at rest, so an idle frame mostly makes no native call and its thread does not grow. A frame that reads still
+-- grows it; the next game check reads the f_reads lap. The mouse wheel and arrow presses consume: never kept for a
+-- pass, a read that found nothing waits REST s. The left clicks consume: each call reads.
 local M={}
 -- Perf round 11 (run31: f_reads 0.4 KB a pass idle): s the six pad levels stay kept while all of them read at rest
 -- (main/boot.lua's M.pad_levels makes a table each read). A push is seen within it.
@@ -18,35 +21,31 @@ M.REST=0.03
 -- Cam.DEAD 0.2 and trigger release 0.15 (closet/equip/camera.lua), the page's slider repeat 0.5 (closet/equip/page.lua).
 M.DRIFT=0.1
 
--- One kept coroutine that runs f() and hands its results back. A read that raises ends the coroutine: the error goes
--- to the caller and the next call makes a new one.
-function M.runner()
-    local co=nil
-    local function body(f) while true do f=coroutine.yield(f()) end end
-    local function back(ok,...)
-        if not ok then co=nil; error((...),0) end
-        return ...
-    end
-    return function(f)
-        if co==nil or coroutine.status(co)~='suspended' then co=coroutine.create(body) end
-        return back(coroutine.resume(co,f))
-    end
-end
-
 -- o.M: the table main/boot.lua's reads hang on (each read at call time: nil while the native part has none).
 -- o.pass: the closet pass's number, or nil outside a pass. o.clock: s (os.clock).
 function M.new(o)
     local B,pass,clock=o.M,o.pass or function() return nil end,o.clock or os.clock
-    local run=M.runner()
     local self={}
-    -- A one-value read kept for the pass.
+    local kept_said=false
+    -- A one-value read kept for the pass; a read at rest (0) kept REST s across passes (a press is seen within it).
     local function kept(name,read)
-        local at,v=nil,nil
+        local at,v,till=nil,nil,-math.huge
         self[name]=function()
             local n=pass()
             if n~=nil and n==at then return v end
-            v=run(read)
+            if n~=nil and clock()<till then at=n; return v end
+            v=read()
             at=n
+            if n~=nil and v==0 then
+                till=clock()+M.REST
+                if not kept_said then
+                    kept_said=true
+                    if o.log then
+                        o.log(("closet reads: keys and pad bits at rest kept %.2f s, read on the frame's thread (no "
+                            ..'coroutine in the mod)'):format(M.REST))
+                    end
+                end
+            else till=-math.huge end
             return v
         end
     end
@@ -64,7 +63,7 @@ function M.new(o)
         if n==nil or n~=lv_at then
             local now=clock()
             if n==nil or now>=rest_till then
-                a1,a2,a3,a4,a5,a6=run(levels)
+                a1,a2,a3,a4,a5,a6=levels()
                 if a1==0 and a2==0 and a3==0 and a4==0 and a5==0 and a6==0 then
                     rest_till=now+M.REST
                     if not said then
@@ -86,12 +85,28 @@ function M.new(o)
         end
         return a1,a2,a3,a4,a5,a6
     end
-    local function wheel() return B.mouse_wheel and B.mouse_wheel() end
-    local function presses() if B.nav_presses then return B.nav_presses() end end
-    local function clicks() if B.left_clicks then return B.left_clicks() end end
-    function self.mouse_wheel() return run(wheel) end
-    function self.nav_presses() return run(presses) end
-    function self.left_clicks() return run(clicks) end
+    -- The wheel (130 arguments) and the arrow presses (290) after a read that found nothing (0 notches; 0 up and 0
+    -- down) wait REST s before the next native call: the native part counts what comes meanwhile and hands it to that
+    -- call. nil (not in front) is never kept. The left clicks (18 arguments) read at each call: page.lua's B40 front
+    -- check reads their nil or number at once.
+    local wheel_till,press_till=-math.huge,-math.huge
+    function self.mouse_wheel()
+        if not B.mouse_wheel then return nil end
+        local now=clock()
+        if now<wheel_till then return 0 end
+        local v=B.mouse_wheel()
+        wheel_till=v==0 and now+M.REST or -math.huge
+        return v
+    end
+    function self.nav_presses()
+        if not B.nav_presses then return nil end
+        local now=clock()
+        if now<press_till then return 0,0 end
+        local u,d=B.nav_presses()
+        press_till=(u==0 and d==0) and now+M.REST or -math.huge
+        return u,d
+    end
+    function self.left_clicks() if B.left_clicks then return B.left_clicks() end end
     return self
 end
 

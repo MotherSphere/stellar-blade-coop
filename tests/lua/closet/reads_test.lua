@@ -2,8 +2,10 @@
 -- SPDX-License-Identifier: LicenseRef-SBO-1.0-or-later
 -- SBO License 1.0 or later, in LICENSE and at github.com/MotherSphere/stellar-blade-coop; NOTICE adds a permission.
 -- The closet's native input reads (closet/reads.lua): reads shaped as main/boot.lua's (1024 and 390 arguments
--- through select), each frame on a fresh Lua thread as UE4SS's frame callback runs. The frame's own stack never grows
--- (perf round 6: 11.3 KB a pass in run20); the reads that do not consume are kept for the pass, the others never.
+-- through select), each frame on a fresh Lua thread as UE4SS's frame callback runs. The mod holds no coroutine
+-- (tests/lua/online/partner/puppet_test.lua), so the reads run on that thread: an idle frame inside REST s of a read at
+-- rest makes no native call and its stack does not grow (perf round 6: 11.3 KB a pass in run20). The reads that do not
+-- consume are kept for the pass, the others never.
 local run=dofile('tests/lua/closet/run.lua')
 local Reads=require('closet.reads')
 
@@ -49,20 +51,35 @@ local function fresh_kb(f)
 end
 
 local tests={
-    a_fresh_frame_thread_does_not_grow=function()
-        local calls,n={},0
-        local r=Reads.new({M=boot(calls),pass=function() return n end})
-        n=1; fresh_kb(function() frame(r) end) -- The kept coroutine's own stack grows once.
+    -- The mod may hold no coroutine (puppet_test): an idle frame inside REST s of a read at rest calls no native read,
+    -- so its fresh thread does not grow; the first frame after REST s reads (and grows) again.
+    an_idle_frame_inside_rest_s_does_not_grow=function()
+        local calls,n,now,said={},1,0,{}
+        local B=boot(calls)
+        B.held_keys=function() calls.held_keys=(calls.held_keys or 0)+1; return sink(table.unpack(zeros,1,1024))-1024 end
+        local r=Reads.new({M=B,pass=function() return n end,clock=function() return now end,
+            log=function(m) said[#said+1]=m end})
+        local first=fresh_kb(function() frame(r) end)
+        ok(first>4,('the first frame reads on its own thread: %.2f KB'):format(first))
         local worst=0
-        for p=2,20 do
-            n=p
+        for p=2,3 do
+            n=p; now=now+0.009
             worst=math.max(worst,fresh_kb(function() frame(r) end))
         end
-        ok(worst<1,('a frame on a fresh thread allocated %.2f KB'):format(worst))
-        -- Without the kept coroutine the same reads grow each frame's stack by KBs.
-        local B=boot({})
-        local bare=fresh_kb(function() B.held_keys(); B.pad_levels() end)
-        ok(bare>4,('bare reads on a fresh thread: %.2f KB'):format(bare))
+        ok(worst<1,('an idle frame inside REST s allocated %.2f KB'):format(worst))
+        eq(calls.held_keys,1,'held keys at rest: kept inside REST s')
+        eq(calls.pad_bits,1,'pad bits at rest: kept inside REST s')
+        eq(said[1],"closet reads: keys and pad bits at rest kept 0.03 s, read on the frame's thread (no coroutine in the"
+            ..' mod)')
+        n=4; now=now+Reads.REST; frame(r)
+        eq(calls.held_keys,2,'read again after REST s')
+    end,
+    a_held_key_reads_each_pass=function()
+        local calls,n,now={},1,0
+        local r=Reads.new({M=boot(calls),pass=function() return n end,clock=function() return now end})
+        eq(r.held_keys(),4,'a held key')
+        for p=2,4 do n=p; now=now+0.009; r.held_keys() end
+        eq(calls.held_keys,4,'off rest: each pass reads')
     end,
     reads_that_do_not_consume_are_kept_for_the_pass=function()
         local calls,n={},1
@@ -73,9 +90,35 @@ local tests={
         eq(calls.nav_held,1,'menu keys once a pass')
         eq(calls.dpad_held,1,'D-pad once a pass')
         eq(calls.pad_levels,1,'levels once a pass')
-        eq(calls.mouse_wheel,2,'the wheel consumes: each call reads')
+        eq(calls.mouse_wheel,1,'the wheel at rest: one read inside REST s')
         n=2; frame(r)
         eq(calls.held_keys,2,'read again in the next pass')
+    end,
+    -- The wheel and the arrow presses consume: a read that found nothing waits REST s (the native part counts what
+    -- comes meanwhile); a read that found some reads again at the next call; nil (not in front) is never kept. The
+    -- left clicks read at each call (page.lua's B40 front check).
+    consuming_reads_wait_rest_s_after_nothing=function()
+        local now,wheel,u,d,front=0,0,0,0,true
+        local calls={wheel=0,presses=0,clicks=0}
+        local B={mouse_wheel=function() calls.wheel=calls.wheel+1; return wheel end,
+            nav_presses=function() calls.presses=calls.presses+1; if front then return u,d end end,
+            left_clicks=function() calls.clicks=calls.clicks+1; return 0 end}
+        local r=Reads.new({M=B,pass=function() return nil end,clock=function() return now end})
+        eq(r.mouse_wheel(),0) eq(r.mouse_wheel(),0,'kept: nothing')
+        eq(calls.wheel,1,'the wheel at rest: one read inside REST s')
+        now=now+Reads.REST; wheel=2
+        eq(r.mouse_wheel(),2,'the notches counted meanwhile come at the next read')
+        eq(r.mouse_wheel(),2) eq(calls.wheel,3,'notches: each call reads')
+        local a,b=r.nav_presses(); eq(a,0) eq(b,0)
+        a,b=r.nav_presses(); eq(a,0) eq(b,0)
+        eq(calls.presses,1,'no presses: one read inside REST s')
+        now=now+Reads.REST; u,d=1,0
+        a,b=r.nav_presses(); eq(a,1) eq(b,0)
+        front=false
+        eq(r.nav_presses(),nil,'not in front: nil') eq(r.nav_presses(),nil)
+        eq(calls.presses,4,'nil is never kept')
+        r.left_clicks(); r.left_clicks()
+        eq(calls.clicks,2,'the left clicks: each call reads')
     end,
     outside_a_pass_each_call_reads=function()
         local calls={}
@@ -140,7 +183,7 @@ local tests={
         local good,why=pcall(r.held_keys)
         ok(not good and tostring(why):find('dll gone'),'the error reaches the caller')
         bad=false
-        eq(r.held_keys(),7,'a new coroutine reads again')
+        eq(r.held_keys(),7,'the next call reads again')
     end,
 }
 run('reads_test',tests)
