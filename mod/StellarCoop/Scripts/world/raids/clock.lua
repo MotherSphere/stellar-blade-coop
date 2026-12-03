@@ -82,4 +82,15 @@ function Clock.refunded(lines,tier,unix)
     return found
 end
 
+-- A raid row's state at time now: locked (not open in SP), down and the seconds until back, unavailable (no spot for
+-- that tier, or no ledger lines), else how its spot is fought (world or arena, spots.lua's how()). r: sp_raid.list()'s
+-- row; lines: sp_raid.keys('raid')'s or nil.
+function Clock.state(r,how,lines,now,log)
+    if not r.open then return 'locked' end
+    if not how or type(lines)~='table' then return 'unavailable' end
+    local back=Clock.back_in(lines,r.tier,now,log)
+    if back>0 then return 'down',back end
+    return how
+end
+
 return Clock

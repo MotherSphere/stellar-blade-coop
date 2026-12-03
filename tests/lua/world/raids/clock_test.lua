@@ -72,4 +72,14 @@ assert(Clock.refunded({line('pay','raidback2#'..T,10,'dropped')},2,T)==false)
 assert(Clock.last_kill(nil,2)==nil and Clock.back_in(nil,2,T)==0 and Clock.first_today(nil,2,T)==true)
 assert(Clock.last_kill({{key=5},{}},2)==nil)
 
+-- a row's state: locked before down, down before how the spot is fought; no spot or no ledger lines: unavailable
+local open,shut={tier=2,open=true},{tier=2,open=false}
+assert(Clock.state(shut,'world',lines,T+600)=='locked')
+local st,secs=Clock.state(open,'world',lines,T+600+60)
+assert(st=='down' and secs==3540,tostring(st))
+assert(Clock.state(open,'world',lines,T+600+3600)=='world')
+assert(Clock.state(open,'arena',lines,T+600+3600)=='arena')
+assert(Clock.state(open,nil,lines,T)=='unavailable' and Clock.state(open,'world',nil,T)=='unavailable')
+assert(Clock.state({tier=1,open=true},'arena',{},T)=='arena')
+
 print('clock_test ok')
