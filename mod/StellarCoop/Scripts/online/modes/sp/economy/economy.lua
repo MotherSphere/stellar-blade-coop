@@ -190,10 +190,10 @@ function Economy.new(o)
         return points()
     end
     -- world.raids' ledger lines (raid<tier>@<day>#<id> and raidback<tier>#<unix> paid, raidwarp<tier>#<unix> spent):
-    -- the new total; a key whose line is done gives the wallet total and the ledger's why (already paid or already
-    -- bought), so a retry counts as done. A line not done after settle() (pending, dropped, unclear) gives nil and
-    -- try again: a dropped line no longer blocks the key. Else nil or false and why (Ledger.UNWRITTEN third, true on a
-    -- file error).
+    -- the new total; a key whose line is done or unclear gives the wallet total and the ledger's why (already paid or
+    -- already bought), so a retry counts as done. A line still pending after settle() gives nil and try again. A
+    -- dropped line no longer blocks the key. Else nil or false and why (Ledger.UNWRITTEN third, true on a file
+    -- error).
     local function raid_step(kind,least)
         return guard(function(key,amount)
             if type(key)~='string' or #key>80 or not key:match('^raid[%w@#%-]+$') then
@@ -211,11 +211,17 @@ function Economy.new(o)
             if total then return total end
             if why=='already paid' or why=='already bought' then
                 L.settle()
-                local done=false
+                local state
                 for _,e in ipairs(Contract.ledger(read(ledger_name(id,index)))) do
-                    if e.kind==kind and e.key==key and e.state=='done' then done=true end
+                    if e.kind==kind and e.key==key and e.state~='dropped' then state=e.state end
                 end
-                if not done then return nil,'a payout or purchase is still being settled: try again in a moment' end
+                -- An unclear line may have paid: it is settled for world.raids, which would else retry for ever.
+                if state=='unclear' and not said[key] then
+                    said[key]=true
+                    o.log('ledger: '..key..' is unclear: counted as done, nothing paid again')
+                elseif state~='done' and state~='unclear' then
+                    return nil,'a payout or purchase is still being settled: try again in a moment'
+                end
                 local n,pw=points()
                 if n then return n,why end
                 return nil,pw

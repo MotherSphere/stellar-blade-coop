@@ -90,6 +90,22 @@ assert(f.ledger.settle()==2 and f.wallet==33 and f.files.B==nil)
 assert(f.files.L=='pay r9 40 10 unclear\nbuy y 15 10 unclear\n',f.files.L)
 assert(#f.logs==2 and f.logs[1]:find('unclear'))
 
+-- an unclear line keeps its key: a second pay, spend or buy of it is refused, so a retry never pays twice
+f=fake(165,'pay k1 25 100 unclear\nspend k2 10 100 unclear\nbuy k3 5 100 unclear\n')
+v,why=f.ledger.pay('k1',25)
+assert(v==nil and why=='already paid' and f.wallet==165,why)
+v,why=f.ledger.spend('k2',10)
+assert(v==nil and why=='already bought' and f.wallet==165,why)
+v,why=f.ledger.buy('k3',5)
+assert(v==nil and why=='already bought' and f.wallet==165 and f.files.B==nil,why)
+-- a pending pay that settle makes unclear (the wallet moved by something else) is not paid again
+f=fake(165,'pay k1 25 100 pending\n')
+v,why=f.ledger.pay('k1',25)
+assert(v==nil and why=='already paid' and f.wallet==165,why)
+assert(f.ledger.settle()==1 and f.files.L=='pay k1 25 100 unclear\n')
+v,why=f.ledger.pay('k1',25)
+assert(v==nil and why=='already paid' and f.wallet==165 and f.files.L=='pay k1 25 100 unclear\n',why)
+
 -- change refuses: nil with its why, no pending line left
 f=fake(10)
 f.refuse='screen is open'

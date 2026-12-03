@@ -628,6 +628,13 @@ n,nw=f.e.raid_spend('raidwarp3#2',10)
 assert(n==nil and nw:find('still being settled',1,true) and f.wallet==100,tostring(nw))
 assert(f.files[L]=='spend raidwarp3#2 10 100 dropped\n',f.files[L])
 assert(f.e.raid_spend('raidwarp3#2',10)==90 and f.wallet==90)
+-- an unclear line counts as settled: the wallet total and the ledger's why, nothing paid again, logged once
+f.files[L]='pay raid3@2026-12-03#5 25 10 unclear\n'
+n,nw=f.e.raid_pay('raid3@2026-12-03#5',25)
+assert(n==90 and nw=='already paid' and f.wallet==90 and f.files[L]=='pay raid3@2026-12-03#5 25 10 unclear\n',
+    tostring(nw))
+n,nw=f.e.raid_pay('raid3@2026-12-03#5',25)
+assert(n==90 and nw=='already paid' and f.wallet==90 and logged('raid3@2026-12-03#5 is unclear')==1,tostring(nw))
 f.files[L],f.wallet=keep,100
 for _,bad in ipairs({{'wt-1',3},{'raid 1',3},{'raid1#1\n',3},{'raid1#1',-1},{'raid1#1',1.5},{nil,3},
     {'raid'..string.rep('1',80),3}}) do

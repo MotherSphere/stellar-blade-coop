@@ -67,8 +67,9 @@ function Ledger.new(io)
     local function step(kind,key,amount)
         local list,why=load()
         if not list then return nil,why end
+        -- Only a dropped line frees its key. An unclear one may have changed the wallet: a second line could pay twice.
         for _,e in ipairs(list) do
-            if e.kind==kind and e.key==key and (e.state=='done' or e.state=='pending') then
+            if e.kind==kind and e.key==key and e.state~='dropped' then
                 return nil,kind=='pay' and 'already paid' or 'already bought'
             end
         end

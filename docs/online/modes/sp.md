@@ -220,6 +220,8 @@ Each payout and each purchase has a ledger line: `pay <run id>` or `buy <item id
 the state. The line is written `pending` before the wallet changes and `done` after.
 A pending line is settled by the wallet count alone, so a crash never pays twice.
 A count that matches neither side marks the line `unclear`, changes nothing and is logged.
+An `unclear` line keeps its key, as `done` and `pending` lines do: the same run, item or key is never paid or charged
+again. Only a `dropped` line frees its key.
 
 A ledger line that does not parse stops the ledger. Nothing is paid or bought. The file is not rewritten, so the line is
 not lost.
