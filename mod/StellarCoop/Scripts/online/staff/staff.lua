@@ -67,14 +67,15 @@ function Staff.new(o)
         local ok,why=o.ask(line)
         return ok,ok and line or why
     end
-    -- An action on a player: asked again within CONFIRM s, it goes; else its words and the player are named.
+    -- An action on a player: asked again within CONFIRM s, it goes; else its words and the player are named. The
+    -- summary holds the name in that slot now: a slot that changed hands since the first ask is named again first.
     local function confirm(line,summary)
-        local now=o.now()
-        if pending==line and pending_at and now-pending_at<=Staff.CONFIRM then
+        local now,key=o.now(),line..'\n'..summary
+        if pending==key and pending_at and now-pending_at<=Staff.CONFIRM then
             pending=nil
             return ask(line)
         end
-        pending,pending_at=line,now
+        pending,pending_at=key,now
         o.tell(function(w) return w.staff and w.staff.confirm:format(summary) end)
         return true,'gm: confirm within '..Staff.CONFIRM..' s'
     end

@@ -48,6 +48,16 @@ assert(select(2,Cmd.gm('kick 3 speed hack'))=='gm kick 3 7370656564206861636b' a
 assert(Cmd.gm('kick 3 speed hack') and #asks==3) -- A third time is a new first ask.
 now=now+11
 assert(Cmd.gm('kick 3 speed hack') and #asks==3) -- Too late: asked again.
+-- Slot 3 changed hands between the two asks: the new player is named first, nothing is sent.
+status='realm=on watch=0 signin=1\ngm=moderator note=5:not_staff msg=- busy=0\ngmr=3:416e61,7:416e61\n'
+s.tick()
+told={}
+assert(Cmd.gm('kick 3 speed hack') and #asks==3 and told[1]=='kick slot 3 (Ana): type the same command again '
+    ..'within 10 s to confirm.')
+assert(select(2,Cmd.gm('kick 3 speed hack'))=='gm kick 3 7370656564206861636b' and #asks==4)
+status='realm=on watch=0 signin=1\ngm=moderator note=5:not_staff msg=- busy=0\ngmr=3:4c797261,7:416e61\n'
+s.tick()
+asks={}
 local function twice(text)
     Cmd.gm(text)
     local _,line=Cmd.gm(text)
