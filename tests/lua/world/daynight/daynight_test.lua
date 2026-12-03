@@ -190,6 +190,7 @@ end
 local function logged(pattern) return count_logged(pattern)>0 end
 local D=Daynight.new(o)
 assert(D.reason()==nil,'No reason before the first pass')
+assert(D.stars()==0 and D.sky_host()==nil,'No star fade and no sky host before the first pass')
 
 -- 1. First pass on the Wasteland at noon: one ask; nothing more while nothing changes; the map read once per EVE.
 D.slow(false); D.slow(false)
@@ -320,18 +321,24 @@ st.el=2; D.slow(false); assert(layer.visible==false and calls.load==1 and dome.h
 -- 13. The fade: a dynamic instance made once; the scalar written only when the fade changed.
 emissive={}; st.el=-5; D.slow(false); st.el=-6; D.slow(false); D.slow(false)
 assert(calls.make_mid==1 and #emissive==2 and emissive[1]==0.25 and emissive[2]==0.5 and layer.visible==true)
+-- stars(): the star fade of the last pass, read by the weather's aurora; sky_host() the first dome's actor.
+assert(D.stars()==0.5 and D.sky_host()==dome_actor)
 -- 14. SkyCreator maps: the actors listed once per world; SetTime(Rule.creator_time(h,5,21)) only when the hour moved;
 --     its own time back at an off.
 eve=new_eve(0x500,F02); st.h=12; D.slow(false); D.slow(false); st.h=12.01; D.slow(false)
 assert(calls.actors_of_creator==1 and #creator.times==2 and creator.times[1]==13)
+-- A SkyCreator map whose dome is not there: the star fade still given (el -6), the host is the SkyCreator.
+assert(D.stars()==0.5 and D.sky_host()==creator,'The fade on a creator map too')
 st.h=12.0117; D.slow(false); assert(#creator.times==3,'A 250 ms step of the hour turns the SkyCreator')
 table.remove(creator.times)
 settings.daynight=false; D.slow(false); D.slow(false)
 assert(#creator.times==3 and creator.times[3]==12); settings.daynight=true
+assert(D.stars()==0,'No star fade while the sky is not ours')
 -- 15. Xion: at el -5 the day dome hides and the night dome shows (its actor, which SB ships hidden); at el -3 both go
 --     back. The night dome's mesh is never touched.
 eve=new_eve(0x600,E04); st.el=-5; D.slow(false)
 assert(xion_day.hidden==true and night_actor.bHidden==false and xion_night.vis_calls==0)
+assert(D.sky_host()==night_actor and D.stars()==0.25,'Xion: the night dome hosts the aurora')
 st.el=-3; D.slow(false); assert(xion_day.hidden==false and night_actor.bHidden==true and xion_night.hidden==false)
 -- Review Focus 5 for the night dome, read through its actor: SB shows it by day, the next look hides it again with
 -- one line; a look that finds it hidden says nothing more.
@@ -355,6 +362,7 @@ assert(added==1 and logged("an earlier load's star layer"))
 local D2=Daynight.new(o); D2.slow(false)
 assert(calls.add_component==added and dome.hidden==true and layer.visible==true)
 D2.slow(true); assert(dome.hidden==false and layer.visible==false)
+assert(D2.stars()==0,'coop off: no star fade')
 -- A new load that starts off while the native part still holds an earlier load's cycle puts that load's dressing back.
 dome.hidden,layer.visible=true,true
 settings.daynight=false
