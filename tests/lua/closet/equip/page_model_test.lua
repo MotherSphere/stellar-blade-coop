@@ -259,6 +259,68 @@ return run('page_model', {
         same({table.unpack(ids(pm), 1, 2)}, {'role:primary', 'role:secondary'}, 'off: 1 row')
         eq(rows_of(pm)[1], role)
     end,
+    -- Map rank 3 (user39 02:37:40: one press of a section row turned Pubic Hair 1-4 on together): a section row flips
+    -- between every toggle off and the pack's defaults. It never turns default-off alternates on in bulk. A piece's
+    -- own row still takes any choice.
+    a_section_row_flips_between_all_off_and_the_pack_defaults = function()
+        local function piece(i, section) return {toggle = i, name = 'P' .. i, section = section, depth = 1} end
+        OPTIONS.alt = {{header = 'Alt'}, {section = 'Chest', toggles = {1, 2}}, piece(1, 'Chest'), piece(2, 'Chest'),
+            {section = 'Other', toggles = {38, 39, 40, 41}}, piece(38, 'Other'), piece(39, 'Other'),
+            piece(40, 'Other'), piece(41, 'Other'), {reset_fit = true}}
+        local pm, s = make()
+        local pack = {[1] = true, [2] = false, [38] = false, [39] = false, [40] = false, [41] = false}
+        local now = {}
+        local function at(key) return tonumber(key:match('^toggle:(%d+)$')) end
+        s.options.default = function(_, key) return pack[at(key)] end
+        s.options.get = function(_, _, key)
+            if now[at(key)] ~= nil then return now[at(key)] end
+            return pack[at(key)]
+        end
+        s.options.set = function(_, _, key, v) now[at(key)] = v; return true end
+        local function on(list)
+            local out = {}
+            for _, i in ipairs(list) do if s.options.get(nil, 1, 'toggle:' .. i) then out[#out + 1] = i end end
+            return table.concat(out, ',')
+        end
+        pm.open_outfit('alt', {{fit = 'alt'}})
+        local alts = {38, 39, 40, 41}
+        for _ = 1, 3 do
+            change(pm, 'section:Other', 1)
+            eq(on(alts), '', 'default-off alternates never turned on by the section row')
+        end
+        eq(change(pm, 'toggle:39', 1), 'set') eq(on(alts), '39', 'a piece\'s own row turns one on')
+        eq(change(pm, 'toggle:40', 1), 'set') eq(on(alts), '39,40', 'single rows allow any choice')
+        eq(change(pm, 'section:Other', 1), 'set') eq(on(alts), '', 'some on: every one off')
+        change(pm, 'section:Other', 1)
+        eq(on(alts), '', 'all off: the pack defaults, all off here')
+        eq(on({1, 2}), '1', 'Chest at its defaults')
+        eq(change(pm, 'section:Chest', 1), 'set') eq(on({1, 2}), '', 'Chest: every toggle off')
+        eq(change(pm, 'section:Chest', 1), 'set') eq(on({1, 2}), '1', 'Chest: back to the defaults, 2 stays off')
+        change(pm, 'toggle:2', 1)
+        eq(on({1, 2}), '1,2')
+        change(pm, 'section:Chest', 1)
+        eq(on({1, 2}), '', 'the pack defaults changed: every toggle off')
+        change(pm, 'section:Chest', 1)
+        eq(on({1, 2}), '1')
+        OPTIONS.alt = nil
+    end,
+    -- Map rank 7: the page hands closet/ui/model.lua's options the slots the preview look wears of the fit (nil: the
+    -- fit worn whole), so a fit worn as pieces lists no toggle rows.
+    the_page_hands_options_the_worn_slots = function()
+        local _, s = make()
+        Fits.PACKS = Fits.PACKS or {} -- The region checks before this one leave it nil.
+        local seen = {}
+        local model_options = function(fit, _, _, slots) seen[#seen + 1] = slots or 'whole'; return OPTIONS[fit] or {} end
+        local pm = PageModel.new({model = {options = model_options}, options = s.options, colour = {get = function()
+            return false, {R = 0, G = 0, B = 0} end}, words = function() return T.en end,
+            studio = {show = function() return true end}, presets = {list = function() return {} end}})
+        pm.open_outfit('x', {{fit = 'x', slots = {'Gloves', 'Shoes'}}, {fit = 'h', slots = {'Hair'}}})
+        pm.categories({})
+        same(seen[#seen], {'Gloves', 'Shoes'}, 'the fit\'s slots in the look')
+        pm.open_outfit('x', {{fit = 'x'}})
+        pm.categories({})
+        eq(seen[#seen], 'whole')
+    end,
     a_change_saves_and_shows = function()
         local pm, s = make()
         pm.open_outfit('x', {{fit = 'x'}})

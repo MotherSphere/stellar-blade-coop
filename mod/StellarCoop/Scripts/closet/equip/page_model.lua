@@ -6,7 +6,8 @@
 --   open_outfit(fit, look): Global colours (each role of closet/colour.lua a rolling On/Off row, then its R, G and B
 --     sliders in 0-255 while it is on), then closet/ui/model.lua's options(fit) rows by section (the outfit's name over
 --     its variant row, each section under its name, a piece's controls below it once select opened them), then Reset
---     this outfit.
+--     this outfit. options gets the slots look wears of fit: a fit worn as pieces lists no toggle rows. A section
+--     row turns every toggle off, or back to the pack's defaults when all are off; a piece's row flips its toggle.
 --     look is the preview look (the worn choices with fit): shown on the studio at the open and at each change.
 --     fit nil (an SB suit, an outfit with no options): Global colours only; with look nil the studio keeps SB's
 --     preview (no show call). who a comrade's kind ('lily', 'adam', 'drone'): that comrade's page, its fit previewed
@@ -153,16 +154,28 @@ function PageModel.new(o)
             if name and name ~= '' and name ~= item.of then return to.named:format(to.kinds[kind], name) end
             return to.kinds[kind]
         end
-        local function toggles(list)
-            local all = true
-            for _, i in ipairs(list) do all = all and opt.get(fit, v, 'toggle:' .. i) == true end
-            local ok = true
-            for _, i in ipairs(list) do ok = opt.set(fit, v, 'toggle:' .. i, not all) and ok end
-            return wrote(ok)
+        -- A section row: any toggle on, every one off; all off, the pack's defaults. Never every one on: a section
+        -- holds alternates the pack keeps off, drawn on one surface (user39: Pubic Hair 1-4 on at once).
+        local function section(list)
+            local any = false
+            for _, i in ipairs(list) do any = any or opt.get(fit, v, 'toggle:' .. i) == true end
+            local ok, changed = true, false
+            for _, i in ipairs(list) do
+                local key = 'toggle:' .. i
+                local want = not any and opt.default(fit, key) == true
+                if (opt.get(fit, v, key) == true) ~= want then
+                    changed = true
+                    ok = opt.set(fit, v, key, want) and ok
+                end
+            end
+            if changed then return wrote(ok) end -- Nothing to change (all off, the defaults all off): refused.
         end
         local cur
         local function custom(n) return opt.choice(fit, v, n) == 'custom' end
-        for _, item in ipairs(o.model.options(fit, page.open, custom)) do
+        -- The slots the preview look wears of the fit (nil: worn whole, or not in the look).
+        local worn
+        for _, c in ipairs(page.look or {}) do if c.fit == fit then worn = c.slots end end
+        for _, item in ipairs(o.model.options(fit, page.open, custom, worn)) do
             if item.header then
                 cur = cat('outfit', item.header, {})
                 out[#out + 1] = cur
@@ -178,7 +191,7 @@ function PageModel.new(o)
                     local on = 0
                     for _, i in ipairs(item.toggles) do if opt.get(fit, v, 'toggle:' .. i) then on = on + 1 end end
                     table.insert(cur.sections[1].rows, rolling('section:' .. item.section, name,
-                        ('%d/%d'):format(on, #item.toggles), function() return toggles(item.toggles) end))
+                        ('%d/%d'):format(on, #item.toggles), function() return section(item.toggles) end))
                 end
             else
                 local r
@@ -202,7 +215,8 @@ function PageModel.new(o)
                             page.open = page.open ~= item.toggle and item.toggle or nil
                             return 'set'
                         end
-                        return toggles({item.toggle})
+                        local key = 'toggle:' .. item.toggle
+                        return wrote(opt.set(fit, v, key, opt.get(fit, v, key) ~= true))
                     end)
                 elseif item.colour or item.channel then
                     local n = item.colour or item.channel

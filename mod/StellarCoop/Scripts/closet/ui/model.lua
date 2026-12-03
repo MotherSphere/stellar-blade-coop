@@ -152,12 +152,17 @@ function Model.new(o)
     -- depth= says how deep a row sits under its section row (none: the header, Variant, a section, Reset this outfit):
     -- a piece, a loose control and a shape key 1, a piece's control 2 (of=its piece's name), a channel one more than
     -- its colour.
-    function m.options(fit_id, open, custom)
+    -- worn: the slots the shown look wears of the fit (nil: worn whole). A body slot named (the fit worn as pieces):
+    -- no toggle rows, as closet/dress.lua's Dress.plan puts the toggles on a fit worn whole only. Every control is
+    -- then a row of Other. A head slot named keeps them: the head part applies them.
+    function m.options(fit_id, open, custom, worn)
         local fit = Fits.get(fit_id)
         local cfg = fit and fit.Controls
         if not cfg then return {} end
         local function list_of(kind) return type(cfg[kind]) == 'table' and cfg[kind] or {} end
-        local list = list_of('MaterialToggles')
+        local pieces = false
+        for _, slot in ipairs(worn or {}) do pieces = pieces or Slots.group(slot) ~= 'head' end
+        local list = pieces and {} or list_of('MaterialToggles')
         local function text(v) return type(v) == 'string' and v ~= '' and v or nil end
         -- The control rows of each material slot: finishes, colours (with their channels), numbers.
         local on_slot, any = {}, #list > 0 or #(fit.Variants or {}) > 1

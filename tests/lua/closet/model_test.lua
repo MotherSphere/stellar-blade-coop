@@ -122,6 +122,20 @@ local tests = {
                 {finish = 1, name = 'Finish', depth = 2, of = 'Long boots'},
                 {colour = 2, name = 'Lining colour', depth = 2, of = 'Long boots'}, table.unpack(tail)},
                 'open: its slot, then its follower\'s; Boot colour is Custom; each row its depth, a control its piece')
+            -- Map rank 7: worn as pieces (body slots named), Dress.plan puts no toggle on the fit. No toggle rows:
+            -- every colour, finish and number is a row of Other, the shape keys stay.
+            local loose = {{header = 'Ocean Maid'}, {section = 'Other', toggles = {}},
+                {colour = 1, name = 'Boot colour', desc = 'Leather', depth = 1}, {number = 1, name = 'Shine', depth = 1},
+                {finish = 1, name = 'Finish', depth = 1}, {colour = 2, name = 'Lining colour', depth = 1},
+                {colour = 4, name = 'Glow', depth = 1}, table.unpack(tail, 3)}
+            same(new().options(CH27, nil, nil, {'Shoes'}), loose, 'worn as pieces: no toggle rows')
+            same(new().options(CH27, 35, nil, {'Shoes', 'Gloves'}), loose, 'an open toggle opens nothing')
+            same(new().options(CH27, nil, nil, nil), {{header = 'Ocean Maid'}, {section = 'Shoes', toggles = {35}},
+                boots, table.unpack(tail)}, 'worn whole: the toggles stay')
+            item.UserConfigs.VectorControls, item.UserConfigs.ScalarControls = nil, nil
+            item.UserConfigs.TextureOptions, item.UserConfigs.ShapeKeys = nil, nil
+            Fits.use({[CH27] = item})
+            same(new().options(CH27, nil, nil, {'Shoes'}), {}, 'toggles only, worn as pieces: no page')
         end)
         Fits.use(nil)
         ok(good, why)
@@ -496,6 +510,8 @@ local tests = {
             same(new().options('b'), {{header = 'Bee'}, {section = 'Parts', toggles = {0, 1}},
                 {toggle = 0, name = 'Hair', section = 'Parts', depth = 1},
                 {toggle = 1, name = 'Hat', section = 'Parts', depth = 1}, {reset_fit = true}}, 'both under Parts')
+            same(new().options('b', nil, nil, {'Hair'}), new().options('b'),
+                'a head slot named: the head part applies the toggles, the rows stay')
         end)
     end,
 
