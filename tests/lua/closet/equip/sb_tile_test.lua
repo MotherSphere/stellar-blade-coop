@@ -86,14 +86,15 @@ return run('sb_tile', {
             eq(SbTile.text('WB_Equip_LookButton6', {{fit = 'c.sexy'}}, worn, m, WORDS), nil, "Adam: EVE's suit not his")
         end)
     end,
-    -- The same fit asked again (the page's rest write each List.QUIET s) gives the same answer with no model rows made.
+    -- A suit's text never builds the model's rows (each fit sorted, a row each); the same fit asked again (the page's
+    -- rest write each List.QUIET s) gives the same answer.
     the_same_fit_reads_no_model_rows_again = function()
         with(function(m)
             local rows, n = m.rows, 0
             m.rows = function(...) n = n + 1; return rows(...) end
             local a = SbTile.text('WB_Equip_LookButton1', {{fit = 'c.sexy'}}, none, m, WORDS)
             local b = SbTile.text('WB_Equip_LookButton1', {{fit = 'c.sexy'}}, none, m, WORDS)
-            eq(a, b) eq(n, 1)
+            eq(a, b) eq(n, 0)
         end)
     end,
 })

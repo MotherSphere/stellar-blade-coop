@@ -53,14 +53,14 @@ local function worn_fit(kind, choices, comrade_worn)
     return nil
 end
 
--- The list row's text: a suit's or comrade's model.rows('full') row of the fit (its outfit), a head piece's
--- model.tiles(slot) entry (its name); a stock fit (display) with words.stock after it, as fit_row.
+-- The list row's text: a suit's or comrade's whole outfit (the Outfit of a fit model.rows('full') lists: Fits.all(),
+-- every stock fit and each pack fit of no slot or FullOutfit), a head piece's model.tiles(slot) entry (its name); a
+-- stock fit (origin original) with words.stock after it, as fit_row.
 local function text_of(kind, fit, model, words)
     if kind == 'suit' or Comrades.is(kind) then
-        for _, row in ipairs(model.rows('full')) do
-            if row.whole == fit then return row.display and words.stock and row.outfit .. ' ' .. words.stock or row.outfit end
-        end
-        return nil
+        local f = Fits.get(fit)
+        if not (f and (Fits.BY_ID[fit] or f.Slot == nil or f.Slot == 'FullOutfit')) then return nil end
+        return Fits.origin(fit) == 'original' and words.stock and f.Outfit .. ' ' .. words.stock or f.Outfit
     end
     for _, slot in ipairs(Rows.SLOTS[kind]) do
         for _, t in ipairs(model.tiles(slot)) do
