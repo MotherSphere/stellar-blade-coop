@@ -963,6 +963,54 @@ return run('region_list', {
         ok(log:find('1 Image_Icon ? v0 c0.10,0.10,0.10,1.00 tint nil brush Texture2D', 1, true), log)
         Debug.on = false
     end,
+    -- B42 after a picture (run36b 18:18:42: Take picture on the selected A_TK row, a glyph until then, drew its new
+    -- picture dark until the selection moved): the selected entry's Images that took the picture draw white at once,
+    -- then at the next tick (SB's style may come again); the row not selected keeps SB's style.
+    a_new_picture_on_the_selected_entry_draws_white = function()
+        F.reset()
+        require('closet.debug').on = false
+        local p = F.page({})
+        local now, pic = 0, nil
+        local spy = {logs = {}}
+        local r = RegionList.new({master = function() return p.master end, class = function() return F.LIST_CLASS end,
+            make_row = List.make_row, row_class = function() return F.CLASS end, controller = function() return PC end,
+            icon = function(row) return pic and "Texture2D'/G/" .. row.id .. pic .. "'" or "Texture2D'/G/glyph'" end,
+            placeholder = function() return "Texture2D'/G/glyph'" end,
+            clock = function() return now end, log = function(m) spy.logs[#spy.logs + 1] = m end})
+        r.open('custom', {{id = 'custom:tk', text = 'TK', fit = 'tk'}, {id = 'custom:b', text = 'B', fit = 'b'}})
+        local lv = ours(p).ListView_Inven
+        local function entry(item)
+            local img = F.panel('Image_Icon')
+            img.Brush = {ResourceObject = F.obj('Texture2D', {GetFullName = function() return 'Texture2D /G/glyph' end})}
+            img.ColorAndOpacity = {R = 0.1, G = 0.1, B = 0.1, A = 1}
+            function img:SetColorAndOpacity(c) self.ColorAndOpacity = c end
+            function img:SetBrushFromTexture(x) self.Brush = {ResourceObject = x} end
+            local root = F.panel('Overlay')
+            root:AddChild(img)
+            return F.obj('Entry', {item = item, IsHovered = function() return false end,
+                WidgetTree = F.obj('WidgetTree', {RootWidget = root})}), img
+        end
+        local e1, i1 = entry(lv.items[1])
+        local e2, i2 = entry(lv.items[2])
+        function lv:GetDisplayedEntryWidgets() return {e1, e2} end
+        lv.select(0)
+        for _ = 1, 4 do now = now + 0.1; r.tick() end
+        now = now + RegionList.LIT_FOR
+        r.tick()
+        eq(i1.ColorAndOpacity.R, 0.1, "a glyph keeps SB's style")
+        pic = '_new'
+        local tex = F.obj('Texture2D_New', {GetFullName = function() return 'Texture2D /G/custom:tk_new' end})
+        eq(r.reicon('tk', tex), 1)
+        eq(i1.Brush.ResourceObject, tex, 'the new picture on the selected entry')
+        same(i1.ColorAndOpacity, {R = 1, G = 1, B = 1, A = 1}, 'drawn white at once')
+        i1.ColorAndOpacity = {R = 0.2, G = 0.2, B = 0.2, A = 1} -- SB's selected style again a frame later.
+        now = now + 0.05; r.tick(true)
+        eq(i1.ColorAndOpacity.R, 1, 'white again at the next tick, a still one too')
+        eq(i2.ColorAndOpacity.R, 0.1, 'not selected: left alone')
+        local said = 0
+        for _, m in ipairs(spy.logs) do if m:find('(B42 after a picture)', 1, true) then said = said + 1 end end
+        eq(said, 1, 'one line a Lua load')
+    end,
     -- Stars: an entry's first walk costs (2 to 4 ms in game, 3 ms a walk here): a tick stops at RegionList.BUDGET after
     -- one entry; the next ticks read on (no rest) until every drawn entry hid its stars. No icon here: no regen, the
     -- first set of drawn entries still hides its stars.

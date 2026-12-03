@@ -796,6 +796,7 @@ function RegionList.new(o)
     -- Review of 526fbea2: a row is known by its address (row_of: a row with none is not read). The drawn entries and
     -- their items are read under pcall, as list.reicon does: a raise leaves the page's answer whole.
     local function item_of(lib,e) return U.valid(lib:GetListItemObject(e)) end
+    local function selected_of(lv) return U.valid(lv:BP_GetSelectedItem()) end
     function self.reicon(fit,tex)
         local lv=list_live()
         if not lv then return 0 end
@@ -817,18 +818,35 @@ function RegionList.new(o)
         local found,lib=pcall(U.find,ENTRY_LIB)
         local got,shown=false,nil
         if found and lib then got,shown=pcall(displayed,lv) end
+        local oks,sel=pcall(selected_of,lv)
+        local sat=oks and sel and address_of(sel) or nil
+        local lit=nil -- B42 after a picture: the selected entry and its Images given the new picture.
         for _,e in ipairs(got and shown or {}) do
             local ok,it=pcall(item_of,lib,e)
             local at=ok and it and address_of(it) or nil
             local old=nil
             if at~=nil then old=olds[at] end
             if old~=nil then
-                local m=old and List.rebrush(e,old,tex) or 0
+                local imgs=at==sat and {} or nil
+                local m=old and List.rebrush(e,old,tex,imgs) or 0
                 drawn,brushed=drawn+1,brushed+m
                 if m==0 then bare=bare+1 end
+                if imgs and #imgs>0 then lit={e=e,imgs=imgs} end
             end
         end
-        if bare>0 then regen(lv) end
+        if bare>0 then regen(lv)
+        elseif lit then
+            -- B42 after a picture (run36b 18:18:42: Take picture on the selected A_TK row, a glyph until then, drew
+            -- its new picture dark until the selection moved): the selected entry's Images that took the picture draw
+            -- white now, then at the next ticks for RegionList.LIT_FOR s (light), as after a change of the selection.
+            local lk=cur.lk or {gen=-1,till=-math.huge}
+            cur.lk=lk
+            lk.imgs,lk.at,lk.gen,lk.e,lk.due=lit.imgs,sat,cur.gen,address_of(lit.e),true
+            lk.till=clock()+RegionList.LIT_FOR
+            pcall(List.lit,lit.e,nil,lk,log)
+            cur.calm=false
+            once('region list: the selected entry given a new picture draws it white at once (B42 after a picture)')
+        end
         log(('region list: %s icon read again on %d row(s): %d drawn entry(ies), %d Image(s) given the new picture, %d '
             ..'with none (B39)%s'):format(tostring(fit),n,drawn,brushed,bare,bare>0 and ': entries made again' or ''))
         return n

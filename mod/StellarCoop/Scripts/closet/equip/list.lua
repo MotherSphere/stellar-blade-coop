@@ -450,12 +450,17 @@ local function path_of(v)
     return ok and res and res:match('^%S+ (.+)$') or nil
 end
 local function set_tex(v,tex) v:SetBrushFromTexture(tex,false) end
-function List.rebrush(e,was,tex)
+-- out (a list, or nil): the Images given the new picture are added to it (B42 after a picture: the selected entry's
+-- Images are the ones List.lit makes white).
+function List.rebrush(e,was,tex,out)
     local path=type(was)=='string' and (was:match("^%w+'(.*)'$") or was) or nil
     if not (path and path~='' and tex) then return 0 end
     local n=0
     each_widget(e,function(v,_,img)
-        if img and path_of(v)==path and pcall(set_tex,v,tex) then n=n+1 end
+        if img and path_of(v)==path and pcall(set_tex,v,tex) then
+            n=n+1
+            if out then out[#out+1]=v end
+        end
     end)
     return n
 end
@@ -1576,20 +1581,36 @@ function List.new(o)
             end
         end
         local drawn,brushed,bare=0,0,0
+        local lit=nil -- B42 after a picture: the selected entry and its Images given the new picture.
         if n>0 and tex then
             local found,lib=pcall(U.find,ENTRY_LIB)
+            local oks,sel=pcall(function() return U.valid(lv:BP_GetSelectedItem()) end)
+            local sat=oks and sel and id_of(sel) or nil
             for _,e in ipairs(found and lib and displayed(lv) or {}) do
                 local ok,it=pcall(function() return U.valid(lib:GetListItemObject(e)) end)
                 local old=ok and it and was[id_of(it)]
                 if old~=nil then
-                    local m=old and List.rebrush(e,old,tex) or 0
+                    local imgs=id_of(it)==sat and {} or nil
+                    local m=old and List.rebrush(e,old,tex,imgs) or 0
                     drawn,brushed=drawn+1,brushed+m
                     if m==0 then bare=bare+1 end
+                    if imgs and #imgs>0 then lit={e=e,imgs=imgs} end
                 end
             end
         end
         local regen=n>0 and (not tex or bare>0)
-        if regen then pcall(function() lv:RegenerateAllEntries() end) end
+        if regen then pcall(function() lv:RegenerateAllEntries() end)
+        elseif lit then
+            -- B42 after a picture (run36b 18:18:42: the selected row pictured drew its new picture dark until the
+            -- selection moved): the selected entry's Images that took the picture draw white now, then at the next
+            -- reads for List.LIT_FOR s (light), as after a change of the selection.
+            lk.imgs,lk.s,lk.e,lk.till,lit_due=lit.imgs,last_sel or -1,id_of(lit.e),List.clock()+List.LIT_FOR,true
+            pcall(List.lit,lit.e,nil,lk,log)
+            if not List.relit_said then
+                List.relit_said=true
+                log('equip: the selected entry given a new picture draws it white at once (B42 after a picture)')
+            end
+        end
         log(('equip: %s icon read again on %d row(s) of the list, no refill; %d drawn entry(ies), %d Image(s) given the '
             ..'new picture, %d with none (B39)%s'):format(tostring(fit),n,drawn,brushed,bare,
             regen and ': entries made again' or ''))

@@ -1802,6 +1802,53 @@ return run('list', {
         List.clock = clock
         if not good then error(why, 0) end
     end,
+    -- B42 after a picture (run36b 18:18:42: Take picture on the selected row, a glyph until then, drew its new picture
+    -- dark until the selection moved): the selected entry's Images that took the picture draw white at once, then at the
+    -- next read, a still one too.
+    a_new_picture_on_our_selected_entry_draws_white = function()
+        local clock, t, pass = List.clock, 0, 0
+        List.clock = function() return t end
+        local good, why = pcall(function()
+            F.reset()
+            List.relit_said = nil
+            local p = F.page({items = sb(2, 9), focused = 5})
+            local spy = {logs = {}}
+            local pic = nil
+            local l = List.new({master = function() return p.master end, log = function(m) spy.logs[#spy.logs + 1] = m end,
+                pass = function() return pass end,
+                rows = function() return {{id = 'custom:cindy', text = 'Cindy', fit = 'cindy'}} end,
+                icon = function(row) return pic and "Texture2D'/G/" .. row.id .. pic .. "'" or "Texture2D'/G/glyph'" end,
+                placeholder = function() return "Texture2D'/G/glyph'" end})
+            local function read(n, still) for _ = 1, n do pass = pass + 1; t = t + 0.05; l.tick(still) end end
+            read(3)
+            local img = F.panel('Image_Icon')
+            img.Brush = {ResourceObject = F.obj('Texture2D', {GetFullName = function() return 'Texture2D /G/glyph' end})}
+            img.ColorAndOpacity = {R = 0.1, G = 0.1, B = 0.1, A = 1} -- SB's selected style on the glyph.
+            function img:SetColorAndOpacity(c) self.ColorAndOpacity = c end
+            function img:SetBrushFromTexture(x) self.Brush = {ResourceObject = x} end
+            local root = F.panel('Overlay')
+            root:AddChild(img)
+            local e3 = F.obj('Entry', {item = p.lv.items[3], IsHovered = function() return false end,
+                WidgetTree = F.obj('WidgetTree', {RootWidget = root})})
+            function p.lv:GetDisplayedEntryWidgets() return {e3} end
+            p.lv.select(2)
+            read(2) t = t + List.LIT_FOR; read(2, true)
+            eq(img.ColorAndOpacity.R, 0.1, "a glyph keeps SB's style")
+            pic = '_new'
+            local tex = F.obj('Texture2D_New', {GetFullName = function() return 'Texture2D /G/custom:cindy_new' end})
+            eq(l.reicon('cindy', tex), 1)
+            eq(img.Brush.ResourceObject, tex, 'the new picture on the selected entry')
+            same(img.ColorAndOpacity, {R = 1, G = 1, B = 1, A = 1}, 'drawn white at once')
+            img.ColorAndOpacity = {R = 0.2, G = 0.2, B = 0.2, A = 1} -- SB's selected style a frame later.
+            read(1, true)
+            eq(img.ColorAndOpacity.R, 1, 'white again at the next read, a still one too')
+            local said = 0
+            for _, m in ipairs(spy.logs) do if m:find('(B42 after a picture)', 1, true) then said = said + 1 end end
+            eq(said, 1, 'one line a Lua load')
+        end)
+        List.clock = clock
+        if not good then error(why, 0) end
+    end,
     -- B42 (run35: Lily - FFXV Cindy selected on Lily's list drew its picture almost black): our selected row's entry
     -- draws our picture white (List.lit); no read on still reads. Review of round 18: the row left behind keeps SB's
     -- unselected style (no dark colour given back), at stop too. Stars: our row's entry hides its grade_<n> Image, SB's
