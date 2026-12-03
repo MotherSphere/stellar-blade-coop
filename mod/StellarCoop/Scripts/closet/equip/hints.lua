@@ -76,12 +76,19 @@ function Hints.asset_path(s)
     local p=s:match("'(.-)'") or s
     return p:find('^/') and p or nil
 end
+-- An object path in memory, or nil: core/unreal.lua's object_at (a name-hash find, no walk) once it can tell, else
+-- UE4SS's StaticFindObject (a walk of the object array: 25 to 35 ms in game for a path not in memory).
+local function find(p)
+    local ok,x,told=pcall(function() return U.object_at(p,U.controller()) end)
+    if ok and told~=nil then return x end
+    return U.valid(StaticFindObject(p))
+end
 -- A UI action's Gamepad_ key from InputSettings' ActionMappings (read once a Lua load, at the first need), or nil.
 local pad_keys=nil
 function Hints.pad_key(a)
     if not pad_keys then
         -- Kept only after a whole walk of a found InputSettings: a failed read is tried again at the next need.
-        local s=U.valid(StaticFindObject(Hints.INPUT))
+        local s=find(Hints.INPUT)
         if not s then return nil end
         local keys={}
         local ok=pcall(U.each,s.ActionMappings,function(_,m)
@@ -98,21 +105,33 @@ function Hints.pad_key(a)
     return pad_keys[a]
 end
 -- A pad key's PlayStation texture path: the AssetPath of SB's UIKeyImageAssetTable row Hints.PS_ROW..key, or nil.
+-- The table is found once and kept while it lives. One that neither is in memory nor loads is asked once a Lua load.
+local key_images,key_images_lost=nil,false -- {o, full}
 function Hints.ps_path(key)
-    local dt=U.valid(StaticFindObject(Hints.KEY_IMAGES))
-    if not dt and type(LoadAsset)=='function' then
-        pcall(LoadAsset,Hints.KEY_IMAGES)
-        dt=U.valid(StaticFindObject(Hints.KEY_IMAGES))
+    local c=key_images
+    local dt=c and U.valid(c.o)
+    if dt and U.text(dt:GetFullName())~=c.full then dt=nil end
+    if not dt and not key_images_lost then
+        dt=find(Hints.KEY_IMAGES)
+        if not dt and type(LoadAsset)=='function' then
+            pcall(LoadAsset,Hints.KEY_IMAGES)
+            dt=find(Hints.KEY_IMAGES)
+        end
+        key_images=dt and {o=dt,full=U.text(dt:GetFullName())} or nil
+        key_images_lost=dt==nil
     end
     local row=dt and U.value_of(dt:FindRow(Hints.PS_ROW..key))
     return row and Hints.asset_path(U.text(row.AssetPath)) or nil
 end
 -- A texture by path: in memory, else after LoadAsset; nil when neither.
 function Hints.ps_texture(p)
-    local t=U.valid(StaticFindObject(p))
-    if not t and type(LoadAsset)=='function' then pcall(LoadAsset,p); t=U.valid(StaticFindObject(p)) end
+    local t=find(p)
+    if not t and type(LoadAsset)=='function' then pcall(LoadAsset,p); t=find(p) end
     return t
 end
+-- Said once a Lua load; one constant, so the quiet frame's once() makes no string.
+local PS_LINE="equip hints: SB reads a pad with no PlayStation glyphs: our pad hints get SB's PlayStation \z
+    textures (one scheme, Schizo 3 Dec 2026)"
 local WIDGETS='/Script/UMG.Default__WidgetBlueprintLibrary' -- Create(pc, class, pc) [R ui/kit/online_page.lua:462]
 -- SB's keyboard key icons [R ui/kit/kit.lua KEY; game logs: KeyIcon_KeyBoard_F8, _Enter, _G].
 Hints.KEY='/Game/Art/UI/Texture/Interaction/PC/KeyIcon_KeyBoard_'
@@ -404,7 +423,7 @@ function Hints.new(o)
     local ps_texture=o.ps_texture or Hints.ps_texture
     -- Each UI action's PlayStation texture {o, full}, or false: none (found once an action, held as the key icons
     -- are: B3's freed brush resource).
-    local glyphs={}
+    local glyphs,glyphs_menu={},nil -- glyphs_menu: the pause menu's full name its misses were asked in.
     local function ps_glyph(a)
         local c=glyphs[a]
         if c and not (U.valid(c.o) and full(c.o)==c.full) then c=nil end
@@ -418,7 +437,7 @@ function Hints.new(o)
                 pcall(hold,t)
                 log('equip hints: PlayStation glyph of '..a..': '..key..' '..p)
             else
-                log('equip hints: no PlayStation glyph for '..a..' (pad key '..tostring(key)..', texture '
+                once('equip hints: no PlayStation glyph for '..a..' (pad key '..tostring(key)..', texture '
                     ..tostring(p)..'): its glyph stays SB\'s')
             end
         end
@@ -576,10 +595,7 @@ function Hints.new(o)
         -- A pad with no PlayStation glyphs: the line is drawn again with SB's PlayStation textures (ps_draw).
         local psd=list and o.ps and o.ps()==false or false
         local s=list and v*2+(psd and 1 or 0) or nil
-        if psd then
-            once("equip hints: SB reads a pad with no PlayStation glyphs: our pad hints get SB's PlayStation "..
-                'textures (one scheme, Schizo 3 Dec 2026)')
-        end
+        if psd then once(PS_LINE) end
         local m=o.master and U.valid(o.master())
         local m_id=m and id_of(m)
         if s==quiet_s and m_id==quiet_m and s~=nil then
@@ -616,8 +632,11 @@ function Hints.new(o)
         drop()
         now,placed=list,p
         if not (list and m) then return end
-        -- A new line asks again for the actions that had no PlayStation glyph (SB may have loaded its table since).
-        for a,c in pairs(glyphs) do if c==false then glyphs[a]=nil end end
+        -- A new pause menu asks again for the actions that had no PlayStation glyph; a new line of the same menu does not.
+        if menu~=glyphs_menu then
+            glyphs_menu=menu
+            for a,c in pairs(glyphs) do if c==false then glyphs[a]=nil end end
+        end
         rest={i=1,at=at,list=list,s=s,menu=menu,m=m,psd=psd}
         return build()
     end

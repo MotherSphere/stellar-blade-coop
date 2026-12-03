@@ -128,10 +128,20 @@ return run('hints', {
         eq(said, 1, 'one line') eq(none, 1, 'the miss said once')
         h.show({{'Apply', 'UI_FaceButton_Top'}})
         eq(#loads, n, 'a texture found again is not loaded again')
-        -- A miss is asked again on a new line: the key read now gives the glyph.
+        -- A miss is not asked again at each new line of the same pause menu, only in a new one.
         KEYS.UI_LeftTrigger = 'Gamepad_LeftTrigger'
         h.show({{'Pan', 'UI_LeftTrigger', 'UI_RightThumbstick'}})
-        ok(p.root.children[1].glyph.tex == tex[DS .. 'Gamepad_LeftTrigger'], 'the missed glyph drawn on a new line')
+        eq(p.root.children[1].glyph.tex, nil, 'the same menu: the miss kept') eq(#loads, n, 'nothing read')
+        h.show({{'Pan', 'UI_LeftTrigger'}, {'Apply', 'UI_FaceButton_Top'}})
+        eq(#loads, n, 'another line: nothing read')
+        none = 0
+        for _, l in ipairs(logs) do if l:find('no PlayStation glyph for UI_LeftTrigger', 1, true) then none = none + 1 end end
+        eq(none, 1, 'the miss still said once')
+        local old = p
+        p = F.page({})
+        h.show({{'Pan', 'UI_LeftTrigger', 'UI_RightThumbstick'}})
+        ok(p.root.children[1].glyph.tex == tex[DS .. 'Gamepad_LeftTrigger'], 'a new pause menu asks again')
+        p = old
         ps = true; h.show(line)
         k = p.root.children
         eq(k[1].icon, 'Negative') eq(k[1].glyph.tex, nil, "a DualSense: SB's own glyph")
@@ -172,9 +182,46 @@ return run('hints', {
             eq(Hints.ps_path('Gamepad_FaceButton_Bottom'), '/Game/Art/UI/Texture/Interaction/DualSense/'
                 .. 'KeyIcon_DualSense_Gamepad_FaceButton_Bottom.KeyIcon_DualSense_Gamepad_FaceButton_Bottom')
             eq(Hints.ps_path('Gamepad_DPad_Up'), nil, 'no row')
+            n = 0
+            for _, p in ipairs(asked) do if p == Hints.KEY_IMAGES then n = n + 1 end end
+            eq(n, 1, 'the table found once, then kept')
         end)
         StaticFindObject = find
         if not good then error(why, 0) end
+    end,
+    -- A table that is neither in memory nor loads is asked once a Lua load: no walk and no load at each later glyph.
+    a_table_that_does_not_load_is_asked_once = function()
+        local find, load = StaticFindObject, LoadAsset
+        package.loaded['closet.equip.hints'] = nil
+        local H = require('closet.equip.hints')
+        local walks, loads = 0, 0
+        StaticFindObject = function(p) if p == H.KEY_IMAGES then walks = walks + 1 end end
+        LoadAsset = function() loads = loads + 1 end
+        local good, why = pcall(function()
+            eq(H.ps_path('Gamepad_FaceButton_Bottom'), nil) eq(H.ps_path('Gamepad_FaceButton_Right'), nil)
+            eq(walks, 2, 'looked for before and after its one load') eq(loads, 1, 'one load')
+        end)
+        StaticFindObject, LoadAsset = find, load
+        package.loaded['closet.equip.hints'] = Hints
+        if not good then error(why, 0) end
+    end,
+    -- On a pad with no PlayStation glyphs a quiet line makes no string a frame (the page's frame laps make none).
+    a_quiet_pad_line_makes_no_garbage = function()
+        F.reset()
+        local p = F.page({})
+        local h = Hints.new({master = function() return p.master end, controller = function() return PC end,
+            sb_bar = function() return 0 end, ps = function() return false end, log = function() end,
+            pad_key = function() return nil end})
+        local line = {{'Select', 'Positive'}}
+        h.show(line, true)
+        for _, w in ipairs(p.root.children) do w.desired = 100 end
+        for _ = 1, 3 do h.show(line, true) end
+        collectgarbage('stop')
+        local before = collectgarbage('count')
+        for _ = 1, 200 do h.show(line, true) end
+        local grew = (collectgarbage('count') - before) * 1024
+        collectgarbage('restart')
+        eq(grew, 0, 'bytes over 200 quiet frames')
     end,
     a_line_shows_once_and_goes = function()
         local h, p = make()
