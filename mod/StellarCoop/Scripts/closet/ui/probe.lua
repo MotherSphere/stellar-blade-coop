@@ -1,7 +1,7 @@
 -- Copyright (C) 2026 MotherSphere and the Stellar Blade Online contributors
 -- SPDX-License-Identifier: LicenseRef-SBO-1.0-or-later
 -- SBO License 1.0 or later, in LICENSE and at github.com/MotherSphere/stellar-blade-coop; NOTICE adds a permission.
--- coop closet probe <1-10|off>: the closet menu design's five in-game tests of Stellar Blade's own widget parts
+-- coop closet probe <1-11|off>: the closet menu design's five in-game tests of Stellar Blade's own widget parts
 -- (the piece grid, a grid slot alone, the tab buttons, the detail panel, focus and input), test 6, the reads for the
 -- camera and fit work (EVE's bones, the camera's FOV, mesh slot names, LODs, skin parameters), and test 7, the live
 -- read of the stock hair tables. One runs at a time, each check a "probe: PASS <n> <check>" or "probe: FAIL <n>
@@ -25,7 +25,7 @@ local Probe={}
 Probe.TIMEOUT=30 -- Seconds a test may run unless it sets its own.
 Probe.WATCH=10 -- Seconds a check watches the mouse.
 Probe.RELEASE_TRIES=600 -- Frames the probe tries again to give the input back (about 10 s).
-Probe.USE='Use: coop closet probe <1-10|off>'
+Probe.USE='Use: coop closet probe <1-11|off>'
 Probe.GROUP='closet_probe'
 Probe.TESTS={}
 -- The game's parts and assets, read in the widget JSON and Ghidra (build 26123051) on 25 Nov 2026.
@@ -826,6 +826,111 @@ Probe.TESTS['10']={timeout=60,steps={
         if not s then return false,path..': '..why end
         return true,string.format('%s %s on %s relative %s %s %s',path,Pin.SOCKET,s.bone,word_of(s.loc),word_of(s.rot),
             word_of(s.scale))
+    end)}}
+
+-- Test 11: where SB keeps its pad glyph per hint action (closet/equip/hints.lua draws PlayStation glyphs on every
+-- pad). The exe holds no glyph texture name (Ghidra, build 26123051, 3 Dec 2026: no KeyIcon or btn_ps string). The
+-- map is Blueprint or table data, read here at run time: the hint widget's own fields and functions (one set to
+-- Positive), the loaded data tables and data assets whose name or row struct reads like an input or icon table (their
+-- rows), every loaded Texture2D under /Game/Art/UI/Texture/Interaction/ and which KeyIcon_DualSense_<key> textures
+-- load for the engine's gamepad key names (EKeys; the DualSense_Item folder names its two seen textures that way:
+-- KeyIcon_DualSense_Gamepad_DPad_Left and _Right, game logs user39 and run44). A miss is logged, never assumed. It
+-- writes nothing.
+local HINT='/Game/Art/UI/Widget/GameMenu/Common/Indicator/WB_Common_IndicatorBtnDefault.WB_Common_IndicatorBtnDefault_C'
+local INTERACTION='/Game/Art/UI/Texture/Interaction/'
+local PAD_KEYS={'Gamepad_FaceButton_Bottom','Gamepad_FaceButton_Right','Gamepad_FaceButton_Left',
+    'Gamepad_FaceButton_Top','Gamepad_LeftShoulder','Gamepad_RightShoulder','Gamepad_LeftTrigger',
+    'Gamepad_RightTrigger','Gamepad_LeftTriggerAxis','Gamepad_RightTriggerAxis','Gamepad_LeftThumbstick',
+    'Gamepad_RightThumbstick','Gamepad_Special_Left','Gamepad_Special_Right','Gamepad_DPad_Up','Gamepad_DPad_Down',
+    'Gamepad_DPad_Left','Gamepad_DPad_Right','Gamepad_LeftX','Gamepad_LeftY','Gamepad_RightX','Gamepad_RightY',
+    'Gamepad_Left2D','Gamepad_Right2D'}
+local TABLE_WORDS={'input','key','icon','button','glyph','resource','action','pad','dualsense'}
+local function wordy(s)
+    s=s:lower()
+    for _,w in ipairs(TABLE_WORDS) do if s:find(w,1,true) then return true end end
+end
+local function own_fields(o,fn)
+    local cls,d=o:GetClass(),0
+    while live(cls) and d<12 do
+        local cname=text(cls:GetFName())
+        if cname=='UserWidget' or cname=='Object' then break end
+        pcall(function() cls:ForEachProperty(function(p) fn(cname,text(p:GetFName()),p) end) end)
+        cls=cls:GetSuperStruct(); d=d+1
+    end
+end
+Probe.TESTS['11']={timeout=120,steps={
+    {frames=0,name='hint',run=function(ctx)
+        ctx.data.hint=ctx.make(HINT,200,200,nil,nil,function(w)
+            w:SetText(FText('Probe'))
+            w:SetResourceAction(FName('Positive'))
+        end)
+        return true
+    end},
+    soft('hint fields',function(ctx)
+        local w,n=ctx.data.hint,0
+        own_fields(w,function(cname,name,p)
+            n=n+1
+            local v='?'
+            pcall(function() v=word_of(w[name]) end)
+            ctx.log('NOTE 11 field '..cname..'.'..name..' ('..text(p:GetClass():GetFName())..') = '..v)
+        end)
+        local cls,d=w:GetClass(),0
+        while live(cls) and d<12 and text(cls:GetFName())~='UserWidget' do
+            local cname=text(cls:GetFName())
+            pcall(function() cls:ForEachFunction(function(f) ctx.log('NOTE 11 function '..cname..'.'..text(f:GetFName())) end) end)
+            cls=cls:GetSuperStruct(); d=d+1
+        end
+        return n>0,n..' fields'
+    end),
+    soft('icon tables',function(ctx)
+        local n=0
+        for _,kind in ipairs({'DataTable','DataAsset','PrimaryDataAsset'}) do
+            for _,t in ipairs(FindAllOf(kind) or {}) do
+                local tname=name_of(t)
+                local rs=kind=='DataTable' and live(t.RowStruct) or nil
+                local rsname=rs and text(rs:GetFName()) or ''
+                if wordy(tname) or wordy(rsname) then
+                    n=n+1
+                    ctx.log('NOTE 11 '..kind..' '..tname..(rs and (' rows '..rsname) or ''))
+                    if rs then
+                        local fields={}
+                        pcall(function() rs:ForEachProperty(function(p) fields[#fields+1]=text(p:GetFName()) end) end)
+                        local rows=0
+                        rows_of(t,function() rows=rows+1; return rows<=80 end,function(row_name,row)
+                            local out={}
+                            for _,f in ipairs(fields) do out[#out+1]=f..'='..field(row,f) end
+                            ctx.log('NOTE 11 row '..row_name..' '..table.concat(out,' '))
+                        end)
+                    else
+                        own_fields(t,function(cname,name)
+                            local v='?'
+                            pcall(function() v=word_of(t[name]) end)
+                            ctx.log('NOTE 11 field '..cname..'.'..name..' = '..v)
+                        end)
+                    end
+                end
+            end
+        end
+        return true,n..' tables or assets'
+    end),
+    soft('interaction textures',function(ctx)
+        local n=0
+        for _,t in ipairs(FindAllOf('Texture2D') or {}) do
+            local p=name_of(t)
+            if p:find(INTERACTION,1,true) then n=n+1; ctx.log('NOTE 11 loaded '..p) end
+        end
+        return true,n..' loaded'
+    end),
+    soft('dualsense textures',function(ctx)
+        local found={}
+        for _,key in ipairs(PAD_KEYS) do
+            local leaf='KeyIcon_DualSense_'..key
+            local p=INTERACTION..'DualSense_Item/'..leaf..'.'..leaf
+            local o=ctx.find(p)
+            ctx.log('NOTE 11 dualsense '..key..' '..(o and p or 'absent'))
+            if o then found[#found+1]=key end
+        end
+        return #found>0,#found..' of '..#PAD_KEYS..': '..table.concat(found,' ')
     end)}}
 
 -- A game object by path: in memory, else after a synchronous LoadAsset (a class path loads its asset path without
