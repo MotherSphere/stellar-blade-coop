@@ -1074,11 +1074,19 @@ function EquipPage.new(o)
         return true
     end
     -- Run35 (Lily's list: our 'G Favorite' beside SB's 'G Favorite'): SB's bar shows its own Favorite hint on our
-    -- custom row until pace.sb_fav_hide Collapsed it (f.hb): while it shows, ours goes, so Favorite shows once. With
-    -- no bar of SB's (no w, no wait) ours stays.
+    -- custom row until pace.sb_fav_hide Collapsed it (f.hb): while it is looked for on a bar we switched (f.before),
+    -- ours goes, so Favorite shows once. Round 18 review: with no switch (no bar, or a bar with no list type within
+    -- FAV_WAIT s), a hint not told in FAV_TRIES frames or one lost after it was found, ours shows (the mouse's way).
     function pace.sb_fav_shown()
         local f=pace.fav_bar
-        if not (f and (f.w or f.wait) and f.hb==nil) then return false end
+        if not (f and f.w and f.hb==nil and f.before~=nil) then
+            if f and f.hb==nil and not pace.fav_back_said then
+                pace.fav_back_said=true
+                log("equip hints: our Favorite hint shows on our "..f.id.." row with no hint of SB's bar Collapsed as"
+                    .." its Favorite (round 18 review)")
+            end
+            return false
+        end
         if not pace.fav_once_said then
             pace.fav_once_said=true
             log("equip hints: our Favorite hint left out while SB's bar shows its own (run35: Favorite once)")

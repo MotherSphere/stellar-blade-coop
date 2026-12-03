@@ -2984,8 +2984,9 @@ return run('page', {
     -- B17 (world comrades check of 111755e4): on a CNS row SB's bar kept its own 'G Favorite' beside ours. On our
     -- custom row SB's WB_Common_Indicator takes its FavoritesOff type (one Refresh), our clickable hint stays; on our
     -- other rows its type comes back; on an SB row SB's own type is left alone; Lily's list as the Nano Suit list.
-    -- Run35 (Lily's list: our 'G Favorite' beside SB's): ours shows only once SB's Favorite hint is Collapsed; a bar
-    -- whose Favorite hint is not found keeps SB's own and ours goes (Favorite once).
+    -- Run35 (Lily's list: our 'G Favorite' beside SB's): ours shows only once SB's Favorite hint is Collapsed; while a
+    -- switched bar's Favorite hint is looked for ours goes (Favorite once). Round 18 review: a hint not told in
+    -- FAV_TRIES frames stays SB's own and ours shows again (the mouse's way).
     sbs_favorite_hint_shows_once_on_a_custom_row = function()
         for _, kind in ipairs({'suit', 'lily'}) do
             local p, s, L = make({})
@@ -3006,16 +3007,21 @@ return run('page', {
             ok(fav(), kind .. ': ours again')
             L.sb(); bar.IndicatorType = 'Equip'; p.tick()
             eq(bar.IndicatorType, 'Equip', kind .. ": SB's row: SB's own type left alone") eq(bar.refreshes, 3, kind)
-            -- A bar whose Favorite hint is not told (no hints in its box): SB's own stays, ours goes.
+            -- A bar whose Favorite hint is not told (no hints in its box): SB's own stays, ours goes while it is
+            -- looked for and shows once it is not told after FAV_TRIES frames.
             bar = F.widget('WB_Common_Indicator', 4)
             bar.IndicatorType = 'UnEquip'
             function bar:EventNotification() end
             s.master.WB_Common_Indicator = bar
             L.on('custom:z'); p.tick()
             eq(bar.IndicatorType, 'UnEquip_FavoritesOff', kind)
-            eq(fav(), nil, kind .. ": SB's Favorite hint shows: ours left out")
+            eq(fav(), nil, kind .. ": SB's Favorite hint looked for: ours left out")
             eq(count(s.logs, "equip hints: our Favorite hint left out while SB's bar shows its own (run35: Favorite once)"),
                 1, kind)
+            for _ = 1, 40 do p.tick() end
+            ok(fav(), kind .. ': not told after FAV_TRIES frames: ours shows')
+            eq(count(s.logs, "equip hints: our Favorite hint shows on our custom:z row with no hint of SB's bar Collapsed"
+                .. ' as its Favorite (round 18 review)'), 1, kind)
         end
     end,
     -- B17 again (game run26 of 9454cc26): the FavoritesOff type still drew SB's 'G Favorite' (the item's other
@@ -3260,6 +3266,26 @@ return run('page', {
         L.on('custom:x'); p.tick()
         s.now = 0.5 + 2 + 0.1; bar.IndicatorType = 'Equip'; p.tick()
         eq(bar.IndicatorType, 'Equip', 'past FAV_WAIT s: read no more') eq(refreshes, 2)
+    end,
+    -- Round 18 review: a bar that never reads its list type (B28's wait, then past FAV_WAIT s) was not switched, so
+    -- no Favorite hint of SB's is looked for: our clickable Favorite shows all the while on the suit and Lily lists.
+    our_favorite_hint_shows_on_a_bar_with_no_list_type = function()
+        for _, kind in ipairs({'suit', 'lily'}) do
+            local p, s, L = make({})
+            s.now = 0
+            local bar = labelled_bar('Equip')
+            bar.IndicatorType = 'Main'
+            s.master.WB_Common_Indicator = bar
+            L.kind = kind
+            local function fav() for _, h in ipairs(s.hint_line or {}) do if h.id == 'fav' then return h end end end
+            for _, t in ipairs({0, 3, 10}) do
+                s.now = t; L.on('custom:x'); p.tick()
+                eq(bar.IndicatorType, 'Main', kind .. ': nothing switched') eq(bar.refreshes, 0, kind)
+                ok(fav(), ('%s at %d s: ours shows'):format(kind, t))
+            end
+            eq(count(s.logs, "equip hints: our Favorite hint left out while SB's bar shows its own (run35: Favorite once)"),
+                0, kind)
+        end
     end,
     -- Without a changed label SB's hint stays, said once after FAV_TRIES frames.
     sbs_favorite_hint_not_told_is_said_once = function()
