@@ -2061,6 +2061,23 @@ return run('list', {
         List.clock = clock
         if not good then error(why, 0) end
     end,
+    -- Review of 45a0ec38: a remade grade record drops what List.STARS kept at its Images' addresses. An Image we Hid
+    -- (List.STARS at its address 0) was freed. SB's new grade Image at that address reads Hidden: the hide skips it.
+    -- SB's row in the entry later keeps it Hidden. The 0 kept for the freed Image is never given to it.
+    a_remade_grade_record_drops_the_visibility_kept_at_its_images = function()
+        local grade = F.panel('Image_Grade')
+        grade.Brush = {ResourceObject = F.obj('grade_3')}
+        grade.vis = 2 -- SB's own Hidden stars.
+        local root = F.panel('Overlay')
+        root:AddChild(grade)
+        local e = F.obj('Entry', {WidgetTree = F.obj('WidgetTree', {RootWidget = root})})
+        List.STARS[grade.GetAddress()] = 0 -- Kept for the freed Image at this address.
+        local n, found = List.stars(e, true)
+        eq(n, 0, 'already Hidden: none changed') eq(found, 1)
+        eq(List.STARS[grade.GetAddress()], nil, "the freed Image's visibility dropped")
+        List.stars(e, false)
+        eq(grade.vis, 2, "SB's row keeps its Hidden stars")
+    end,
     -- B19 (world comrades check of 111755e4): Lily's Clothes opened on SB's Rainy Day (its Equipped badge, the studio
     -- on it) while the closet dressed Lily in Cindy; Space on a CNS row did not move the badge. The comrade's closet
     -- outfit is the worn one: our row badged, SB's badge off, the list opens on our row (once a list open); a mark
