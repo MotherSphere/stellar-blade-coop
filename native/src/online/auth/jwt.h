@@ -24,6 +24,7 @@ constexpr int64_t kLeewayS = 60, kMaxLifeS = 13 * 3600; // The server signs for 
 
 struct Proof {
   std::string kid, signing_input, signature; // signature: 64 bytes, R then S.
+  std::string nam; // Her SBO name (SBO-Server docs/api.md's nam claim), "" when the proof has none.
   uint64_t sub = 0;
   int64_t iat = 0, exp = 0;
 };
@@ -59,7 +60,8 @@ inline bool steam_id(const std::string &t, uint64_t &out) {
 
 // The proof as another client sent it: proof_text() first, three base64url parts, header alg ES256 with a kid (a typ
 // other than JWT refused), payload iss kIssuer, aud the string kPeerAudience, sub a SteamID as a decimal string, iat
-// and exp integers with exp after iat by at most kMaxLifeS, a 64-byte signature. The signature is not checked here.
+// and exp integers with exp after iat by at most kMaxLifeS, a 64-byte signature. nam, when it is a string, is kept as
+// sent: the link cleans it before it shows. The signature is not checked here.
 inline bool parse_proof(std::string_view jwt, Proof &out) {
   using namespace jwt_detail;
   out = Proof{};
@@ -76,6 +78,7 @@ inline bool parse_proof(std::string_view jwt, Proof &out) {
       !f.count("exp") || !integer(f["iat"], out.iat) || !integer(f["exp"], out.exp) || out.exp <= out.iat ||
       out.exp - out.iat > kMaxLifeS)
     return false;
+  text(f, "nam", out.nam);
   if (!b64url(jwt.substr(b + 1), out.signature) || out.signature.size() != 64)
     return false;
   out.signing_input = std::string(jwt.substr(0, b));

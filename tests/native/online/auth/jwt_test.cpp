@@ -28,6 +28,32 @@ int main() {
   assert(!parse_proof(std::string(8192, 'A'), p) && !parse_proof(std::string(kGood) + "=", p));
   assert(!parse_proof(std::string(kGood).insert(5, 1, '\0'), p) && !parse_proof(std::string(kGood) + " ", p));
   assert(!parse_proof(std::string(kMaxProof + 1, 'A'), p));
+  assert(parse_proof(kGood, p) && p.nam.empty()); // A proof with no nam claim.
+  {
+    // A proof with a 48-byte nam (16 Thai letters), as sbo-api signs one (docs/api.md: 433 characters), fits kMaxProof.
+    const auto b64 = [](const std::string &in) {
+      static const char kAbc[] = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_";
+      std::string out;
+      for (size_t i = 0; i < in.size(); i += 3) {
+        uint32_t v = uint32_t(uint8_t(in[i])) << 16;
+        if (i + 1 < in.size()) v |= uint32_t(uint8_t(in[i + 1])) << 8;
+        if (i + 2 < in.size()) v |= uint8_t(in[i + 2]);
+        for (size_t k = 0; k < 4 && k <= in.size() - i; ++k)
+          out += kAbc[(v >> (18 - 6 * k)) & 63];
+      }
+      return out;
+    };
+    std::string thai;
+    for (int i = 0; i < 16; ++i)
+      thai += "\xe0\xb8\x81";
+    const std::string jwt =
+        b64(R"({"alg":"ES256","kid":"Wk3pUzi8BqyCyjzQpXv0Qe4TYx9h-6XAhn5MdBVbHHc","typ":"JWT"})") + "." +
+        b64(R"({"iss":"https://auth.stellarbladeonline.com","aud":"sbo-peer","sub":"76561198000000009",)"
+            R"("iat":1795046400,"exp":1795089600,"nam":")" + thai + "\"}") +
+        "." + b64(std::string(64, '\0'));
+    assert(jwt.size() == 433 && jwt.size() <= kMaxProof && parse_proof(jwt, p) && p.nam == thai &&
+           p.sub == 76561198000000009ull);
+  }
   parse_proof(kGood, p);
   assert(current(p, 76561198000000009ull, 1795046400 - 60) && !current(p, 76561198000000009ull, 1795046400 - 61));
   assert(current(p, 76561198000000009ull, 1795089600 + 59) && !current(p, 76561198000000009ull, 1795089600 + 60));

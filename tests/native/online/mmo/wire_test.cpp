@@ -54,7 +54,9 @@ int main() {
   assert(hex(reinterpret_cast<const uint8_t *>(ping.data()), ping.size()) == "03e8030000");
   assert(hello_msg(0, 0, "").size() == 9 && hello_msg(1, 7, "EVE").size() == 12);
   const std::string hello = hello_msg(0, 0x01020304, "EVE");
-  assert(kRealmWire == 2 && hello == bytes({0x01, 2, 0, 0, 4, 3, 2, 1, 3, 'E', 'V', 'E'})); // Revision 2: world.
+  assert(kRealmWire == 3 && hello == bytes({0x01, 3, 0, 0, 4, 3, 2, 1, 3, 'E', 'V', 'E'})); // Revision 3: names, staff.
+  // Since revision 3 the game sends an empty name: sbo-api names her (relay.md "Join over HTTPS", n=).
+  assert(hello_msg(0, 0, "") == bytes({0x01, 3, 0, 0, 0, 0, 0, 0, 0}));
   assert(hello_msg(0, 0, std::string(60, 'a')).size() == 9 + 48);
   // A 48-byte cut never splits a character: 47 ASCII bytes then a 2-byte é keeps 47.
   assert(hello_msg(0, 0, std::string(47, 'a') + "\xc3\xa9").size() == 9 + 47);
@@ -112,6 +114,12 @@ int main() {
   assert(in[11].kind == kPullAsk && in[11].id == 76561198100000003ull);
   assert(in[12].kind == kWorld && in[12].reliable && in[12].rel == 7 && in[12].text == "wx a");
   assert(in[13].kind == kBye && in[13].bye == Bye::server_stop && std::strcmp(word(in[13].bye), "server_stop") == 0);
+  // Revision 3: close reason 8, kicked by staff.
+  {
+    std::vector<In> k;
+    assert(read(reinterpret_cast<const uint8_t *>("\x23\x08"), 2, k) && k.size() == 1 && k[0].bye == Bye::kicked &&
+           std::strcmp(word(Bye::kicked), "kicked") == 0);
+  }
 
   // Each rule drops the whole datagram. out keeps what it held.
   for (const std::string &bad : {
@@ -122,7 +130,7 @@ int main() {
            bytes({kRosterRemove, 1}),                            // An inner kind at the top level.
            rel(0, bytes({kAck, 0, 0})),                          // A top-level kind inside a rel.
            rel(0, bytes({kChatOut, 0, 1, 'x'})),                 // An inner kind of the game's way.
-           bytes({kBye, 8}),                                     // A close reason out of range.
+           bytes({kBye, 9}),                                     // A close reason out of range.
            rel(0, bytes({kNotice, 0, 0, 0, 0, 0, 0})),            // Notice code 0.
            rel(0, bytes({kNotice, 10, 0, 0, 0, 0, 0})),           // Notice code 10.
            rel(0, bytes({kNear, 9}) + std::string(72, '\0')),     // Near over 8.

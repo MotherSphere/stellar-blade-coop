@@ -84,7 +84,7 @@ constexpr bool kSignIn = true;
 #else
 constexpr bool kSignIn = false;
 #endif
-constexpr int kProtocol = 33; // Bump on any wire change. 1 was the first link (hello with a name, no accept/reject);
+constexpr int kProtocol = 34; // Bump on any wire change. 1 was the first link (hello with a name, no accept/reject);
                               // 3 added the component table (SBT) beside the pose (SBP); 4 carries them on channel 1;
                               // 5 adds the table's material lines (dyes); 6 adds four effect slots to the pose; 7 adds
                               // channel 2 (shared enemies, SBF7) and the photo line; 8 adds the say and vit lines,
@@ -156,10 +156,13 @@ constexpr int kProtocol = 33; // Bump on any wire change. 1 was the first link (
                               // see no ghost. 33 adds the SBO peer proofs of public play: the joiner's as the hello's
                               // sixth field and the host's in the lobby key sbo_proof, both in Public lobbies only (a
                               // Public online session, a Public match lobby). A protocol-32 game never reads either,
-                              // since the lobby tag turns it away first. An older peer (6: v0.1.1, 7: v0.2.0, 9: v0.3.0,
+                              // since the lobby tag turns it away first. 34 raises the proof's cap to 512 characters
+                              // for the SBO name it carries (its nam claim) and lets a hello be kMaxHello bytes; a
+                              // protocol-33 game counts such a hello invalid. Public lobbies show the SBO name of a
+                              // proof that passed. An older peer (6: v0.1.1, 7: v0.2.0, 9: v0.3.0,
                               // 10: stage 2's builds, 11: v0.4.0-beta.1, 12: v0.5.0-beta.1, 13: v0.6.0-beta.1 to beta.3,
                               // 14: v0.7.0-beta.1, 17: a v0.7.5 test build, 18: v0.7.5, 19: v0.8.0 to v0.10.0, 20:
-                              // v0.11.0, 29: v0.12.0 and v0.12.1; 15, 16, 21 to 28 and 30 to 32 were never released) is
+                              // v0.11.0, 29: v0.12.0 and v0.12.1; 15, 16, 21 to 28 and 30 to 33 were never released) is
                               // told why: the lobby tag, then the hello's reject, name both.
 constexpr char kLobbyKey[] = "stellarcoop";
 constexpr size_t kMaxMessage = 512; // Longer messages are junk.
@@ -215,8 +218,11 @@ constexpr size_t kRowName = 48, kMaxPlace = 32, kMaxCamp = 24, kMaxRules = 32, k
 // Steam takes a lobby data value of up to k_cubChatMetadataMax bytes: 8192 in SDK 1.59's isteamfriends.h, as
 // Steamworks.NET copies it in CodeGen/steam/ at commit 078ed3c7c9b767a42be555b75ea5fb014c067132.
 constexpr char kProofKey[] = "sbo_proof";
-// "SBC hello 32 ", a 40-byte mod token, a 10-digit build, two spaces and 440 bytes make 505, within kMaxMessage.
-constexpr size_t kMaxProof = 440;
+// SBO-Server docs/api.md: a proof is at most 512 characters (433 with a 48-byte SBO name in its nam claim).
+// "SBC hello 34 " (13 bytes), a 40-byte mod token, a space, a 10-digit build, a space and 512 bytes make 577: a hello
+// may be kMaxHello bytes, every other message kMaxMessage.
+constexpr size_t kMaxProof = 512;
+constexpr size_t kMaxHello = 13 + 40 + 1 + 10 + 1 + kMaxProof;
 // A proof as the hello and kProofKey carry it: 1 to kMaxProof bytes of A-Z a-z 0-9 - _ . (a JWT's base64url parts
 // and their dots). Any SBO client can write it, so the reader checks it first.
 inline bool proof_text(std::string_view p) {
@@ -599,8 +605,8 @@ inline std::string let_line(uint64_t pair, const std::vector<uint64_t> &ids, int
 inline std::string wait_line(uint64_t seconds) {
   return "SBC" + std::to_string(kProtocol) + " wait " + std::to_string(seconds);
 }
-// Channel 2's tags, versioned like channel 0's: "SBF33" for the shared fight, "SBQ33" for the shared quests, "SBW33"
-// for the shared world, "SBS33" for story together, "SBA33" for the asset names of a ghost's events (game/events.h).
+// Channel 2's tags, versioned like channel 0's: "SBF34" for the shared fight, "SBQ34" for the shared quests, "SBW34"
+// for the shared world, "SBS34" for story together, "SBA34" for the asset names of a ghost's events (game/events.h).
 inline std::string fight_tag() { return "SBF" + std::to_string(kProtocol); }
 inline std::string quest_tag() { return "SBQ" + std::to_string(kProtocol); }
 inline std::string world_tag() { return "SBW" + std::to_string(kProtocol); }
@@ -771,7 +777,8 @@ inline bool id_list(std::string_view text, size_t max, std::vector<uint64_t> &ou
 
 inline Message parse(const char *data, size_t size) {
   Message m;
-  if (!data || size == 0 || size > kMaxMessage)
+  if (!data || size == 0 || size > kMaxHello ||
+      (size > kMaxMessage && std::string_view(data, size).rfind("SBC hello ", 0) != 0))
     return m;
   std::string text(data, size);
   if (text.find('\0') != std::string::npos)
@@ -1130,7 +1137,7 @@ enum class Command {
   remove, copy, quests, camps, travel, mark, rows, gate, anim, shortcut, devinfo, gift, items, nightshop, roxanne,
   signal, match, mute, sbo, guardtext, hud, loading, world, scenes, bike, block, unblock, list, where, rules, sky,
   pausetab, popups, teamshop, score, spot, rest, mode, fishbook, dr, race, photohunt, spectate, sboxion, closet,
-  weather, realm
+  weather, realm, gm
 };
 // match: "match search <mode> <room> <hall>" (quick match: join an open Public lobby of that mode and hall, or host
 // one), "match create <mode> <room> <hall> [minute]" (a private match lobby joined with its code; the minute pins the
@@ -1205,8 +1212,11 @@ enum class WeatherAsk : uint8_t { want, set, clear, bench };
 // hash, online/mmo/hash.lua's FNV-1a 32 of its package path, 0 for none; Lua sends it at each map change) and "realm at
 // <x> <y> <z> <yaw>" (EVE's place in whole centimetres within kMaxSpotAt and her yaw in whole degrees within
 // kMaxSpotYaw, as Lua reads it while realm is on). "realm with <steamid>" and "realm with off" add a SteamID to her
-// join's members or drop it: the one-PC test of a host with a member bot (SBO-Server's sbo-world-bots --host).
-enum class RealmAsk : uint8_t { on, off, map, at, with };
+// join's members or drop it: the one-PC test of a host with a member bot (SBO-Server's sbo-world-bots --host). "realm
+// name" asks her SBO name, "realm name <hex>" sets it (its UTF-8 bytes as 2 to 96 lowercase hex digits, in text;
+// online/mmo/name.h). "realm watch on|off": a staff member's hidden watch at her next joins (realm wire 3). "gm <words>"
+// is the staff module's (online/staff/staff.h reads text): printable ASCII.
+enum class RealmAsk : uint8_t { on, off, map, at, with, name, watch };
 enum class Spectate : uint8_t { none, on, off, status, test }; // spectate: what.
 constexpr uint64_t kMaxLoopbackMs = 1000, kMaxJitterMs = 500, kMaxFreezeS = 3600;
 constexpr size_t kMaxFightChars = 16;
@@ -1816,6 +1826,25 @@ inline Request parse_request(std::string text) {
   } else if (uint64_t id = 0; split(text, f, 3, nullptr) && f[0] == "realm" && f[1] == "with" &&
                               (f[2] == "off" || (f[2].size() == 17 && number(f[2], id) && id))) {
     r.command = Command::realm, r.realm = RealmAsk::with, r.realm_with = id;
+  } else if (text == "realm name" || text.rfind("realm name ", 0) == 0) {
+    std::string bytes;
+    const std::string hex = text.size() > 11 ? text.substr(11) : std::string();
+    bool ok = text.size() == 10 || (hex.size() >= 2 && hex.size() <= 96 && hex.size() % 2 == 0);
+    for (size_t i = 0; ok && i < hex.size(); i += 2) {
+      const auto digit = [](char c) {
+        return c >= '0' && c <= '9' ? c - '0' : c >= 'a' && c <= 'f' ? c - 'a' + 10 : -1;
+      };
+      const int hi = digit(hex[i]), lo = digit(hex[i + 1]);
+      ok = hi >= 0 && lo >= 0;
+      bytes += char(hi << 4 | lo);
+    }
+    if (ok)
+      r.command = Command::realm, r.realm = RealmAsk::name, r.text = std::move(bytes);
+  } else if (text == "realm watch on" || text == "realm watch off") {
+    r.command = Command::realm, r.realm = RealmAsk::watch, r.on = text[13] == 'n';
+  } else if (text == "gm" || text.rfind("gm ", 0) == 0) {
+    if (std::all_of(text.begin(), text.end(), [](char c) { return c >= 0x20 && c < 0x7f; }))
+      r.command = Command::gm, r.text = text.size() > 3 ? text.substr(3) : std::string();
   } else if (text.rfind("realm at ", 0) == 0) {
     std::string w[6];
     bool ok = split(text, w, 6, nullptr);

@@ -328,6 +328,8 @@ local function code()
     return {chars=function() return '0123456789ABCDEFGHJKMNPQRSTVWXYZ' end,
         join=function(text) fc.joins[#fc.joins+1]=text; return fc.ok,fc.why end}
 end
+-- The modules' blocks (main/input.lua's o.blocks): fb.list is what it answers, nil for none.
+local fb={}
 local function new()
     events,logs,made,constructed,raising,no_canvas,mouse,sounds={},{},{},{},{},false,nil,{}
     acts,act_ok,act_note,act_raise={},true,nil,nil
@@ -349,7 +351,7 @@ local function new()
             binds[#binds+1]=k..' '..name
             if bound[1] and bound[2] then ctx.values[k]=name end
             return bound[1],bound[2],bound[3]
-        end,sessions=sessions,code=code})
+        end,sessions=sessions,code=code,blocks=function(words) assert(words==w) return fb.list end})
 end
 local function first_made(kind) for _,m in ipairs(made) do if m.kind==kind then return m.o end end end
 local function made_n(kind)
@@ -1004,6 +1006,48 @@ end
 assert(public and logged(': 17 SB parts, 2 drawn by the kit'),table.concat(logs,'|'))
 page.nav('down')
 assert(page.shown() and not page.off(),'The kit\'s drawing moves with the cursor')
+
+-- The modules' blocks: the SBO category before Help, each block a section with its own label, its rows' own words;
+-- select runs the row's press with 1, left -1 on a rolling row, its note in the pane; a row's table kept across draws.
+do
+    local cache={}
+    local one=Page.blocks({{id='name',label='SBO name',rows={{id='show',text='Name',shown='Lyra',desc='d'}}},
+        {id='none',label='x',rows={}}},cache)
+    assert(#one==1 and one[1].id=='name' and one[1].label=='SBO name' and one[1].rows[1].block and
+        one[1].rows[1].kind=='option' and Page.value(w,one[1].rows[1],{})=='Lyra')
+    local again=Page.blocks({{id='name',label='SBO name',rows={{id='show',text='Name',shown='Ana'}}}},cache)
+    assert(again[1].rows[1]==one[1].rows[1] and again[1].rows[1].shown=='Ana','The same table, the new words')
+    assert(Page.press(again[1].rows[1],'select')=='sub' and Page.press(again[1].rows[1],'left')==nil)
+    local cats=Page.with_blocks({{id='session'},{id='help'}},one)
+    assert(#cats==3 and cats[2].id=='sbo' and cats[3].id=='help')
+    assert(#Page.with_blocks({{id='session'}},{})==1)
+    ctx={mode='none',values=Model.read(''),pages={PAGE}}
+    local pressed={}
+    fb.list={{id='name',label='SBO name',rows={
+        {id='show',text='Name',shown='Lyra',desc='Your SBO name.',press=function(dir)
+            pressed[#pressed+1]=dir
+            return true,'Asked again.'
+        end},
+        {id='watch',kind='rolling',text='Watch',shown='Off',press=function(dir)
+            pressed[#pressed+1]=dir
+            return false,'Not staff.'
+        end}}}}
+    page=new()
+    page.build(master())
+    page.show(true)
+    local d=first_made('detail')
+    local function pane() return d.props.Text_ItemName.props.text end
+    for _=1,20 do if pane()==w.online_page.cat.sbo then break end page.nav('down',0) end
+    assert(pane()==w.online_page.cat.sbo,'The SBO category: '..tostring(pane()))
+    page.nav('right',0)
+    assert(pane()=='Name' and d.props.Text_Desc.props.text=='Your SBO name.')
+    page.nav('select',1)
+    assert(pressed[1]==1 and d.props.Text_Desc.props.text=='Asked again.' and sounds[#sounds]=='confirm')
+    page.nav('down',2)
+    page.nav('left',3)
+    assert(pressed[2]==-1 and d.props.Text_Desc.props.text=='Not staff.' and sounds[#sounds]=='refuse')
+    fb.list=nil
+end
 
 -- A canvas that cannot be made: off for the Lua load with one line; nothing shows or is made later.
 page=new()

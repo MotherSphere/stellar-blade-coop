@@ -56,6 +56,7 @@ private:
     max_players_ = 0;
     let_.clear();
     host_ = public_ = rows_ = listed_ = proofs_ = host_checked_ = false;
+    sbo_names_.clear();
     players_.clear();
     mode_.clear();
     room_.clear();

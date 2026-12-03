@@ -253,6 +253,15 @@ local page_built,page=pcall(function()
         end,
         theme=require('ui.kit.kit').THEME,pointer=function() if M.kit then return M.kit.pointer() end end,
         act=function(...) return M.menu.act(...) end,bind=function(...) return M.menu.bind(...) end,
+        -- The modules' blocks of the SBO category: each export a function(words) -> its block or nil.
+        blocks=function(words)
+            local list={}
+            for _,name in ipairs({'name_block','staff_block'}) do
+                local b=type(M[name])=='function' and M[name](words) or nil
+                if type(b)=='table' then list[#list+1]=b end
+            end
+            return list
+        end,
         sessions=require('main.loader').get(M,'online.session','sessions'),
         code=require('main.loader').get(M,'online.session','code_box')})
 end)
@@ -278,7 +287,8 @@ RegisterConsoleCommandHandler('coop',function(_,parameters)
     -- A seventh word too, so a command that takes six (coop leviathan show) refuses one more.
     local name,a,b,c,d,e,f=parameters[1],parameters[2],parameters[3],parameters[4],parameters[5],parameters[6],
         parameters[7]
-    if name=='mark' then a=table.concat(parameters,' ',2) end -- Its text, whatever the number of words.
+    -- Its text, whatever the number of words: a mark, an SBO name (spaces between letters), a staff command's reason.
+    if name=='mark' or name=='name' or name=='gm' then a=table.concat(parameters,' ',2) end
     ExecuteInGameThread(function() M.run(name,a,b,c,d,e,f) end)
     return true
 end)

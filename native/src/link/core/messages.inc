@@ -62,6 +62,8 @@ private:
           peer.hello_received = false;
           return;
         case ProofCheck::pass:
+          keep_sbo_name(peer.id, message.proof);
+          peer.name = name_of(peer.id);
           break;
         }
       peer.compatible = true;

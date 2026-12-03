@@ -142,7 +142,7 @@ writes these lobby keys beside `stellarcoop` with `SetLobbyData`, each only when
 | `sbo_rules` | The word of Lua's `rules <word>`: the session rules that are on | At create, at each `rules` |
 | `sbo_ping` | Her ping location, from Steam's `ConvertPingLocationToString` | At create (again every 5 s while Steam does not know it yet), then every 5 minutes when it changed |
 | `sbo_ask` | `1` on any online session whose Steam friends wait for her answer too (`host ... ask`) | At create |
-| `sbo_proof` | Her SBO peer proof, on a Public session only, 440 bytes at most (see [SBO sign-in](auth.md)); empty while she has none | At create, at each new proof |
+| `sbo_proof` | Her SBO peer proof, on a Public session only, 512 bytes at most (see [SBO sign-in](auth.md)); empty while she has none | At create, at each new proof |
 
 An Invitation or Private session writes none of these keys but `sbo_ask`. `where` and `rules` take words of letters,
 digits and `_`, 32 bytes at most (24 for the camp alias). The game keeps the last ones for the next session it hosts. The log has one line for
@@ -207,7 +207,7 @@ host answers with native requests, which Lua writes to `coop-request.txt` like t
   without a new question for as long as the lobby lasts.
 - `deny <SteamID>`, or 60 s with no answer, refuses the player. So does leaving before the answer. The host's
   questions come one at a time, in the order the players joined: a player's minute starts when her question is the
-  first one waiting. The host's game sends each waiting player `SBC33 wait <seconds>`, reliable, at the start and after
+  first one waiting. The host's game sends each waiting player `SBC34 wait <seconds>`, reliable, at the start and after
   each change: what is left of the minute of the player asked now, plus a minute for each player after that one, hers
   included.
   `remove <SteamID>` refuses any player already in (friends included) and puts them on the block list.
@@ -243,7 +243,7 @@ Apart from the wait line, this uses the hello's timing, the ping and the reject.
 
 An online session holds up to 4 players (`max_players`). The host leads every guest:
 
-- The host's game sends each guest past its handshake `SBC33 let <pair> <id>,<id>,... <max>`, reliable, again after
+- The host's game sends each guest past its handshake `SBC34 let <pair> <id>,<id>,... <max>`, reliable, again after
   each change and after each hello of hers. It names the pair, then the guests past the host's handshake in the order
   they came, then the host's `max_players` (2 to 4). A guest greets, reads and accepts a session from the host and the members this line names only. A joiner who
   waits for the host's answer gets nothing from the guests and sends them nothing. A member the line no longer names
@@ -269,7 +269,7 @@ An online session holds up to 4 players (`max_players`). The host leads every gu
   Same-place enemies' `SBE` on channel 1 goes to the pair only. The shared quests run with every member: the host's game
   runs one quest side per guest past the handshake, all fed by one read of its quests each pass. Each guest gets her own
   lines (see [Group play: how it works](group-internals.md#shared-quests)). A guest sends her `SBQ` lines to the host
-  only and reads the host's only. Lines from any other member are dropped. A quest step a guest makes first (`SBQ33
+  only and reads the host's only. Lines from any other member are dropped. A quest step a guest makes first (`SBQ34
   step`) is story together's: the host's game takes it from the pair only and logs any other guest's as `a step line
   from guest <SteamID> not taken: her game is not the pair`. A guest out of the pair sends none.
 - In a shared boss fight the pair's `SBF` lines go both ways: the game that runs a boss sends its `bstart`, `phase`
@@ -355,7 +355,8 @@ The mod version is reported but does not have to match. In a match lobby only th
 lobby (see [In a match lobby](#in-a-match-lobby)).
 
 In a Public online session or a Public match lobby, a joiner's hello to the host carries her SBO peer proof as a sixth
-field: 1 to 440 bytes of letters, digits, `-`, `_` and `.`. A hello with a sixth field of any other text is invalid. The
+field: 1 to 512 bytes of letters, digits, `-`, `_` and `.`. Such a hello may be 577 bytes, every other message 512. A
+hello with a sixth field of any other text is invalid. The
 joiner holds her hello until she has a proof of her own and the host's proof in `sbo_proof` passes. The host checks the
 joiner's proof at her first hello only. A proof that fails gets `SBC reject this public session needs a valid SBO
 sign-in`. A proof whose key the host lacks leaves the hello unanswered until the host has fetched the server's keys
@@ -377,40 +378,40 @@ Channel 0 carries short text messages over Steam's relayed P2P messages (SteamNe
 handshake, every message carries the protocol number, and a peer that runs another protocol drops it:
 
 ```
-SBC33 ping <seq> <ms>
-SBC33 pong <seq> <ms>
-SBC33 photo <0|1|s|c> <both|notice>
-SBC33 say <text>
-SBC33 vit <hp> <max hp> <shield> <max shield> <shield blocks> <beta> <max beta> <burst> <max burst> <tachy> <max tachy> <life> <zone type>
-SBC33 pak <hash> <name>
-SBC33 paks <count> <hash>
-SBC33 dlc <app id> <name>
-SBC33 dlcs
-SBC33 cycle <count> <difficulty>
-SBC33 camps? <id>
-SBC33 camps <id> <world> <camp>:<m> ...
-SBC33 camps <id> none <title|loading|nocamp|busy>
-SBC33 spot? <id>
-SBC33 spot <id> <x> <y> <z> <yaw>
-SBC33 spot <id> none <title|loading|air|busy|solo|boss>
-SBC33 rest <zone> <SteamID>
-SBC33 night h <n> <run> <seed> <phase> <wave> <run time ms> <score> <kills> <clears> <found> <x> <y> <z> <yaw> <map> <end> <level> <down> <help>
-SBC33 night g <n> <run> <state> <up> <killed> <done> <why> <down> <help>
-SBC33 mark <n> [<text>]
-SBC33 race <text>
-SBC33 score <text>
-SBC33 mode <word> <text>
-SBC33 dr <text>
-SBC33 gift s <id> <item> <count>
-SBC33 gift a <id>
-SBC33 gift n <id> <why>
-SBC33 bike park <map> <x> <y> <z> <pitch> <yaw> <roll>
-SBC33 bike none
-SBC33 start <mode> <map> <seed> <id>,<id>,...
-SBC33 count <1-10|stop>
-SBC33 end
-SBC33 let <pair> <id>,<id>,... <max>
-SBC33 wait <seconds>
+SBC34 ping <seq> <ms>
+SBC34 pong <seq> <ms>
+SBC34 photo <0|1|s|c> <both|notice>
+SBC34 say <text>
+SBC34 vit <hp> <max hp> <shield> <max shield> <shield blocks> <beta> <max beta> <burst> <max burst> <tachy> <max tachy> <life> <zone type>
+SBC34 pak <hash> <name>
+SBC34 paks <count> <hash>
+SBC34 dlc <app id> <name>
+SBC34 dlcs
+SBC34 cycle <count> <difficulty>
+SBC34 camps? <id>
+SBC34 camps <id> <world> <camp>:<m> ...
+SBC34 camps <id> none <title|loading|nocamp|busy>
+SBC34 spot? <id>
+SBC34 spot <id> <x> <y> <z> <yaw>
+SBC34 spot <id> none <title|loading|air|busy|solo|boss>
+SBC34 rest <zone> <SteamID>
+SBC34 night h <n> <run> <seed> <phase> <wave> <run time ms> <score> <kills> <clears> <found> <x> <y> <z> <yaw> <map> <end> <level> <down> <help>
+SBC34 night g <n> <run> <state> <up> <killed> <done> <why> <down> <help>
+SBC34 mark <n> [<text>]
+SBC34 race <text>
+SBC34 score <text>
+SBC34 mode <word> <text>
+SBC34 dr <text>
+SBC34 gift s <id> <item> <count>
+SBC34 gift a <id>
+SBC34 gift n <id> <why>
+SBC34 bike park <map> <x> <y> <z> <pitch> <yaw> <roll>
+SBC34 bike none
+SBC34 start <mode> <map> <seed> <id>,<id>,...
+SBC34 count <1-10|stop>
+SBC34 end
+SBC34 let <pair> <id>,<id>,... <max>
+SBC34 wait <seconds>
 ```
 
 ### The photo line
@@ -519,7 +520,7 @@ pass 200 bytes, the notice cuts that name. Nothing is refused.
 
 ### The cycle line
 
-The cycle line gives your game's New Game+ count and difficulty: `SBC33 cycle 1 2` is New Game+ 1 on Hard. The count
+The cycle line gives your game's New Game+ count and difficulty: `SBC34 cycle 1 2` is New Game+ 1 on Hard. The count
 is 0 on a first playthrough and goes up to 99; the difficulty is 0 for Normal, 1 for Story and 2 for Hard. Any other
 value makes the line invalid. The game thread reads both once a second while you are in game: the count is the int32 at
 `+0xe4` of the game object at 0x1470373c8 (the value SB's IsPlayNewGamePlus tests); the difficulty is the one SB gives
@@ -748,7 +749,7 @@ is ignored.
 
 ## Channel 1: tables and poses
 
-Channel 1 carries the pose path's bytes unchanged: the component table as text starting `SBT 33` (sent reliable) and
+Channel 1 carries the pose path's bytes unchanged: the component table as text starting `SBT 34` (sent reliable) and
 each pose as a binary message starting `SBP` (a keyframe) or `SBD` (a delta), then the protocol byte (sent unreliable,
 without Nagle delay). Same-place enemies add a binary message starting `SBE` and the protocol byte, at most 30 a
 second (sent unreliable): the place, rotation and animation speed of up to 16 enemies that the sender moves on the
@@ -783,7 +784,7 @@ A ghost's events name what her game played by an asset key, 1 to 4096 in a link 
 member:
 
 ```
-SBA33 <k> <kind> <asset> <a> <b>[ <params>]
+SBA34 <k> <kind> <asset> <a> <b>[ <params>]
 ```
 
 - `kind` is `sound`, `niagara`, `cascade`, `decal` or `trail`. A sound's `a` and `b` are its sound class and

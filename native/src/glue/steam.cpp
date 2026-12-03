@@ -950,7 +950,6 @@ void realm_pass(uint64_t now_ms) {
   }
   const int64_t now = time(nullptr);
   const std::string token = login.proof(now).empty() ? std::string() : login.token();
-  const char *name = api.persona && api.friends ? api.persona(api.friends()) : nullptr;
   const coop::auth::State state = login.state(now, true);
   // Her group of an online session: a match lobby is no group.
   const bool grouped = !link->match();
@@ -958,7 +957,7 @@ void realm_pass(uint64_t now_ms) {
       now_ms, utc_now_ms(), token, login.running(),
       state == coop::auth::State::unreachable || state == coop::auth::State::banned, link->me(),
       grouped ? link->leader() : 0, grouped && link->host() ? link->members() : std::vector<uint64_t>(),
-      name ? name : "", coop::kProtocol, link->build(), STELLARCOOP_VERSION,
+      coop::kProtocol, link->build(), STELLARCOOP_VERSION,
       [](const std::string &line) { event(line); });
   if (ask.renew)
     login.lapse(); // A 401: the next auth_pass signs in again.
@@ -990,6 +989,10 @@ bool step() {
           api, STELLARCOOP_VERSION, event,
           [](size_t slot, const uint8_t *d, size_t n) { coop::pose::peer_receive(slot, d, n); });
       link->set_proof_check(peer_proof);
+      link->set_proof_name([](const std::string &jwt) { // A Public lobby shows the SBO name of a proof that passed.
+        coop::auth::Proof p;
+        return coop::auth::parse_proof(jwt, p) ? p.nam : std::string();
+      });
       link->paks(game_paks.count, game_paks.hash, game_mods);
       bool exists = false; // The block list, kept across game runs; no file yet is an empty list.
       const std::wstring blocked = folder + L"coop-blocked.txt";
@@ -1150,6 +1153,10 @@ bool step() {
       request.clear();
       break;
     }
+    case coop::Command::gm: // The staff tools (online/staff/): the worker's own, through the realm's glue.
+      event(realm_link.gm(coop::parse_request(request).text, GetTickCount64()));
+      request.clear();
+      break;
     case coop::Command::weather: // The weather: the worker's own; each change of state is logged.
       coop::pose::ask_weather(coop::parse_request(request));
       request.clear();

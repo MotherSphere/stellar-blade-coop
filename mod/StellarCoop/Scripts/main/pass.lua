@@ -112,6 +112,7 @@ if M.link then
         -- The SBO shared world: the map's hash, EVE's place while realm is on, its notices. Nothing after coop off: the
         -- native part leaves the session then.
         if not M.off then M.guarded('realm',M.realm.tick) end
+        M.guarded('staff',M.staff_tick) -- The staff tools' answers (online/staff/).
         if not cns_said and M.link.cns() then
             cns_said=true
             log(M.link.cns())

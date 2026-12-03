@@ -40,7 +40,8 @@ struct Seat {
 };
 
 enum class Answer : uint8_t {
-  seat, refused, bad_token, banned, update, region_closed, host_absent, old_wire, rate_limited, full, unreachable
+  seat, refused, bad_token, banned, update, region_closed, host_absent, old_wire, rate_limited, full, unreachable,
+  name_required
 };
 
 struct Read {
@@ -131,6 +132,8 @@ inline Read read_answer(int status, std::string_view body) {
     r.answer = Answer::host_absent;
   else if (status == 426)
     r.answer = Answer::old_wire;
+  else if (status == 428) // name_required (wire 3): she never picked an SBO name.
+    r.answer = Answer::name_required;
   else if (status == 429) {
     r.answer = Answer::rate_limited;
     int64_t after = 60;
@@ -182,17 +185,17 @@ inline Group group_of(uint64_t me, uint64_t leader, std::vector<uint64_t> member
 
 // The join body (DESIGN 1.5, 1.8): a solo player and a host name themselves as host, a host lists her members (at
 // most kMaxMembers), a member names her host and lists none. caps 0: no near stranger streams over Steam P2P in
-// milestone 1.
+// milestone 1. watch: a staff member's hidden watch (wire 3, "watch":true; sbo-api checks her staff row).
 constexpr size_t kMaxMembers = 7; // relay.md: a host lists at most 7.
 inline std::string join_body(int protocol, uint32_t region, uint64_t host, const std::vector<uint64_t> &members,
-                             std::string_view version, uint32_t build) {
+                             std::string_view version, uint32_t build, bool watch = false) {
   std::string list;
   for (size_t i = 0; i < members.size() && i < kMaxMembers; ++i)
     list += (i ? ",\"" : "\"") + std::to_string(members[i]) + "\"";
   return "{\"wire\":" + std::to_string(kRealmWire) + ",\"protocol\":" + std::to_string(protocol) +
          ",\"region\":" + std::to_string(region) + ",\"caps\":0,\"group\":{\"host\":\"" + std::to_string(host) +
          "\",\"members\":[" + list + "]},\"mod_version\":\"" + semver(version) + "\",\"build\":" +
-         std::to_string(build) + "}";
+         std::to_string(build) + (watch ? ",\"watch\":true}" : "}");
 }
 
 // The realm's state, as the status line names it.
@@ -287,6 +290,8 @@ public:
     case Answer::banned:
       banned_ = true, until_ = r.until;
       return close("banned");
+    case Answer::name_required: // Closed until named(): coop name or the Name block sets one.
+      return close("name_required");
     case Answer::update:
     case Answer::old_wire:
       stopped_ = true;
@@ -330,6 +335,12 @@ public:
     return r;
   }
 
+  // She set an SBO name: a realm closed by 428 name_required joins once more.
+  void named(uint64_t now_ms) {
+    if (wanted_ && phase_ == Phase::closed && err_ == "name_required")
+      want(true, now_ms);
+  }
+
   // The session's welcome came.
   void welcomed() {
     phase_ = Phase::on, step_ = 0, lost_ms_ = 0, lost_told_ = false, told_.clear();
@@ -346,6 +357,11 @@ public:
     if (e == End::bye && b == Bye::replaced) {
       lost_ms_ = 0;
       close("replaced");
+      return;
+    }
+    if (e == End::bye && b == Bye::kicked) { // Staff closed her session (wire 3): no join until realm on again.
+      lost_ms_ = 0;
+      close("kicked");
       return;
     }
     if (e == End::bye && (b == Bye::wire || b == Bye::caps || b == Bye::flood)) {
@@ -376,7 +392,7 @@ public:
   const std::string &err() const { return err_; }
   int64_t until() const { return until_; }
   // The notice since the last call, "" for none: joined, refused, banned, update, no_region, host_absent, full,
-  // unreachable, replaced, lost.
+  // unreachable, replaced, lost, name_required, kicked.
   std::string take_notice() { return std::move(notice_); }
 
 private:

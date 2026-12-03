@@ -74,6 +74,8 @@ M.CATEGORIES={
     category('saves',BOTH,section('saves',opt('auto_coop_save'))),
     category('help',BOTH,section('help',main('guide'),main('report'))),
 }
+-- The category of the modules' blocks (ui/kit/online_page.lua's Page.with_blocks): SBO's account, the staff tools.
+M.BLOCKS='sbo'
 -- Today's rows the page leaves out, each with why.
 M.LEFT_OUT={
     [main('options')]='The page holds every option: no Options page to open.',
