@@ -3,8 +3,8 @@
 -- SBO License 1.0 or later, in LICENSE and at github.com/MotherSphere/stellar-blade-coop; NOTICE adds a permission.
 -- A Stellar Closet look set aside while a character is worn (characters/front.lua calls it). take() reads the
 -- closet's worn choices through its exports (choices(), off()), keeps them in coop-character-closet.txt and takes the
--- look off; give() wears them again (wear(choices)) and clears the file. The file outlives a game start, so the look
--- comes back at the next coop character off. o.closet() is M.closet (the stub of an off closet module reads nil).
+-- look off; give() wears them again (wear(choices)) and clears the file once the closet wears them. The file outlives
+-- a game start, so the look comes back at the next coop character off. o.closet() is M.closet (the stub of an off closet module reads nil).
 local Aside={}
 -- A fit id as one word: every byte outside A-Z a-z 0-9 _ . - becomes %XX.
 local function enc(s) return (tostring(s):gsub('[^%w_%.%-]',function(c) return string.format('%%%02X',c:byte()) end)) end
@@ -55,18 +55,25 @@ function Aside.new(o)
     end
     -- Whether a look is kept.
     function self.kept() return store.load()~=nil end
-    -- nil when none is kept; else the closet's wear answer (ok, line). The file goes either way: a look the closet
-    -- refuses now is not tried again at every coop character off.
+    -- nil when none is kept, or when a newer closet look is on (the kept one is dropped: it never covers a newer one);
+    -- else the closet's wear answer (ok, line). The file stays when the closet cannot wear it now (a load, the rifle out,
+    -- the bike): the next coop character off tries again. A line that is not a look is dropped.
     function self.give()
         local line=store.load()
         if not line then return nil end
-        store.clear()
         local choices=Aside.decode(line)
+        if not choices then store.clear(); log('closet look dropped: '..line); return false,'closet look dropped' end
         local c=o.closet()
-        if not (choices and c and c.wear) then log('closet look dropped: '..line); return false,'closet look dropped' end
+        if c and c.worn and c.worn() then
+            store.clear()
+            log('closet look dropped, a newer one is on: '..line)
+            return nil
+        end
+        if not (c and c.wear) then log('closet look kept, no closet now: '..line); return false,'no closet now' end
         local ran,ok,said=pcall(c.wear,choices)
         if not ran then ok,said=false,tostring(ok) end
-        log('closet look '..(ok and 'back: ' or 'not back ('..tostring(said)..'): ')..line)
+        if ok then store.clear() end
+        log('closet look '..(ok and 'back: ' or 'kept, not back now ('..tostring(said)..'): ')..line)
         return ok==true,said
     end
     return self

@@ -25,13 +25,15 @@ for _,c in ipairs({{"EVE plays as Tachy. coop character off gives her own look b
     {'CH_M_NA_53_Facial is missing on this PC','missing','CH_M_NA_53_Facial',"' is missing on this PC'"},
     {'EVE could not play as Tachy: boom','failed','Tachy',"'EVE could not play as '"},
     {'coop character needs the Steam link and the native part','no_link',nil,"'coop character needs"},
-    {'Use: coop character [<name>|off|list]','use',nil,"'Use: coop character"}}) do
+    {'Use: coop character [<name>|off|list]','use',nil,"'Use: coop character"},
+    {'Stellar Closet has a look on EVE: coop closet off gives her own look back first','closet_stuck',nil,
+        "'Stellar Closet has a look"}}) do
     local key,arg=Front.key(c[1])
     assert(key==c[2] and arg==c[3],c[1]..' -> '..tostring(key)..' '..tostring(arg))
     assert(said:find(c[4],1,true),c[2]..': the wear or the commands no longer say '..c[4])
     assert(T.en.characters[key],key..' is not in T.en.characters')
 end
-assert(Front.key('coop character: tachy, on')==nil,'The status line has no notice')
+assert(Front.key('coop character: tachy, on')==nil,'The status line has no words of its own')
 
 local function world()
     local w={told={},calls={},took=nil,gave=0,kept=false,worn=nil}
@@ -61,7 +63,11 @@ assert(told(w)=='on Raven; closet_aside','A closet look set aside is said after 
 w=world()
 w.took,w.answer=true,{false,'a cutscene plays: coop character works again after it'}
 local ok=w.f.character('tachy')
-assert(not ok and w.gave==1 and told(w)=='cutscene','She does not go on: the closet look is given back at once')
+assert(not ok and w.gave==1 and told(w)=='cutscene; closet_back','She does not go on: the closet look is given back at once')
+w=world()
+w.took,w.answer,w.give_ok=true,{false,'no EVE in the world'},false
+w.f.character('tachy')
+assert(told(w)=='no_eve; closet_lost','A look that cannot come back now is said')
 w=world()
 w.took,w.why=false,'the closet look is not one it names yet'
 local line
@@ -69,9 +75,9 @@ ok,line=w.f.character('tachy')
 assert(not ok and line:find('not set aside') and told(w)=='closet_stuck' and #w.calls==1,
     'A look that cannot be set aside stops the command before the wear')
 w=world()
-w.worn='tachy'
+w.worn,w.took='tachy',true -- A head-only closet look leaves the character's body on.
 w.f.character('raven')
-assert(w.calls[1]=='raven','A character already on: no closet look to set aside')
+assert(w.calls[1]=='take' and told(w)=='on Raven; closet_aside','A closet look is set aside with a character on too')
 w=world()
 w.kept=true
 w.f.character('off')
@@ -93,7 +99,11 @@ assert(told(w)=='use' and w.calls[1]=='nobody','A wrong word: the use line on sc
 w=world()
 w.answer={true,'coop character: tachy, on'}
 w.f.character()
-assert(told(w)=='','The status stays in the log')
+assert(told(w)=='said coop character: tachy, on','The status line is shown as it is')
+w=world()
+w.answer={false,"Tachy is off: EVE's own look not given back: boom"}
+w.f.character('off')
+assert(told(w)=="said Tachy is off: EVE's own look not given back: boom",'An answer with no words of its own is shown as it is')
 local f=Front.new({commands={character=function() return false,'coop character needs the Steam link and the native part' end},
     tell=function(key) w.no_link=key end})
 f.character('tachy')

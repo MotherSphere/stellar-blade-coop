@@ -20,6 +20,7 @@ local SAID={
     {'^EVE could not play as (.-):','failed'},
     {'^coop character needs','no_link'},
     {'^Use: coop character','use'},
+    {'^Stellar Closet has a look','closet_stuck'},
 }
 function Front.key(line)
     for _,s in ipairs(SAID) do
@@ -30,37 +31,40 @@ function Front.key(line)
 end
 function Front.new(o)
     local self={}
-    local function told(line,name)
+    -- The notice for an answer: its own words, else the answer itself (English, as the log has it).
+    local function told(line)
         local key,arg=Front.key(line)
-        if key then o.tell(key,arg or name) end
+        if key then o.tell(key,arg) else o.tell('said',tostring(line)) end
+    end
+    -- A kept closet look back: said when it came back or could not; nothing when there was none or a newer one is on.
+    local function give_back()
+        local back,why=o.aside.give()
+        if back==true then o.tell('closet_back')
+        elseif back==false then o.tell('closet_lost') end
+        return why
     end
     function self.character(sub,extra)
         local row=extra==nil and sub~=nil and Roster.get(sub)
         local took,why=nil,nil
-        if row and o.aside and o.wear and not o.wear.worn() then took,why=o.aside.take() end
+        if row and o.aside and o.wear then took,why=o.aside.take() end
         if took==false then
             o.tell('closet_stuck')
             return false,'Stellar Closet look not set aside: '..tostring(why)
         end
         local ok,line=o.commands.character(sub,extra)
         if row then
-            if ok then o.tell('on',row.name)
-            else
-                if took then o.aside.give() end
-                told(line)
+            if ok then o.tell('on',row.name) else told(line) end
+            if took then
+                if ok then o.tell('closet_aside') else give_back() end
             end
-            if ok and took then o.tell('closet_aside') end
         elseif sub=='off' and extra==nil then
             told(line)
-            if ok and o.aside and o.aside.kept() then
-                local back=o.aside.give()
-                o.tell(back and 'closet_back' or 'closet_lost')
-            end
+            if ok and o.aside and o.aside.kept() then give_back() end
         elseif sub=='list' and extra==nil and ok then
             local names={}
             for i,id in ipairs(Roster.list) do names[i]=Roster.get(id).name end
             o.tell('list',table.concat(names,', '))
-        elseif not ok then told(line) end
+        else told(line) end
         return ok,line
     end
     return self

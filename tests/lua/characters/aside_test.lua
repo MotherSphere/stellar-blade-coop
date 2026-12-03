@@ -4,7 +4,8 @@
 -- characters/aside.lua with a fake closet export (worn, choices, off, wear) and a fake store: the closet's choices
 -- as one line and back (a fit id with any byte, slots as words); take() with no closet look, with one it names, with
 -- one it does not name yet, with a store that cannot write and with an off that raises; give() with nothing kept,
--- with a kept look the closet wears or refuses, and the file gone each time.
+-- with a kept look the closet wears (the file goes), refuses now or cannot reach (the file stays for the next try),
+-- under a newer closet look (dropped, never worn over it) and with a broken file (dropped).
 package.path='mod/StellarCoop/Scripts/?.lua;'..package.path
 local Aside=require('characters.aside')
 local choices={{fit='p.suit',slots={'Upper','Lower'}},{fit='odd id/é:1'},{fit='h.hair',slots={'Hair'}}}
@@ -59,7 +60,24 @@ w=world()
 w.choices,w.refuse=choices,true
 w.a.take()
 ok=w.a.give()
-assert(ok==false and w.file==nil,'A look the closet refuses now: the file goes, so it is not tried at every off')
+assert(ok==false and w.file==line and w.a.kept(),'A look the closet refuses now stays kept for the next try')
+w.refuse=nil
+ok=w.a.give()
+assert(ok==true and w.file==nil and #w.wears==2,'The next try wears it')
+
+w=world()
+w.choices=choices
+w.a.take()
+w.worn=true -- The player wore a newer closet look while the character was on.
+ok=w.a.give()
+assert(ok==nil and w.file==nil and #w.wears==0,'A newer closet look is never covered: the kept one is dropped')
+
+w=world()
+w.choices=choices
+w.a.take()
+w.closet=nil
+ok=w.a.give()
+assert(ok==false and w.file==line,'No closet module now: the look stays kept')
 
 w=world()
 w.file='bad:@'
