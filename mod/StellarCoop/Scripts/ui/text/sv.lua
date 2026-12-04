@@ -621,7 +621,7 @@ return {
         price='%d Beta Seeds',back='Tillbaka om %d:%02d',locked='Låst',arena='Arena',
         unavailable='Inte tillgänglig nu',missing='Survival Protocol saknas',
         no_raid='Ingen raid-boss i listan',under_way='Raid pågår',leave='Lämna raiden',
-        menu='Co-op-meny',confirm='Välj igen inom 3 s för att resa för %d Beta Seeds.',
+        menu='Online',confirm='Välj igen inom 3 s för att resa för %d Beta Seeds.',
         confirm_leave='Välj igen inom 3 s för att lämna raiden.',
         locked_why='Den här raiden är låst: klara först dess nivå i Survival Protocol.',
         down_why='Den här bossen är tillbaka om %d:%02d.'},

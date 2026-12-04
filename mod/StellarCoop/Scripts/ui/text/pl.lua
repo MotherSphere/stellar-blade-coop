@@ -630,7 +630,7 @@ return {
         tier='Poziom %d  %s',price='%d Beta Seeds',back='Wraca za %d:%02d',locked='Zablokowany',arena='Arena',
         unavailable='Teraz niedostępne',missing='Brak Survival Protocol',
         no_raid='Brak bossów rajdów',under_way='Rajd w toku',leave='Opuść rajd',
-        menu='Menu co-op',confirm='Wybierz ponownie w ciągu 3 s, aby podróżować za %d Beta Seeds.',
+        menu='Online',confirm='Wybierz ponownie w ciągu 3 s, aby podróżować za %d Beta Seeds.',
         confirm_leave='Wybierz ponownie w ciągu 3 s, aby opuścić rajd.',
         locked_why='Ten rajd jest zablokowany: najpierw ukończ jego poziom w Survival Protocol.',
         down_why='Ten boss wraca za %d:%02d.'},

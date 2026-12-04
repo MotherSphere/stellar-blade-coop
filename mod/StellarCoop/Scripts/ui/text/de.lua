@@ -653,7 +653,7 @@ return {
         price='%d Beta Seeds',back='Zurück in %d:%02d',locked='Gesperrt',arena='Arena',
         unavailable='Gerade nicht verfügbar',missing='Survival Protocol fehlt',
         no_raid='Kein Raid-Boss gelistet',under_way='Raid läuft',leave='Raid verlassen',
-        menu='Koop-Menü',confirm='Zum Reisen für %d Beta Seeds innerhalb von 3 s erneut auswählen.',
+        menu='Online',confirm='Zum Reisen für %d Beta Seeds innerhalb von 3 s erneut auswählen.',
         confirm_leave='Zum Verlassen des Raids innerhalb von 3 s erneut auswählen.',
         locked_why='Dieser Raid ist gesperrt: Schließe zuerst seine Stufe in Survival Protocol ab.',
         down_why='Dieser Boss ist in %d:%02d zurück.'},

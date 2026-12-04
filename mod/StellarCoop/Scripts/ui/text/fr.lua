@@ -646,7 +646,7 @@ return {
         tier='Palier %d  %s',price='%d Beta Seeds',back='De retour dans %d:%02d',locked='Verrouillé',arena='Arène',
         unavailable='Indisponible',missing='Survival Protocol absent',
         no_raid='Aucun boss de raid listé',under_way='Raid en cours',leave='Quitter le raid',
-        menu='Menu co-op',confirm='Choisissez encore dans les 3 s pour partir contre %d Beta Seeds.',
+        menu='En ligne',confirm='Choisissez encore dans les 3 s pour partir contre %d Beta Seeds.',
         confirm_leave='Choisissez encore dans les 3 s pour quitter le raid.',
         locked_why='Ce raid est verrouillé : terminez son palier dans Survival Protocol.',
         down_why='Ce boss revient dans %d:%02d.'},

@@ -626,7 +626,7 @@ return {
         tier='Nivå %d  %s',price='%d Beta Seeds',back='Tilbake om %d:%02d',locked='Låst',arena='Arena',
         unavailable='Ikke tilgjengelig nå',missing='Survival Protocol mangler',
         no_raid='Ingen raid-boss på listen',under_way='Raid pågår',leave='Forlat raidet',
-        menu='Co-op-meny',confirm='Velg igjen innen 3 s for å reise for %d Beta Seeds.',
+        menu='Online',confirm='Velg igjen innen 3 s for å reise for %d Beta Seeds.',
         confirm_leave='Velg igjen innen 3 s for å forlate raidet.',
         locked_why='Dette raidet er låst: fullfør først nivået i Survival Protocol.',
         down_why='Denne bossen er tilbake om %d:%02d.'},

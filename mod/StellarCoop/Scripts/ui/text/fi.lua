@@ -640,7 +640,7 @@ return {
         price='%d Beta Seeds',back='Palaa ajassa %d:%02d',locked='Lukittu',arena='Areena',
         unavailable='Ei saatavilla nyt',missing='Survival Protocol ei ole asennettu',
         no_raid='Ei raid-pomoja listalla',under_way='Raid käynnissä',leave='Poistu raidista',
-        menu='Co-op-valikko',confirm='Valitse uudelleen 3 s:n sisällä matkataksesi hintaan %d Beta Seeds.',
+        menu='Online',confirm='Valitse uudelleen 3 s:n sisällä matkataksesi hintaan %d Beta Seeds.',
         confirm_leave='Valitse uudelleen 3 s:n sisällä poistuaksesi raidista.',
         locked_why='Tämä raid on lukittu: läpäise ensin sen taso Survival Protocolissa.',
         down_why='Tämä pomo palaa ajassa %d:%02d.'},

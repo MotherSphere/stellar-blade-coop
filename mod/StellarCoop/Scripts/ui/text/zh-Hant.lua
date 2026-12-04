@@ -512,7 +512,7 @@ return {
         refund='團隊首領戰：已退還傳送費用：+%d Beta Seeds，共%d。',
         title='團隊首領',seeds='Beta Seeds：%d',wasteland='荒原',desert='大沙漠',tier='層級%d  %s',price='%d Beta Seeds',
         back='%d:%02d後重生',locked='已鎖定',arena='競技場',unavailable='暫不可用',missing='未安裝Survival Protocol',
-        no_raid='Survival Protocol沒有團隊首領',under_way='團戰進行中',leave='退出團戰',menu='合作選單',
+        no_raid='Survival Protocol沒有團隊首領',under_way='團戰進行中',leave='退出團戰',menu='線上',
         confirm='3秒內再次選擇即花費%d Beta Seeds前往。',confirm_leave='3秒內再次選擇即退出團戰。',
         locked_why='此團戰已鎖定：請先在Survival Protocol中通關其層級。',down_why='此首領將在%d:%02d後重生。'},
     -- The SBO sign-in's notices (online/auth/auth.lua): each state of the sign-in, a public session's host

@@ -644,7 +644,7 @@ return {
         tier='Nivel %d  %s',price='%d Beta Seeds',back='Vuelve en %d:%02d',locked='Bloqueado',arena='Arena',
         unavailable='No disponible ahora',missing='Falta Survival Protocol',
         no_raid='Ningún jefe de incursión',under_way='Incursión en curso',
-        leave='Salir de la incursión',menu='Menú cooperativo',
+        leave='Salir de la incursión',menu='En línea',
         confirm='Selecciona otra vez en 3 s para viajar por %d Beta Seeds.',
         confirm_leave='Selecciona otra vez en 3 s para salir de la incursión.',
         locked_why='Esta incursión está bloqueada: supera antes su nivel en Survival Protocol.',

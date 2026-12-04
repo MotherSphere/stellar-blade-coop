@@ -560,7 +560,7 @@ return {
         refund='レイド：移動の代金を返金：+%d Beta Seeds、合計%d。',
         title='レイドボス',seeds='Beta Seeds：%d',wasteland='荒野',desert='大砂漠',tier='ティア%d  %s',price='%d Beta Seeds',
         back='復活まで%d:%02d',locked='ロック',arena='アリーナ',unavailable='現在利用不可',missing='Survival Protocol未導入',
-        no_raid='レイドボスがいない',under_way='レイド中',leave='レイドをやめる',menu='協力プレイメニュー',
+        no_raid='レイドボスがいない',under_way='レイド中',leave='レイドをやめる',menu='オンライン',
         confirm='3秒以内に再選択で%d Beta Seedsで移動します。',confirm_leave='3秒以内に再選択でレイドをやめます。',
         locked_why='このレイドはロック中：先にSurvival Protocolでそのティアをクリア。',down_why='このボスは%d:%02d後に復活。'},
     -- The SBO sign-in's notices (online/auth/auth.lua): each state of the sign-in, a public session's host

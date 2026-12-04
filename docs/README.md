@@ -34,7 +34,7 @@ start with `coop`.
 | [Score attack](online/modes/scoreattack.md) | The SBO lobby's match mode where every player plays the same challenge: starting a round, the host's pick, the ranking and its checks, the screens, best match runs, `coop scoreattack`, the score line |
 | [Fishing tournament](online/modes/fishing.md) | The online session's mode where every player fishes for the same minutes: `coop fish start`, the points, the host's checks and their limits, the corner board and the result panel, best tournaments, the book read, the mode line |
 | [Photo hunt](online/modes/photohunt.md) | The online session's mode where every player photographs three of SB's photo targets: `coop photohunt start`, which maps have targets, SB's photo check, the host's checks and their limits, the card and the result panel, best photo hunts, the mode line |
-| [Survival Protocol](online/modes/sp.md) | Survival Protocol's runs from the co-op save (`coop sp start`, SP's page under MODES, the SBO Xion cabinet), Beta Seeds and SP's reward shop, SP's lines relayed on the link. Shown only with SP's SBO mode installed |
+| [Survival Protocol](online/modes/sp.md) | Survival Protocol's runs from the co-op save (`coop sp start`, SP's page on the SBO menu's Modes tab, the SBO Xion cabinet), Beta Seeds and SP's reward shop, SP's lines relayed on the link. Shown only with SP's SBO mode installed |
 | [Night Operation previews](online/modes/nightop-previews.md) | The probe (`coop no`), the recruiter (`coop recruiter`), how the original matchmaking is blocked |
 | [Doro races](online/modes/race.md) | Recording a track, starting a race, driving, rules, results, the Doro look, races in a match of the SBO lobby (the Track row, the tracks a room offers, the ranking and its checks, best times, `coop race match`), track files |
 
@@ -44,7 +44,7 @@ start with `coop`.
 | --- | --- |
 | [Shared enemies](fight/enemies.md) | Shared enemies, same place, same spawns, the spawn filter, extra enemies, shared bosses |
 | [Cut enemies](fight/bosses.md) | The cut model viewer and its free camera, the Lion as a boss, the Gardener and Tendril fights |
-| [World tiers](fight/tiers.md) | Open-world enemies raised by Survival Protocol's world tier lines, their kills paid in Beta Seeds, `coop tiers`, the page under MODES. Shown only with SP's SBO mode installed |
+| [World tiers](fight/tiers.md) | Open-world enemies raised by Survival Protocol's world tier lines, their kills paid in Beta Seeds, `coop tiers`, the page on the SBO menu's Modes tab. Shown only with SP's SBO mode installed |
 | [Gun mode](fight/gunmode.md) | The NIKKE rifle outside its missions: parked while it is rebuilt, the rifle layer and its pak, the tables it changes, the keys, firing mode, the rounds, the frame cost, `coop gun`, the settings, credits |
 
 ## World
@@ -56,7 +56,7 @@ start with `coop`.
 | [Lily's signal](world/lily-signal.md) | The mod's two quests that lead through Matrix XIII, their talks, lines and status lines |
 | [Team shop](world/teamshop.md) | `coop teamshop`: outfits made by the SBO team for gold in the game's own shop screen on a co-op save; when it refuses |
 | [SBO Xion](world/maps/sboxion.md) | An empty Xion in a world of SBO's own (experimental): `coop xion`, its test pak, its rows, the warp, the light, the log lines of its first test |
-| [Raid bosses](world/raids.md) | Survival Protocol's raid lines fought for Beta Seeds: SP's arena, the warp price, the pay, the hour a boss stays down, `coop raid`, the page under MODES. The open-world spots and the SBO Xion kiosk have no place yet. Shown only with SP's SBO mode installed |
+| [Raid bosses](world/raids.md) | Survival Protocol's raid lines fought for Beta Seeds: SP's arena, the warp price, the pay, the hour a boss stays down, `coop raid`, the page on the SBO menu's Modes tab. The open-world spots and the SBO Xion kiosk have no place yet. Shown only with SP's SBO mode installed |
 | [Weather](world/weather.md) | Each region's weather from the shared clock (experimental, nothing drawn yet): the regions, `weather=off` in solo only, `coop weather` |
 | [Xion lift](world/xionlift.md) | A lift between SB's Xion and SBO Xion built from SB's own cabin (experimental): `coop lift`, placing its ends, the rides |
 

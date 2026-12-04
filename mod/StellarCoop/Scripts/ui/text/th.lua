@@ -590,7 +590,7 @@ return {
         title='บอสเรด',seeds='Beta Seeds: %d',wasteland='แดนร้าง',desert='ทะเลทราย',tier='ระดับ %d  %s',
         price='%d Beta Seeds',back='กลับมาใน %d:%02d',locked='ล็อก',arena='อารีนา',unavailable='ใช้ไม่ได้ตอนนี้',
         missing='ไม่ได้ติดตั้ง Survival Protocol',no_raid='Survival Protocol ไม่มีบอสเรด',under_way='กำลังเรด',
-        leave='ออกจากเรด',menu='เมนู Co-op',confirm='เลือกอีกครั้งภายใน 3 วินาทีเพื่อเดินทางด้วย %d Beta Seeds',
+        leave='ออกจากเรด',menu='ออนไลน์',confirm='เลือกอีกครั้งภายใน 3 วินาทีเพื่อเดินทางด้วย %d Beta Seeds',
         confirm_leave='เลือกอีกครั้งภายใน 3 วินาทีเพื่อออกจากเรด',
         locked_why='เรดนี้ล็อกอยู่ ผ่านระดับของมันใน Survival Protocol ก่อน',down_why='บอสนี้จะกลับมาใน %d:%02d'},
     -- The SBO sign-in's notices (online/auth/auth.lua): each state of the sign-in, a public session's host

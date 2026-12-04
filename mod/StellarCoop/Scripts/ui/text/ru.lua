@@ -629,7 +629,7 @@ return {
         tier='Уровень %d  %s',price='%d Beta Seeds',back='Вернётся через %d:%02d',locked='Закрыт',arena='Арена',
         unavailable='Сейчас недоступно',missing='Survival Protocol не установлен',
         no_raid='Нет рейдовых боссов',under_way='Идёт рейд',leave='Покинуть рейд',
-        menu='Меню кооператива',confirm='Выберите снова в течение 3 с, чтобы отправиться за %d Beta Seeds.',
+        menu='Онлайн',confirm='Выберите снова в течение 3 с, чтобы отправиться за %d Beta Seeds.',
         confirm_leave='Выберите снова в течение 3 с, чтобы покинуть рейд.',
         locked_why='Этот рейд закрыт: сначала пройдите его уровень в Survival Protocol.',
         down_why='Этот босс вернётся через %d:%02d.'},

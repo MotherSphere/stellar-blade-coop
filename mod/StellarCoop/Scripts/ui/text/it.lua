@@ -645,7 +645,7 @@ return {
         tier='Livello %d  %s',price='%d Beta Seeds',back='Di ritorno tra %d:%02d',locked='Bloccato',arena='Arena',
         unavailable='Non disponibile ora',missing='Survival Protocol non è installato',
         no_raid='Nessun boss dei raid',under_way='Raid in corso',leave='Lascia il raid',
-        menu='Menu co-op',confirm='Seleziona di nuovo entro 3 s per partire a %d Beta Seeds.',
+        menu='Online',confirm='Seleziona di nuovo entro 3 s per partire a %d Beta Seeds.',
         confirm_leave='Seleziona di nuovo entro 3 s per lasciare il raid.',
         locked_why='Questo raid è bloccato: completa prima il suo livello in Survival Protocol.',
         down_why='Questo boss torna tra %d:%02d.'},

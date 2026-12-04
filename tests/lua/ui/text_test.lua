@@ -711,7 +711,7 @@ for name in pairs(CULTURES) do
     for _,k in ipairs({'locked_why','confirm','bought'}) do fits(name..'.spmenu.'..k,fill(sp[k]),78) end
     -- Its two spots' hint in SBO Xion (online/modes/sp/xion/spots.lua), in the booth hint's place.
     for _,k in ipairs({'cabinet','vending'}) do fits(name..'.spmenu.'..k,'Shift+F12  '..sp[k],700//UNIT) end
-    -- The world tiers' and the raid bosses' module rows under MODES; the raid page (world/raids/ui/page.lua): its
+    -- The world tiers' and the raid bosses' pages on the SBO menu's Modes tab; the raid page (world/raids/ui/page.lua): its
     -- headings and row labels, its values, its notes; the raid kiosk's hint in SBO Xion (world/raids/kiosk.lua).
     fits(name..'.tiers.title',w.tiers.title,LABEL)
     -- The world tiers' page (fight/tiers/ui/page.lua): row labels, values, notes.

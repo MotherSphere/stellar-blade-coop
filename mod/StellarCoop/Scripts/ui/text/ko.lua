@@ -560,7 +560,7 @@ return {
         refund='레이드: 이동 비용 환불: +%d Beta Seeds, 합계 %d.',
         title='레이드 보스',seeds='Beta Seeds: %d',wasteland='황무지',desert='대사막',tier='티어 %d  %s',price='%d Beta Seeds',
         back='%d:%02d 후 복귀',locked='잠김',arena='아레나',unavailable='지금 이용 불가',missing='Survival Protocol 미설치',
-        no_raid='레이드 보스 없음',under_way='레이드 진행 중',leave='레이드 나가기',menu='협동 메뉴',
+        no_raid='레이드 보스 없음',under_way='레이드 진행 중',leave='레이드 나가기',menu='온라인',
         confirm='3초 안에 다시 선택하면 %d Beta Seeds로 이동합니다.',confirm_leave='3초 안에 다시 선택하면 레이드를 나갑니다.',
         locked_why='잠긴 레이드입니다. 먼저 Survival Protocol에서 해당 티어를 클리어하세요.',down_why='이 보스는 %d:%02d 후 돌아옵니다.'},
     -- The SBO sign-in's notices (online/auth/auth.lua): each state of the sign-in, a public session's host

@@ -634,7 +634,7 @@ return {
         title='Raidbazen',seeds='Beta Seeds: %d',wasteland='Woestenij',desert='Grote Woestijn',
         tier='Niveau %d  %s',price='%d Beta Seeds',back='Terug over %d:%02d',locked='Vergrendeld',arena='Arena',
         unavailable='Nu niet beschikbaar',missing='Survival Protocol ontbreekt',
-        no_raid='Geen raidbaas in de lijst',under_way='Raid bezig',leave='Raid verlaten',menu='Co-opmenu',
+        no_raid='Geen raidbaas in de lijst',under_way='Raid bezig',leave='Raid verlaten',menu='Online',
         confirm='Kies binnen 3 s opnieuw om te reizen voor %d Beta Seeds.',
         confirm_leave='Kies binnen 3 s opnieuw om de raid te verlaten.',
         locked_why='Deze raid is vergrendeld: voltooi eerst zijn niveau in Survival Protocol.',

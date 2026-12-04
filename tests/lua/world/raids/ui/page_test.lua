@@ -4,7 +4,7 @@
 -- world/raids/ui/page.lua over a fake sp_raid, a fake raid flow and fake clocks. Raid names, rates and ledger lines
 -- are made up. One row per raid in tier order under its map's heading, its state from the ledger. Select asks, a
 -- second Select of the same row within 3 s starts the raid. A locked or down boss refuses at once and starts nothing.
--- During a raid the page leads with Leave the raid (twice) and Co-op menu. Never an empty page.
+-- During a raid the page leads with Leave the raid (twice) and Online. Never an empty page.
 package.path='mod/StellarCoop/Scripts/?.lua;'..package.path
 local Page=require('world.raids.ui.page')
 local W={raids={title='Raid bosses',seeds='Beta Seeds: %d',wasteland='Wasteland',desert='Great Desert',
@@ -123,7 +123,7 @@ f.nolist=nil; f.raids={}
 rows=f.page.rows(W)
 assert(ids(rows)=='head:Beta Seeds: 40\nnone|No raid boss in Survival Protocol|',ids(rows))
 
--- No title (no row under MODES) while SP has no raid line.
+-- No title (the page leaves the Modes tab) while SP has no raid line.
 local here=false
 local q=Page.new({installed=function() return here end})
 assert(q.title(W)==nil)

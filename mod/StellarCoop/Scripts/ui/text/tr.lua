@@ -636,7 +636,7 @@ return {
         tier='Seviye %d  %s',price='%d Beta Seeds',back='%d:%02d sonra döner',locked='Kilitli',arena='Arena',
         unavailable='Şu an kullanılamaz',missing='Survival Protocol kurulu değil',
         no_raid='Akın bossu yok',under_way='Akın sürüyor',leave='Akından ayrıl',
-        menu='Co-op menüsü',confirm='%d Beta Seeds karşılığında gitmek için 3 sn içinde yeniden seç.',
+        menu='Çevrimiçi',confirm='%d Beta Seeds karşılığında gitmek için 3 sn içinde yeniden seç.',
         confirm_leave='Akından ayrılmak için 3 sn içinde yeniden seç.',
         locked_why='Bu akın kilitli: önce Survival Protocol içinde seviyesini tamamla.',
         down_why='Bu boss %d:%02d sonra döner.'},

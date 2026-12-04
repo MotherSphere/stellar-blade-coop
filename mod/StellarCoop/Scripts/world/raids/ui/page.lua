@@ -4,7 +4,8 @@
 -- world/raids/ui/page.lua: the raid page (export raid_page), opened from the kiosk, from coop raid and during a raid
 -- by menu_key or View held anywhere. One row per SP raid in tier order under its map's heading: its state (price,
 -- back in mm:ss, locked, arena, not available now). Select asks, a second Select of the same row within 3 s starts the
--- raid. While a raid is on, Leave the raid (twice within 3 s) and Co-op menu come first. Never an empty page.
+-- raid. While a raid is on, Leave the raid (twice within 3 s) and Online (the SBO menu's Online tab) come first.
+-- Never an empty page.
 -- Names come from SP's catalogue at run time. The rows are made anew at each draw from cached values: SP's catalogue
 -- (2 s cache in online.modes.sp), the ledger lines and the wallet (2 s cache here). Words: the raids table of
 -- ui/text/.

@@ -610,7 +610,7 @@ return {
         tier='المستوى %d  %s',price='%d من Beta Seeds',back='يعود بعد %d:%02d',locked='مقفل',arena='الحلبة',
         unavailable='غير متاح الآن',missing='Survival Protocol غير مثبت',
         no_raid='لا يوجد زعيم غارة',under_way='غارة جارية',leave='مغادرة الغارة',
-        menu='قائمة اللعب التعاوني',confirm='اختر مرة أخرى خلال 3 ث للانتقال مقابل %d من Beta Seeds.',
+        menu='أونلاين',confirm='اختر مرة أخرى خلال 3 ث للانتقال مقابل %d من Beta Seeds.',
         confirm_leave='اختر مرة أخرى خلال 3 ث لمغادرة الغارة.',
         locked_why='هذه الغارة مقفلة: أكمل مستواها في Survival Protocol أولًا.',
         down_why='يعود هذا الزعيم بعد %d:%02d.'},

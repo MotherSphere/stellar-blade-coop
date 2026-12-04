@@ -751,7 +751,7 @@ return {
     -- unpaid, a run's seeds that could not be credited (UE4SS.log says why).
     spseeds={paid='Survival Protocol: +%d Beta Seeds, %d in all.',
         unpaid='Survival Protocol: the Beta Seeds could not be saved. UE4SS.log says why.'},
-    -- Survival Protocol's page under MODES (online/modes/sp/ui/page.lua): its headings, a tier's state, the
+    -- Survival Protocol's page on the SBO menu's Modes tab (online/modes/sp/ui/page.lua): its headings, a tier's state, the
     -- online rows, the wallet heading, an offer's state or price, the buy's confirm and done notes. cabinet and
     -- vending: the menu's hint at SP's two spots in SBO Xion (online/modes/sp/xion/spots.lua).
     spmenu={runs='Runs',online='Online',shop='Shop',open='Open',locked='Locked',
@@ -772,7 +772,7 @@ return {
         cap='World tiers: the Beta Seeds cap of this hour is reached. Respawned enemies pay again next hour.'},
     -- Raid bosses (world/raids/raid.lua): near, the boss is up; paid, its kill paid; refund, the warp's price paid
     -- back (the seeds, the new total). The page (world/raids/ui/page.lua): its title (also the kiosk's hint in SBO
-    -- Xion), its headings, a raid's row and state, the Leave the raid and Co-op menu rows, the confirm notes and why a
+    -- Xion), its headings, a raid's row and state, the Leave the raid and Online rows, the confirm notes and why a
     -- row refuses.
     raids={near='Raid: the boss is here.',
         paid='Raid boss down: +%d Beta Seeds, %d in all.',
@@ -780,7 +780,7 @@ return {
         title='Raid bosses',seeds='Beta Seeds: %d',wasteland='Wasteland',desert='Great Desert',tier='Tier %d  %s',
         price='%d Beta Seeds',back='Back in %d:%02d',locked='Locked',arena='Arena',unavailable='Not available now',
         missing='Survival Protocol is not installed',no_raid='No raid boss in Survival Protocol',
-        under_way='Raid under way',leave='Leave the raid',menu='Co-op menu',
+        under_way='Raid under way',leave='Leave the raid',menu='Online',
         confirm='Select again within 3 s to warp for %d Beta Seeds.',
         confirm_leave='Select again within 3 s to leave the raid.',
         locked_why='This raid is locked: clear its tier in Survival Protocol first.',

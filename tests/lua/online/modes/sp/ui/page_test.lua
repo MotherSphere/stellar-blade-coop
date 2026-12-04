@@ -1,7 +1,7 @@
 -- Copyright (C) 2026 MotherSphere and the Stellar Blade Online contributors
 -- SPDX-License-Identifier: LicenseRef-SBO-1.0-or-later
 -- SBO License 1.0 or later, in LICENSE and at github.com/MotherSphere/stellar-blade-coop; NOTICE adds a permission.
--- online/modes/sp/ui/page.lua: Survival Protocol's page under MODES over a fake economy, a fake run and a fake clock.
+-- online/modes/sp/ui/page.lua: Survival Protocol's page on the SBO menu's Modes tab over a fake economy, a fake run and a fake clock.
 -- No title without SP's SBO mode. The tiers start through coop sp start, a locked one refuses with no run. Leave the run
 -- shows while a trip is on. The online rows follow the session state. A buy and the two leaves run on a second Select
 -- of the same row within 3 s. The page never gives an empty or all-heading row list.
@@ -52,7 +52,7 @@ local function usable(rows)
     return false
 end
 
--- The title: SP's name while SP's SBO mode is installed, else nil (the MODES row hides).
+-- The title: SP's name while SP's SBO mode is installed, else nil (the page leaves the Modes tab).
 local f=fake()
 assert(f.page.title(W)=='Survival Protocol')
 f.installed=false
