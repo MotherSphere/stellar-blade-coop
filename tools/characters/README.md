@@ -101,7 +101,9 @@ work folder you name.
 - A chain may be written as `{"to": EVE chain root, "bones": count}` with options. `share` (a number, or `[top, bottom]`
   from her chain's first joint to its end, read at the middle of each of her bones) sends that part of her chain's
   weight to the chain and the rest to the EVE bone `rest`. Smoothing keeps those vertices as it keeps a chain's.
-  Mother Sphere's front panel: `[0, 0.35]` on the thigh-hung `Ab-X-SkirtD-01`, the rest on `Bip001-Pelvis`.
+  Mother Sphere's front panel: `[0, 0.35]` on the thigh-hung `Ab-X-SkirtD-01`, the rest on `Bip001-Pelvis`. A ribbon of
+  `to_nearest_chain` whose nearest bone is on such a chain takes the chain's share at its end, the rest on `rest`, so it
+  moves with the hem it hangs from (Iberis's cloth ribbons under her front panel).
   `offset_cm` moves the chain bones after the first by that vector (UE cm, body space) at rest. The skin keeps its place.
   The simulated bones then start where the map wants them against the suit AnimBP's leg capsules (`motion.py`). Ribbons
   of `to_nearest_chain` still follow the chain bone nearest to their joint before the offset.

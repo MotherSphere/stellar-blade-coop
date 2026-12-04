@@ -216,6 +216,7 @@ def lay(pts, kp, npth, t=None, top=False):
 # but "to" and "bones" optional: share s (a number, or [top, bottom] from her chain's first joint to its end) of her chain's
 # weight goes to the chain, the rest to the EVE bone "rest"; the chain bones after the first move by offset_cm at rest.
 CH, CHW, CHW0, BLEND = {}, {}, {}, set()   # CHW0: before offset_cm; BLEND: her bones whose weight the chain shares with a rest bone
+CHS = {}   # chain bone -> the spec of a chain that shares its weight with a rest bone
 for kr, spec in MAP.get('chains', {}).items():
     c = dict(to=spec[0], bones=spec[1]) if isinstance(spec, list) else spec; er, cnt = c['to'], c['bones']
     if kr not in KB or er not in EI: FAIL.append(f'chains: {kr} -> {er} names a missing bone'); continue
@@ -229,6 +230,7 @@ for kr, spec in MAP.get('chains', {}).items():
     if len(kp) < 2 or len(npth) < 2: FAIL.append(f'chains: {kr} or {er} is a single bone'); continue
     pts = np.array([KBW[k][:3, 3] for k in kp]); off = np.array(c.get('offset_cm', [0.0, 0.0, 0.0]), float)
     tp, sh, L = lay(pts, kp, npth); CH[kr] = (kp, npth, off); CHW0.update(tp); tp = dict(tp)
+    if 'share' in c: CHS.update({n: c for n in npth})
     for n in npth[1:]: tp[n] = tp[n] + off
     CHW.update(tp)
     if 'share' in c:
@@ -243,7 +245,11 @@ for kr, spec in MAP.get('chains', {}).items():
 for k in MAP.get('to_nearest_chain', []):
     if k not in KB or not CHW: FAIL.append(f'chains: {k} has no chain to follow'); continue
     n = min(CHW0, key=lambda c: np.linalg.norm(CHW0[c] - KBW[k][:3, 3])); MAP['bones'][k] = n
-    log(f'chains: {k} follows {n} ({np.linalg.norm(CHW0[n] - KBW[k][:3, 3]):.1f} cm away)')
+    if n in CHS:   # a chain that shares its weight: the ribbon takes the share of the chain's end, as the hem it hangs from
+        c = CHS[n]; f = c['share'] if isinstance(c['share'], (int, float)) else c['share'][1]
+        MAP['bones'][k] = {n: f, c['rest']: 1.0 - f}; BLEND.add(k)
+    log(f'chains: {k} follows {n} ({np.linalg.norm(CHW0[n] - KBW[k][:3, 3]):.1f} cm away)'
+        + (f', share {MAP["bones"][k][n]} (rest on {CHS[n]["rest"]})' if n in CHS else ''))
 log('rest', RESTMODE, '(variant B)' if VB else '(variant A)', '; bones placed from her rig', len(PLACED))
 
 # ---- weights read from the imported glbs ----
