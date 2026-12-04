@@ -7,7 +7,8 @@
 -- (fight/enemies/wiring.lua's fight_asks). o: link, settings, native_tick, ask (a line for the native part), coop_slot,
 -- fight_auto_off() (coop fight off cancels that ask), spectate_auto_off() (coop spectate on or off cancels the load's
 -- spectate ask) and spectate() (fight/enemies/spectate.lua's object, built with the Steam link only), scaling_on()
--- (fight.scaling's: true while it raises enemies, then on and record send scale 100 100 and bosses 100). coop spectate.
+-- (true while fight.scaling is loaded, which raises the enemies: on and record send scale 100 100 and bosses 100).
+-- coop spectate.
 local Fight={}
 -- coop fight (Phase 11, experimental): its line for the native part, or nil when the arguments are off. A change is
 -- whole units, signed or not, never 0, at most 10000000 (the native part's cap).
@@ -94,7 +95,7 @@ function Fight.new(o)
             if (sub=='on' or sub=='replay') and settings.guest_kills=='confirmed' then line=line..' confirmed' end
             if (sub=='on' or sub=='replay') and settings.kill_credit=='fought' then line=line..' fought' end
             if sub=='on' or sub=='record' then
-                -- fight.scaling raises every enemy by the player count while it is on: 100 here, no double scaling.
+                -- fight.scaling raises every enemy by the player count once the pair links: 100 here, no double scaling.
                 local raised=o.scaling_on and o.scaling_on()
                 line=line..string.format(' scale %d %d',raised and 100 or math.floor(settings.enemy_hp_scale*100+0.5),
                     raised and 100 or math.floor(settings.enemy_balance_scale*100+0.5))

@@ -293,8 +293,9 @@ end
 return require('fight.enemies.commands').new({ask=M.ask,coop_slot=M.coop_slot,
     fight_auto_off=function() fight_auto=false end,spectate_auto_off=function() spectate_auto=false end,
     spectate=function() return M.spectate end,
-    -- fight.scaling's export, nil while that module is off.
-    scaling_on=function() local f=require('main.loader').get(M,'fight.scaling','scaling_on')() return f and f() end,
+    -- fight.scaling is loaded (its export not nil): the shared fight runs only while the pair is linked, when it raises
+    -- the enemies. Its state now is not read: a fight on sent before the link would keep the host's percents.
+    scaling_on=function() return require('main.loader').get(M,'fight.scaling','scaling_on')()~=nil end,
     link=M.link,native_tick=M.native_tick,settings=M.settings})
 end,
 }

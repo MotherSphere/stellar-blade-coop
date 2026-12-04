@@ -10,7 +10,14 @@ dofile('tests/lua/main/fixture.lua')
 local Loader=require('main.loader')
 local M
 local run=Loader.run
-Loader.run=function(state,list) M=state; return run(state,list) end
+-- The host's percents are read with fight.scaling absent (its export nil); with_scaling keeps the real export.
+local with_scaling=false
+Loader.run=function(state,list)
+    M=state
+    local r=run(state,list)
+    if not with_scaling then state.scaling_on=nil end
+    return r
+end
 in_world=true -- In a world, as the settings tests left it when all of this was one file.
 -- coop fight (Phase 11, experimental). Strict arguments: anything else is the fight's usage line and asks nothing.
 local FIGHT_USE='[StellarCoop] STOP: Use: coop fight on | off | status | probe | test hp|sh|st <change> | test kill | '
@@ -307,9 +314,17 @@ load_main(true)
 status_text=COOP
 M.scaling_on=function() return true end
 coop('fight','on'); assert(asked[#asked]=='fight on scale 100 100',asked[#asked])
--- scales_unchanged_while_scaling_off: scaling_on false (or the real export at the start) leaves the host's percents.
+-- scales_100_while_scaling_loaded: the shared fight runs only while the pair is linked, when fight.scaling raises
+-- the enemies. So its export alone sends 100, also while scaling is still off (a fight on before the link).
 M.scaling_on=function() return false end
-coop('fight','on'); assert(asked[#asked]=='fight on scale 135 115',asked[#asked])
+coop('fight','on'); assert(asked[#asked]=='fight on scale 100 100',asked[#asked])
+with_scaling=true
+load_main(true)
+with_scaling=false
+status_text=COOP
+assert(M.scaling_on()==false,'Scaling is off before the link')
+coop('fight','on'); assert(asked[#asked]=='fight on scale 100 100',asked[#asked])
+-- scales_unchanged_without_scaling: fight.scaling off (its export nil) leaves the host's percents.
 load_main(true)
 status_text=COOP
 coop('fight','on'); assert(asked[#asked]=='fight on scale 135 115',asked[#asked])

@@ -225,8 +225,8 @@ category(CAT.world); to('Shared enemies (experimental)'); assert(select(2,focus(
 quarter(); assert(#asked==fight_asks,'No slot line yet: it waits')
 status_text=with_slot('slot=main index=0 marker=4\n')
 quarter()
-assert(#asked==fight_asks+1 and asked[#asked]=='fight on scale 135 115'
-    and logged('OK: shared_enemies=on: asked the native part: fight on scale 135 115'))
+assert(#asked==fight_asks+1 and asked[#asked]=='fight on scale 100 100'
+    and logged('OK: shared_enemies=on: asked the native part: fight on scale 100 100'))
 quarter(); assert(#asked==fight_asks+1,'Once')
 fight_text='fight=waiting mode=on why=not on a co-op save (slot=main index=0 marker=4)'
 key('RETURN')
@@ -237,7 +237,7 @@ assert(#asked==fight_asks+2 and asked[#asked]=='fight off'
     and logged('OK: shared_enemies=off: asked the native part: fight off'))
 quarter(); assert(#asked==fight_asks+2,'Once')
 fight_text='fight=on mode=probe actors=12 eve=1 turn=40 turns_per_s=60 writes=armed sim_us=8/30 threads=1/1/2'
-key('RETURN'); quarter(); assert(#asked==fight_asks+3 and asked[#asked]=='fight on scale 135 115')
+key('RETURN'); quarter(); assert(#asked==fight_asks+3 and asked[#asked]=='fight on scale 100 100')
 key('RETURN'); quarter(); assert(#asked==fight_asks+3 and select(2,focus())=='Off','The probe goes on')
 fight_text=nil
 -- Shared quests at once: On by default, while this load read it off (fixture.lua), so the first press writes off and
