@@ -140,7 +140,9 @@ function Build.new(o)
             if m.anim then m.c:SetAnimClass(not simple and m.anim or nil) end
             if m.acc then m.c:SetVisibility(not simple,false) end -- Not the hidden flag: the native part's.
         end
-        h.body:SetDisablePostProcessBlueprint(simple)
+        -- A UE4SS that cannot call it leaves the post-process on (DESIGN 10.4): post_why says why.
+        local ok,why=pcall(function() h.body:SetDisablePostProcessBlueprint(simple) end)
+        h.post_why=not ok and tostring(why) or nil
         h.anim,h.abp=animate(h.body,not simple and h.anim_class or nil,h.pony,h.loco)
         h.tier=tier
     end

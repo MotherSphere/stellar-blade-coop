@@ -446,5 +446,16 @@ do
     camera=nil
     B4.pass()
     assert(#B4.tagged()==0)
+    -- post-process call refused: a UE4SS that cannot call SetDisablePostProcessBlueprint leaves the post-process on
+    -- (DESIGN 10.4) and still switches the tier, with one log line.
+    BASE.SetDisablePostProcessBlueprint=function() error('no such function',0) end
+    mark=#calls
+    local said_before=count(logs,'the post-process AnimBP stays on')
+    files['coop-realm-bodies.txt']=bodies_file({line(20,'s',20,3,'4b617961'),line(21,'s',21,0,'457665')})
+    passes(B4,2)
+    BASE.SetDisablePostProcessBlueprint=nil
+    assert(body_line(20):find(' s$') and body_line(21):find(' s$'),files['coop-realm-display.txt'])
+    assert(since(mark,'PlayAnimation IdleRun_BS_Peaceful true')==2,'both bodies simple')
+    assert(count(logs,'the post-process AnimBP stays on')==said_before+1,'said once')
 end
 print('online/mmo/bodies bodies_test ok')

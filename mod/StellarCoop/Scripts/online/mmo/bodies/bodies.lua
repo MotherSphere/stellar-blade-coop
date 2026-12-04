@@ -199,6 +199,9 @@ function Bodies.new(o)
                 said.tier=true
                 log('slot '..slot..': the tier does not switch ('..tostring(why)..')')
             end
+        elseif b.handle.post_why and not said.post then
+            said.post=true
+            log('slot '..slot..': the post-process AnimBP stays on ('..b.handle.post_why..')')
         end
     end
     -- One step of a building body; the spawn after its last.

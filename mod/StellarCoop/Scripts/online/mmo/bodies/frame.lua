@@ -22,7 +22,7 @@ function Frame.new(o)
         if not cam then return end
         for _,t in ipairs(tags) do -- A TextRender's text reads from its +X side.
             local at=U.value_of(t:K2_GetComponentLocation())
-            t:K2_SetWorldRotation({Pitch=0,Yaw=math.deg(math.atan(cam.Y-at.Y,cam.X-at.X)),Roll=0},false,{},true)
+            t:K2_SetWorldRotation({Pitch=0,Yaw=U.yaw_to(at,cam),Roll=0},false,{},true)
         end
     end
     return self
