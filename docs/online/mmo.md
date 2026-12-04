@@ -16,10 +16,6 @@ code is written from those pages.
 - `coop realm with <steamid>` adds that SteamID to the members her join lists. `coop realm with off` drops it. It is
   for the one-PC group test with a member bot (`sbo-world-bots --host <her steamid>`). A build without the sign-in
   refuses it.
-- `coop realm spike [speed|off]` spawns one test body 3 m to her right. It wears her body mesh and runs the realm
-  AnimBP of the pak `zSBO_Realm_P` (`tools/realm/README.md`), which plays SB's `IdleRun_BS_Peaceful2D` at `speed`
-  cm/s (0 to 800, 0 when not given). A second `spike` frees the first body. `off` frees it alone. Without the pak it
-  answers `SBO_Realm_AnimBP not loaded`. It is a test of the pak and needs no sign-in.
 - `coop realm probe on` logs what the realm sender reads of her EVE into `coop-link.log`: each action record, each
   clip or show name missing from the tables and one counter line a second (`realm act:` and `realm probe:` lines).
   The status gets a `realm_acts` counter line. `coop realm probe off` stops the log. It is refused after `coop off`.
@@ -27,6 +23,20 @@ code is written from those pages.
   her outfit, 1 to 18 a roster body. It needs no sign-in and no session. The native part writes the drawn slots to
   `coop-realm-bodies.txt` (`gen <n>`, then one `b <slot> <f|s> <who> <look> <outfit hex> <name hex|->` line a slot),
   at most twice a second. `coop realm mirror off` empties the slot.
+
+## Realm bodies
+
+Each realm slot the native part draws becomes a plain actor built by Lua (`online/mmo/bodies/bodies.lua`): look 0 is
+EVE built from the outfit record with SB's own tables (`ItemTable`, `EquipmentTable`, `EquipmentMaterialTable`),
+looks 1 to 18 are the roster rows copied in `online/mmo/bodies/looks.lua` (`python3 -I tools/realm_tables.py looks`
+writes it). An unknown look or a body mesh that does not load gives EVE's base suit and one log line. Lua writes
+`coop-realm-display.txt` (`gen <n>`, `body <slot> <who> <actor> <mesh> <anim> <f|s|n>`, `clip <id> <object>`, objects
+as addresses) and asks `realm display <gen>`. It sends `realm view <bits>` when her photo mode (1) or an SB solo area (2)
+changes. Bit 4, inside an interior, is not sent yet. The native part checks each object against the object array, places each root 100 ms
+late, replays the moves with SB's single-node calls and hides the bodies in her cutscene, her photo mode and SB solo
+areas. Its status line `realm_bodies` gives `slots`, `drawn`, `full`, `simple`, `audible`, `plays`, `skipped`, `gate`
+(notifies swallowed), `refused` (objects that failed the check), `hooks`, `rb_late`, `rb_gap` and `rb_need` (clip
+ids Lua loads next). Lua sweeps the actors listed in `coop-realm-actors.txt` after a Lua reload.
 
 - `coop name` asks her SBO name from the server. `coop name <pseudo>` checks the name first (`PUT /v1/me/name` with
   `"check":true`, nothing stored), then sets it. The answer comes as a notice in the player's language. A name over 48

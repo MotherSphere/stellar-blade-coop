@@ -412,6 +412,12 @@ void realm_tick() {
   }
   realm_hand_over();
 }
+
+// online/mmo/bodies/bodies_game.inc's worker side, defined there: realm display and realm view, the realm_bodies
+// line, its log lines.
+std::string realm_bodies_ask(const coop::Request &r);
+std::string realm_bodies_status();
+void realm_bodies_lines(std::vector<std::string> &out);
 } // namespace
 
 // ---- The worker's side (glue/tick.h) ----
@@ -427,7 +433,10 @@ std::string ask_realm_game(const coop::Request &r) {
   case coop::RealmAsk::mirror: // online/mmo/bodies/feed.h's mirror slot reads realm_latest: the sender runs for it.
     realm_mirror = r.map_hash != coop::kRealmMirrorOff;
     realm_want = realm_on || realm_mirror;
-    return std::string();
+    return blocked && realm_mirror ? "realm mirror refused: coop off" : std::string();
+  case coop::RealmAsk::display:
+  case coop::RealmAsk::view:
+    return realm_bodies_ask(r);
   case coop::RealmAsk::probe:
     if (blocked)
       return "realm probe refused: coop off";
@@ -449,9 +458,13 @@ std::string realm_game_status() {
                   unsigned(realm_counts[3]), unsigned(realm_counts[4]), unsigned(realm_counts[5]));
     out = line;
   }
-  std::lock_guard<std::mutex> lock(realm_m);
-  if (!realm_outfit_text.empty())
-    out += (out.empty() ? "" : "\n") + realm_outfit_text;
+  {
+    std::lock_guard<std::mutex> lock(realm_m);
+    if (!realm_outfit_text.empty())
+      out += (out.empty() ? "" : "\n") + realm_outfit_text;
+  }
+  if (const std::string bodies = realm_bodies_status(); !bodies.empty())
+    out += (out.empty() ? "" : "\n") + bodies;
   return out;
 }
 
@@ -471,6 +484,7 @@ std::vector<std::string> realm_game_lines() {
                   static_cast<unsigned long long>(realm_fault_address.load()));
     out.push_back(line);
   }
+  realm_bodies_lines(out);
   return out;
 }
 } // namespace coop::pose

@@ -174,13 +174,17 @@ for _,bad in ipairs({-1,4294967296,1.5,'3',nil}) do
     assert(not ok and why_look==Mmo.LOOK_BAD)
 end
 assert(#asks==3)
--- coop realm spike [speed|off]: the word reaches online/mmo/bodies/spike.lua with its argument, nothing asked.
-local spiked={}
+-- coop realm spike is gone with the realm bodies (S6): the word is refused with the use line. Each tick ends with
+-- the realm bodies' pass (o.bodies).
+local passes=0
 local ms=Mmo.new({ask=function(l) asks[#asks+1]=l return true end,status=function() return '' end,
-    spike=function(arg) spiked[#spiked+1]=arg or '-' return true,'spiked' end})
+    her=function() return nil end,map_of=function() end,bodies=function() passes=passes+1 end})
 asks={}
-assert(select(2,ms.command('spike'))=='spiked' and ms.command('spike','300') and ms.command('spike','off'))
-assert(spiked[1]=='-' and spiked[2]=='300' and spiked[3]=='off' and #asks==0)
+local ok_spike,why_spike=ms.command('spike')
+assert(not ok_spike and why_spike==Mmo.USE and not ms.command('spike','300') and #asks==0)
+ms.tick()
+ms.tick()
+assert(passes==2,'the bodies pass runs at each tick: '..passes)
 
 -- The realm sender: coop realm probe on|off; each new realm_outfit gen sends one realm outfit <hex> (acts/items.lua's
 -- record, the ItemTable read through o.item_rows), the same gen none; realm at's three extra words from o.at_state.

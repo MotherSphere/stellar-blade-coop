@@ -13,16 +13,15 @@
 -- part goes back as realm outfit <hex> (acts/items.lua's record), realm at carries Lua's state bits, the gun stance and
 -- the newest shot when o.at_state gives them, and coop realm probe on|off asks the sender's probe log. coop realm
 -- mirror <0-18>|off asks the mirror slot (online/mmo/bodies/feed.h: her own sender drawn 3 m to her right in that
--- look). coop realm spike goes to online/mmo/bodies/spike.lua.
+-- look). At the end of each tick o.bodies() runs the realm bodies' pass (online/mmo/bodies/bodies.lua).
 -- o: ask(line) -> ok, why; status() -> the native status text; her() -> EVE or nil; map_of(eve); place(eve) -> x, y,
 -- z (cm), yaw (degrees); tell(fn(words) -> text); log(line); item_rows() -> {ItemTable row name = Id} (raises when
 -- unread); at_state() -> state bits, stance (0|1), shot ('-' or '<id>,<ms>'), or nil for the four-word realm at;
--- spike(arg) -> ok, text.
+-- bodies() (optional).
 local Rule=require('online.mmo.rule')
 local Items=require('online.mmo.acts.items')
 local Mmo={}
-Mmo.USE='Use: coop realm [on|off|status|with <steamid>|with off|probe on|probe off|mirror <0-18>|mirror off|'
-    ..'spike [speed|off]]'
+Mmo.USE='Use: coop realm [on|off|status|with <steamid>|with off|probe on|probe off|mirror <0-18>|mirror off]'
 Mmo.REFUSED='realm on: the shared world needs the SBO sign-in of the local test build'
 Mmo.NAME_REFUSED='coop name: SBO names need the SBO sign-in of the local test build'
 Mmo.NAME_BYTES=48 -- api.md: at most 48 bytes of UTF-8.
@@ -88,6 +87,7 @@ function Mmo.new(o)
                 end)
             end
         end
+        if o.bodies then o.bodies() end
     end
     -- coop name: her SBO name asked; coop name <pseudo>: checked, then set. Its answer comes as a notice.
     function self.name(text)
@@ -152,7 +152,6 @@ function Mmo.new(o)
         end}}}
     end
     function self.command(sub,arg)
-        if sub=='spike' then return o.spike(arg) end
         if sub=='with' then -- A member bot's SteamID listed in her join, or none: the one-PC group test.
             if arg~='off' and not (arg and arg:match('^%d+$') and #arg==17) then return false,Mmo.USE end
             local ok,why=o.ask('realm with '..arg)

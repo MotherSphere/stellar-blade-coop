@@ -1323,6 +1323,19 @@ int main() {
     for (const char *bad : {"realm mirror", "realm mirror 19", "realm mirror -1", "realm mirror x", "realm mirror on",
                             "realm mirror 3 4", "realm mirror 4294967295"})
       assert(parse_request(bad).command == Command::none);
+    // realm display <gen>: Lua wrote coop-realm-display.txt (online/mmo/bodies/display.h); realm view <bits>: bit 0
+    // photo, 1 an SB solo area, 2 inside an interior.
+    r = parse_request("realm display 0");
+    assert(r.command == Command::realm && r.realm == RealmAsk::display && r.map_hash == 0);
+    r = parse_request("realm display 4294967295");
+    assert(r.command == Command::realm && r.realm == RealmAsk::display && r.map_hash == 4294967295u);
+    r = parse_request("realm view 7");
+    assert(r.command == Command::realm && r.realm == RealmAsk::view && r.map_hash == 7);
+    r = parse_request("realm view 0");
+    assert(r.command == Command::realm && r.realm == RealmAsk::view && r.map_hash == 0);
+    for (const char *bad : {"realm display", "realm display -1", "realm display 4294967296", "realm display x",
+                            "realm display 1 2", "realm view", "realm view 8", "realm view on", "realm view 1 2"})
+      assert(parse_request(bad).command == Command::none);
     r = parse_request("realm outfit 010100000003ffff65000000ca0000000000000000000000");
     assert(r.command == Command::realm && r.realm == RealmAsk::outfit && r.text.size() == 24 && r.text[0] == 1 &&
            r.text[1] == 1 && uint8_t(r.text[6]) == 0xff && r.text[8] == 0x65 && uint8_t(r.text[12]) == 0xca);

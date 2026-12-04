@@ -4,7 +4,10 @@
 -- The SBO shared world's wiring (online/mmo/): its 250 ms tick (main/pass.lua) and coop realm. The export realm is
 -- online/mmo/mmo.lua's object: realm.state().joined is what world.weather and world.daynight read as not solo.
 -- name_block: the Online page's SBO name block, coop name: her SBO name. The realm sender's Lua side (realm outfit,
--- realm at's extra words, coop realm probe) is in online/mmo/mmo.lua. coop realm spike: online/mmo/bodies/spike.lua.
+-- realm at's extra words, coop realm probe) is in online/mmo/mmo.lua. The realm bodies' pass (online/mmo/bodies/
+-- bodies.lua) runs at the end of each realm tick: SB's tables for her outfit (ItemTable, EquipmentTable,
+-- EquipmentMaterialTable) read once a session through UE4SS (ForEachRow, then FindRow, each field turned plain), her
+-- view bits from photo mode and core/link.lua's Link.solo.
 return {
 uses={},
 exports={'realm','name_block'},
@@ -14,22 +17,56 @@ local function her() -- EVE, or nil while no pawn stands (a loading screen, the 
     local ok,eve=pcall(function() return U.her(U.valid(require('UEHelpers').GetPlayer())) end)
     return ok and eve or nil
 end
-local Spike=require('online.mmo.bodies.spike')
-local spike=Spike.new({
-    -- In memory, else through the asset registry: LoadAsset does not see a mod pak's packages
-    -- (fight/gunmode/overlay.lua's way).
-    class=function()
-        local ok,c=pcall(function()
-            return U.valid(StaticFindObject(Spike.CLASS)) or U.valid(StaticFindObject(
-                '/Script/AssetRegistry.Default__AssetRegistryHelpers'):GetAsset({ObjectPath=FName(Spike.CLASS)}))
-        end)
-        return ok and c or nil
+local Link=require('core.link')
+-- A row field as a plain value: a number, a boolean, a text (FName, FString, a path) or a {X,Y,Z}/{Pitch,Yaw,Roll}.
+local function plain(v)
+    v=U.value_of(v)
+    if type(v)~='userdata' and type(v)~='table' then return v end
+    local ok,s=pcall(function() return v:ToString() end)
+    if ok and type(s)=='string' then return s end
+    local done,t=pcall(function() return {X=v.X,Y=v.Y,Z=v.Z,Pitch=v.Pitch,Yaw=v.Yaw,Roll=v.Roll} end)
+    return done and t or nil
+end
+local TABLES={ItemTable='/Game/Local/Data/ItemTable.ItemTable',
+    EquipmentTable='/Game/Local/Data/EquipmentTable.EquipmentTable',
+    EquipmentMaterialTable='/Game/Local/Data/EquipmentMaterialTable.EquipmentMaterialTable'}
+-- A DataTable's rows by name, each field read when asked; raises when the table is not there.
+local function table_rows(name)
+    local dt,names,out=U.find(assert(TABLES[name],name)),{},{}
+    dt:ForEachRow(function(key) names[#names+1]=U.text(key) end)
+    for _,n in ipairs(names) do
+        local row=U.value_of(dt:FindRow(n))
+        if row then
+            out[n]=setmetatable({},{__index=function(_,f)
+                local ok,v=pcall(function() return plain(row[f]) end)
+                return ok and v or nil
+            end})
+        end
+    end
+    return out
+end
+local function ask(line)
+    if not M.link then return false,'the shared world needs the native part' end
+    return M.ask(line)()
+end
+local bodies=require('online.mmo.bodies.bodies').new({
+    read=function(name) return M.link and M.link.read_file(name) end,
+    write=function(name,text) return M.link~=nil and M.link.write_file(name,text) end,
+    ask=ask,her=her,status=function() return M.link and M.link.status() end,
+    address=U.address,valid=U.valid,log=M.log,skel=require('core.skeleton_size'),
+    view=function()
+        local bits=M.photo_state()~='0' and 1 or 0
+        local ok,solo=pcall(function() return M.link and Link.solo((M.link.zone())) end)
+        if ok and solo then bits=bits|2 end
+        return bits -- Bit 2 (inside an interior) waits for S8a.
     end,
-    her=her,find=U.find,valid=U.valid,value=U.value_of,
-    identity=function() return U.find('/Script/Engine.Default__KismetMathLibrary'):MakeTransform({X=0,Y=0,Z=0},
-        {Pitch=0,Yaw=0,Roll=0},{X=1,Y=1,Z=1}) end})
+    outfit=require('online.mmo.bodies.outfit').new({rows=table_rows}),
+    load=require('online.mmo.bodies.load'),
+    build=require('online.mmo.bodies.build').new({find=U.find,valid=U.valid,value=U.value_of,
+        identity=function() return U.find('/Script/Engine.Default__KismetMathLibrary'):MakeTransform({X=0,Y=0,Z=0},
+            {Pitch=0,Yaw=0,Roll=0},{X=1,Y=1,Z=1}) end})})
 M.realm=require('online.mmo.mmo').new({
-    spike=spike.run,
+    bodies=bodies.pass,
     ask=function(line)
         if not M.link then return false,'the shared world needs the native part' end
         return M.ask(line)()

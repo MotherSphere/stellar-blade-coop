@@ -1229,8 +1229,13 @@ enum class WeatherAsk : uint8_t { want, set, clear, bench };
 // and 7 (photo, bike, menu, passage, interior), stance 0 or 1 (gun mode), shot "-" or "<clip id>,<ms since>" (id 16
 // to 4095, ms 0 to 65535). "realm mirror <0-18>" draws her own sender in the mirror slot with that look (0 EVE in her
 // outfit, 1 to 18 a roster body; online/mmo/bodies/feed.h), "realm mirror off" stops it (map_hash kRealmMirrorOff).
-enum class RealmAsk : uint8_t { on, off, map, at, with, name, watch, name_check, character, look, probe, outfit, mirror };
-constexpr uint32_t kRealmMirrorLooks = 18, kRealmMirrorOff = 0xffffffff;
+// "realm display <gen>": Lua wrote coop-realm-display.txt with that gen (online/mmo/bodies/display.h); the native
+// part reads it on this word only. "realm view <bits>": her side of the hide rules, bit 0 photo mode, bit 1 an SB solo
+// area, bit 2 inside an interior (online/mmo/bodies/rules.h). Both carry their number in map_hash.
+enum class RealmAsk : uint8_t {
+  on, off, map, at, with, name, watch, name_check, character, look, probe, outfit, mirror, display, view
+};
+constexpr uint32_t kRealmMirrorLooks = 18, kRealmMirrorOff = 0xffffffff, kRealmViewBits = 7;
 constexpr uint8_t kRealmLuaState = 0x04 | 0x08 | 0x20 | 0x40 | 0x80; // The state bits realm at may carry.
 enum class Spectate : uint8_t { none, on, off, status, test }; // spectate: what.
 constexpr uint64_t kMaxLoopbackMs = 1000, kMaxJitterMs = 500, kMaxFreezeS = 3600;
@@ -1905,6 +1910,12 @@ inline Request parse_request(std::string text) {
                                 (f[2] == "off" || (number(f[2], look) && look <= kRealmMirrorLooks))) {
     r.command = Command::realm, r.realm = RealmAsk::mirror;
     r.map_hash = f[2] == "off" ? kRealmMirrorOff : static_cast<uint32_t>(look);
+  } else if (uint64_t gen = 0; split(text, f, 3, nullptr) && f[0] == "realm" && f[1] == "display" &&
+                               number(f[2], gen) && gen <= 0xffffffff) {
+    r.command = Command::realm, r.realm = RealmAsk::display, r.map_hash = static_cast<uint32_t>(gen);
+  } else if (uint64_t bits = 0; split(text, f, 3, nullptr) && f[0] == "realm" && f[1] == "view" && number(f[2], bits) &&
+                                bits <= kRealmViewBits) {
+    r.command = Command::realm, r.realm = RealmAsk::view, r.map_hash = static_cast<uint32_t>(bits);
   } else if (text == "realm probe on" || text == "realm probe off") {
     r.command = Command::realm, r.realm = RealmAsk::probe, r.on = text[13] == 'n';
   } else if (text.rfind("realm outfit ", 0) == 0 && text.size() == 13 + 48) {

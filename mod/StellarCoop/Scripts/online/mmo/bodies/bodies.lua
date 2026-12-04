@@ -1,0 +1,284 @@
+-- Copyright (C) 2026 MotherSphere and the Stellar Blade Online contributors
+-- SPDX-License-Identifier: LicenseRef-SBO-1.0-or-later
+-- SBO License 1.0 or later, in LICENSE and at github.com/MotherSphere/stellar-blade-coop; NOTICE adds a permission.
+-- The realm bodies' Lua pass (DESIGN 10.1, 10.2), each 250 ms: coop-realm-bodies.txt (the native worker's slots) is
+-- trusted only while the native status line realm_bodies says slots above 0, so a file of an earlier game run or a
+-- session that ended draws nothing. A body is built for each new slot, freed when its slot goes, rebuilt when its
+-- who (another player in the slot), its look or its outfit changes; a name change keeps it (S8a's tags read the name).
+-- A body's assets resolve one a pass (the partner's pacing): look 0 from her outfit record (online/mmo/bodies/
+-- outfit.lua), 1 to 18 from looks.lua, an unknown look or a body mesh that does not load as EVE's base suit (one log
+-- line a look). Clips: the core set loads at the first slot, each id the native part asks (rb_need) after it, four a
+-- pass, each held by the keeper (online/mmo/bodies/build.lua). coop-realm-display.txt is written on each change, then
+-- realm display <gen> asked; realm view <bits> on each change of her photo mode, SB solo area or interior, while the
+-- native part's realm_bodies line shows. A body with
+-- resize=true claims the real size (core/skeleton_size.lua) for online.mmo; the last one gone releases it. A new EVE
+-- (a map load, a respawn) frees every body and the clip cache. After a Lua reload the actors listed in
+-- coop-realm-actors.txt are swept at the first pass.
+-- o: read(name) -> text or nil; write(name, text) -> ok; ask(line) -> ok, why; her() -> EVE or nil; address(object)
+-- -> number; status() -> the native status text; skel (core.skeleton_size); log(line); view() -> bits (1 photo, 2 SB
+-- solo area, 4 inside); valid(object) -> it or nil; outfit (outfit.lua's); load (load.lua); build (build.lua's).
+local Display=require('online.mmo.bodies.display')
+local Ponytail=require('online.mmo.bodies.ponytail')
+local Paths=require('online.mmo.bodies.paths')
+local Looks=require('online.mmo.bodies.looks')
+local Bodies={}
+Bodies.WHO='online.mmo'
+Bodies.ZERO='01'..string.rep('00',23)
+-- The locomotion blend space (1D, Speed 0 to 800: its pak data), clip 0 of the display file.
+Bodies.LOCO='/Game/Art/Character/PC/CH_P_EVE_01/Animation/IdleRun_BS_Peaceful.IdleRun_BS_Peaceful'
+-- The clips loaded at the first slot (DESIGN 10.2): jumps, fall, landing and dodges.
+Bodies.CORE={'Proto_Jump_Start','Proto_Jump_Run','Proto_Jump_Sprint','Proto_Jump_Double','Proto_Fall','Proto_Jump_End',
+    'P_Eve_Peaceful_Evade_Forward','P_Eve_Peaceful_Evade_Backward','Proto_Lockon_Evade_Forward',
+    'Proto_Lockon_Evade_Backward','Proto_Lockon_Evade_Left','Proto_Lockon_Evade_Right'}
+Bodies.CLIPS_A_PASS=4
+local by_id,by_name
+local function clip_rows()
+    if not by_id then
+        by_id,by_name={},{}
+        for _,c in ipairs(require('online.mmo.bodies.clips')) do by_id[c.id]=c; by_name[c.name]=c.id end
+    end
+    return by_id,by_name
+end
+function Bodies.new(o)
+    local self={}
+    local bodies={} -- [slot]={who, look, outfit, name, tier, steps, at, got, handle, resize, failed}
+    local clips={} -- [id]=object; clip 0 the locomotion blend space.
+    local queue,queued,failed={},{},{}
+    local her_addr,swept,gen,view_sent,claimed,cored,last_file=nil,false,0,nil,false,false,nil
+    local written=Display.text(0,{},{}) -- Nothing drawn: no file, no ask.
+    local said={} -- Looks said once.
+    local function log(line) if o.log then o.log('realm bodies: '..line) end end
+    local function want_clip(id)
+        if clips[id] or queued[id] or failed[id] then return end
+        queued[id]=true
+        queue[#queue+1]=id
+    end
+    local function actors_file()
+        local lines={}
+        for _,b in pairs(bodies) do if b.handle then lines[#lines+1]=b.handle.path end end
+        local k=o.build.keeper_path()
+        if k then lines[#lines+1]=k end
+        table.sort(lines)
+        o.write(Display.ACTORS,#lines>0 and table.concat(lines,'\n')..'\n' or '')
+    end
+    local function release_size()
+        for _,b in pairs(bodies) do if b.handle and b.resize then return end end
+        if claimed then
+            claimed=false
+            local _,line=o.skel.release(Bodies.WHO)
+            log(line)
+        end
+    end
+    local function free(slot)
+        local b=bodies[slot]
+        bodies[slot]=nil
+        if b and b.handle then
+            pcall(o.build.free,b.handle)
+            actors_file()
+        end
+        release_size()
+    end
+    -- The steps of a body: {key, path, kind} each, resolved one a pass. A roster look by its row, look 0 from the
+    -- outfit, else EVE's base suit (zero outfit).
+    local function plan(b,base)
+        local steps={{key='loco',path=Bodies.LOCO,kind='asset'}}
+        local function step(key,path,kind) if path then steps[#steps+1]={key=key,path=path,kind=kind or 'asset'} end end
+        local row=not base and Looks[b.look]
+        if row then
+            step('body',row.body,'mesh')
+            if not row.hide_face then step('face',row.face or Paths.FACE,'mesh') end
+            step('physics',row.physics)
+            for i,m in ipairs(row.materials or {}) do step('mat'..i,m.path) end
+            if row.hair then step('piece1',row.hair,'mesh'); step('anim1',row.hair_anim,'class') end
+            b.row,b.parts,b.resize=row,nil,row.resize==true
+        else
+            if b.look~=0 and not said[b.look] and not base then
+                said[b.look]=true
+                log('look '..tostring(b.look)..' is not in looks.lua: EVE\'s base suit')
+            end
+            local parts=o.outfit.parts(not base and b.look==0 and b.outfit or Bodies.ZERO)
+            step('body',parts.body,'mesh')
+            step('face',Paths.FACE,'mesh')
+            step('physics',Ponytail.physics(parts.body),'physics')
+            for i,p in ipairs(parts.pieces) do
+                step('piece'..i,p.path,'mesh')
+                step('anim'..i,p.anim,'class')
+                if p.part=='pony' then step('cloth'..i,Ponytail.collision(parts.body)) end
+            end
+            for i,m in ipairs(parts.materials) do step('mat'..i,m.material) end
+            b.row,b.parts,b.resize=nil,parts,false
+        end
+        b.steps,b.at,b.got,b.base=steps,1,{},base
+    end
+    local function spec_of(b)
+        local g=b.got
+        local s={body=g.body,face=g.face,loco=g.loco,materials={},pieces={}}
+        if b.row then
+            local r=b.row
+            s.physics=g.physics
+            for i,m in ipairs(r.materials or {}) do
+                if g['mat'..i] then s.materials[#s.materials+1]={slot=m.slot,object=g['mat'..i]} end
+            end
+            if r.hair and g.piece1 then
+                s.pieces[1]={mesh=g.piece1,anim=g.anim1,socket='Bip001-Head',loc=r.location,rot=r.rotation}
+            end
+        else
+            s.physics=g.physics
+            local parts,by_part=b.parts,{}
+            for i,p in ipairs(parts.pieces) do
+                if g['piece'..i] then
+                    local piece={mesh=g['piece'..i],anim=g['anim'..i],socket=p.socket,loc=p.loc,rot=p.rot,
+                        cloth=g['cloth'..i],materials={}}
+                    s.pieces[#s.pieces+1]=piece
+                    by_part[p.part]=piece
+                end
+            end
+            for i,m in ipairs(parts.materials) do
+                local object=g['mat'..i]
+                if object and m.part=='body' then s.materials[#s.materials+1]={slot=m.index,object=object}
+                elseif object and by_part[m.part] then
+                    local list=by_part[m.part].materials
+                    list[#list+1]={index=m.index,object=object}
+                end
+            end
+        end
+        return s
+    end
+    -- One step of a building body; the spawn after its last.
+    local function build(slot,b,eve)
+        local st=b.steps[b.at]
+        if st then
+            b.at=b.at+1
+            local got
+            if st.kind=='mesh' then got=o.load.mesh(st.path)
+            elseif st.kind=='class' then got=o.load.class_of(st.path)
+            elseif st.kind=='physics' then -- SB's name rule only when the body mesh has none of its own.
+                local own=b.got.body and o.valid(b.got.body.PhysicsAsset)
+                got=not own and o.load.asset(st.path) or nil
+            else got=o.load.asset(st.path) end
+            b.got[st.key]=got
+            if st.key=='loco' and got then clips[0]=got end
+            if st.key=='body' and not got then
+                if b.base then
+                    b.failed=true
+                    log('slot '..slot..': EVE\'s base body does not load')
+                    return
+                end
+                if not said['body'..tostring(b.look)] then
+                    said['body'..tostring(b.look)]=true
+                    log('look '..tostring(b.look)..': '..tostring(st.path)..' does not load: EVE\'s base suit')
+                end
+                plan(b,true)
+            end
+            return
+        end
+        local ok,h=pcall(o.build.spawn,spec_of(b),eve)
+        if not ok then
+            b.failed=true
+            log('slot '..slot..': '..tostring(h))
+            return
+        end
+        b.handle=h
+        actors_file()
+        if b.resize and not claimed then
+            local done,line=o.skel.claim(Bodies.WHO,b.got.body)
+            claimed=done
+            log(line)
+        end
+    end
+    function self.free_all(why)
+        local any=false
+        for slot in pairs(bodies) do free(slot); any=true end
+        if any then log('every body freed: '..why) end
+    end
+    -- The bodies an earlier Lua load left (coop-realm-actors.txt), once a load.
+    function self.sweep()
+        swept=true
+        local text=o.read(Display.ACTORS)
+        if not text or text=='' then return end
+        for p in text:gmatch('[^\n]+') do pcall(o.build.sweep,p) end
+        o.write(Display.ACTORS,'')
+    end
+    local function clear_cache()
+        clips,queue,queued,failed,cored={},{},{},{},false
+        pcall(o.build.drop_keeper)
+    end
+    function self.pass()
+        if not swept then self.sweep() end
+        local eve=o.her()
+        local addr=eve and o.address(eve)
+        if addr~=her_addr then
+            if her_addr~=nil then
+                self.free_all('a new EVE')
+                clear_cache()
+                actors_file()
+            end
+            her_addr=addr
+        end
+        local st=Display.status(o.status())
+        local file=st and st.slots>0 and eve and (Display.read_bodies(o.read(Display.BODIES)) or last_file) or nil
+        last_file=file -- A file caught while the worker renames it: the last one read stands in.
+        local want=file and file.bodies or {}
+        for slot,b in pairs(bodies) do
+            local w=want[slot]
+            if not w or w.who~=b.who or w.look~=b.look or w.outfit~=b.outfit then free(slot)
+            else b.tier,b.name=w.tier,w.name end -- A name or a tier: the same body.
+        end
+        for slot,w in pairs(want) do
+            if not bodies[slot] then
+                local b={who=w.who,look=w.look,outfit=w.outfit,name=w.name,tier=w.tier}
+                bodies[slot]=b
+                plan(b,false)
+            end
+        end
+        if next(want)~=nil and not cored then
+            cored=true
+            local _,names=clip_rows()
+            for _,n in ipairs(Bodies.CORE) do if names[n] then want_clip(names[n]) end end
+        end
+        for _,id in ipairs(st and st.need or {}) do want_clip(id) end
+        for slot,b in pairs(bodies) do
+            if eve and not b.handle and not b.failed then build(slot,b,eve) end
+        end
+        local keeper_mesh
+        for _,b in pairs(bodies) do if b.handle then keeper_mesh=b.got.body; break end end
+        local rows=clip_rows()
+        for _=1,Bodies.CLIPS_A_PASS do
+            if not (eve and keeper_mesh and #queue>0) then break end
+            local id=table.remove(queue,1)
+            queued[id]=nil
+            local c=rows[id]
+            local clip=c and o.load.asset(c.path..'.'..c.name)
+            if clip then
+                clips[id]=clip
+                local made=o.build.keep(clip,keeper_mesh,eve)
+                if made then actors_file() end
+            else
+                failed[id]=true
+                log('clip '..tostring(id)..' does not load')
+            end
+        end
+        local listed={}
+        for slot,b in pairs(bodies) do
+            if b.handle then
+                listed[#listed+1]={slot=slot,who=b.who,actor=o.address(b.handle.actor),mesh=o.address(b.handle.body),
+                    anim=o.address(b.handle.anim),tier=b.tier}
+            end
+        end
+        table.sort(listed,function(a,b) return a.slot<b.slot end)
+        local addresses={}
+        for id,c in pairs(clips) do
+            if o.valid(c) then addresses[id]=o.address(c) else clips[id]=nil end -- Collected: loaded again if asked.
+        end
+        local body=Display.text(0,listed,addresses)
+        if body~=written then
+            gen=gen+1
+            local text=Display.text(gen,listed,addresses)
+            if o.write(Display.FILE,text) and o.ask('realm display '..gen) then written=body end
+        end
+        local bits=st and o.view() -- Only while the native part draws or asks: no ask on a load with no realm.
+        if bits and bits~=view_sent and o.ask('realm view '..bits) then view_sent=bits end
+    end
+    return self
+end
+return Bodies

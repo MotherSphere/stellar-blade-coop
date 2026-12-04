@@ -344,6 +344,11 @@
 #include "online/mmo/acts/acts.h"   // The realm sender's Watch (online/mmo/acts/acts_game.inc).
 #include "online/mmo/acts/outfit.h" // Her outfit's walk and watch.
 #include "online/mmo/bodies/clips_table.h" // clip_id, show_id, show_row.
+#include "online/mmo/bodies/display.h"     // The realm bodies' game part (online/mmo/bodies/bodies_game.inc).
+#include "online/mmo/bodies/notify.h"
+#include "online/mmo/bodies/replay.h"
+#include "online/mmo/bodies/rules.h"
+#include "online/mmo/bodies/smooth.h"
 #include "game/travel.h"
 #include "glue/tick.h"
 #include "link/protocol.h"
@@ -466,7 +471,9 @@ void set_map_hash(uint32_t hash) { map_hash_now.store(hash, std::memory_order_re
 // After theater_game.inc, freeze_game_shared.inc, anim_game_shared.inc and fight_worker_shared.inc: the theater's
 // last read, the controller reach, anim_live's way and swap_slot.
 #include "online/mmo/acts/acts_game.inc"
-#include "online/mmo/bodies/bodies_game.inc" // After pose_game_shared.inc: its clock_us.
+#include "online/mmo/bodies/notify_game.inc" // After fight_worker_shared.inc: its swap_slot and slot_value.
+// After acts_game.inc, notify_game.inc, pose_game_shared.inc and worker.inc: acts_name, the gate, clock_us and read_file.
+#include "online/mmo/bodies/bodies_game.inc"
 #include "fight/enemies/fight_worker.inc"
 #include "fight/enemies/spectate_worker.inc" // After fight_worker_shared.inc: its swap_slot, slot_value and Filter.
 // After fight_worker_shared.inc and freeze_game_shared.inc: swap_slot, slot_value, Filter and story_scene.
@@ -833,6 +840,10 @@ extern "C" __declspec(dllexport) int coop_tick(void *) noexcept {
   // after its fault only to give the show slot back.
   if (game_pinned && (realm_hooked || (!realm_faulted && !blocked && (realm_want || realm_probe))))
     realm_tick();
+  // The realm's bodies, their own latch: each frame until coop off or their fault, then once to hide the bodies and
+  // give the notify slots back.
+  if (game_pinned && !realm_bodies_done)
+    bodies_tick();
   LARGE_INTEGER left;
   QueryPerformanceCounter(&left);
   coop_tick_us = micros_between(entry, left); // The next gap line's "that tick took".

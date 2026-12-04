@@ -191,6 +191,21 @@ def test_kept_keys_only():
         assert not any(gone in a for a in shows['assets']), (gone, shows['assets'])
 
 
+def test_looks_from_roster():
+    # looks writes the repository's looks.lua byte for byte; each row holds the roster row's drawing fields.
+    root = temp('realm_looks_')
+    done = subprocess.run([sys.executable, '-I', TOOL, 'looks', '--root', root], capture_output=True, text=True)
+    assert done.returncode == 0, done.stderr
+    made = (root / f'{LUA}/looks.lua').read_text()
+    assert made == (ROOT / f'{LUA}/looks.lua').read_text(), 'looks.lua is not what the tool writes'
+    looks = lua(root / f'{LUA}/looks.lua')
+    assert len(looks) == 18, len(looks)
+    kaya = looks[2]  # Look 3.
+    assert kaya['body'].endswith('SBO_Kaya_Body.SBO_Kaya_Body') and kaya['resize'] is True, kaya
+    assert kaya['hair'].endswith('SBO_Kaya_Hair.SBO_Kaya_Hair') and kaya['hair_anim'].endswith('_AnimBP_C'), kaya
+    assert kaya['rotation'] == {'Pitch': -90, 'Yaw': 0, 'Roll': -90}, kaya['rotation']
+
+
 def main():
     for name, test in sorted(globals().items()):
         if name.startswith('test_') and callable(test): test()

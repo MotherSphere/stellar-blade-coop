@@ -238,8 +238,12 @@ public:
     }
     case coop::RealmAsk::mirror: // Her own sender drawn in the mirror slot, with or without a session: the sender runs.
       mirror_ = r.map_hash;
-      coop::pose::ask_realm_game(r);
+      if (const std::string refused = coop::pose::ask_realm_game(r); !refused.empty())
+        return refused; // After coop off nothing draws.
       return mirror_ == coop::kRealmMirrorOff ? "realm mirror off" : "realm mirror " + std::to_string(mirror_);
+    case coop::RealmAsk::display: // Lua's coop-realm-display.txt, read on this word (online/mmo/bodies/bodies_game.inc).
+    case coop::RealmAsk::view:    // Her side of the bodies' hide rules.
+      return coop::pose::ask_realm_game(r);
     case coop::RealmAsk::watch: // A staff member's hidden watch: her next joins carry "watch":true.
       if (r.on && role_.empty())
         return "realm watch refused: not staff";
