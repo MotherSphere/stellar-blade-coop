@@ -217,8 +217,8 @@ local function give_back(p,k,with_body)
     -- A row's own materials off the body, the game's body included: SetSkeletalMesh keeps overrides.
     local cleared=roster_mats_off(p.body)
     if with_body~=false then
-        -- The suit's overrides again, unless they never left (mix keeps them on, k.mixed, but a row's own materials
-        -- took the slots they share).
+        -- The suit's overrides again, unless they never left (mix keeps them on, k.mixed). Under mix a row's own
+        -- materials took the slots they share: those slots get the suit's overrides back.
         pcall(put_back,p.body,k.mixed and on_slots(k.mats,cleared) or k.mats)
     end
     p.face:SetSkeletalMesh(assert(load(k.face),name_of(k.face)..' cannot be loaded'),true)
