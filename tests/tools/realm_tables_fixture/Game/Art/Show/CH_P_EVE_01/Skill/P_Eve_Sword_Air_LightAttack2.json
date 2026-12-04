@@ -1,0 +1,23 @@
+[
+ {
+  "Type": "SBShowData",
+  "Name": "P_Eve_Sword_Air_LightAttack2",
+  "Package": "/Game/Art/Show/CH_P_EVE_01/Skill/P_Eve_Sword_Air_LightAttack2",
+  "Properties": {}
+ },
+ {
+  "Type": "SBShowTrailKey",
+  "Name": "SBShowTrailKey_0",
+  "Properties": {
+   "PSTemplate": {
+    "ObjectName": "ParticleSystem'P_A_AnimTrail_SwordLightAtk_01'",
+    "ObjectPath": "/Game/Art/FX/Char/PC/Skill/Attack/P_A_AnimTrail_SwordLightAtk_01.35"
+   },
+   "FirstSocketName": "FX_Trail_Begin",
+   "SecondSocketName": "FX_Trail_End",
+   "WidthScaleMode": "ETrailWidthMode::ETrailWidthMode_FromFirst",
+   "StartTime": 0.17890102,
+   "Duration": 0.25738794
+  }
+ }
+]
