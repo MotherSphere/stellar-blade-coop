@@ -260,7 +260,8 @@ assert(ids(menu,NONE)=='head:controls menu_key status_key leave_key follow_key r
     ..'head:combat '
     ..'shared_enemies '
     ..'same_place hit_reactions stagger_resist '
-    ..'aggro same_spawns enemy_extra bosses boss_finish enemy_hp_scale enemy_balance_scale boss_hp_scale kill_credit '
+    ..'aggro same_spawns enemy_extra bosses boss_finish enemy_hp_scale enemy_balance_scale enemy_damage_scale '
+    ..'boss_hp_scale kill_credit '
     ..'head:display '
     ..'status_overlay ui_scale ui_sounds ui_language daynight weather daynight_dark head:chat chat',
     ids(menu,NONE))
@@ -400,6 +401,11 @@ file=assert(SF.set(Link.DEFAULT,'enemy_hp_scale',select(3,menu.change(NONE,value
 assert(M.read(file).enemy_hp_scale=='1.4' and Link.parse_settings(file).enemy_hp_scale==1.4)
 on('enemy_balance_scale')
 assert(select(3,menu.change(NONE,values,-1))=='1.1')
+-- damage_setting_default_and_range (the menu's): enemy_damage_scale from 1.10 in 0.05 steps, held at 1.0 and 2.0.
+on('enemy_damage_scale')
+assert(select(3,menu.change(NONE,values,1))=='1.15' and select(3,menu.change(NONE,values,-1))=='1.05')
+assert(menu.change(NONE,{enemy_damage_scale='2'},1)==nil and menu.change(NONE,{enemy_damage_scale='1'},-1)==nil)
+assert(select(3,menu.change(NONE,{enemy_damage_scale='1.95'},1))=='2')
 -- The host's boss_hp_scale the same way, from its 2.0.
 on('boss_hp_scale')
 assert(select(3,menu.change(NONE,values,1))=='2.05' and select(3,menu.change(NONE,values,-1))=='1.95')

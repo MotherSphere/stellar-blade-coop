@@ -27,7 +27,7 @@ return {
         partner_card='Partner-Infokarte',card_details='Infokarte: Ping und Gebiet',who_can_join='Wer darf beitreten',
         friends_ask='Freunde ohne Rückfrage',
         max_players='Spieler',auto_coop_save='Koop-Speicherstände',enemy_hp_scale='LP der Gegner (Host)',
-        enemy_balance_scale='Gleichgewicht der Gegner (Host)',kill_credit='Meine Kill-Belohnungen',
+        enemy_damage_scale="Schaden der Gegner (Host)",enemy_balance_scale='Gleichgewicht der Gegner (Host)',kill_credit='Meine Kill-Belohnungen',
         same_place='Gleiche Position (experimentell)',aggro='Gegner greifen an (Host)',
         hit_reactions='Geteiltes Zucken (experimentell)',stagger_resist='Taumelresistenz (experimentell)',
         same_spawns='Gleiche Spawns (experimentell)',enemy_extra='Zusätzliche Gegner (Host)',

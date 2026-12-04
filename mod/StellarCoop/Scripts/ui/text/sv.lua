@@ -26,7 +26,7 @@ return {
         partner_card='Medspelarkort',card_details='Ping och område på kortet',who_can_join='Vem kan gå med',
         friends_ask='Vänner går med utan att fråga',
         max_players='Spelare',auto_coop_save='Sparfiler för co-op',enemy_hp_scale='Fiendernas hälsa (värdens)',
-        enemy_balance_scale='Fiendernas balans (värdens)',kill_credit='Mina belöningar',
+        enemy_damage_scale="Fiendernas skada (värdens)",enemy_balance_scale='Fiendernas balans (värdens)',kill_credit='Mina belöningar',
         same_place='Samma position (experimentell)',aggro='Fiender anfaller (värdens)',
         hit_reactions='Delade ryck (experimentell)',stagger_resist='Vacklingsmotstånd (experimentell)',
         same_spawns='Samma spawns (experimentell)',enemy_extra='Extra fiender (värdens)',

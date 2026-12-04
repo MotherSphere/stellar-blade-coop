@@ -25,7 +25,7 @@ return {
         partner_arrow='سهم خارج الشاشة',partner_card='بطاقة الشريك',card_details='البينغ والخريطة في البطاقة',
         who_can_join='من يمكنه الانضمام',friends_ask='ينضم الأصدقاء دون سؤال',
         max_players='اللاعبون',auto_coop_save='ملفات الحفظ التعاونية',
-        enemy_hp_scale='نقاط صحة الأعداء (المضيف)',enemy_balance_scale='توازن الأعداء (المضيف)',
+        enemy_hp_scale='نقاط صحة الأعداء (المضيف)',enemy_damage_scale="ضرر الأعداء (المضيف)",enemy_balance_scale='توازن الأعداء (المضيف)',
         kill_credit='مكافآتي من الأعداء',same_place='تطابق المواضع (تجريبي)',aggro='الأعداء يهاجمون (المضيف)',
         hit_reactions='ارتداد مشترك (تجريبي)',stagger_resist='مقاومة الترنح (تجريبي)',
         same_spawns='تطابق الظهور (تجريبي)',enemy_extra='أعداء إضافيون (المضيف)',

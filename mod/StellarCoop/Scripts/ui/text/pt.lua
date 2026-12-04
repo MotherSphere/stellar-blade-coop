@@ -26,7 +26,7 @@ return {
         partner_arrow='Seta fora do ecrã',partner_card='Cartão do parceiro',card_details='Ping e zona no cartão',
         who_can_join='Quem pode entrar',friends_ask='Amigos entram sem perguntar',
         max_players='Jogadores',auto_coop_save='Dados guardados co-op',
-        enemy_hp_scale='PV dos inimigos (anfitrião)',enemy_balance_scale='Equilíbrio inimigo (anfitrião)',
+        enemy_hp_scale='PV dos inimigos (anfitrião)',enemy_damage_scale="Dano dos inimigos (anfitrião)",enemy_balance_scale='Equilíbrio inimigo (anfitrião)',
         kill_credit='As minhas recompensas',same_place='Mesma posição (experimental)',
         hit_reactions='Recuos partilhados (experimental)',stagger_resist='Anti-recuo (experimental)',
         aggro='Inimigos atacam (anfitrião)',same_spawns='Mesmas aparições (experimental)',

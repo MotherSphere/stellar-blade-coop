@@ -27,7 +27,7 @@ return {
         card_details='Ping y mapa en la tarjeta',who_can_join='Quién puede unirse',
         friends_ask='Amigos entran sin preguntar',
         max_players='Jugadores',auto_coop_save='Partidas guardadas co-op',enemy_hp_scale='Salud enemiga (anfitrión)',
-        enemy_balance_scale='Equilibrio enemigo (anfitrión)',kill_credit='Mis recompensas',
+        enemy_damage_scale="Daño enemigo (anfitrión)",enemy_balance_scale='Equilibrio enemigo (anfitrión)',kill_credit='Mis recompensas',
         same_place='Misma posición (experimental)',aggro='Los enemigos atacan (anfitrión)',
         hit_reactions='Retroceso común (experimental)',stagger_resist='Anti-tambaleo (experimental)',
         same_spawns='Mismas apariciones (experimental)',enemy_extra='Enemigos extra (anfitrión)',

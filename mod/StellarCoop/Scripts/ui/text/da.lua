@@ -26,7 +26,7 @@ return {
         partner_card='Partnerkort',card_details='Ping og område på partnerkortet',who_can_join='Hvem kan deltage',
         friends_ask='Venner deltager uden at spørge',
         max_players='Spillere',auto_coop_save='Gemte co-op-spil',enemy_hp_scale='Fjendernes HP (værtens)',
-        enemy_balance_scale='Fjendernes balance (værtens)',kill_credit='Mine drabsbelønninger',
+        enemy_damage_scale="Fjendernes skade (værtens)",enemy_balance_scale='Fjendernes balance (værtens)',kill_credit='Mine drabsbelønninger',
         same_place='Samme position (eksperimentel)',aggro='Fjender angriber (værtens)',
         hit_reactions='Delte ryk (eksperimentel)',stagger_resist='Vaklemodstand (eksperimentel)',
         same_spawns='Samme spawns (eksperimentel)',enemy_extra='Ekstra fjender (værtens)',

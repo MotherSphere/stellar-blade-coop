@@ -118,11 +118,13 @@ fight_chars=auto
 # stays at 1 HP until the host's game agrees, about one ping later, so it never dies on your screen alone).
 guest_kills=at_once
 # Two-player scaling, the host's values for both games (the guest's are not used): enemy_hp_scale multiplies a shared
-# enemy's maximum HP, enemy_balance_scale its balance gauge, each from 1.0 (no change) to 4.0. kill_credit is yours:
+# enemy's maximum HP, enemy_balance_scale its balance gauge, each from 1.0 (no change) to 4.0; enemy_damage_scale
+# the damage it deals, 1.0 to 2.0. kill_credit is yours:
 # a shared enemy dies in your game, with its rewards, drops and achievements, only if you took part in its fight.
 # together: you hit it, it targeted you, or you stood within 30 m when it died. fought: you hit it or it targeted you.
 enemy_hp_scale=1.35
 enemy_balance_scale=1.15
+enemy_damage_scale=1.10
 kill_credit=together
 # Same place, experimental, the host's for both games: on or off. As guest, yours decides nothing at a start; the
 # co-op menu's row can still stop it on your screen, and start it again, while shared enemies wait or run. On, each
@@ -285,7 +287,7 @@ local DEFAULTS={menu_key='F5',host_key='none',status_key='F6',leave_key='F8',rac
     drift_keys='Gamepad_RightTrigger B',name_tag='on',
     send_rate='60',cloth='on',dyes='on',effects='on',drone='on',sounds='on',faces='on',shared_enemies='on',
     fight_chars='auto',guest_kills='at_once',
-    enemy_hp_scale='1.35',enemy_balance_scale='1.15',kill_credit='together',same_place='on',aggro='game',
+    enemy_hp_scale='1.35',enemy_balance_scale='1.15',enemy_damage_scale='1.10',kill_credit='together',same_place='on',aggro='game',
     same_spawns='on',enemy_extra='0',spawn_filter='on',bosses='on',boss_hp_scale='2.0',hit_reactions='on',
     stagger_resist='on',boss_finish='first',spectate='on',
     photo_sync='both',photo_freeze_max='600',photo_ghost='on',photo_name_tag='on',photo_pause='full',ui_scale='100',
@@ -417,6 +419,10 @@ local function setting(name,text)
         local x=text:match('^%d+%.?%d*$') and tonumber(text)
         if x and x>=1 and x<=4 then return x end
         return nil,'use 1.0 to 4.0'
+    elseif name=='enemy_damage_scale' then
+        local x=text:match('^%d+%.?%d*$') and tonumber(text)
+        if x and x>=1 and x<=2 then return x end
+        return nil,'use 1.0 to 2.0'
     elseif name=='max_players' then
         local n=text:match('^%d$') and tonumber(text)
         if n and n>=2 and n<=4 then return n end

@@ -26,7 +26,7 @@ return {
         partner_card='Karta partnera',card_details='Ping i mapa na karcie',who_can_join='Kto może dołączyć',
         friends_ask='Znajomi bez pytania',
         max_players='Gracze',auto_coop_save='Zapisy co-op',enemy_hp_scale='PŻ wrogów (ustawia host)',
-        enemy_balance_scale='Równowaga wrogów (ustawia host)',kill_credit='Moje nagrody za zabójstwa',
+        enemy_damage_scale="Obrażenia wrogów (ustawia host)",enemy_balance_scale='Równowaga wrogów (ustawia host)',kill_credit='Moje nagrody za zabójstwa',
         same_place='Ta sama pozycja (eksperyment)',aggro='Wrogowie atakują (ustawia host)',
         hit_reactions='Wspólne wzdrygnięcia (eksperyment)',stagger_resist='Odporność na ciosy (eksperyment)',
         same_spawns='Te same spawny (eksperyment)',enemy_extra='Dodatkowi wrogowie (ustawia host)',

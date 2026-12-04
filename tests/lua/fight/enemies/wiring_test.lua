@@ -7,6 +7,10 @@
 -- reload asks of shared_enemies=off and same_place=off; coop fight pilot (same-place enemies) and coop fight spawn
 -- probe; the shared enemies' on, off and stopped notices; and the notice when her .pak mods differ from ours.
 dofile('tests/lua/main/fixture.lua')
+local Loader=require('main.loader')
+local M
+local run=Loader.run
+Loader.run=function(state,list) M=state; return run(state,list) end
 in_world=true -- In a world, as the settings tests left it when all of this was one file.
 -- coop fight (Phase 11, experimental). Strict arguments: anything else is the fight's usage line and asks nothing.
 local FIGHT_USE='[StellarCoop] STOP: Use: coop fight on | off | status | probe | test hp|sh|st <change> | test kill | '
@@ -287,6 +291,25 @@ for _,case in ipairs({{'bosses=on\nboss_finish=host\n','fight on scale 135 115 b
     coop('fight','record'); assert(asked[#asked]==case[2]:gsub('^fight on','fight record'),asked[#asked])
 end
 settings_text='shared_enemies=on\nboss_hp_scale=3\n'
+load_main(true)
+status_text=COOP
+coop('fight','on'); assert(asked[#asked]=='fight on scale 135 115',asked[#asked])
+-- scales_100_while_scaling_on: fight.scaling raises the enemies by the player count, so coop fight on and record send
+-- scale 100 100 and bosses 100 while its scaling_on says on (no double scaling); the rest of the line stays.
+settings_text='shared_enemies=on\naggro=host\nbosses=on\nboss_hp_scale=2.5\nsame_spawns=on\nfight_chars=15011001\n'
+load_main(true)
+status_text=COOP
+M.scaling_on=function() return true end
+coop('fight','on'); assert(asked[#asked]=='fight on scale 100 100 aggro-host bosses 100 spawns 15011001',asked[#asked])
+coop('fight','record'); assert(asked[#asked]=='fight record scale 100 100 aggro-host bosses 100 15011001',asked[#asked])
+settings_text='shared_enemies=on\nbosses=off\n'
+load_main(true)
+status_text=COOP
+M.scaling_on=function() return true end
+coop('fight','on'); assert(asked[#asked]=='fight on scale 100 100',asked[#asked])
+-- scales_unchanged_while_scaling_off: scaling_on false (or the real export at the start) leaves the host's percents.
+M.scaling_on=function() return false end
+coop('fight','on'); assert(asked[#asked]=='fight on scale 135 115',asked[#asked])
 load_main(true)
 status_text=COOP
 coop('fight','on'); assert(asked[#asked]=='fight on scale 135 115',asked[#asked])

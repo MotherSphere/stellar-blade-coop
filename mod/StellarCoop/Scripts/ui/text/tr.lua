@@ -26,7 +26,7 @@ return {
         partner_card='Takım arkadaşı kartı',card_details='Kartta ping ve harita',who_can_join='Kimler katılabilir',
         friends_ask='Arkadaşlar sormadan katılır',
         max_players='Oyuncular',auto_coop_save='Co-op kayıtları',enemy_hp_scale='Düşman canı (ev sahibi)',
-        enemy_balance_scale='Düşman dengesi (ev sahibi)',kill_credit='Öldürme ödüllerim',
+        enemy_damage_scale="Düşman hasarı (ev sahibi)",enemy_balance_scale='Düşman dengesi (ev sahibi)',kill_credit='Öldürme ödüllerim',
         same_place='Aynı konum (deneysel)',aggro='Düşman hedefi (ev sahibi)',
         hit_reactions='Ortak sarsılma (deneysel)',stagger_resist='Sendeleme direnci (deneysel)',
         same_spawns='Aynı doğma noktaları (deneysel)',enemy_extra='Ek düşmanlar (ev sahibi)',

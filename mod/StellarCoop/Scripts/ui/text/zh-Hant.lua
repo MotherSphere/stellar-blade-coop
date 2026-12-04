@@ -22,7 +22,7 @@ return {
         ui_language='選單語言',partner_bar='生命值標記',partner_arrow='畫面外箭頭',partner_card='隊友資訊卡',
         card_details='資訊卡顯示延遲與地圖',who_can_join='誰可以加入',friends_ask='好友無需詢問即可加入',
         max_players='玩家人數',auto_coop_save='合作存檔',
-        enemy_hp_scale='敵人生命值（主機）',enemy_balance_scale='敵人平衡（主機）',kill_credit='我的擊殺獎勵',
+        enemy_hp_scale='敵人生命值（主機）',enemy_damage_scale="敵人傷害（主機）",enemy_balance_scale='敵人平衡（主機）',kill_credit='我的擊殺獎勵',
         same_place='敵人位置同步（實驗性）',aggro='敵人攻擊對象（主機）',same_spawns='敵人生成同步（實驗性）',
         hit_reactions='受擊硬直同步（實驗性）',stagger_resist='硬直抗性（實驗性）',
         enemy_extra='額外敵人（主機）',bosses='共享頭目（實驗性）',boss_hp_scale='頭目生命值（主機）',

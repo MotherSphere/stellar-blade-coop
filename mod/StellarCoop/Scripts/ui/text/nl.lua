@@ -25,7 +25,7 @@ return {
         card_details='Ping en gebied in partnerinfo',who_can_join='Wie mag meedoen',
         friends_ask='Vrienden mogen zonder vragen',
         max_players='Spelers',auto_coop_save='Opgeslagen co-opgames',enemy_hp_scale='HP vijanden (host)',
-        enemy_balance_scale='Balans vijanden (host)',kill_credit='Mijn beloningen',
+        enemy_damage_scale="Schade vijanden (host)",enemy_balance_scale='Balans vijanden (host)',kill_credit='Mijn beloningen',
         same_place='Zelfde plek (experimenteel)',aggro='Vijanden vallen aan (host)',
         hit_reactions='Gedeeld deinzen (experimenteel)',stagger_resist='Wankelweerstand (experimenteel)',
         same_spawns='Zelfde spawns (experimenteel)',enemy_extra='Extra vijanden (host)',

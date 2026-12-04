@@ -27,7 +27,7 @@ return {
         card_details='Ping e mappa nella scheda',who_can_join='Chi può unirsi',
         friends_ask='Amici entrano senza chiedere',
         max_players='Giocatori',auto_coop_save='Salvataggi co-op',
-        enemy_hp_scale='PS dei nemici (host)',enemy_balance_scale='Equilibrio dei nemici (host)',
+        enemy_hp_scale='PS dei nemici (host)',enemy_damage_scale="Danni dei nemici (host)",enemy_balance_scale='Equilibrio dei nemici (host)',
         kill_credit='Le mie ricompense',same_place='Stessa posizione (sperimentale)',
         hit_reactions='Sussulti condivisi (sperimentale)',stagger_resist='Resistenza ai colpi (sperimentale)',
         aggro='I nemici attaccano (host)',same_spawns='Stessi spawn (sperimentale)',

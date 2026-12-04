@@ -127,7 +127,8 @@ M.OPTIONS={
     -- press counts on a shared boss (first: the first one on any screen; host: the host's only).
     toggle('same_spawns','on'),range('enemy_extra',0,3,1,0),toggle('bosses','on'),
     {key='boss_finish',values={'first','host'},default='first'},
-    range('enemy_hp_scale',1,4,0.05,1.35),range('enemy_balance_scale',1,4,0.05,1.15),range('boss_hp_scale',1,4,0.05,2),
+    range('enemy_hp_scale',1,4,0.05,1.35),range('enemy_balance_scale',1,4,0.05,1.15),
+    range('enemy_damage_scale',1,2,0.05,1.1),range('boss_hp_scale',1,4,0.05,2),
     {key='kill_credit',values={'together','fought'},default='together'},
     {head='display'},
     {key='status_overlay',values={'off','compact','detailed'},default='compact'}, -- At once: the HUD reads it each 250 ms.
@@ -175,7 +176,8 @@ function M.shown(w,row,v)
     if row.key=='photo_freeze_max' then
         return n==0 and w.no_limit or (n%60==0 and w.minutes:format(n//60) or w.seconds:format(n))
     end
-    if row.key=='enemy_hp_scale' or row.key=='enemy_balance_scale' or row.key=='boss_hp_scale' then -- 1.35: 135 %.
+    if row.key=='enemy_hp_scale' or row.key=='enemy_balance_scale' or row.key=='boss_hp_scale'
+            or row.key=='enemy_damage_scale' then -- 1.35: 135 %.
         return w.percent:format(math.floor(n*100+0.5))
     end
     return row.key=='ui_scale' and w.percent:format(n) or v

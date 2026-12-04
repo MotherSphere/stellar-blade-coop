@@ -25,7 +25,7 @@ return {
         partner_arrow='Suuntanuoli kumppaniin',partner_card='Kumppanin kortti',card_details='Ping ja kartta kortissa',
         who_can_join='Kuka voi liittyä',friends_ask='Kaverit liittyvät kysymättä',
         max_players='Pelaajat',auto_coop_save='Co-op-tallennukset',enemy_hp_scale='Vihollisten HP (isännän)',
-        enemy_balance_scale='Vihollisten tasapaino (isännän)',kill_credit='Omat tappopalkkiot',
+        enemy_damage_scale="Vihollisten vahinko (isännän)",enemy_balance_scale='Vihollisten tasapaino (isännän)',kill_credit='Omat tappopalkkiot',
         same_place='Sama sijainti (kokeellinen)',aggro='Vihollisten kohde (isännän)',
         hit_reactions='Jaetut säpsähdykset (kokeellinen)',stagger_resist='Horjahdussieto (kokeellinen)',
         same_spawns='Samat viholliset (kokeellinen)',enemy_extra='Lisäviholliset (isännän)',

@@ -25,7 +25,7 @@ return {
         partner_arrow='Pil utenfor skjermen',partner_card='Partnerkort',card_details='Ping og område på kortet',
         who_can_join='Hvem kan bli med',friends_ask='Venner blir med uten å spørre',
         max_players='Spillere',auto_coop_save='Co-op-lagringer',enemy_hp_scale='Fiende-HP (vertens)',
-        enemy_balance_scale='Fiendebalanse (vertens)',kill_credit='Mine drapsbelønninger',
+        enemy_damage_scale="Fiendeskade (vertens)",enemy_balance_scale='Fiendebalanse (vertens)',kill_credit='Mine drapsbelønninger',
         same_place='Samme posisjon (eksperimentelt)',aggro='Fiender angriper (vertens)',
         hit_reactions='Delte rykk (eksperimentelt)',stagger_resist='Vaklemotstand (eksperimentelt)',
         same_spawns='Samme spawns (eksperimentelt)',enemy_extra='Ekstra fiender (vertens)',

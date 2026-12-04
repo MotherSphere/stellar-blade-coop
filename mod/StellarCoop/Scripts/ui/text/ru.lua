@@ -26,7 +26,7 @@ return {
         partner_card='Карточка партнера',card_details='Пинг и локация на карточке',
         who_can_join='Кто может присоединиться',friends_ask='Друзья входят без запроса',
         max_players='Игроки',auto_coop_save='Кооперативные сохранения',
-        enemy_hp_scale='ОЗ врагов (хост)',enemy_balance_scale='Устойчивость врагов (хост)',
+        enemy_hp_scale='ОЗ врагов (хост)',enemy_damage_scale="Урон врагов (хост)",enemy_balance_scale='Устойчивость врагов (хост)',
         kill_credit='Мои награды за убийства',same_place='Общие позиции (эксперимент)',
         hit_reactions='Общие вздрагивания (эксперимент)',stagger_resist='Стойкость к ударам (эксперимент)',
         aggro='Враги атакуют (хост)',same_spawns='Общие появления (эксперимент)',

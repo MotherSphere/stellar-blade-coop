@@ -26,7 +26,7 @@ return {
         partner_arrow='Seta fora da tela',partner_card='Painel do parceiro',card_details='Ping e mapa no painel',
         who_can_join='Quem pode entrar',friends_ask='Amigos entram sem pedir',
         max_players='Jogadores',auto_coop_save='Jogos salvos co-op',enemy_hp_scale='PV dos inimigos (anfitrião)',
-        enemy_balance_scale='Equilíbrio inimigo (anfitrião)',kill_credit='Recompensas de abate',
+        enemy_damage_scale="Dano inimigo (anfitrião)",enemy_balance_scale='Equilíbrio inimigo (anfitrião)',kill_credit='Recompensas de abate',
         same_place='Mesma posição (em teste)',aggro='Inimigos atacam (anfitrião)',
         hit_reactions='Recuos compartilhados (em teste)',stagger_resist='Resistência a golpes (em teste)',
         same_spawns='Mesmos spawns (em teste)',enemy_extra='Inimigos extras (anfitrião)',

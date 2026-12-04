@@ -49,7 +49,7 @@ M.CATEGORIES={
             opt('shared_quests'),opt('shared_world'),opt('shared_story'),opt('cutscene_wait')),
         section('travel',opt('follow_host'))),
     category('combat',BOTH,
-        section('difficulty',opt('enemy_hp_scale'),opt('enemy_balance_scale'),opt('boss_hp_scale'),
+        section('difficulty',opt('enemy_hp_scale'),opt('enemy_balance_scale'),opt('enemy_damage_scale'),opt('boss_hp_scale'),
             opt('enemy_extra')),
         section('rules',opt('aggro'),opt('boss_finish'),opt('kill_credit'),opt('hit_reactions'),
             opt('stagger_resist'),opt('revive'),opt('spectate'))),

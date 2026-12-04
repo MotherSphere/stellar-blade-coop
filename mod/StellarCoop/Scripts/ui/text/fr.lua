@@ -26,7 +26,7 @@ return {
         partner_arrow='Flèche hors écran',partner_card='Fiche du partenaire',card_details='Ping et zone sur la fiche',
         who_can_join='Qui peut rejoindre',friends_ask='Amis admis sans demande',
         max_players='Joueurs',auto_coop_save='Sauvegardes co-op',enemy_hp_scale='PV des ennemis (hôte)',
-        enemy_balance_scale='Équilibre des ennemis (hôte)',kill_credit='Mes récompenses',
+        enemy_damage_scale="Dégâts des ennemis (hôte)",enemy_balance_scale='Équilibre des ennemis (hôte)',kill_credit='Mes récompenses',
         same_place='Même position (expérimental)',aggro='Les ennemis attaquent (hôte)',
         hit_reactions='Sursauts partagés (expérimental)',stagger_resist='Résistance au choc (expérimental)',
         same_spawns='Mêmes apparitions (expérimental)',enemy_extra='Ennemis en plus (hôte)',

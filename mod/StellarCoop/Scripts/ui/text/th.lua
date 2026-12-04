@@ -24,7 +24,7 @@ return {
         partner_arrow='ลูกศรนอกจอ',partner_card='การ์ดคู่หู',card_details='ปิงและแผนที่บนการ์ด',
         who_can_join='ใครเข้าร่วมได้',friends_ask='เพื่อนเข้าร่วมได้โดยไม่ต้องขอ',
         max_players='จำนวนผู้เล่น',auto_coop_save='เซฟ co-op',enemy_hp_scale='HP ศัตรู (โฮสต์)',
-        enemy_balance_scale='บาลานซ์ศัตรู (โฮสต์)',kill_credit='รางวัลพิชิตศัตรูของฉัน',
+        enemy_damage_scale="ความเสียหายศัตรู (โฮสต์)",enemy_balance_scale='บาลานซ์ศัตรู (โฮสต์)',kill_credit='รางวัลพิชิตศัตรูของฉัน',
         same_place='ตำแหน่งเดียวกัน (ทดลอง)',aggro='ศัตรูโจมตีใคร (โฮสต์)',
         hit_reactions='การสะดุ้งร่วมกัน (ทดลอง)',stagger_resist='ต้านทานการเซ (ทดลอง)',
         same_spawns='จุดเกิดเดียวกัน (ทดลอง)',enemy_extra='ศัตรูเพิ่ม (โฮสต์)',

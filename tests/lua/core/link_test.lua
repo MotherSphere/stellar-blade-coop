@@ -850,6 +850,20 @@ for _,bad in ipairs({'0.99','4.01','1,35','x','-1.2','1e0','0x1','','1.2.3','.5'
     assert(#notes==1 and notes[1]=="settings: line 1: '"..bad.."' is not allowed for enemy_balance_scale (use 1.0 to "
         .."4.0); enemy_balance_scale stays 1.15" and s.enemy_balance_scale==1.15,bad..': '..tostring(notes[1]))
 end
+-- damage_setting_default_and_range: enemy_damage_scale, the host's two-player damage multiplier: 1.10 by default,
+-- written in a new file right after enemy_balance_scale, 1.0 to 2.0; a bad value keeps 1.1, with a line.
+assert(Link.DEFAULT:find('\nenemy_balance_scale=1.15\nenemy_damage_scale=1.10\n',1,true),'Written in a new file')
+s,notes=Link.parse_settings(older)
+assert(#notes==0 and s.enemy_damage_scale==1.1,'An old file reads the default')
+for _,ok in ipairs({'1','1.0','1.5','2','2.0'}) do
+    s,notes=Link.parse_settings('enemy_damage_scale='..ok)
+    assert(#notes==0 and s.enemy_damage_scale==tonumber(ok),ok)
+end
+for _,bad in ipairs({'0.99','2.01','4','x','','1,5'}) do
+    s,notes=Link.parse_settings('enemy_damage_scale='..bad)
+    assert(#notes==1 and notes[1]=="settings: line 1: '"..bad.."' is not allowed for enemy_damage_scale (use 1.0 to "
+        .."2.0); enemy_damage_scale stays 1.10" and s.enemy_damage_scale==1.1,bad..': '..tostring(notes[1]))
+end
 for _,bad in ipairs({'mine','all','ALL'}) do
     s,notes=Link.parse_settings('kill_credit='..bad)
     assert(#notes==1 and notes[1]=="settings: line 1: '"..bad.."' is not allowed for kill_credit (use together or "
