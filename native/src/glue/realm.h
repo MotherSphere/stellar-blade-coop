@@ -23,6 +23,8 @@
 
 #include "glue/auth.h"        // Http, auth_detail::request, wide
 #include "glue/realm_crypt.h" // RealmCipher
+#include "glue/tick.h"        // ask_realm_game, realm_game_status, realm_game_lines (online/mmo/acts/)
+#include "online/mmo/acts/outfit.h" // OutfitRecord
 #include "online/mmo/character.h"
 #include "online/mmo/join.h"
 #include "online/mmo/name.h"
@@ -176,6 +178,17 @@ public:
     bool renew = false; // A 401 came: drop the held token, sign in again.
   };
 
+  // realm at's extra words, as Lua last sent them (zero for the four-word line): Lua's state bits, the gun stance, the
+  // newest shot's clip id (0 for none) and its ms since.
+  struct AtExtra {
+    uint8_t state = 0;
+    bool stance = false;
+    uint16_t shot_id = 0, shot_ms = 0;
+  };
+  const AtExtra &at_extra() const { return at_extra_; }
+  // Her outfit record, as realm outfit last sent it.
+  const coop::mmo::acts::OutfitRecord &outfit() const { return outfit_; }
+
   // Lua's realm request; the log line, "" for none.
   std::string request(const coop::Request &r, uint64_t now_ms) {
     switch (r.realm) {
@@ -183,10 +196,12 @@ public:
       if (!coop::kSignIn)
         return "realm on refused: the shared world needs the SBO sign-in of the local test build";
       realm_.want(true, now_ms);
+      coop::pose::ask_realm_game(r); // The sender runs while the realm is on.
       return "realm on";
     case coop::RealmAsk::off:
       realm_.want(false, now_ms);
       leave();
+      coop::pose::ask_realm_game(r);
       return "realm off";
     case coop::RealmAsk::name: // coop name: shown (no name) or checked then set (online/mmo/name.h).
       if (!coop::kSignIn)
@@ -211,6 +226,14 @@ public:
       look_ = r.map_hash;
       session_.look(look_);
       return "realm look " + std::to_string(look_);
+    case coop::RealmAsk::probe: // The sender's probe log (online/mmo/acts/acts_game.inc).
+      return coop::pose::ask_realm_game(r);
+    case coop::RealmAsk::outfit: { // Her outfit record (online/mmo/acts/items.lua's 24 bytes): S4's hello and profile.
+      std::array<uint8_t, 24> bytes{};
+      std::memcpy(bytes.data(), r.text.data(), std::min(r.text.size(), bytes.size()));
+      outfit_.set(bytes);
+      return "realm outfit " + std::to_string(outfit_.gen);
+    }
     case coop::RealmAsk::watch: // A staff member's hidden watch: her next joins carry "watch":true.
       if (r.on && role_.empty())
         return "realm watch refused: not staff";
@@ -248,6 +271,7 @@ public:
         p.vx = p.vy = p.vz = 0;
       }
       place_ = p, place_ms_ = now_ms, has_place_ = true;
+      at_extra_ = AtExtra{r.realm_state, r.realm_stance, r.shot_id, r.shot_ms}; // Merged into presence by S4.
       return std::string();
     }
     }
@@ -299,6 +323,8 @@ public:
     default:
       break;
     }
+    for (const std::string &line : coop::pose::realm_game_lines()) // The sender's probe lines and its fault.
+      event(line);
     ask.renew = realm_.take_renew() || ask.renew;
     if (socket_.is_open())
       udp(now_ms, utc_ms, event);
@@ -356,7 +382,7 @@ public:
            " until=" + std::to_string(realm_.until()) + " signin=" + (coop::kSignIn ? "1" : "0") +
            " watch=" + (watch_ ? "1" : "0") + "\n" + namer_.status_line() + "\n" + chooser_.status_line() + "\n" +
            desk_.status_line(role_) +
-           (role_.empty() ? std::string() : "\n" + roster_line());
+           (role_.empty() ? std::string() : "\n" + roster_line()) + sender_lines();
   }
 
   // coop off, a quit or realm off: bye three times now when a session lives.
@@ -476,6 +502,11 @@ private:
       desk_.answer(0, "");
     }
   }
+  // The sender's realm_acts and realm_outfit lines (online/mmo/acts/), each after a newline; empty for none.
+  static std::string sender_lines() {
+    const std::string s = coop::pose::realm_game_status();
+    return s.empty() ? s : "\n" + s;
+  }
   // The SteamID in a roster slot of her channel, 0 for none.
   uint64_t slot_id(int slot) const {
     if (!socket_.is_open() || slot < 0 || slot > 255)
@@ -547,6 +578,8 @@ private:
   coop::mmo::Session session_;
   coop::mmo::Replay replay_;
   coop::mmo::Presence place_;
+  AtExtra at_extra_;
+  coop::mmo::acts::OutfitRecord outfit_;
   RealmJob job_, name_job_, chr_job_, staff_job_;
   coop::mmo::Namer namer_;
   coop::mmo::Chooser chooser_;
