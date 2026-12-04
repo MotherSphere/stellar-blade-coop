@@ -73,8 +73,8 @@
 // The footstep set and play calls: online/mmo/bodies/footstep.h.
 // The body bench (DESIGN 13, online/mmo/bodies/bench.h): while realm bench runs, one line a second through the
 // worker's log: the frame times of that second (game/frametime.h, from the spacing of these ticks), bodies_tick's own
-// mean and worst time, the bodies drawn, full, simple and heard, the plays started and skipped and the notifies the gate
-// looked at in that second. Its sounds off mutes every body (rules.h's View.muted). No held sound is counted: the realm
+// mean and worst time, the bodies drawn, full, simple and heard, the plays started and skipped and the notifies the
+// gate looked at in that second. Its sounds off mutes every body (rules.h's View.muted). No held sound is counted: the realm
 // hooks no state notify, so nothing sees them. While realm probe runs each play that starts logs its slot, the slot's
 // aseq and this clock (the echo delay measure, DESIGN 9).
 namespace coop::pose {

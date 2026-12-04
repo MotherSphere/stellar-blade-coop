@@ -5,7 +5,8 @@
 // cutscene, her photo mode and in an SB solo area. A stranger hides while she is in her own cutscene (state bit 1) and
 // while she is inside an interior (bit 7) that the viewer is not in. A stranger in photo mode or a menu (bits 2, 5)
 // stays drawn. A tag only under 30 m from her camera. The audible set: the nearest 8 full bodies within 30 m that are
-// not hidden, none while every body hides or the bench's sounds off mutes them (bench.h). Pure: tests/native/online/mmo/bodies/rules_test.cpp checks it.
+// not hidden, none while every body hides or the bench's sounds off mutes them (bench.h). Pure:
+// tests/native/online/mmo/bodies/rules_test.cpp checks it.
 #pragma once
 
 #include "online/mmo/bodies/table.h" // BodySlot
