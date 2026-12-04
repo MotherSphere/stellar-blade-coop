@@ -9,7 +9,8 @@ package.path='mod/StellarCoop/Scripts/?.lua;'..package.path
 local Commands=require('characters.commands')
 local Roster=require('characters.roster')
 local USE='Use: coop character [<name> [mix]|off|list]'
-assert(Roster.list[1]=='tachy' and Roster.list[2]=='raven' and Roster.list[3]=='kaya','The roster: tachy, raven, kaya')
+assert(Roster.list[1]=='tachy' and Roster.list[2]=='raven' and Roster.list[3]=='kaya' and Roster.list[4]=='scarlet'
+    and #Roster.list==4,'The roster: tachy, raven, kaya, scarlet')
 -- Kaya is rebuilt on EVE's skeleton in SBO's pak, keeps her own size and hides EVE's hair (hers is in her body).
 local kaya=Roster.get('kaya')
 assert(kaya.name=='Kaya' and kaya.resize==true and kaya.hide_hair==true and kaya.physics==nil,'Kaya row')
@@ -20,6 +21,19 @@ assert(kaya.hair.mesh=='/Game/Art/Character/SBO/Kaya/SBO_Kaya_Hair.SBO_Kaya_Hair
     and kaya.hair.physics==nil and kaya.hair.rotation.Pitch==-90 and kaya.hair.rotation.Yaw==0
     and kaya.hair.rotation.Roll==-90,'Kaya hair: her mesh on the NieR 3 hair rig, its AnimBP, no physics asset')
 assert(not Roster.get('tachy').resize and not Roster.get('raven').resize,'Tachy and Raven have EVE\'s rig')
+-- Scarlet: SB's own EVE version of her body with her skin on slot 1 (Basebody), her face, SB's Nikke hair on SBHair.
+local scarlet=Roster.get('scarlet')
+assert(scarlet.name=='Scarlet' and scarlet.resize==false and scarlet.hide_hair==true and scarlet.physics==nil
+    and scarlet.body=='/Game/DLC_2/Art/Character/PC/CH_P_EVE_Nikke_01/CH_P_EVE_Nikke_01.CH_P_EVE_Nikke_01'
+    and scarlet.face=='/Game/DLC_2/Art/Character/Monster/CH_M_NA_961/CH_M_NA_961_Facial.CH_M_NA_961_Facial','Scarlet row')
+assert(#scarlet.materials==1 and scarlet.materials[1].slot==1 and scarlet.materials[1].path==
+    '/Game/DLC_2/Art/Character/Monster/CH_M_NA_961/Materials/MI_CH_M_NA_961_Skin.MI_CH_M_NA_961_Skin','Scarlet skin')
+assert(scarlet.hair.mesh=='/Game/DLC_2/Art/Character/PC/00_HR/EVE_HR_Nikke_01/EVE_HR_Nikke_01.EVE_HR_Nikke_01'
+    and scarlet.hair.anim==
+        '/Game/DLC_2/Art/Character/PC/00_HR/EVE_HR_Nikke_01/EVE_HR_Nikke_01_AnimBP.EVE_HR_Nikke_01_AnimBP_C'
+    and scarlet.hair.physics==nil and scarlet.hair.rotation.Pitch==-90 and scarlet.hair.rotation.Yaw==0
+    and scarlet.hair.rotation.Roll==-90 and scarlet.hair.location.X==0 and scarlet.hair.location.Y==0
+    and scarlet.hair.location.Z==0,'Scarlet hair: the Nikke hair, its AnimBP, the Hair_*_Part1 frame')
 for _,id in ipairs(Roster.list) do
     local row=Roster.get(id)
     assert(row and row.id==id and row.name and row.body:find('^/Game/') and row.face:find('^/Game/'),id)
@@ -38,14 +52,14 @@ for _,words in ipairs({{'nobody'},{'tachy','now'},{'off','now'},{'list','now'}})
     assert(not ok and line==USE and #calls==5,tostring(line))
 end
 local ok,line=Cmd.character('list')
-assert(ok and line=='coop character: tachy (Tachy), raven (Raven), kaya (Kaya)' and #calls==5,line)
+assert(ok and line=='coop character: tachy (Tachy), raven (Raven), kaya (Kaya), scarlet (Scarlet)' and #calls==5,line)
 ok,line=Cmd.character('tachy','mix')
 assert(ok and calls[6]=='put tachy mix','mix reaches the wear')
 ok,line=Cmd.character('off','mix')
 assert(not ok and line==USE and #calls==6,'mix only follows a name')
 local bare=Commands.new({})
 ok,line=bare.character('list')
-assert(ok and line=='coop character: tachy (Tachy), raven (Raven), kaya (Kaya)',line)
+assert(ok and line=='coop character: tachy (Tachy), raven (Raven), kaya (Kaya), scarlet (Scarlet)',line)
 for _,word in ipairs({'tachy','off','status'}) do
     ok,line=bare.character(word)
     assert(not ok and line=='coop character needs the Steam link and the native part',line)

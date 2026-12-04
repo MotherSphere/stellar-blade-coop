@@ -6,7 +6,8 @@
 -- physics (a PhysicsAsset set on the body, or nil to keep the body's own), resize (whether the character keeps her
 -- own size), hide_hair (whether EVE's hair components SBHair, SBPonytail and SBPonytailShort are hidden) and hair (nil,
 -- or the character's own hair worn on SBHair, shown under hide_hair: mesh, anim the AnimBP class set on SBHair,
--- physics a PhysicsAsset or nil for none, rotation SBHair's RelativeRotation, location its RelativeLocation). Every
+-- physics a PhysicsAsset or nil for none, rotation SBHair's RelativeRotation, location its RelativeLocation) and
+-- materials (nil, or {slot=<0-based slot of the body>, path=<material>} put on the body after it). Every
 -- path under /Game/Art/Character/SBO/ is in SBO's pak zSBO_Characters_P, read in its retoc listing. Every other path is
 -- a game path of build 26123051, read in its pak index (SB/Content/X is /Game/X).
 local Roster={}
@@ -48,7 +49,32 @@ local ROWS={
             -- Bip001-Head), not the Blueprint default rotation (90, 180, 90): her hair was built in that frame
             -- (tools/characters/maps/kaya_hair.json). The location also clears an EveHair_*_Base row's offset.
             rotation={Pitch=-90,Yaw=0,Roll=-90},location={X=0,Y=0,Z=0}},
-        resize=true,hide_hair=true}}
+        resize=true,hide_hair=true},
+    {id='scarlet',name='Scarlet',
+        -- SB's own EVE version of Scarlet's body (DLC_2, slots Hongryeon_01, Basebody, Hongryeon_03), on EVE's skeleton
+        -- CH_P_EVE_01_Skeleton. Its post-process AnimBP CH_P_EVE_Nikke_01_AnimBP moves her skirts, tail and ribbons.
+        body='/Game/DLC_2/Art/Character/PC/CH_P_EVE_Nikke_01/CH_P_EVE_Nikke_01.CH_P_EVE_Nikke_01',
+        -- Scarlet's own face (her monster folder CH_M_NA_961), on EVE's skeleton, JALI morphs.
+        face='/Game/DLC_2/Art/Character/Monster/CH_M_NA_961/CH_M_NA_961_Facial.CH_M_NA_961_Facial',
+        materials={
+            -- Slot 1 (Basebody) wears EVE's skin MI_CH_P_EVE_BB_V03_TypeA on this body. Scarlet's own body
+            -- CH_M_NA_961 wears this skin in its slot 1.
+            {slot=1,
+                path='/Game/DLC_2/Art/Character/Monster/CH_M_NA_961/Materials/MI_CH_M_NA_961_Skin.MI_CH_M_NA_961_Skin'}},
+        hair={
+            -- SB's hair for Scarlet on EVE (DLC_2): hair, hat and fur on EVE_HR_Nikke_01_Skeleton. No row of
+            -- SB/Content/Local/Data/EquipmentTable.uasset wears it.
+            mesh='/Game/DLC_2/Art/Character/PC/00_HR/EVE_HR_Nikke_01/EVE_HR_Nikke_01.EVE_HR_Nikke_01',
+            -- The hair mesh's own post-process AnimBP, KawaiiPhysics on hair, hat and fur. Set as the anim class, as each
+            -- Hair_*_Part1 row of that table sets its hair's AnimBP. UE 4.26 then makes no second post-process
+            -- instance of the same class (SkeletalMeshComponent.cpp NeedToSpawnPostPhysicsInstance, 848-852).
+            anim='/Game/DLC_2/Art/Character/PC/00_HR/EVE_HR_Nikke_01/EVE_HR_Nikke_01_AnimBP.EVE_HR_Nikke_01_AnimBP_C',
+            -- No override: SBHair then uses the hair mesh's own EVE_HR_Nikke_01_Physics
+            -- (USkinnedMeshComponent::GetPhysicsAsset, UE 4.26).
+            physics=nil,
+            -- RelativeRotation and RelativePosition of all 14 Hair_*_Part1 rows of that table, as for Kaya.
+            rotation={Pitch=-90,Yaw=0,Roll=-90},location={X=0,Y=0,Z=0}},
+        resize=false,hide_hair=true}}
 local BY_ID={}
 Roster.list={}
 for i,row in ipairs(ROWS) do

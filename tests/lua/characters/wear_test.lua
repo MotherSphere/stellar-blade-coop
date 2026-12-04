@@ -53,7 +53,11 @@ local function component(name)
         assert(sweep==false and teleport==false); self.RelativeLocation={X=l.X,Y=l.Y,Z=l.Z}
     end
     c.OverrideMaterials={}
-    function c:SetMaterial(i,m) self.OverrideMaterials[i+1]=m or false end
+    -- UE grows the TArray with empty slots up to i (UE 4.26 MeshComponent.cpp:48-52): never holes.
+    function c:SetMaterial(i,m)
+        for j=#self.OverrideMaterials+1,i do self.OverrideMaterials[j]=false end
+        self.OverrideMaterials[i+1]=m or false
+    end
     function c:CreateDynamicMaterialInstance(i,parent,name)
         local mid=obj(parent.path..'_MID'); mid.class=MID_CLASS; mid.Parent=parent; mid.made={}
         mid.ScalarParameterValues,mid.VectorParameterValues,mid.TextureParameterValues={},{},{}
@@ -822,6 +826,75 @@ ok,line=w.c.put('tachy',true)
 assert(ok and w.eve.Mesh.OverrideMaterials[2]==made)
 ok,line=w.c.off()
 assert(ok and w.eve.Mesh.OverrideMaterials[2]==made,'mix: off leaves the instance the body kept')
+-- Scarlet: a row with its own material (materials) on body slot 1. It goes on after the body and its overrides off,
+-- comes off again with her, also from a body the game puts on, while a material the game put on that slot since stays.
+local SCARLET=Roster.get('scarlet')
+local SKIN=SCARLET.materials[1].path
+local function scarlet_world()
+    local w=world()
+    for _,x in ipairs({SCARLET.body,SCARLET.face,SKIN,SCARLET.hair.mesh,SCARLET.hair.anim}) do w.assets[x]=obj(x) end
+    w.assets[TYPEB.path]=TYPEB
+    return w
+end
+local function skin(w) return w.eve.Mesh.OverrideMaterials[2]==w.assets[SKIN] end
+w=scarlet_world()
+ok,line=w.c.put('scarlet')
+assert(ok,line)
+wears(w,SCARLET)
+assert(skin(w),'Her skin on slot 1')
+assert(path(w.eve.SBHair)==SCARLET.hair.mesh and w.eve.SBHair.AnimClass==w.assets[SCARLET.hair.anim],'Her hair')
+ok,line=w.c.off()
+assert(ok and not w.eve.Mesh.OverrideMaterials[2],'off takes her skin off EVE\'s body: '..tostring(line))
+own_look(w)
+-- A suit override on slot 2: off Scarlet, back at off; slot 1 left empty.
+w.eve.Mesh.OverrideMaterials={false,false,TYPEB}
+w.c.put('scarlet')
+assert(skin(w) and not w.eve.Mesh.OverrideMaterials[3])
+w.c.off()
+assert(not w.eve.Mesh.OverrideMaterials[2] and w.eve.Mesh.OverrideMaterials[3]==TYPEB,'The suit override back')
+-- mix with a suit override on slot 1: her skin over it, the suit's back at off, also after a Lua reload.
+w.eve.Mesh.OverrideMaterials={false,TYPEB}
+ok=w.c.put('scarlet',true)
+assert(ok and skin(w),'mix: her skin over the suit override')
+w.c.off()
+assert(w.eve.Mesh.OverrideMaterials[2]==TYPEB,'mix: off gives the suit override on slot 1 back')
+w.c.put('scarlet',true)
+w.c=w.new()
+w.c.off()
+assert(w.eve.Mesh.OverrideMaterials[2]==TYPEB,'mix: the same after a reload')
+-- Tachy in her place under mix: Scarlet's skin off Tachy's body, the suit's back on slot 1.
+w.c.put('scarlet',true)
+w.c.put('tachy',true)
+wears(w,TACHY)
+assert(w.eve.Mesh.OverrideMaterials[2]==TYPEB,'Tachy mix after Scarlet: the suit override, not her skin')
+w.c.off()
+-- The game puts a suit on: her skin off the game's body; a material the game put on slot 1 stays.
+w=scarlet_world()
+w.c.put('scarlet')
+w.eve.Mesh.SkeletalMesh=w.assets[SUIT]
+tick(w)
+assert(path(w.eve.Mesh)==SUIT and not w.eve.Mesh.OverrideMaterials[2],'Her skin off the game\'s body')
+w=scarlet_world()
+w.c.put('scarlet')
+w.eve.Mesh.SkeletalMesh=w.assets[SUIT]
+w.eve.Mesh.OverrideMaterials[2]=TYPEB
+tick(w)
+assert(w.eve.Mesh.OverrideMaterials[2]==TYPEB,'A material the game put on slot 1 stays')
+-- A cutscene: EVE's body back without her skin; her skin again after it.
+w=scarlet_world()
+w.c.put('scarlet')
+w.status='theater=seq'
+tick(w)
+assert(path(w.eve.Mesh)==OWN and not w.eve.Mesh.OverrideMaterials[2],'Cutscene: EVE without her skin')
+w.status='theater=none'
+tick(w)
+assert(path(w.eve.Mesh)==SCARLET.body and skin(w),'Her skin again after the cutscene')
+-- Her skin missing on this PC: refused, EVE untouched.
+w=scarlet_world()
+w.assets[SKIN]=nil
+ok,line=w.c.put('scarlet')
+assert(not ok and line=='MI_CH_M_NA_961_Skin is missing on this PC' and w.eve.Mesh.sets==0 and w.file==nil,line)
+own_look(w)
 -- mats_text and mats_of: one asset and one dynamic instance back as they were.
 local Wear=w.Wear
 local mats={{slot=2,path='/Game/A/MI_X.MI_X'},{slot=0,dyn={parent='/Game/A/MI_P.MI_P',scalars={{'Rough',0.25}},

@@ -2,7 +2,8 @@
 -- SPDX-License-Identifier: LicenseRef-SBO-1.0-or-later
 -- SBO License 1.0 or later, in LICENSE and at github.com/MotherSphere/stellar-blade-coop; NOTICE adds a permission.
 -- coop character's wear: a characters/roster.lua row on EVE's own components. Her body component (Mesh, CharacterMesh0)
--- gets the row's body and Mesh_Face its face. The body gets the row's physics asset when it has one. Her hair
+-- gets the row's body and Mesh_Face its face. The body gets the row's physics asset when it has one and the row's
+-- own materials on their slots. They come off with the character, also from a body the game put on since. Her hair
 -- components SBHair, SBPonytail and SBPonytailShort are hidden in game under hide_hair. A row with hair wears it on
 -- SBHair (mesh, AnimBP class, physics asset, RelativeRotation, RelativeLocation), shown. Her body's AnimBP stays, so
 -- she keeps EVE's moves. Mesh_Face, SBHair, SBPonytail and SBPonytailShort are object properties of
@@ -175,6 +176,27 @@ local function put_back(c,mats)
         end
     end
 end
+-- The roster rows' own materials (a row's materials field) taken off the body's slots that still hold them: a
+-- material the game put on a slot since stays. Returns the slots cleared ({[slot]=true}).
+local function roster_mats_off(c)
+    local own,hits={},{}
+    for _,id in ipairs(Roster.list) do
+        for _,m in ipairs(Roster.get(id).materials or {}) do own[m.slot..'='..m.path]=true end
+    end
+    if not next(own) then return hits end
+    pcall(function() each(c.OverrideMaterials,function(index,m)
+        m=valid(m)
+        if m and own[(index-1)..'='..path_of(m)] then hits[index-1]=true end
+    end) end)
+    for slot in pairs(hits) do c:SetMaterial(slot,nil) end
+    return hits
+end
+-- The kept overrides on the slots in slots.
+local function on_slots(mats,slots)
+    local out={}
+    for _,rec in ipairs(mats or {}) do if slots[rec.slot] then out[#out+1]=rec end end
+    return out
+end
 local function read(p)
     local physics=valid(p.body.PhysicsAssetOverride)
     local k={body=mesh_path(p.body),face=mesh_path(p.face),physics=physics and path_of(physics) or '',hidden={},
@@ -190,8 +212,13 @@ local function give_back(p,k,with_body)
     if with_body~=false then
         p.body:SetSkeletalMesh(assert(load(k.body),name_of(k.body)..' cannot be loaded'),true)
         p.body:SetPhysicsAsset(load(k.physics),true) -- nil clears the override: the body's own physics asset.
-        -- The suit's overrides again, unless they never left (mix keeps them on, k.mixed).
-        if not k.mixed then pcall(put_back,p.body,k.mats) end
+    end
+    -- A row's own materials off the body, the game's body included: SetSkeletalMesh keeps overrides.
+    local cleared=roster_mats_off(p.body)
+    if with_body~=false then
+        -- The suit's overrides again, unless they never left (mix keeps them on, k.mixed, but a row's own materials
+        -- took the slots they share).
+        pcall(put_back,p.body,k.mixed and on_slots(k.mats,cleared) or k.mats)
     end
     p.face:SetSkeletalMesh(assert(load(k.face),name_of(k.face)..' cannot be loaded'),true)
     hair_back(p.hairs[HAIR],k.hair)
@@ -322,9 +349,14 @@ function Wear.new(o)
     local function wear(p,row)
         local h=row.hair or {}
         local a={body=load(row.body),face=load(row.face),physics=load(row.physics),hair=load(h.mesh),
-            anim=class_of(h.anim),hair_physics=load(h.physics)}
-        for _,x in ipairs({{row.body,a.body},{row.face,a.face},{row.physics,a.physics},{h.mesh,a.hair},{h.anim,a.anim},
-                {h.physics,a.hair_physics}}) do
+            anim=class_of(h.anim),hair_physics=load(h.physics),mats={}}
+        local need={{row.body,a.body},{row.face,a.face},{row.physics,a.physics},{h.mesh,a.hair},{h.anim,a.anim},
+            {h.physics,a.hair_physics}}
+        for i,m in ipairs(row.materials or {}) do
+            a.mats[i]=load(m.path)
+            need[#need+1]={m.path,a.mats[i]}
+        end
+        for _,x in ipairs(need) do
             if x[1] and not x[2] then return false,name_of(x[1])..' is missing on this PC' end
         end
         if row.hair and not p.hairs[HAIR] then return false,'EVE has no '..HAIR..' for '..row.name.."'s hair" end
@@ -357,7 +389,10 @@ function Wear.new(o)
         local ok,e=pcall(function()
             p.body:SetSkeletalMesh(a.body,true)
             -- Her own materials, unless mix: the suit's overrides off (k.mats, given back by give_back).
-            if not mixed then for _,slot in ipairs(overrides(p.body)) do p.body:SetMaterial(slot,nil) end end
+            if not mixed then for _,slot in ipairs(overrides(p.body)) do p.body:SetMaterial(slot,nil) end
+            else put_back(p.body,on_slots(k.mats,roster_mats_off(p.body))) end -- Another row's own materials off.
+            -- The row's own materials on its slots, over the mesh's (and under mix over the suit's).
+            for i,m in ipairs(row.materials or {}) do p.body:SetMaterial(m.slot,a.mats[i]) end
             p.face:SetSkeletalMesh(a.face,true)
             p.body:SetPhysicsAsset(a.physics or load(k.physics),true)
             local c=p.hairs[HAIR]
