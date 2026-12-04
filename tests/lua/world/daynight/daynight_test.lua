@@ -708,6 +708,7 @@ do
     assert(#asked==before+1 and calls.actors_of_volumes==3,'Sent once a world')
     eve=new_eve(0xE20,E04,0x7ff600009000); T.slow(false)
     assert(asked[#asked]=='sky twin 0x7ff600009000 0x7ff600002000 0x7ff600003100',asked[#asked])
+    assert(asked[#asked-1]=='sky twin clear' and count_logged('^daynight: night twins dropped$')==1)
     -- A refused ask is tried again at the next search; a search that raises stops for that world.
     refuse='busy'
     eve=new_eve(0xE30,E04,0x7ff60000a000); T.slow(false)
@@ -719,6 +720,24 @@ do
     assert(logged('^daynight: the night twins search failed in this world: gone$'))
     local n=calls.actors_of_volumes; for _=1,16 do T.slow(false) end
     assert(calls.actors_of_volumes==n)
+    -- The next EVE after a sent ask drops the pairs once, on a row without twins too (a new world may take the old
+    -- world's address); a refused drop is asked again at the next pass. None after an EVE whose world got none.
+    volumes={volume('E04_Area_02_Global_ENV_01',0x7ff600002000,'E04_Area_02_Global_ENV',0x7ff600003000),
+        volume('E04_Area_02_Global_ENV_01_NIGHT',0x7ff600002100,'E04_Area_02_Night_ENV',0x7ff600003100)}
+    eve=new_eve(0xE50,E04,0x7ff60000c000); T.slow(false)
+    assert(asked[#asked]=='sky twin 0x7ff60000c000 0x7ff600002000 0x7ff600003100',asked[#asked])
+    local function clears()
+        local c=0
+        for _,a in ipairs(asked) do c=c+(a=='sky twin clear' and 1 or 0) end
+        return c
+    end
+    local c0=clears()
+    refuse='busy'; eve=new_eve(0xE60,W,0x7ff60000c000); T.slow(false); refuse=nil
+    assert(clears()==c0); T.slow(false)
+    assert(clears()==c0+1 and asked[#asked]=='sky twin clear',asked[#asked])
+    for _=1,8 do T.slow(false) end
+    eve=new_eve(0xE70,W,0x7ff60000d000); T.slow(false)
+    assert(clears()==c0+1,'Nothing more to drop')
     volumes,st.text=nil,text0
     volumes={}
 end

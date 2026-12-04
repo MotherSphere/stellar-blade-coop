@@ -1253,7 +1253,9 @@ int main() {
     assert(longest.size() + 1 <= kMaxRequestFile);
     assert(parse_request(longest + " 0x30000 0x40000").command == Command::none);
   }
-  for (const char *bad : {"sky twin", "sky twin 0x2a0000", "sky twin 0x2a0000 0x30000", "sky twin clear",
+  k = parse_request("sky twin clear\r\n"); // The pairs dropped.
+  assert(k.command == Command::sky && k.sky == SkyAsk::twin && k.twins == 0 && k.twin_world == 0);
+  for (const char *bad : {"sky twin", "sky twin 0x2a0000", "sky twin 0x2a0000 0x30000", "sky twin clear 0x30000", "sky twin clears",
                           "sky twin 0x2a0000 0x30000 0x40000 0x50000", "sky twin 0x2a0000 0x30000 0x40001",
                           "sky twin 0x2a0000 0x30000 40000", "sky twin 0x2a0000 0x30000 0x",
                           "sky twin 0x0 0x30000 0x40000",

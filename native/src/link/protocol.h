@@ -1056,7 +1056,8 @@ inline std::string masked(std::string_view text) {
 // (world/daynight/sky.h, world/daynight/daynight.lua) "sky off|hold", "sky cycle <hz> <heading> [<dark> <wx> <region>]"
 // and "sky hour <minute> <hz> <heading> [<dark> <wx> <region>]" (whole numbers: hz 0 to 30, heading 0 to 359, minute 0
 // to 1439, dark 0 to 100, wx 0 or 1, region 0 to 127) and "sky twin 0x<world> 0x<day volume> 0x<night preset> ..."
-// (Xion's night twins of that world, 1 to kSkyTwins pairs that replace the last ones); for the weather
+// (Xion's night twins of that world, 1 to kSkyTwins pairs that replace the last ones) and "sky twin clear" (none);
+// for the weather
 // (world/weather/weather.lua) "weather want <on|off|held|still|none|down> <region 0 to 127> <exposed 0 or 1>",
 // "weather set <kind> <game hours 1 to 24>",
 // "weather clear" and "weather bench"; for the SBO lobby arrival's black
@@ -1788,6 +1789,8 @@ inline Request parse_request(std::string text) {
   } else if (text == "sky off" || text == "sky hold") {
     r.command = Command::sky;
     r.sky = text[4] == 'o' ? SkyAsk::off : SkyAsk::hold;
+  } else if (text == "sky twin clear") {
+    r.command = Command::sky, r.sky = SkyAsk::twin; // twins 0: the writer drops its pairs.
   } else if (text.rfind("sky twin ", 0) == 0) {
     // Words of 0x and 1 to 16 hex digits, each plausible: the world, then pairs.
     const auto address = [](std::string_view w, uint64_t &out) {
