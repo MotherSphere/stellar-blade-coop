@@ -1,4 +1,5 @@
 {
+  "about": "Kaya's hair (CH_NPC_Kaya_Body slot MI_CH_NPC_Kaya_Hair) on SB's EVE_HR_Nier_03 rig. Her front locks A and B sweep to her right (-Y in SBHair's frame); the rig's Front-A and Front-B sweep to its left and their limit capsules are shaped for that. On them her locks rested 4.0 and 4.7 cm inside (SB's own mesh: 1.2 and 0.4). Lock B (5.2 cm, middle) goes on Ab-Front-A-01 instead (worst 2.1 cm inside), lock A (7.3 cm, outer right) on Ab-Side-R-B-01, SB's front right side lock, which has only the head capsules (worst 0.7 cm inside). Lock C stays on Ab-Front-C-01.",
   "asset": "SBO_Kaya_Hair",
   "from": "MI_CH_NPC_Kaya_Hair",
   "slots": [
@@ -20,8 +21,8 @@
     "Ab_SideHairB_1_L": "Ab-Side-R-C-01",
     "Ab_SideHairA_1_R": "Ab-Side-L-A-01",
     "Ab_SideHairB_1_R": "Ab-Side-L-D-01",
-    "Ab_FrontHairA_1": "Ab-Front-A-01",
-    "Ab_FrontHairB_1": "Ab-Front-B-01",
+    "Ab_FrontHairA_1": "Ab-Side-R-B-01",
+    "Ab_FrontHairB_1": "Ab-Front-A-01",
     "Ab_FrontHairC_1": "Ab-Front-C-01"
   }
 }
