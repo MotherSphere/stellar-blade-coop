@@ -176,6 +176,70 @@ local function stock_item(slot, id, colours)
 end
 
 local tests = {
+    -- painter(): the values on another parts list (the Equipment page's studio), as the tick puts them on dress.parts().
+    painter_paints_the_given_parts = function()
+        dyed_rig(function(r)
+            r.o.tick()
+            local studio = component('Studio', {3, 4, 5})
+            local n = r.o.painter()({{c = studio, fit = 's', mesh = '/Game/P/V1.V1', slots = {}}})
+            eq(n, 1, 'one part painted')
+            for _, i in ipairs({3, 4, 5}) do
+                ok(studio.mats[i].mid, 'slot ' .. i .. ' has an instance')
+                same(studio.mats[i].values, r.body.mats[i].values, 'slot ' .. i .. ' as the tick put it')
+            end
+            eq(studio.morph_calls, r.body.morph_calls, 'the same shape keys')
+        end)
+    end,
+    -- A painter keeps its own instances and slots: the tick and the painter never give back or replace each other's,
+    -- and holds/owns stay the tick's (closet/colour.lua reads them for the pawn).
+    a_painter_keeps_its_own_state = function()
+        dyed_rig(function(r)
+            r.o.tick()
+            local mid, writes, morphs = r.body.mats[3], r.body.mats[3].writes, r.body.morph_calls
+            local studio = component('Studio', {3, 4, 5})
+            local paint = r.o.painter()
+            paint({{c = studio, fit = 's', mesh = '/Game/P/V1.V1', slots = {}}})
+            eq(r.body.mats[3], mid, 'the pawn keeps its instance') eq(mid.writes, writes, 'no write on the pawn')
+            eq(r.body.morph_calls, morphs, 'no shape key call on the pawn')
+            ok(r.o.holds(r.body, 3), 'holds is the tick state') ok(not r.o.holds(studio, 3), 'not the painter state')
+            local smid, swrites, smorphs = studio.mats[3], studio.mats[3].writes, studio.morph_calls
+            ok(r.o.step('s', 1, 'colour:1', 1, 'r'))
+            r.o.tick()
+            near(r.value(3, 'Base Color Tint'), {R = 0.55, G = 0.5, B = 0.5, A = 1}, 'the pawn repainted')
+            eq(r.body.mats[3], mid, 'with its own instance')
+            eq(studio.mats[3], smid, 'the studio keeps its instance') eq(smid.writes, swrites, 'no write on the studio')
+            eq(studio.morph_calls, smorphs, 'no shape key call on the studio')
+        end)
+    end,
+    -- A painter answers holds, owns and shaped for its own state (the studio's colour and shape painters ask them),
+    -- never the tick's. paint(parts, true) forgets its state: a shape key lost with a mesh put on again is written again.
+    a_painter_answers_for_its_own_state = function()
+        dyed_rig(function(r)
+            ok(r.o.step('s', 1, 'colour:1', 1, 'r')) ok(r.o.step('s', 1, 'shape:1', -1))
+            r.o.tick()
+            local studio = component('Studio', {3, 4, 5})
+            local parts = {{c = studio, fit = 's', mesh = '/Game/P/V1.V1', slots = {}}}
+            local paint, answers = r.o.painter()
+            paint(parts)
+            ok(answers.holds(studio, 3) and answers.owns(studio, 3), 'Top held and set away from the pack on the studio')
+            ok(answers.holds(studio, 4) and not answers.owns(studio, 4), 'Glow held on the pack colour')
+            eq(answers.shaped(studio, 'FB_Breast'), -0.5, 'the shape key on the studio')
+            ok(not answers.holds(r.body, 3), 'not the pawn') eq(answers.shaped(r.body, 'FB_Breast'), nil)
+            ok(r.o.holds(r.body, 3) and not r.o.holds(studio, 3), 'the tick answers stay the pawn ones')
+            studio.morphs = {} -- The studio body put on again: its curves went with the mesh.
+            local writes, reads = studio.mats[3].writes, 0
+            local get = studio.GetMaterial
+            studio.GetMaterial = function(...) reads = reads + 1; return get(...) end
+            paint(parts)
+            eq(studio.morphs.FB_Breast, nil, 'the same state: nothing written')
+            eq(reads, 0, 'nothing changed: no material read')
+            ok(r.o.step('s', 1, 'colour:1', 1, 'r'))
+            paint(parts)
+            ok(studio.mats[3].writes > writes, 'a value change paints')
+            paint(parts, true)
+            eq(studio.morphs.FB_Breast, -0.5, 'again: written again')
+        end)
+    end,
     a_head_variant_change_rewears_only_the_head = function()
         local item = suit('h')
         item.Slot = 'Hair'
@@ -500,6 +564,135 @@ local tests = {
             same({r.o.range('s', 'shape:1')}, {-2, 0, 0.5}, 'a shape key: the pack range and step')
         end)
     end,
+    -- Measured in game (a studio tick of 1747 ms loading 28 finishes): with a route the painter never loads in its
+    -- paint while the finish's async load is under way: it answers more and paints the finish once it is in.
+    a_routed_painter_waits_for_a_finish_with_no_load = function()
+        dyed_rig(function(r)
+            local loads, gets = 0, 0
+            LoadAsset = function() loads = loads + 1 end
+            local get = HELPERS.GetAsset
+            HELPERS.GetAsset = function(...) gets = gets + 1; return get(...) end
+            local here = {}
+            local route = {find = function(p) return here[p] end, ask = function() return true end}
+            local studio = component('Studio', {3, 4, 5})
+            local parts = {{c = studio, fit = 's', mesh = '/Game/P/V1.V1', slots = {}}}
+            local paint = r.o.painter(route)
+            local n, more = paint(parts, true)
+            eq(n, 1) eq(more, 'wait', 'a finish waits')
+            eq(loads, 0, 'no LoadAsset') eq(gets, 0, 'no GetAsset')
+            eq(studio.mats[3].values.BaseColor, nil, 'the finish not written yet')
+            ok(studio.mats[3].values.Metallic, 'the rest painted')
+            n, more = paint(parts)
+            eq(more, 'wait', 'painted again while it waits')
+            here['/Game/P/T0.T0'] = r.t0
+            n, more = paint(parts)
+            eq(more, false, 'in') eq(studio.mats[3].values.BaseColor, r.t0, 'the finish written')
+            eq(loads, 0) eq(gets, 0)
+            local writes = studio.mats[3].writes
+            paint(parts)
+            eq(studio.mats[3].writes, writes, 'done: the same values make no call')
+            HELPERS.GetAsset = get
+            LoadAsset = function() end
+        end)
+    end,
+    -- A finish still not in after the ask's wait is loaded in the paint, as before, and said.
+    -- Inside a closet/pace.lua span the painter stops at the budget, answers 'budget' and goes on at the
+    -- next call with go_on; the paint split over calls ends as one paint does (the same values, the same answers).
+    a_paced_painter_goes_on_over_calls = function()
+        dyed_rig(function(r)
+            local Pace = require('closet.pace')
+            ok(r.o.step('s', 1, 'colour:1', 1, 'r')) ok(r.o.step('s', 1, 'shape:1', -1))
+            local whole, split = component('Whole', {3, 4, 5}), component('Split', {3, 4, 5})
+            r.o.painter()({{c = whole, fit = 's', mesh = '/Game/P/V1.V1', slots = {}}}, true)
+            local now = 0
+            local clock = function() now = now + 0.003; return now end -- 3 ms a unit.
+            local paint, answers = r.o.painter()
+            local parts = {{c = split, fit = 's', mesh = '/Game/P/V1.V1', slots = {}}}
+            local calls, more, n = 0, 'budget', nil
+            while more == 'budget' and calls < 20 do
+                Pace.start(clock)
+                n, more = paint(parts, true, calls > 0)
+                Pace.stop()
+                calls = calls + 1
+            end
+            eq(more, false) eq(n, 1, 'one part painted') ok(calls >= 3, 'split over ' .. calls .. ' calls')
+            for _, i in ipairs({3, 4, 5}) do same(split.mats[i].values, whole.mats[i].values, 'slot ' .. i) end
+            same(split.morphs, whole.morphs, 'the shape keys')
+            eq(split.creates, 3, 'one instance a slot over every call')
+            ok(answers.owns(split, 3), 'its answers once ended')
+            local writes = split.mats[3].writes
+            eq(select(2, paint(parts)), false) eq(split.mats[3].writes, writes, 'done: nothing again')
+        end)
+    end,
+    a_routed_finish_not_in_after_the_wait_loads_in_the_paint = function()
+        dyed_rig(function(r)
+            local route = {find = function() return nil end, ask = function() return false end}
+            local studio = component('Studio', {3, 4, 5})
+            local n, more = r.o.painter(route)({{c = studio, fit = 's', mesh = '/Game/P/V1.V1', slots = {}}}, true)
+            eq(more, false) eq(studio.mats[3].values.BaseColor, r.t0, 'found by the paint')
+            eq(count(r.log, 'options: /Game/P/T0.T0 not in after its async load: loaded in this frame'), 1)
+            ok(n)
+        end)
+    end,
+    -- Measured in game ('not in after its async load: loaded in this frame' for a texture the game does not
+    -- have, in studio ticks of 112 and 110 ms): a finish in Dress.GONE (o.gone, with or without a route) is left out
+    -- with no load. review: one the route says is not in after its async wait ('late'), or one in
+    -- Dress.LATE (o.late) with no route, is left out of the paint with no load and nothing kept: a later paint finds it.
+    a_gone_or_late_finish_is_left_out_with_no_load = function()
+        dyed_rig(function(r)
+            local loads, gets = 0, 0
+            LoadAsset = function() loads = loads + 1 end
+            local get = HELPERS.GetAsset
+            HELPERS.GetAsset = function(...) gets = gets + 1; return get(...) end
+            textures['/Game/P/T0.T0'] = nil
+            local here = {}
+            local route = {find = function(p) return here[p] end, ask = function() return false, 'late' end}
+            local studio = component('Studio', {3, 4, 5})
+            local parts = {{c = studio, fit = 's', mesh = '/Game/P/V1.V1', slots = {}}}
+            local paint = r.o.painter(route)
+            local _, more = paint(parts, true)
+            eq(more, false) eq(studio.mats[3].values.BaseColor, nil, 'left out') ok(studio.mats[3].values.Metallic)
+            eq(loads, 0, 'no LoadAsset') eq(gets, 0, 'no GetAsset')
+            local LATE_LINE = 'options: /Game/P/T0.T0 left out of this paint: not in after its async wait, found once '
+                .. 'it is in, never loaded on the game thread'
+            eq(count(r.log, LATE_LINE), 1)
+            here['/Game/P/T0.T0'] = r.t0 -- Its slow load came in.
+            paint(parts, true)
+            eq(studio.mats[3].values.BaseColor, r.t0, 'nothing kept: a later paint finds it') eq(loads, 0) eq(gets, 0)
+            -- No route: a path in Dress.LATE is found through o.found (no load), left out until it is in.
+            local found = nil
+            local o3 = Options.new({store = r.store, dress = r.dress, late = {['/Game/P/T0.T0'] = true},
+                found = function() return found end, log = function(m) r.log[#r.log + 1] = m end})
+            local w3 = component('World3', {3, 4, 5})
+            local paint3 = o3.painter()
+            paint3({{c = w3, fit = 's', mesh = '/Game/P/V1.V1', slots = {}}}, true)
+            eq(w3.mats[3].values.BaseColor, nil, 'no route: left out') eq(loads, 0) eq(gets, 0)
+            eq(count(r.log, LATE_LINE), 2, 'said once a painter')
+            found = r.t0
+            paint3({{c = w3, fit = 's', mesh = '/Game/P/V1.V1', slots = {}}}, true)
+            eq(w3.mats[3].values.BaseColor, r.t0, 'no route: found once in') eq(loads, 0) eq(gets, 0)
+            local o2 = Options.new({store = r.store, dress = r.dress, gone = {['/Game/P/T0.T0'] = true},
+                log = function(m) r.log[#r.log + 1] = m end})
+            local world = component('World', {3, 4, 5})
+            o2.painter()({{c = world, fit = 's', mesh = '/Game/P/V1.V1', slots = {}}}, true)
+            eq(world.mats[3].values.BaseColor, nil, 'no route: left out') eq(loads, 0) eq(gets, 0)
+            eq(count(r.log, 'options: /Game/P/T0.T0 left out with no load: it is in Dress.GONE'), 1)
+            HELPERS.GetAsset = get
+            LoadAsset = function() end
+        end)
+    end,
+    -- assets(fit): the finish textures the current values paint (closet/equip/studio.lua's warm asks them).
+    assets_give_the_current_finish_textures = function()
+        dyed_rig(function(r)
+            same(r.o.assets('s'), {'/Game/P/T0.T0'}, 'the pack value')
+            ok(r.o.set('s', 1, 'finish:1', 2))
+            same(r.o.assets('s'), {'/Game/P/T2.T2'}, 'the kept value')
+            same(r.o.finishes('s', 1), {0, 2}) -- Stripes (T1) found missing.
+            ok(r.o.set('s', 1, 'finish:1', 1))
+            same(r.o.assets('s'), {}, 'a known missing texture left out')
+            same(r.o.assets('nothing'), {}, 'no such outfit')
+        end)
+    end,
     a_finish_only_the_asset_registry_finds_is_kept = function()
         dyed_rig(function(r)
             -- Stripes (T1) is in no memory and LoadAsset finds nothing: a mod pack's texture the registry lists.
@@ -684,6 +877,57 @@ local tests = {
             same(r.o.toggles().s, {[3] = false, [4] = true, [5] = false, [6] = false}, 'and follows it off')
         end)
     end,
+    -- coop closet option <fit> toggle <i> on|off: a set value that cannot show says why (a follower's value is its
+    -- leader's; two toggles on one slot show it only when both are on). StageFighter_sf_fighter's 33 follows Collar
+    -- (29) and Top (37).
+    a_set_toggle_that_cannot_show_says_why = function()
+        local s = suit('s')
+        local list = s.UserConfigs.MaterialToggles
+        list[#list + 1] = {DisplayName = 'Collar', MaterialIndex = 29, Value = true}
+        list[#list + 1] = {DisplayName = 'Top', MaterialIndex = 37, Value = false}
+        list[#list + 1] = {DisplayName = 'Collar strap', MaterialIndex = 33, Value = true, ControlledBy = 'Collar'}
+        list[#list + 1] = {DisplayName = 'Top strap', MaterialIndex = 33, Value = false, ControlledBy = 'Top'}
+        Fits.use({s = s})
+        local good, why = pcall(function()
+            local r = rig()
+            local done, line = r.o.set('s', 1, 'toggle:4', false)
+            ok(done) eq(line, 'closet: s variant 1 toggle:4 off', 'a toggle that shows: the plain line')
+            done, line = r.o.set('s', 1, 'toggle:5', false)
+            ok(done, 'a follower is still kept') eq(line, 'closet: s toggle 5 follows Jacket')
+            done, line = r.o.set('s', 1, 'toggle:29', false)
+            eq(line, 'closet: s variant 1 toggle:29 off', 'off always shows')
+            done, line = r.o.set('s', 1, 'toggle:37', true)
+            ok(done) eq(line, 'closet: s toggle 37 shares slot 33 with Collar strap, which is off')
+            eq(r.o.toggles().s[33], false, 'the slot stays hidden')
+            eq(count(r.log, 'options: closet: s variant 1 toggle:37 on'), 1, 'the set is logged as before')
+            eq(count(r.log, 'options: closet: s toggle 37 shares slot 33'), 1, 'and why it cannot show')
+            done, line = r.o.set('s', 1, 'toggle:29', true)
+            eq(line, 'closet: s variant 1 toggle:29 on', 'both on: the slot shows')
+            eq(r.o.toggles().s[33], true)
+        end)
+        Fits.use(nil)
+        Fits.CHOSEN = {}
+        ok(good, why)
+    end,
+    -- Measured in game ('head: wear took 30.0 ms: ... plan 30.0' in a pass where the collector ran): toggles()
+    -- keeps its map (callers only read it) until a value, a variant or parts read (Fits.REV) or the catalogue changes.
+    toggles_are_kept_until_something_changes = function()
+        with_suit(function()
+            local r = rig()
+            local a = r.o.toggles()
+            ok(rawequal(r.o.toggles(), a), 'asked again: the same map, no new table')
+            eq(count(r.log, 'options: the toggles map kept until a value, a variant or the catalogue changes'),
+                1)
+            ok(r.o.set('s', 1, 'toggle:3', false))
+            local b = r.o.toggles()
+            ok(not rawequal(b, a), 'a value changed: made again') eq(b.s[3], false)
+            ok(Fits.choose('s', 2))
+            local c = r.o.toggles()
+            ok(not rawequal(c, b), 'a fit made again (Fits.REV): made again')
+            Fits.use({s = suit('s')})
+            ok(not rawequal(r.o.toggles(), c), 'a new catalogue: made again')
+        end)
+    end,
     values_are_saved_per_fit_and_variant_and_only_when_changed = function()
         with_suit(function()
             local r = rig()
@@ -727,6 +971,21 @@ local tests = {
         end)
         Fits.use(nil)
         Fits.CHOSEN = {}
+        ok(good, why)
+    end,
+    -- Hair parts: a hair whose parts are not read yet (closet/head/parts.lua: no toggle listed) still hands its kept
+    -- toggles to the plans, so SB's own hair hides them after a Lua reload before its mesh is read.
+    a_hair_not_read_yet_hands_its_kept_toggles = function()
+        local h = suit('SB.Hair_Poppin')
+        h.Slot, h.UserConfigs.MaterialToggles = 'Hair', {}
+        Fits.use({['SB.Hair_Poppin'] = h})
+        local good, why = pcall(function()
+            local r = rig('SB.Hair_Poppin 1 toggle:1=off')
+            same(r.o.toggles()['SB.Hair_Poppin'], {[1] = false}, 'its kept toggle')
+            r.o.tick()
+            eq(count(r.log, 'no toggle on slot 1'), 0, 'not said ignored: its parts are read later')
+        end)
+        Fits.use(nil)
         ok(good, why)
     end,
     a_saved_value_for_a_gone_slot_is_ignored_once = function()

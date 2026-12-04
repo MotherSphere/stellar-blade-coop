@@ -7,7 +7,7 @@
 -- main/pass.lua ticks M.sp every 250 ms, also after coop off (the relay then writes link=down once).
 -- The economy (economy/economy.lua) pays SP's runs in Beta Seeds and sells SP's rewards. The run (run/run.lua) ticks
 -- after the bridge and runs the economy's payout while no trip is on.
--- The page (ui/page.lua, export sp_page) is SP's row under MODES in the co-op menu (main/ui.lua hands it over).
+-- The page (ui/page.lua, export sp_page) is a page on the SBO menu's Modes tab (main/ui.lua hands it over).
 -- The spots (xion/spots.lua, export sp_spots): the cabinet and vending kiosk in SBO Xion open that page on its tier or
 -- shop rows (main/pass.lua shows their hint, main/keys.lua and main/input.lua take the press).
 -- The world export (sp_world): SP's world tier lines and their pay through this save's ledger, for fight.tiers.
@@ -84,7 +84,7 @@ M.sp_spots=require('online.modes.sp.xion.spots').new({
     me=require('core.where').me,
     installed=economy.installed,
     open=function(pick)
-        local ok,why,shown,en=M.menu.toggle(nil,M.sp_page,pick)
+        local ok,why,shown,en=M.menu.toggle('modes',M.sp_page,pick)
         if why then M.report(ok,why); M.say(shown or why,en) end
     end,
 })

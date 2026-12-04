@@ -3,19 +3,19 @@
 -- SBO License 1.0 or later, in LICENSE and at github.com/MotherSphere/stellar-blade-coop; NOTICE adds a permission.
 -- T.en of ui/text.lua (see there).
 return {
-    title='CO-OP',
-    head={tools='TEST TOOLS',
+    title='SBO',
+    head={closet='STELLAR CLOSET',tools='TEST TOOLS',
         modes='MODES',
         session='SESSION',settings='SETTINGS',help='HELP',controls='CONTROLS',photo='PHOTO MODE',partner='PARTNER',
         ghost='GHOST',saves='SAVES',combat='COMBAT',display='DISPLAY',chat='CHAT',line='CO-OP LINE'},
-    row={closet_key='Open Stellar Closet',
+    row={closet_key='Function wheel',
         emote_key='Emote wheel key',emote_pad='Emote wheel on a controller',
         scoreattack='Score attack',fishing='Fishing tournament',race_match='Doro race',
         photohunt='Photo hunt',sp='Survival Protocol',
         host='Host a session',leave='Leave the session',invite='Invite a friend (Steam)',find='Find a session',
         copy='Copy my code',remove='Remove %s',join_code='Join with a code',
         chat='Chat',options='Options',report='Write a bug report',close='Close',
-        menu_key='Open this menu',host_key='Host at once',status_key='Show the status',leave_key='Leave the session',
+        menu_key='Online menu',host_key='Host at once',status_key='Show the status',leave_key='Leave the session',
         photo_sync='Photo sync',photo_freeze_max='Longest pause',photo_ghost='Ghost in my photos',
         photo_name_tag='Name tag in my photos',photo_pause='Photo mode pause (experimental)',name_tag='Name tag',
         cloth='Ponytail cloth',dyes='Outfit colours',
@@ -45,6 +45,11 @@ return {
         spectate='Watch a friend when I fall',
         boss_finish="Boss finisher (host's)",
         reset_keys='Reset all keys'},
+    functions={title='Functions',
+        busy='No functions now: EVE is in a fight or a cutscene.',
+        world='The function wheel opens in the game world only, with no menu open.',
+        native='The function wheel needs the native part of this version.',
+        off='The function wheel is off (the UI stopped).'},
     value={emote_pad_dpad_left='D-pad Left held',
         on='On',off='Off',both='Both',notice='Notice only',game='Game language',english='English',
         ask='Ask',always='Always',together='Fought or within 30 m',
@@ -70,11 +75,15 @@ return {
     keys='Use F1 to F12, with at most one of Shift, Ctrl, Alt.',
     unreadable='Not saved: coop-settings.txt cannot be read.',not_saved='Not saved: %s',
     report='The bug report goes to coop-report.txt in the mod folder.',
-    chat={you='You',partner='Partner',said='%s: ',hint='Message · Enter to send · Esc to close',
+    chat={you='You',partner='Partner',said='%s: ',hint='Message · Enter to send · Tab: replies · Esc to close',
         no_session='Chat needs a session or the PvP lobby.',
         alone='No other player is connected yet: your messages stay on your screen.',
-        off='Chat is off (Options > Chat).',not_sent=' (not sent)',
-        ui_off='The chat box is off (the UI stopped, see UE4SS.log).'},
+        off='Chat is off (SBO menu, Settings, Chat).',not_sent=' (not sent)',
+        ui_off='The chat box is off (the UI stopped, see UE4SS.log).',
+        -- The pad's keyboard and quick strip (online/session/ui/chat_pad.lua): its special keys, Keyboard.
+        keys={shift='Shift',accents='àé¿',letters='abc',space='Space',delete='Delete',send='Send',quick='Replies',
+            keyboard='Keyboard'},
+        quick={'Follow me','Wait here','Ready','Thanks!','Nice!','Need help','Heading to camp','Be right back'}},
     partner={partner='Partner',down='DOWN',lost='connection lost',elsewhere='elsewhere · %s'},
     -- The status strip above the partner card (online/partner/hud.lua, status_overlay): its second row (detailed) holds
     -- the shared enemies, the same-place enemies (%d: how many), shared quests on and the poses sent a second (%d); its
@@ -132,9 +141,9 @@ return {
         friend='your friend',hosting='Co-op: hosting %s.',guest="Co-op: in %s's game.",paused=' Paused by %s.',
         lost=' Connection lost.'},
     -- Why the menu key did not open the menu (ui/kit/menu.lua).
-    refused={off='The co-op menu is off (the UI stopped, see UE4SS.log): use the coop commands.',
-        world='The co-op menu opens in the game world only.',
-        paused='The co-op menu does not open while the game is paused or shows a menu.'},
+    refused={off='The SBO menu is off (the UI stopped, see UE4SS.log): use the coop commands.',
+        world='The SBO menu opens in the game world only.',
+        paused='The SBO menu does not open while the game is paused or shows a menu.'},
     -- The ghost's notices (online/partner/puppet.lua): her name, her map, yours.
     ghost={failed='Ghost failed 3 times: the reason is in UE4SS.log.',away='%s is in %s, you are in %s.',
         mods='%s wears parts from mods your game cannot load: %s. They show on the base suit or are left out.',
@@ -146,9 +155,17 @@ return {
         cache='In UE4SS-settings.ini, bUseUObjectArrayCache is on: it can cause stutter and crashes at startup. Set it '
             ..'to false (the Stellar Blade UE4SS 1.3 value).'},
     -- The notice when a session starts with weather=off or daynight=off (world/weather/weather.lua): both stay on.
-    -- toxic: the notice when a toxic storm starts where she is (world/weather/toxic/toxic.lua).
+    -- toxic: the notice when a toxic storm starts where she is (world/weather/toxic/toxic.lua). forecast: the Online
+    -- page's forecast section (world/weather/ui/forecast.lua): its header, the kinds and regions, a spell (kind, start,
+    -- end), a running one (kind, end), calm (no spell in 2 hours). arrive and soon: the Xion notices
+    -- (world/weather/ui/notice.lua): at an arrival (a spell or calm), 10 minutes before a spell (kind, start).
     weather={lock='Weather and day/night stay on in an online session.',
-        toxic='Toxic storm. Get under a roof.'},
+        toxic='Toxic storm. Get under a roof.',
+        forecast='Weather forecast',
+        kinds={rain='Rain',storm='Storm',snow='Snow',sand='Sandstorm',toxic='Toxic storm',wind='Wind'},
+        regions={wasteland='Wasteland',desert='Great Desert',eidos7='Eidos 7',eidos9='Eidos 9',xion='Xion',matrix11='Matrix 11',spire4='Spire 4',nikke='NIKKE',matrix13='Matrix XIII',halls='SBO lobby'},
+        spell='%s %s to %s',now='%s until %s',calm='Clear for 2 hours',
+        arrive='Weather in Xion: %s.',soon='%s in Xion at %s.'},
     -- The notice for a module that failed to load (main/loader.lua), said once by main/pass.lua: %s is its name in
     -- modules, which holds one for each module of main.lua's list.
     module_off='%s is off until the mod reloads: it failed to load. UE4SS.log says why.',
@@ -161,7 +178,8 @@ return {
         ['online.saves']='Co-op saves',
         ['world.teamshop']='Team shop',['fight.gunmode']='Gun mode',['online.modes.scoreattack']='Score attack',
         ['online.modes.fishing']='Fishing tournament',['online.modes.photohunt']='Photo hunt',
-        ['world.maps.sboxion']='SBO Xion',['closet']='Stellar Closet',['world.xionlift']='Xion lift',
+        ['world.maps.sboxion']='SBO Xion',['closet']='Stellar Closet',
+        ['characters']='Characters',['world.xionlift']='Xion lift',
         ['online.auth']='SBO sign-in',['online.mmo']='Shared world',['online.staff']='Staff tools',
         ['online.modes.sp']='Survival Protocol',['fight.tiers']='World tiers',['world.raids']='Raid bosses'},
     -- The shared enemies' notices (main.lua): on, off, stopped, and what keeps coop fight on from sharing (%s: her
@@ -176,7 +194,7 @@ return {
             ..'slot counts (see INSTALL.md).',
         her_save='Shared enemies wait: %s plays their own save. They can switch at the title screen with Convert and '
             ..'play co-op (or Play co-op).',
-        her_off='Shared enemies wait: %s has them off (co-op menu, Options, Combat).',
+        her_off='Shared enemies wait: %s has them off (SBO menu, Settings, Combat).',
         her_stopped="Shared enemies stopped for this run in %s's game. Their coop-link.log says why.",
         map='Shared enemies wait until you and %s are on the same map.',
         maxhp="Shared enemies: some enemies have another max HP in %s's game (another difficulty or New Game+). They "
@@ -241,13 +259,18 @@ return {
     -- The follow (online/group/travel.lua), the guest's: the offer when the host is on another map or far on hers (%s:
     -- her name, her map, follow_key), always's notice (her name, follow_key), the travel taken, no camp found, a
     -- guard of the moment, the host's last ground point missing or too old (her name), and the native part's refusal
-    -- or a warp that never started.
+    -- or a warp that never started. The function wheel's Warp to last camp (camp): going, a guest's press refused
+    -- (the host leads), not a co-op save, no camp to warp to.
     travel={offer='%s is in %s. Press %s to travel to them.',
         auto='Following %s in 5 s. Press %s to stay.',going='Travelling to %s.',
         none='No camp you have found is near %s.',busy='You cannot travel now. Try again in a moment.',
         air='%s is not on solid ground. Try again in a moment.',
         noxion="SBO Xion is not ready on this PC: you cannot follow %s there.",
-        failed='The travel did not start. UE4SS.log says why.'},
+        failed='The travel did not start. UE4SS.log says why.',
+        camp='Warp to last camp',camp_going='Warping to your last camp.',
+        camp_guest='The host leads the online session. Only the host can warp to the last camp.',
+        camp_coop='Warp to last camp works on a co-op save only.',
+        camp_none='No camp to warp to yet. Rest at a camp first.'},
     -- The parked bike (vehicles/bike/ride.lua): a mount refused with the bike's distance and side from her camera (%d
     -- metres, then one of the four side words), refused before it is back on her map (2 s after her arrival) or while
     -- it is on another (%s: the map's name); the prompt once she comes within reach of it (%s: bike_key). At a Xion
@@ -375,7 +398,7 @@ return {
         saved='Track %s saved, %d checkpoints.',
         still='Results still to come: %d.',best='New personal best.',unranked='Not ranked.',
         placed='Doro race: you placed %d of %d.',
-        match={off='Doro races are off in Options: you sit out this round.',
+        match={off="Doro races are off in the SBO menu's Settings: you sit out this round.",
             bike='Get off the bike to race in the next round.',
             seat='Get up from your seat to race in the next round.',
             night='A Night Operation run is on: you sit out this round.',
@@ -472,7 +495,7 @@ return {
         unranked='Not ranked.',
         host_left='The host left. This round has no ranking.',
         cancelled='The round was cancelled.',
-        out={off='Score attack is off in Options: you sit out this round.',
+        out={off="Score attack is off in the SBO menu's Settings: you sit out this round.",
             bike='Get off the bike to play the next round.',
             seat='Get up from your seat to play the next round.',
             night='A Night Operation run is on: you sit out this round.',
@@ -490,7 +513,7 @@ return {
     fishing={head='FISHING',count='Starts in %d',up='Time up',title='Fishing tournament',mine='%d points · %d fish',
         fish='%d fish',waiting="Waiting for the host's ranking.",unranked='Not ranked.',best='New personal best.',
         norank='No ranking came from the host.',start='%s starts a fishing tournament: %d min.',
-        out={off='Fishing tournament is off in Options.',
+        out={off="Fishing tournament is off in the SBO menu's Settings.",
             slot='Load a co-op save to fish in the tournament.',
             table='Could not read the fish table.'},
         host_left='The host left. This tournament has no ranking.',cancelled='The tournament was cancelled.',
@@ -517,7 +540,7 @@ return {
         best='New personal best.',norank='No ranking came from the host.',
         start='%s starts a photo hunt %s: %s. %d min.',camera='Use the Camera to take the photos.',
         took='%s took %s.',you_took='You took %s.',
-        out={off='Photo hunt is off in Options.',
+        out={off="Photo hunt is off in the SBO menu's Settings.",
             slot='Load a co-op save to play the photo hunt.',
             checks='Photo checks are off in this game.'},
         stopped={fault='Photo checks stopped in this game: restart the game to play.',
@@ -531,7 +554,8 @@ return {
         go='Photo hunt: take your photos. %d min left.',end_notice='Photo hunt over: %d points.',
         top='Photo hunt: %s.',entry='%d. %s %d',sep=', ',placed='You placed %d of %d.'},
     -- The pause menu's Online tab (ui/kit/pause_tab.lua): its word and the notice when the game stays paused.
-    pause_tab={tab='Online',stuck='The game stayed paused, so the co-op menu did not open.'},
+    pause_tab={tab='Online',stuck='The game stayed paused, so the SBO menu did not open.',
+        shop_stuck='The game stayed paused, so the shop did not open.'},
     -- The pause menu's Online page (ui/kit/online_page.lua): the left list's categories and the section headers.
     online_page={cat={sbo='SBO',session='Session',players='Players',world='Shared world',combat='Combat',modes='Game modes',
         controls='Controls',display='Display',others='Other players',photo='Photo mode',saves='Saves',help='Help'},
@@ -572,17 +596,48 @@ return {
         viewer={title='Cut models',model='Model',part='Part',skin='Skin',show='Show',cam='Free camera',
         remove='Remove',nothing='Nothing shown',leviathan='Leviathan',gardener='Gardener',tendril='Tendril',
         mann='Mann',nier='NieR machine',orcal='Orcal prototype',enya='Enya prototype'}},
-    -- Stellar Closet's menu (closet/ui/): a tab for each closet/slots.lua Slots.MENUS id, a name for each Slots.LIST
-    -- slot and Slots.REGIONS region, its rows (reset: the Full tab's last row; thumbs: the one before it), detail
-    -- panel, an outfit's origin (Original, or Custom and its pack), key hints (Back and Select are hint.back,
-    -- hint.select), the Keep this look? and Reset Stellar Closet? popups, why it does not open (refused) and why it
-    -- closed (closed), the answers of Make preview pictures (thumbs), the body switched to an outfit (switched), the
-    -- regions whose skin shows on a picked body (clips), the reset done, the Colour tab's words (colour) and the Body
-    -- tab's shape rows (shape). Outfit, pack, piece and morph names stay as their pack writes them.
+    -- Stellar Closet on the pause menu's Equipment page (closet/equip/): its rows and pages (equip), a region page's
+    -- label for each closet/slots.lua Slots.MENUS id (tabs), a name for each Slots.LIST slot (slots), a region page's
+    -- None row (row), the answers of Clear preview pictures (thumbs) and the reset done. Outfit, pack, piece and morph
+    -- names stay as their pack writes them.
     closet={
-        beta='%s (Beta)', -- a fitting tab's label (Head..Body, Intimate): its tabs word in %s
-        original='Original suits', -- Full outfit's header row above Shift Up's own suits
-        tabs={head='Head',torso='Torso',arms='Arms',hips='Hips',intimate='Intimate',legs='Legs',body='Body',
+        -- The Equipment page's rows (closet/equip/rows.lua): the closet's own sorts after
+        -- SB's (Custom: only the custom outfits; Stock: only the base-game suits), Reset, the preview picture rows and
+        -- the suffix of a stock row SB does not own.
+        equip={no_open='Open the pause menu: Stellar Closet is on its Equipment tab.',
+            sorts={custom='Custom',stock='Stock',sb='Default',fav='Favorites'},
+            reset='Reset Stellar Closet',no_favs='No favourites yet.',make_thumbs='Make preview pictures',clear_thumbs='Clear preview pictures',stock='(preview only)',
+            -- The closet's pages on the Equipment page (closet/equip/page_model.lua).
+            global='Global colours',no_tint='This stock outfit has no tint parameter on the body material.',wear='Wear',rename='Rename',delete='Delete',name='Name',
+            save='Save',yes='Yes',no='No',
+            reset_ask='Reset Stellar Closet? Every closet piece and colour comes off EVE.',
+            clear_ask='Clear every preview picture?',delete_ask='Delete %s?',
+            -- The Presets page (closet/equip/page_model.lua): its Save row, a preset's Load and Overwrite rows,
+            -- the Overwrite question (%s the preset's name) and the line of a preset with a pack removed.
+            save_look='Save current look',save_look_line="Saves EVE's whole look as a new preset.",
+            load='Load',overwrite='Overwrite with current look',
+            overwrite_ask='Overwrite %s with the current look?',missing='Missing pieces',load_failed='This preset did not load. UE4SS.log says why.',
+            -- Our small tiles on the Equipment grid in SB's detail panel (closet/equip/page.lua): presets on the
+            -- Presets tile, region on Head, coming on Torso, Arms, Hips, Legs and Body.
+            tiles={presets="Save and load EVE's whole look.",region='The outfit pieces for this part of the body.',coming='This page is in beta. It is not ready yet.'},
+            -- The hint line of the studio camera (closet/equip/page.lua over closet/equip/hints.lua): a key's word after
+            -- its glyph (the pad) or its key name (the keyboard); sort: the closet's sort shown (%s its name); colour:
+            -- the D-pad Right or Right arrow hint on a highlighted suit row or salon tile (its Colour and options page);
+            -- colour_short: the same hint where the line does not fit two rows (Schizo 1 Dec 2026: 'Customize').
+            -- camera: the Camera/Lighting mode's name; move: the keys, Shift + right drag and Square held with the
+            -- right stick (the pad's glyphs before it) that move the light around her in it. rotate: the right stick's
+            -- turn in it, shown as rotate/zoom (Y zooms); pan: LT held with the right stick there too; bright_hold:
+            -- Square held with a trigger press (the Square glyph before it). save_preset:
+            -- the top Equipment screen's Save preset (N, the pad's View); preset_saved: its line after a save (%s the
+            -- preset's name). fav: a region piece's favourite mark (G, R3); preview: Make preview on a row of ours;
+            -- snap and cancel: its framing mode's picture and way out. sorts.fav: a region page's Favorites sort.
+            -- apply: the Colour & options page's Apply (Y, F): its piece worn with the options shown.
+            hints={colour='Colour & options',colour_short='Customize',camera='Camera/Lighting',pan='Pan/Height',light='Light',bright='Brightness',reset='Reset',leave='Leave',sort='Sort: %s',
+                zoom='Zoom',rotate='Rotate',bright_hold='Hold + triggers: Brightness',move='Move light',
+                save_preset='Save preset',preset_saved='%s saved',
+                fav='Favorite',preview='Make preview',snap='Take picture',cancel='Cancel',select='Select',back='Back',
+                letter='Change letter',value='Change value',apply='Apply'}},
+        tabs={presets='Presets',head='Head',torso='Torso',arms='Arms',hips='Hips',intimate='Intimate',legs='Legs',body='Body',
             colour='Colour',weapon='Weapon',full='Full outfit'},
         slots={Face='Face',Hair='Hair',Ponytail='Ponytail',Ears='Ears',Eyes='Eyes',Makeup='Makeup',
             FaceTattoo='Face tattoo',HairAccessory='Hair accessory',Headwear='Headwear',Mask='Mask',Glasses='Glasses',
@@ -603,129 +658,60 @@ return {
             Legs='Legwear',Shoes='Shoes',ThighStraps='Thigh straps',AnkletL='Anklet L',AnkletR='Anklet R',
             BaseBody='Body',SkinSuit='Skin suit',SkinTone='Skin tone',TanLines='Tan lines',SkinShine='Skin shine',
             Dermal='Body glow',TattooFull='Full-body tattoo',Weapon='Weapon',FullOutfit='Full outfit'},
-        regions={HeadNeck='Head and neck',TorsoUpper='Upper torso',TorsoLower='Lower torso',Pelvis='Pelvis',
-            ArmUpper='Upper arms',Forearm='Forearms',Hand='Hands',Thigh='Thighs',Calf='Calves',Foot='Feet'},
-        row={whole='Wear whole outfit',soon='Coming soon',empty='No installed outfit has a piece for this slot.',
-            none='None',locked='Locked: %s is not installed.',
-            broken='Locked: this piece does not load in this game version (its skeleton is missing).',reset='Reset Stellar Closet',
-            clear_thumbs='Clear preview pictures',
-            clear_thumbs_desc="Deletes every preview picture. The tiles show the outfits' own images again. "
-                ..'Preview picture takes one again.'},
-        detail={outfit='Outfit: %s',slot='Slot: %s',covers='Covers: %s',also='Also takes: %s',
-            off='Hidden by default in its outfit'},
-        origin={original='Original',custom='Custom: %s'},
-        -- The Head tab's Hair and Ponytail rows: the None tile and an empty row (the game's own piece stays), the
-        -- stock ponytails (No ponytail, long, short: the game names them only by table row), a stock hair's colour
-        -- rows by parameter name, a pack ponytail tile's line.
-        head={earrings='Earrings',
-            own="Game's own",no_ponytail='No ponytail',
-            long_ponytail='Long ponytail',short_ponytail='Short ponytail',
-            colours={RootColor='Root colour',TipColor='Tip colour',DyeColor='Dye colour',
-                IrisHueTint='Iris colour',ScleraTint='Sclera colour',BaseColour='Brow colour'},
-            params={Brightness='Brightness',Scatter='Scatter',Roughness='Roughness',Specular='Shine',
-                TipPower='Tip blend',DyeRoughness='Dye roughness',DyeScatter='Dye scatter',
-                IrisHueShift='Iris hue shift',IrisBrightness='Iris brightness'},
-            pack_ponytail='Pack hairs usually carry their own ponytail.',
-            eyes_own='Own eyes',
-            eyes_face="Eyes can only be coloured on EVE's own face. Wear the game's own face first.",
-            face_rig="This face is not built on EVE's skeleton, so it may not move."},
-        hints={wear='Wear',take_off='Take off',whole='Whole outfit',options='Options',change='Change',
-            reset='Reset',fav='Favourite',unfav='Unfavourite',delete='Delete'},
-        -- The Full outfit tab's presets and favourites (closet/presets.lua): the Save look as preset row and its line,
-        -- a preset with no name, the filter row and its two values, a favourite outfit's value (its pack in %s after a
-        -- lead mark: the value box cuts a long pack id at its end, so the mark stays), the
-        -- notices of a save and of a save with no whole outfit, the Delete popup (the preset's name in %s).
-        presets={save='Save look as preset',
-            save_desc='Keeps the worn outfit, its variant and its options as a new preset. Rename it with coop closet '
-                ..'preset rename.',
-            name='Preset %d',filter='Show',all='All',favourites='Favourites',custom='Custom',
-            filter_desc='Lists every outfit, your favourites, the original suits only or the custom outfits only.',
-            fav='* %s',
-            saved='Saved as %s.',none='Wear one whole outfit first: a preset keeps one outfit.',
-            delete_title='Delete this preset?',delete_desc='%s is deleted. The outfit and its options stay.'},
-        -- An outfit's options page (closet/options.lua): the Variant row, a piece's value, the Other section, a
-        -- control row's kind and the title of one whose name differs from its piece's (the kind, then the name), the
-        -- Shape section, the Reset this outfit row and its line, a colour's Pack colour value, the Custom colour's
-        -- channel rows, the line on a piece with controls, the line on an outfit's row that opens the page and the
-        -- help of the page's rows, on the keyboard (key) and a pad (pad).
-        options={variant='Variant',on='On',off='Off',other='Other',
+        row={none='None'},
+        -- The notice on a pack face not built on EVE's skeleton (closet/head/wear.lua).
+        head={face_rig="This face is not built on EVE's skeleton, so it may not move."},
+        -- A preset with no name (the Presets page, closet/equip/page_model.lua).
+        presets={name='Preset %d'},
+        -- An outfit's rows on the Colour and options page (closet/equip/page_model.lua over closet/options.lua): the
+        -- Variant row, a piece's value, the Other section, a hair's Parts section, a control row's kind and the title
+        -- of one whose name differs from its piece's (the kind, then the name), the Shape section, the Reset this
+        -- outfit row, a colour's Pack colour value and the Custom colour's channel rows.
+        options={variant='Variant',on='On',off='Off',other='Other',parts='Parts',part='Part %d',part_named='Part %d (%s)',
             kinds={finish='Finish',colour='Colour',number='Number'},named='%s: %s',
-            shape='Shape',reset='Reset this outfit',pack='Pack colour',channels={r='Red',g='Green',b='Blue',a='Alpha'},
-            reset_desc='Every option of this outfit goes back to its pack value. It is saved at once.',
-            piece_help={key='Enter or a click shows its colours, finishes and numbers. '
-                    ..'The left and right arrows turn it on or off.',
-                pad='A shows its colours, finishes and numbers. D-pad Left and Right turn it on or off.'},
-            open={key='Right arrow or D: this outfit\'s options (variant and pieces).',
-                pad='D-pad Right: this outfit\'s options (variant and pieces).'},
-            help={key='The left and right arrows or a click change it. It is saved at once.',
-                pad='D-pad Left and Right change it. It is saved at once.'}},
-        -- The camera's modes, its hint row's mode chip and Reset chip. title formatted with moves is the detail's
-        -- camera line: the moves of each mode on the keyboard (key) and on a pad (pad).
-        camera={region='Region',free='Free',title='Camera: %s',reset_hint='Reset',
-            moves={region={key='I J K L or a middle drag pan the framing. A right drag or the mouse wheel goes to '
-                    ..'Free mode. Light level: Shift+U / Shift+O.',
-                pad='The right stick pans the framing. Light level: hold L3, then LT / RT.'},
-                free={key='I J K L or a right drag orbit. Shift+I J K L or a middle drag pan. U / O or the '
-                    ..'mouse wheel zoom. Light level: Shift+U / Shift+O.',
-                pad='The right stick orbits. Hold X with the right stick to pan. LT / RT zoom. '
-                    ..'Light level: hold L3, then LT / RT.'}}},
-        -- The preview light presets and the light chip (title formatted with the preset).
-        light={game='Game',studio='Studio',warm='Warm',cool='Cool',rim='Rim',title='Lighting: %s'},
-        keys={mode='C',reset='Backspace',light='V',picture='P'}, -- The camera chips' keyboard keys (main/keys.lua).
-        -- The camera row's Preview picture chip (closet/thumbs.lua's snap: the worn outfit as the screen shows EVE),
-        -- its label on a pad (View held), the notices of a picture taken, of no whole outfit worn and of a failure.
-        picture={hint='Preview picture',pad='Hold: Preview picture',saved='Preview picture saved for %s.',
+            shape='Shape',reset='Reset this outfit',pack='Pack colour',channels={r='Red',g='Green',b='Blue',a='Alpha'}},
+        -- The notices of the Preview picture (P or View held, closet/thumbs.lua's snap from the studio camera): a
+        -- picture taken, no whole outfit worn and a failure.
+        picture={saved='Preview picture saved for %s.',
             none='Wear one whole outfit first: a preview picture shows one outfit.',
             failed='The preview picture could not be taken. UE4SS.log says why.'},
-        -- The Colour tab (closet/colour.lua): each role's row and what it colours, how to pick, each swatch's name.
+        -- The Global colours section (closet/colour.lua): each role's row and each swatch's name.
         colour={roles={primary='Primary',secondary='Secondary',accent='Accent',glow='Glow'},
-            about={primary='Main garments: tops, bottoms, bras, underwear, jackets, capes, hats and full outfits.',
-                secondary='Gloves, sleeves, shoes, legwear, belts, garters, straps, bands and masks.',
-                accent='Jewellery, piercings, rings, collars, glasses and hair accessories.',
-                glow='The glow of body glow pieces. Its brightness stays.'},
-            help='Select, left or right turns it on or off. On shows its Red, Green and Blue sliders. Off keeps the '
-                ..'colours of the pack.',
-            channel_help='Left and right change it. A click on the bar sets it there.',
             swatches={off='Off',white='White',black='Black',charcoal='Charcoal',silver='Silver',gold='Gold',
                 crimson='Crimson',wine='Wine',rose='Rose',violet='Violet',navy='Navy',azure='Azure',teal='Teal',
                 emerald='Emerald',sand='Sand'}},
-        -- The Body tab's shape rows (closet/shape.lua): a value in percent, what a row changes and how to change it.
-        shape={value='%d%%',
-            about='Changes the shape of her body and of each worn piece made with this shape. A piece without it '
-                ..'keeps its shape.',
-            help='Left and right change it in steps of 10. It is saved apart from the look.'},
-        popup={title='Keep this look?',desc='Yes saves it. No gives EVE the look she had before.',yes='Keep',no='Undo',
-            reset_title='Reset Stellar Closet?',
-            reset_desc='Every closet piece comes off EVE and the saved look is deleted. Stellar Closet changes nothing '
-                ..'until you wear a look again.',
-            clear_title='Clear preview pictures?',
-            clear_desc='Every preview picture is deleted from the mod folder. Preview picture takes one again.'},
-        refused={combat='Stellar Closet does not open in combat.',
-            cutscene='Stellar Closet does not open during a cutscene.',
-            photo='Stellar Closet does not open in photo mode.',tachy='Stellar Closet does not open in Tachy Mode.',
-            screen='Stellar Closet does not open while a game menu is open.',
-            loading='Stellar Closet does not open while a map loads.',
-            panel='Stellar Closet does not open while another SBO menu is open.',
-            bike='Stellar Closet does not open while EVE rides the bike.',
-            doro='Stellar Closet does not open while the Doro look is on.',
-            rifle='Stellar Closet does not open while the rifle is out.',
-            emote='Stellar Closet does not open while an emote plays.',
-            wear='Stellar Closet does not open while EVE wears a coop wear suit.',
-            ui='Stellar Closet needs the menu UI. It is off or not ready yet.'},
-        closed={combat='Combat started: Stellar Closet closed without saving.',
-            cutscene='A cutscene started: Stellar Closet closed without saving.',
-            map='The map changed: Stellar Closet closed without saving.',
-            photo='Photo mode opened: Stellar Closet closed without saving.',
-            input='The game took the controls back: Stellar Closet closed without saving.'},
-        saved='Look saved.',failed='Could not wear this piece. UE4SS.log says why.',
-        switched='Body switched to %s so no skin shows through the pieces.',
-        clips='Skin of this body shows through the pieces on: %s.',
+        -- The Shape page's rows (closet/shape.lua): a value in percent.
+        shape={value='%d%%'},
         thumbs={cleared='Every preview picture is deleted.',
             busy='Preview pictures are being made. Clear them once that is done.',
             failed='The preview pictures could not be deleted. UE4SS.log says why.'},
         reset_done='Stellar Closet is reset. EVE wears her own look.'},
     -- The Xion lift (world/xionlift/lift.lua): its notices; failed when the cabin went back, arrival when the lift
     -- could not bring EVE to its cabin after the map change.
+    -- coop character (characters/front.lua): its answers on screen; %s is a character's name or the roster.
+    characters={on='%s is on. coop character off brings EVE back.',off='%s is off. EVE\'s own look is back.',
+        none='No character is worn.',list='Characters: %s.',
+        wear_on='Take off the coop wear suit first: coop wear off suit.',
+        cutscene='Wait for the cutscene to end, then try again.',no_eve='EVE is not in the world yet.',
+        missing='%s is missing on this PC.',failed='EVE could not play as %s.',
+        no_link='coop character needs the Steam link.',use='Use: coop character [name [mix]|off|list]',
+        closet_aside='The Stellar Closet look is set aside. coop character off brings it back.',
+        closet_back='The Stellar Closet look is back.',
+        closet_lost='The Stellar Closet look could not come back now. coop character off tries again.',
+        closet_stuck='The Stellar Closet look could not be set aside. Use coop closet off first.',said='%s',
+        -- The character creator (characters/ui/creator_view.lua): its tabs, list, right pane and Identity tab.
+        creator={identity='Identity',character='Character',confirm='Confirm',user='Username: %s',name='Username',
+            head='Characters',outfits_note='%d outfits',base='Default outfit',size='Size',own='Her own',
+            eve_size="EVE's",face='Animated face',yes='Yes',no='No',hair='Hair',physics='Physics',
+            body='Part of the body',outfits='Outfits',online='Online',
+            note='Other players see you with this character. You can change it later from the Online page of the pause menu.',
+            hint='Your SBO name',steam='Steam name: %s',signin='Your SBO name comes with the SBO sign-in.',
+            checking='Checking the name...',keep='Keep this choice?',
+            change='Opens the character creator on its Character tab once the pause menu closes.',
+            later="The character creator cannot open now. Try again once EVE is free to move in the game world.",
+            no_stage="This map has no stage for the character creator. It opens on the next map.",
+            busy="The character creator's stage is busy. Try again in a moment.",
+            stuck="The character creator's view stayed on. Open and close the game menu to get the game view back."}},
     lift={placed='Lift placed here.',removed='Lift removed.',
         no_bottom='The lift has no end in SBO Xion yet.',
         no_top='The lift has no end in Xion yet.',
@@ -736,7 +722,7 @@ return {
         arrival='The lift could not bring EVE to its cabin.'},
     -- SBO Xion's NPCs (world/maps/sboxion/npcs/npcs.lua): says is the line with its speaker (%s the name, %s the
     -- words), then each NPC's name and what it says when EVE comes close.
-    xion={says='%s: %s',repairer='Repairer',
+    xion={wheel='Warp to Xion',no_pak='Warp to Xion needs the zSBO_Xion test pak.',says='%s: %s',repairer='Repairer',
         repairer_hello='If it hums or throws sparks, bring it over. I can usually get it running again.',
         plate_gate_guard='Gate guard',plate_gate_guard_hello='You came down the arch stair? Then you found us.',
         plate_storyteller='Storyteller',plate_storyteller_hello='Before the city was hung here, this was all falling air.',
@@ -748,6 +734,19 @@ return {
         plate_resident_a='Resident',plate_resident_a_hello='Come in if you like. Just keep clear of the dartboard.',
         plate_mechanic='Mechanic',plate_mechanic_hello='Bring me what the upper streets threw away.',
         plate_resident_b='Resident',plate_resident_b_hello='We came down when the stairs were finished.'},
+    -- The SBO menu (ui/kit/hub.lua): its tab names, why it does not open (refused).
+    hub={closet_desc='Opens the pause menu on the Equipment page.',tabs={online='Online',closet='Closet',shop='Shop',modes='Modes',settings='Settings',help='Help'},
+        shop={team='Team shop',night='Night Operation shop',locked='Co-op save only'},
+        lobby_menu='Lobby menu',
+        refused={combat='The SBO menu does not open in combat.',
+            cutscene='The SBO menu does not open during a cutscene.',
+            photo='The SBO menu does not open in photo mode.',
+            busy='The SBO menu does not open while another SBO screen is open.',
+            empty='The SBO menu has no tab to show.'}},
+    -- The friend picker (ui/kit/friend_picker.lua): Invite a friend in both Online menus.
+    picker={title='INVITE A FRIEND',reading='Reading your Steam friends...',empty='No Steam friend is online.',
+        sent='Invite sent to %s.',overlay='Invite with the Steam overlay',
+        online='Online',busy='Busy',away='Away'},
     -- Survival Protocol's Beta Seeds (online/modes/sp/economy/economy.lua): paid, a run's seeds and the new total;
     -- unpaid, a run's seeds that could not be credited (UE4SS.log says why).
     spseeds={paid='Survival Protocol: +%d Beta Seeds, %d in all.',

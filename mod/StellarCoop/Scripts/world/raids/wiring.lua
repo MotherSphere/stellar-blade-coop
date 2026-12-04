@@ -6,7 +6,7 @@
 -- shows no hint and the flow writes nothing.
 -- main/pass.lua ticks M.raid every 250 ms and asks M.raid_kiosk.hint for the menu's hint. main/keys.lua and
 -- main/input.lua ask M.raid_kiosk.press before they open the normal menu. The page (ui/page.lua, export raid_page) is a
--- module page under MODES while SP has raid lines. coop raid is commands.lua's.
+-- page on the SBO menu's Modes tab while SP has raid lines. coop raid is commands.lua's.
 return {
 uses={'online.modes.sp','online.group'},
 exports={'raid','raid_page','raid_kiosk'},
@@ -50,7 +50,7 @@ M.raid=require('world.raids.raid').new({
 })
 -- Opens the menu on the raid page, its cursor on the first row pick is true for; a refusal logged and said.
 local function open(pick)
-    local ok,why,shown,en=M.menu.toggle(nil,M.raid_page,pick)
+    local ok,why,shown,en=M.menu.toggle('modes',M.raid_page,pick)
     if why then M.report(ok,why); M.say(shown or why,en) end
 end
 -- SP installed with at least one raid line.
@@ -64,9 +64,8 @@ M.raid_page=require('world.raids.ui.page').new({
     points=function() return sp.points() end,
     keys=function(prefix) return sp.keys(prefix) end,
     state=M.raid.state,go=M.raid.go,leave=M.raid.leave,
-    menu=function() -- The co-op menu's main page in place of this one.
-        M.menu.close()
-        local ok,why,shown,en=M.menu.toggle()
+    menu=function() -- The SBO menu's Online tab in place of this page.
+        local ok,why,shown,en=M.menu.open('online')
         if why then M.report(ok,why); M.say(shown or why,en) end
     end,
     clock=os.clock,unix=os.time,log=log,

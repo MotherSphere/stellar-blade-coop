@@ -1406,6 +1406,7 @@ bool step() {
     coop::pose::photohunt_pass();
     coop::pose::loading_pass();
     coop::pose::sky_pass();
+    coop::pose::stage_pass();
     coop::pose::weather_pass();
     if (const std::string kept = coop::pose::keep_pass(); !kept.empty())
       event(kept);

@@ -49,14 +49,16 @@ local Link={}
 -- time (write_settings) and once for the old default send rate (Link.migrate_rate), never shipped (an update would
 -- replace it). F-key codes do not depend on the keyboard layout, and Stellar Blade binds none of them.
 Link.DEFAULT=[[
-# StellarCoop settings, read when the mod loads (game start, or Ctrl+R). The co-op menu (menu_key) changes them too,
-# one line at a time, and keeps the file as it was as coop-settings.old.txt. Delete this file to get the defaults back.
-# Keys: F1 to F12 except F10, optionally with Shift+, Ctrl+ or Alt+ in front (for example Shift+F7). menu_key opens
-# the co-op menu, whose first row hosts; host_key hosts at once, or none. follow_key travels to the host (follow_host
-# below), or none. race_key drops a checkpoint while you record a race track (coop race record). bike_key gets EVE on
-# the bike or off it (bike below), or none. gun_key brings the rifle out or puts it away (gun_mode below), or none.
-# emote_key, held, opens the emote wheel; releasing it plays the emote you point at; or none. closet_key opens
-# Stellar Closet; pressed while it is open, it goes back as Esc does; or none.
+# StellarCoop settings, read when the mod loads (game start, or Ctrl+R). The SBO menu (its Online tab opens on menu_key)
+# changes them too, one line at a time, and keeps the file as it was as coop-settings.old.txt. Delete this file to get
+# the defaults back.
+# Keys: F1 to F12 except F10, optionally with Shift+, Ctrl+ or Alt+ in front (for example Shift+F7). menu_key opens the
+# SBO menu on its Online tab, whose first row hosts; host_key hosts at once, or none. follow_key travels to the host
+# (follow_host below), or none. race_key drops a checkpoint while you record a race track (coop race record). bike_key
+# gets EVE on the bike or off it (bike below), or none. gun_key brings the rifle out or puts it away (gun_mode below),
+# or none. emote_key, held, opens the emote wheel; releasing it plays the emote you point at; or none. closet_key, held,
+# opens the function wheel (gun mode, the bike, SBO Xion, the last camp); releasing it runs the one you point at.
+# Pressed while the SBO menu is open, menu_key or closet_key closes it; or none.
 menu_key=F5
 host_key=none
 status_key=F6
@@ -73,12 +75,12 @@ emote_pad=dpad_left
 # at speed drifts too, with no key. The defaults are R2 on a pad (it still picks up items in reach, as outside a race)
 # and B on the keyboard, which Stellar Blade leaves free.
 drift_keys=Gamepad_RightTrigger B
-# The bike: on or off, on by default. On, the mod keeps Stellar Blade's own bike loaded. bike_key, D-pad Right held 1 s
-# on a pad or the console command coop bike puts EVE on it or takes her off, on any save. The bike stays where she gets
-# off: its place is kept for each save, in the mod folder. Off gets her off the bike, removes her parked bike from
-# every world (its place stays), hides the other players' parked bikes and frees the bike's files. bike_pose, a test
-# of two ways to show EVE's riding pose, read at each mount: rig (a hidden copy of her plays the pose, her body
-# follows it) or hold (the pose plays on EVE herself, kept above the game's own animations). rig by default.
+# The bike: on or off, on by default. On, the mod keeps Stellar Blade's own bike loaded. bike_key, the function wheel's
+# Bike or the console command coop bike puts EVE on it or takes her off, on any save. The bike stays where she gets off:
+# its place is kept for each save, in the mod folder. Off gets her off the bike, removes her parked bike from every
+# world (its place stays), hides the other players' parked bikes and frees the bike's files. bike_pose, a test of two
+# ways to show EVE's riding pose, read at each mount: rig (a hidden copy of her plays the pose, her body follows it) or
+# hold (the pose plays on EVE herself, kept above the game's own animations). rig by default.
 bike=on
 bike_pose=rig
 # Gun mode: on or off, on by default. On, gun_key or a tap of D-pad Right gives EVE the NIKKE rifle on any save, or
@@ -688,8 +690,9 @@ function Link.new(folder,fs)
     local uidev,my_name,owner=nil,nil,nil -- uidev(), me(), owner(): SB's input device, our name, the lobby's owner.
     local room,hall=nil,nil -- room(), hall(): the match lobby's map and lobby pak version words.
     local hour=nil -- hour(): a private match's pinned minute of the game day.
-    -- list(): the session list's list= line and its session= rows; wait(): a joiner's wait= line.
-    local search,found,wait=nil,{},nil
+    -- list(): the session list's list= line and its session= rows; wait(): a joiner's wait= line; pals(): the friend
+    -- picker's pal= rows after their pals= line (ui/kit/friend_picker.lua).
+    local search,found,wait,pals=nil,{},nil,nil
     -- As of the last changes() too: lobby, the link line's; code, our join code while we host with one; refused, the
     -- players refused in this lobby; pending, the joiners waiting for our answer in the status's order ({id=, name=}
     -- each); members, the lobby members' SteamIDs (peer lines); roster, the member lines (members()); session, the
@@ -970,7 +973,7 @@ function Link.new(folder,fs)
         spot_asked,spot_answer=nil,nil
         uidev,my_name,owner,room,hall,hour=nil,nil,nil,nil,nil,nil
         local waited=wait~=nil
-        search,found,wait=nil,{},nil
+        search,found,wait,pals=nil,{},nil,nil
         -- The engine off on another game build (check_build's reasons): a game update, said at the title
         -- (online/saves/saves.lua).
         if engine:find(' reason=build stamp ',1,true) or engine:find(' reason=code bytes differ',1,true) then
@@ -990,6 +993,7 @@ function Link.new(folder,fs)
                 and not line:find('^match=') -- Its countdown changes each second.
                 and not (waited and line:find('^wait=')) -- Likewise: the first of a wait only.
                 and not line:find('^life=')
+                and not line:find('^pal=') -- Each online Steam friend's name: they would flood the log.
                 and not line:find('^bike_of=') -- vehicles/bike/others.lua logs what it does with each.
                 and not line:find('^night=') -- online/modes/nightop/run.lua logs each night line itself.
                 -- Their spawns= moves with every enemy; fight/bosses/enemy.lua and core/enemy.lua log what they read.
@@ -1042,6 +1046,9 @@ function Link.new(folder,fs)
                 found[#found+1]={lobby=lobby_id,owner=owner_id,players=players,ping=tonumber(ms),pal=pal=='1',
                     zone=word(zone),camp=word(camp),rules=word(rules),name=host}
             end
+            if line:find('^pals=%d+$') then pals={} end
+            local pal_id,state,pal_name=line:match('^pal=(%d+) (%d) (.*)$')
+            if pal_id and pals then pals[#pals+1]={id=pal_id,state=tonumber(state),name=pal_name} end -- After pals=.
             id=line:match('^peer=(%d+) ')
             if id then members[#members+1]=id end
             local rider,parked=line:match('^bike_of=(%d+) (.+)$')
@@ -1380,6 +1387,8 @@ function Link.new(folder,fs)
     -- host's SteamID (digits), players='1/2', ping=ms or nil, pal=the host is our Steam friend, zone=, camp=, rules=
     -- (words, or nil), name=the host's Steam name as the native part cleaned it, maybe ''}; nil and {} without a list.
     function self.list() return search,found end
+    -- The online Steam friends ({id=, state= EPersonaState 1 to 6, name=}, Steam's order), or nil before a pals= line.
+    function self.pals() return pals end
     -- The rows' place and rules words for the native part (link/core.h writes them as lobby data while we host a
     -- Public or Friends only online session; it keeps them for the next one): where <map segment> [<camp alias>] and
     -- rules <word>, each asked only when it changed since the last one asked. A word is letters, digits and _, 32

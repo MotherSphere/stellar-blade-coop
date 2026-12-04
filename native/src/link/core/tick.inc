@@ -82,6 +82,10 @@ public:
     refresh_rows();
     if (!walk_.empty())
       walk();
+    if (pals_on_ && now_ - pals_at_ >= kPalsMs) {
+      pals_on_ = false, pals_.clear();
+      event("friend list stopped: no friends request for 15 s");
+    }
     if (linked()) // Let in: the wait= line goes.
       wait_until_ = 0;
     fight_session();

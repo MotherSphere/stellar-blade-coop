@@ -3,19 +3,18 @@
 -- SBO License 1.0 or later, in LICENSE and at github.com/MotherSphere/stellar-blade-coop; NOTICE adds a permission.
 -- coop closet: Stellar Closet's console words, on any save (nothing of it is saved). closet/wiring.lua builds it with
 -- new(o) at each Lua load and main/loader.lua merges it into the command table. o: dress (closet/dress.lua's), fits
--- (closet/fits.lua), probe (closet/ui/probe.lua's), menu (a function giving closet/ui/menu.lua's, nil without the
--- Steam link: main/ui.lua builds it later), thumbs (closet/thumbs.lua's), colour (closet/colour.lua's), shape
+-- (closet/fits.lua), probe (closet/ui/probe.lua's), thumbs (closet/thumbs.lua's), colour (closet/colour.lua's), shape
 -- (closet/shape.lua's), packs (closet/packs.lua's loader), options (closet/options.lua's), presets
--- (closet/presets.lua's).
+-- (closet/presets.lua's), closet_open (closet/wiring.lua's M.closet_open: open() -> ok, line).
 --   coop closet [status]                              what is worn
 --   coop closet wear <fit>[:<Slot>,<Slot>...] ...     pieces of one or more outfits by fit map; a fit alone wears
 --                                                      every piece its pack shows by default (the outfit as is)
 --   coop closet off                                   her own look back
 --   coop closet fits                                  the fit maps and their pieces' slots
---   coop closet menu                                  opens the closet menu, or closes it with the look undone
+--   coop closet menu                                  opens the pause menu on its Equipment page
 --   coop closet thumbs [redo] [<fit>]                 a picture of each piece of every installed outfit (or one),
 --                                                      the ones not cached yet, or all again with redo
---   coop closet probe <1-10|off>                      one in-game test of the game's widget parts or reads (UE4SS.log)
+--   coop closet probe <1-11|off>                      one in-game test of the game's widget parts or reads (UE4SS.log)
 --   coop closet body <auto|shoes|first|<fit>>         the body rule of the next wears in this Lua load (dress.lua)
 --   coop closet skin <fit> <slot> on|off              shows or hides one material slot of that outfit's mesh now,
 --                                                      until the next wear (for trying setups in game)
@@ -29,9 +28,10 @@
 --   coop closet rescan                                reads every installed pack again (closet/packs.lua)
 --   coop closet option <fit> variant <n>              the variant a pack outfit wears (closet/options.lua)
 --   coop closet option <fit> toggle <slot> on|off     shows or hides one piece of a pack outfit in its variant,
---                                                      both kept in coop-closet-options.txt
---   coop closet preset save [name]                    the worn whole outfit, its variant and options as a preset
---   coop closet preset wear|delete <n>                wears or deletes preset n (closet/presets.lua)
+--                                                      both kept in coop-closet-options.txt; says when the value
+--                                                      cannot show (a follower, a slot shared with an off toggle)
+--   coop closet preset save [name]                    EVE's whole closet look as a preset (closet/presets.lua)
+--   coop closet preset wear|overwrite|delete <n>      wears preset n, gives it the look now or deletes it
 --   coop closet preset rename <n> [name]              names preset n (no name: "Preset n" again)
 --   coop closet favourite <fit>                       marks an outfit as a favourite or not, both kept in
 --                                                      coop-closet-presets.txt
@@ -45,9 +45,9 @@ local Presets=require('closet.presets')
 local Commands={}
 -- main/commands.lua's M.run passes six words, nil-padded: an extra word is a first one that is not nil.
 Commands.USE='Use: coop closet [status|wear <fit>[:<Slot>,...] ...|off|fits|menu|thumbs [redo] [<fit>]|'..
-    'probe <1-10|off>|body <auto|shoes|first|<fit>>|skin <fit> <slot> on|off|colour <role> <on|off|swatch|r g b>|'..
+    'probe <1-11|off>|body <auto|shoes|first|<fit>>|skin <fit> <slot> on|off|colour <role> <on|off|swatch|r g b>|'..
     'colour off|shape <morph> <0-100>|shape off|rescan|option <fit> variant <n>|option <fit> toggle <slot> on|off|'..
-    'preset save [name]|preset wear|delete <n>|preset rename <n> [name]|favourite <fit>]'
+    'preset save [name]|preset wear|overwrite|delete <n>|preset rename <n> [name]|favourite <fit>|debug on|off]'
 function Commands.new(o)
     local self={}
     function self.closet(sub,...)
@@ -77,10 +77,7 @@ function Commands.new(o)
             return o.dress.wear(choices)
         elseif sub=='menu' then
             if extra then return false,Commands.USE end
-            local menu=o.menu and o.menu()
-            if not menu then return false,'closet menu: the UI is not up (it needs the Steam link)' end
-            if menu.is_open() then return menu.close('revert') end
-            return menu.open()
+            return o.closet_open.open() -- The pause menu on its Equipment page (closet/wiring.lua).
         elseif sub=='thumbs' then
             local redo=(...)=='redo'
             local fit=select(redo and 2 or 1,...)
@@ -127,7 +124,7 @@ function Commands.new(o)
             if word=='rename' and math.tointeger(tonumber(n)) then
                 return o.presets.rename(tonumber(n),table.concat({select(3,...)},' '))
             end
-            if (word=='wear' or word=='delete') and math.tointeger(tonumber(n)) and select(3,...)==nil then
+            if (word=='wear' or word=='overwrite' or word=='delete') and math.tointeger(tonumber(n)) and select(3,...)==nil then
                 return o.presets[word](tonumber(n))
             end
             return false,Presets.USE
@@ -135,9 +132,14 @@ function Commands.new(o)
             local fit=...
             if fit==nil or select(2,...)~=nil then return false,Presets.USE end
             return o.presets.fav(fit)
+        elseif sub=='debug' then -- closet/debug.lua: the diagnostic dumps for this Lua load.
+            local word=(...)
+            if (word~='on' and word~='off') or select(2,...)~=nil then return false,Commands.USE end
+            require('closet.debug').on=word=='on'
+            return true,'closet: diagnostic dumps '..word
         elseif sub=='rescan' then
             if extra then return false,Commands.USE end
-            return true,Packs.line(select(2,o.packs.scan()))
+            return true,Packs.line(select(2,o.packs.scan(true)))
         end
         return false,Commands.USE
     end

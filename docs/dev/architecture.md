@@ -22,14 +22,20 @@ Stellar Blade Online has two parts, both in the mod folder `Mods/StellarCoop/`:
   - `coop_stick`, `coop_held` and `coop_fkey`, exported functions that the emote wheel (`ui/kit/wheel.lua`) calls each
     frame while it is open: the right stick's 5 degree sector at the pads' last read, whether D-pad Left is held, and
     the lowest F-key held (`GetAsyncKeyState`). Each answers how many of its arguments it hands back (73, 2 and 13
-    arguments), with its last value when no window of the game's is in front. They read no game memory.
-  - `coop_padbits` and `coop_levels`, exported functions for the closet's pad reads (`main/boot.lua`'s `M.pad_bits`
-    and `M.pad_levels`): X, L3 and R3 held as `1 +` bits (1 X, 2 L3, 4 R3; 8 arguments). The right stick's x and y
-    and the two triggers come one level a call in turn as `1 + 65 * which + level` (260 arguments), so each answer says
-    which it is. Not in front: nothing held, at rest. They read no game memory.
+    arguments), with its last value when no window of the game's is in front. `coop_stick` and `coop_held` answer 73
+    and 2 ("not in front") while another window is in front. They answer the same after each change of focus until the
+    next fresh D-pad press (`PadFocus::cancels`, so a wheel held across it closes and plays nothing). They read no game
+    memory.
+  - `coop_padbits` and `coop_levels`, exported functions for the closet's pad reads (`closet/native.lua`'s `M.pad_bits`
+    and `M.pad_levels`): X, L3 and R3 held as `1 +` bits (1 X, 2 L3, 4 R3; 8 arguments). Six levels come one a call in
+    turn as `1 + 65 * which + level` (390 arguments), so each answer says which it is: the right stick's x and y, the
+    left and right triggers, the left stick's x and y (which 0 to 5). Lua makes six calls a read. The studio camera
+    (`closet/equip/camera.lua`) reads the right stick for its pan and height, the triggers for its zoom and, with X
+    (Square) held, for the light's intensity, in its camera mode only. Not in front: nothing held, at rest. They read
+    no game memory.
   - `coop_keys`, `coop_nav` and `coop_wheel`, exported functions for the closet's keyboard and mouse reads
-    (`main/boot.lua`'s `M.held_keys`, `M.nav_held` and `M.mouse_wheel`): the keys and mouse buttons the closet camera
-    holds as `1 +` bits (right mouse, middle mouse, Shift, I, J, K, L, U, O; 512 arguments) and the menu's held up and
+    (`closet/native.lua`'s `M.held_keys` and `M.nav_held`, `main/boot.lua`'s `M.mouse_wheel`): the keys and mouse
+    buttons the closet camera holds as `1 +` bits (right mouse, middle mouse, Shift, I, J, K, L, U, O; 512 arguments) and the menu's held up and
     down keys as `1 +` bits (4 arguments), both from `GetAsyncKeyState`, then the mouse wheel's whole notches since the
     last call as `65 +` notches (-64 to 64; 130 arguments). Not in front: nothing held, no notch. Their code is in
     `native/src/closet/`.
@@ -37,18 +43,24 @@ Stellar Blade Online has two parts, both in the mod folder `Mods/StellarCoop/`:
     its first call with that window in front (class `UnrealWindow`), `coop_wheel` puts the DLL's window procedure on
     it with `SetWindowLongPtrW`. That procedure counts each `WM_MOUSEWHEEL` and hands every message on to the game's
     own procedure. A new game window is subclassed at the next call. After `coop off` nothing is subclassed. Then
-    `coop_tick` gives the game's procedure back. The procedure reads and writes no game memory. Nothing is subclassed
-    before the closet camera reads the wheel.
+    `coop_tick` gives the game's procedure back. The procedure reads and writes no game memory. Lua reads the wheel
+    through `M.mouse_wheel` in three files: `closet/equip/camera.lua` (the studio camera), `ui/kit/hub_online.lua` (the
+    SBO menu's Online tab with its friend picker) and `ui/kit/online_page.lua` (the pause menu's Online page and Shop
+    page). Nothing is subclassed before the first of them reads the wheel.
   - `coop_pause_close`, an exported function that Lua calls on the game thread when the pause menu's Online tab or its
     Online page closes the pause menu. It runs the game's own close, the one Back uses (see [Pause
     menu](../players/interface.md#pause-menu)).
-  - `coop_pause_enter` and `coop_pause_page`, exported functions that Lua calls on the game thread for the pause
-    menu's Online page, tab 9 of the game's pause menu. `coop_pause_enter` runs the shown page's deactivate as the
-    game's tab change does, then writes 9 as the current tab. Lua passes 5 arguments and gets back 1 (entered), 2
-    (tab 9 already shows), 3 (no pause menu open), 4 (the game's tab lock is on) or 5 (off). `coop_pause_page` answers
-    the open menu's tab: Lua passes 12 arguments and gets back the tab 1 to 9, 10 (another number), 11 (no pause menu
-    open) or 12 (off). Off means another build, `coop off` or the tab's fault. While tab 9 shows, the input hook keeps
-    the game's Back from the pause menu, so Lua handles Back on its page.
+  - `coop_pause_enter`, `coop_pause_enter_shop`, `coop_pause_asked` and `coop_pause_page`, exported functions that Lua
+    calls on the game thread for the pause menu's Online page (tab 9) and Shop page (tab 10). The game maps neither
+    tab to a page. The ring reads Settings, Online, Shop, Equipment: with the game's tab lock off, RB on the highest
+    enabled tab asks 9, LB on the lowest one asks 10, RB on 9 asks 10 and LB on 10 asks 9. Each ask is the pad's event
+    12. `coop_pause_asked` names the tab the last ask was for: Lua passes 10 arguments and gets back 9, 10 or 0.
+    `coop_pause_enter` (tab 9) and `coop_pause_enter_shop` (tab 10) run the shown page's deactivate as the game's tab
+    change does, then write their tab as the current one. Lua passes 5 arguments and gets back 1 (entered), 2 (the tab
+    already shows), 3 (no pause menu open), 4 (the game's tab lock is on) or 5 (off). `coop_pause_page` answers the
+    open menu's tab: Lua passes 13 arguments and gets back the tab 1 to 10, 11 (another number), 12 (no pause menu
+    open) or 13 (off). Off means another build, `coop off` or the tab's fault. While tab 9 or 10 shows, the input hook
+    keeps the game's Back from the pause menu, so Lua handles Back on its page.
 
 ```
    your game                                                      friend's game
@@ -507,38 +519,44 @@ from the game.
 - `coop_pad` runs on the game thread. At most once per 8 ms it reads `PadKeys` while the hooks are the source, else
   XInput's slots 0 to 3: their buttons ORed and the first connected controller's left stick. A slot with no controller
   is asked again only after 2 s and only one such slot per read, since asking an empty slot can cost milliseconds.
-  While another process's window is in front nothing is read and the held state counts as released: XInput answers
-  whatever window has the focus. Slate may never deliver the release of a button held across an alt-tab, so `PadKeys`
-  forgets its holds then.
+  The hooks are read whether or not one of SB's windows is in front: their events are the game's own and come only
+  while the game takes the pad, as SB keeps reading the controller behind another window. XInput is read only while
+  one of SB's windows is in front: it answers whatever window has the focus. Behind another window the held state
+  counts as released. Slate may never deliver the release of a button held across an alt-tab, so each change of focus
+  (lost or gained) makes `PadKeys` and `ui/pad.h` forget their holds once (`PadFocus`).
 - `ui/pad.h` turns the reads into events: up, down, left and right from the D-pad or the left stick (pressed at 50 % of
   its range, released under 30 %), a D-pad diagonal read as up or down and the stick along its main axis (up or down
   when both are equal; an axis already pressed stays until the other is more than 10 % larger, so a stick held near 45
   degrees does not switch at each read), up and down repeating after 400 ms then every 120 ms, A for select, B for back,
-  View held 1000 ms for the menu, once a hold, LB and RB for the tab to the left and right and Y for the Sessions
-  screen's Refresh, once a press. D-pad Right held 1000 ms gives the [bike](../vehicles/bike-internals.md)'s event, once
-  a hold, after its right. D-pad Left held 300 ms gives the emote wheel's event (13), once a hold, after its left.
-  While Lua asks `closet on`, D-pad Left let go before 300 ms, with no other D-pad direction held since its press,
-  gives the closet's event (14) at the release. `main/pass.lua` asks `closet on` at the first 250 ms pass of a Lua load
-  while the closet module is on. It asks `closet off` once the module is off. Before the first ask and after `closet
-  off`, a tap of D-pad Left gives only its left, as without the closet. A ring of 8 holds them; a full ring drops the newest. `PadKeys`
+  View held 1000 ms (it closes the SBO menu, takes the Equipment page's Preview picture, sits EVE near a lobby seat or
+  starts the Xion lift's ride in its cabin), once a hold, LB and RB for the tab to the left and right and Y for the
+  Sessions screen's Refresh, once a press. D-pad Right held 1000 ms gives the function wheel's event (10), once a hold,
+  after its right. `coop_held` returns 3 while D-pad Right is held alone, so the function wheel stays open until its
+  release. It returns 4 while D-pad Left and Right are both held: either wheel then closes with nothing played. D-pad
+  Left held 300 ms gives the emote wheel's event (13), once a hold, after its left. While Lua asks `closet on`, D-pad Left let go before 300 ms,
+  with no other D-pad direction held since its press, gives event 14 at the release: it opens the chat keyboard.
+  `main/pass.lua` asks `closet on` at the first 250 ms pass while the kit is up, `closet off` once the kit is off.
+  Before the first ask and after `closet off`, a tap of D-pad
+  Left gives only its left. D-pad Left pressed while LB was already held at the last read gives event 15 (`kChat`, the
+  chat box) after its left: that hold gives no emote wheel event and no event 14. LB pressed with D-pad Left or after it
+  gives no event 15. A ring of 8 holds them; a full ring drops the newest. `PadKeys`
   and the XInput slots also read the right stick (`Gamepad_RightX`, `Gamepad_RightY`; `sThumbRX`, `sThumbRY`), the
   triggers (`Gamepad_LeftTriggerAxis`, `Gamepad_RightTriggerAxis`; `bLeftTrigger`, `bRightTrigger`) and X, L3 and R3
   (`Gamepad_FaceButton_Left`, `Gamepad_LeftThumbstick`, `Gamepad_RightThumbstick`), which make no event.
 - The DLL links no Lua, so each event travels as a result count. Lua calls
-  `select('#', native_pad(0,0,0,0,0,0,0,0,0,0,0,0,0,0))`: `coop_pad`, called as a Lua C function, returns n. Lua hands
-  back the top n of the 14 arguments on its stack. n is the event, 1 to 14, or 0 when the ring is empty. `main/frame.lua`
+  `select('#', native_pad(0,0,0,0,0,0,0,0,0,0,0,0,0,0,0))`: `coop_pad`, called as a Lua C function, returns n. Lua hands
+  back the top n of the 15 arguments on its stack. n is the event, 1 to 15, or 0 when the ring is empty. `main/frame.lua`
   takes at most 8 events a frame and `main/input.lua` routes them as the keys route theirs: the join popups get every
   word first while one is open, the SBO lobby's screens get the six navigation words while one is open and View closes
   it to the waiting room, the Sessions screen and the Create a session screen get every word while one is open (Y is the
   Sessions screen's Refresh) and View closes it, the open menu gets the six navigation words and View closes it, the
   co-op saves' question gets up, down, select and back (the guide gets them first while it is open), the chat box and
-  the code box get back only (it closes them). With nothing open, in a world with the HUD shown, View opens the lobby
-  menu in the SBO lobby's world and the co-op menu elsewhere, through the same path as `menu_key`. LB and RB change the
-  tab of the lobby's settings screen or of the Sessions screen while one is open and do nothing anywhere else. The
-  bike's event goes the path of `bike_key` in a world with the HUD shown while none of these screens is open and the
+  the code box get back only (it closes them). With nothing open, in a world with the HUD shown, View near a lobby seat
+  sits EVE down or stands her up (the lobby's key) and does nothing elsewhere. LB and RB change the tab of the lobby's
+  settings screen or of the Sessions screen while one is open and do nothing anywhere else. The bike's event (10) opens
+  the function wheel (`main/functions.lua`) in a world with the HUD shown while none of these screens is open and the
   game is neither paused nor showing one of its screens; it does nothing otherwise (the log says why). The closet's
-  event runs the closet menu's toggle as `closet_key` does: closed, under the bike's refusals; open, it is the menu's
-  Back unless the host's question is open.
+  event (14) opens the chat keyboard under the function wheel's refusals; with the menu open it does nothing.
 - The worker logs each change of the connected slots (`pad: XInput pads connected: <slots>`, `pad: no XInput pad`).
 
 ### Mouse

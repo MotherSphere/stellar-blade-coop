@@ -87,7 +87,8 @@ local function round(v) return math.floor(v+0.5) end
 -- true while another member stands in SBO Xion (optional), world, the
 -- engine reads (world/maps/sboxion/engine.lua; a fake in the tests),
 -- rooms_store, core/link.lua's store for the rooms' hidden rows (optional), npcs_store, its store for the NPC bodies'
--- actor paths (optional) and say(name), which shows an NPC's line (optional).
+-- actor paths (optional) and say(name), which shows an NPC's line (optional). weather(): world/weather's wx= line as a
+-- table for the NPCs' shelter (optional: nil is no weather).
 function Xion.new(o)
     local log=o.log
     local world=o.world
@@ -123,7 +124,7 @@ function Xion.new(o)
     end
     local rooms=Rooms.new({log=function(m) log('sboxion: '..m) end,world=world,store=o.rooms_store,gate=room_gate})
     local npcs=Npcs.new({log=function(m) log('sboxion: '..m) end,world=world,say=o.say,store=o.npcs_store,
-        gate=room_gate})
+        gate=room_gate,weather=o.weather})
     local function refused(why)
         log('sboxion rows: refused ('..why..'): coop xion stays off')
         verdict=false

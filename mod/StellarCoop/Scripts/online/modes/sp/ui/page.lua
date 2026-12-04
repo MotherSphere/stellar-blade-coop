@@ -1,10 +1,10 @@
 -- Copyright (C) 2026 MotherSphere and the Stellar Blade Online contributors
 -- SPDX-License-Identifier: LicenseRef-SBO-1.0-or-later
 -- SBO License 1.0 or later, in LICENSE and at github.com/MotherSphere/stellar-blade-coop; NOTICE adds a permission.
--- Survival Protocol's page under MODES in the co-op menu (ui/kit/model.lua says a module page's shape): SP's tiers
+-- Survival Protocol's page on the SBO menu's Modes tab (ui/kit/model.lua says a module page's shape): SP's tiers
 -- (Select starts an open one through coop sp start), Leave the run while a trip is on, the online rows (host, join,
 -- invite, leave through coop sp), the wallet and SP's rewards (Select twice within 3 s buys through coop sp buy).
--- Its title is nil while SP has no SBO mode installed: the menu then shows no MODES row.
+-- Its title is nil while SP has no SBO mode installed: the Modes tab then shows no row for it.
 -- Tier and reward names come from SP's catalogue at run time. The rows are made anew at each draw. economy.list
 -- reads the files at most every 2 s.
 local Line=require('core.line')

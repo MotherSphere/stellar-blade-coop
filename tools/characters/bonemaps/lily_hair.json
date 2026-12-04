@@ -1,0 +1,36 @@
+{
+  "about": "Lily's hair (the MI_CH_HR_NPC_Lily slot of all seven of her bodies: 19820 vertices, the same in the head frame in six bodies; CH_NPC_Lily_Nier_01's differs by up to 1.4 cm), rebound on SB's short hair rig EVE_HR_05 (10 Kawaii chains of 3 bones, no RigidBody node). Built once from CH_NPC_Lily_03 and worn by every Lily row. Chains by place in SBHair's frame (+X back, +Y left, Z up; night-lily/hairplace.py): front FR-HairA/B/C (2 bones, 4 cm, y -1.9/+2.3/+3.8) -> Ab-HairVFR01, Ab-HairVF01, Ab-HairVFL01 (y -0.4/+1.1/+2.8); front sides L-HairA, R-HairA (x -4.0/-2.8) -> Ab-Hair_exL01, Ab-Hair_exR01 (x -5.8/-6.1); sides L-HairB, R-HairB (x +0.2/+3.6) -> Ab-Hair_BcLL01, Ab-Hair_BcRR01 (x +3.0/+2.8); back BK-HairA/B/C (y +7.2/+1.7/-5.3) -> Ab-Hair_BcL01, Ab-Hair_Bc01, Ab-Hair_BcR01 (y +4.8/0/-4.9). Her single crown bone Ab-UP-HairA01 goes to the rig root.",
+  "asset": "SBO_Lily_Hair",
+  "from": "MI_CH_HR_NPC_Lily",
+  "slots": [
+    [
+      "MI_CH_HR_NPC_Lily",
+      "/Game/Art/Character/NPC/CH_NPC_01/Materials/MI_CH_HR_NPC_Lily"
+    ]
+  ],
+  "uv_sets": 1,
+  "skeleton": "/Game/Art/Character/PC/00_HR/EVE_HR_05/EVE_HR_05_Skeleton",
+  "socket": "Bip001-Head",
+  "rotation": [
+    -90.0,
+    0.0,
+    -90.0
+  ],
+  "anim_class": "/Game/Art/Character/PC/00_HR/EVE_HR_05/EVE_HR_05_AnimBP.EVE_HR_05_AnimBP_C",
+  "root": {
+    "Bip001-Head": "Root",
+    "Ab-UP-HairA01": "Root"
+  },
+  "chains": {
+    "Ab-FR-HairA01": "Ab-HairVFR01",
+    "Ab-FR-HairB01": "Ab-HairVF01",
+    "Ab-FR-HairC01": "Ab-HairVFL01",
+    "Ab-L-HairA01": "Ab-Hair_exL01",
+    "Ab-R-HairA01": "Ab-Hair_exR01",
+    "Ab-L-HairB01": "Ab-Hair_BcLL01",
+    "Ab-R-HairB01": "Ab-Hair_BcRR01",
+    "Ab-BK-HairA01": "Ab-Hair_BcL01",
+    "Ab-BK-HairB01": "Ab-Hair_Bc01",
+    "Ab-BK-HairC01": "Ab-Hair_BcR01"
+  }
+}

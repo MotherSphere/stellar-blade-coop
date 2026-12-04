@@ -166,6 +166,16 @@ constexpr size_t kSkyColor = 0x158;
 constexpr size_t kGain = 0x4A0, kGainBits = 0x430;
 constexpr uint8_t kGainBit = 0x20;
 constexpr int kMaxElements = 256; // The largest array in the map dump holds 114.
+// Xion's night twins (DESIGN-A 6.6): an SBEnvSettingData (a night preset) holds the element's struct,
+// EnvControlSetting, at +0x90 (property record 0x145E5C9E0; ApplySBEnvSettingDataToScene 0x142660980 points WS +0x2F8
+// at data + 0x90; weather/ghidra/env.md #16, #17, build read of Task 8.1), so a field of the preset is at
+// data + kPreset + the element's offset. Read only: the asset is shared (env.md section 2).
+constexpr size_t kPreset = 0x90;
+constexpr int kMaxTwins = 16; // Pairs Lua sends for one world (world/daynight/rule.lua's Rule.twins).
+struct Twin {
+  uint64_t volume; // The day volume an element points at (+0x18, env.md #5).
+  uint64_t night;  // Its night twin's SBEnvSettingData (the night volume's EnvSettingData, env.md #47).
+};
 constexpr uint64_t kPassMs = 100; // The sun moves 0.01 degree in that time.
 constexpr uint64_t kGlideMs = 2000; // A change of draw (a hold released, a pinned hour) moves the light over this time.
 
@@ -248,10 +258,20 @@ namespace coop::sky {
 // pass in the frame moved() says it changed.
 class Sky {
 public:
+  // Lua's night twins for world (link/protocol.h's sky twin), at most kMaxTwins; n 0 clears them. Only a pass in
+  // that world draws them: a pair of an older world never meets a new world's array.
+  void twins(uintptr_t world, const Twin *list, int n) {
+    twin_world_ = world;
+    twin_settings_ = 0;
+    twin_count_ = n < 0 ? 0 : n > kMaxTwins ? kMaxTwins : n;
+    for (int i = 0; i < twin_count_; ++i)
+      twins_[i] = list[i];
+  }
+
   // overrides: the server's and the test's weather (glue/tick/weather_worker_shared.inc's copy), or null.
   State pass(uintptr_t world, uintptr_t settings, const Want &want, uint64_t utc_ms,
              const worldclock::Overrides *overrides = nullptr) {
-    elements_ = sunlit_ = 0;
+    elements_ = sunlit_ = twinned_ = 0;
     wx_ = want.wx;
     if (want.mode != Mode::held)
       held_ = false;
@@ -295,6 +315,15 @@ public:
       drop();
       world_ = world;
       settings_ = settings;
+    }
+    // Lua's pairs hold for the first WorldSettings a pass in their world finds. A pass with a world that finds none,
+    // other ones or another world drops them: a load in place at the old addresses never draws an old night preset.
+    // A pass with no world (an off) keeps them, as Lua sends a world's pairs once.
+    if (world && twin_count_) {
+      if (!twin_settings_)
+        twin_settings_ = world == twin_world_ ? settings : 0;
+      else if (world != twin_world_ || settings != twin_settings_)
+        twin_count_ = 0;
     }
     if (gliding_ && (utc_ms < glide_ms_ || utc_ms - glide_ms_ >= kGlideMs))
       gliding_ = false; // Its time is up, or the PC clock went back: the target is written below.
@@ -348,7 +377,14 @@ public:
           c.from = take(e), c.glides = true;
       } else
         read(c, e); // New, or SB copied other values in: these are its originals now.
-      write(c, e, s);
+      const Twin *t = twin_of(world, c.volume);
+      Values night;
+      if (t) {
+        night = take(static_cast<uintptr_t>(t->night) + kPreset);
+        c.lit = true; // A covered element draws its twin too. It gets its originals back at an off.
+        ++twinned_;
+      }
+      write(c, e, s, t ? &night : nullptr);
       sunlit_ += c.lit;
     }
     flash_lit_ = wx_ && weather_.bolt.n && flash_at(weather_.bolt.age_ms) > 0 && n > 0;
@@ -378,6 +414,7 @@ public:
   bool holding() const { return holding_; }
   int elements() const { return elements_; }
   int sunlit() const { return sunlit_; }
+  int twinned() const { return twinned_; } // The elements the last pass drew a night twin into.
   bool seen() const { return seen_; }
   const Light &light() const { return light_; } // A glide's target: the hold logic reads its hour.
   // From the pass that starts a glide until the one that reaches kGlideMs, or the first that stops before the elements.
@@ -475,8 +512,17 @@ private:
     c.glides = false;
   }
 
-  // The hour's values for an element from its originals.
-  Values target(const Entry &c) const {
+  // The twin of an element's volume in this pass's world, or null.
+  const Twin *twin_of(uintptr_t world, uint64_t volume) const {
+    for (int i = 0; world == twin_world_ && i < twin_count_; ++i)
+      if (twins_[i].volume == volume)
+        return &twins_[i];
+    return nullptr;
+  }
+
+  // The hour's values for an element from its originals; with a night twin, its sun, colour, sky light, EVE's
+  // lights, fog colour and inscattering moved toward the twin's by the night's share n (1 at full night, 0 by day).
+  Values target(const Entry &c, const Values *night) const {
     const Light &l = light_;
     const Values &o = c.orig;
     Values v = o; // The fog fields keep the originals unless the weather draws them.
@@ -492,7 +538,14 @@ private:
     v.eve = static_cast<float>(o.eve * l.eve);
     v.eve_sub = static_cast<float>(o.eve_sub * l.eve);
     v.bias = static_cast<float>(o.bias + l.ev);
-    if (wx_)
+    if (night) {
+      const double n = 1 - ramp(l.el, -12, 6);
+      const auto to = [n](float &x, float y) { x = static_cast<float>(x + (y - x) * n); };
+      to(v.sun, night->sun), to(v.sky, night->sky), to(v.eve, night->eve), to(v.eve_sub, night->eve_sub);
+      for (int i = 0; i < 3; ++i)
+        to(v.color[i], night->color[i]), to(v.fog[i], night->fog[i]), to(v.glow[i], night->glow[i]);
+    }
+    if (wx_ && o.sun > 0) // Not into a covered element that draws a twin: no rain fog in a cave.
       weather_light(v, weather_);
     return v;
   }
@@ -526,8 +579,8 @@ private:
   }
 
   // The hour's values, or during a glide each field's blend at s from what the element held when it started.
-  void write(Entry &c, uintptr_t e, double s) const {
-    Values v = target(c);
+  void write(Entry &c, uintptr_t e, double s, const Values *night) const {
+    Values v = target(c, night);
     if (gliding_ && c.glides) {
       const Values &f = c.from;
       const auto mix = [s](float &to, float from) { to = static_cast<float>(from + (to - from) * s); };
@@ -550,7 +603,11 @@ private:
   }
 
   Entry cache_[2][kMaxElements]; // Last pass's entries and this pass's, swapped each pass: no heap.
-  int cur_ = 0, count_ = 0, elements_ = 0, sunlit_ = 0;
+  int cur_ = 0, count_ = 0, elements_ = 0, sunlit_ = 0, twinned_ = 0;
+  Twin twins_[kMaxTwins] = {}; // Lua's pairs for twin_world_.
+  int twin_count_ = 0;
+  uintptr_t twin_world_ = 0;
+  uintptr_t twin_settings_ = 0; // The WorldSettings the pairs hold for, 0 before a pass in twin_world_ found one.
   uintptr_t world_ = 0, settings_ = 0, array_ = 0;
   int32_t num_ = 0, overlay_ = 0;
   Light light_{}, start_{}, drawn_{}; // start_: the light drawn when the running glide started.

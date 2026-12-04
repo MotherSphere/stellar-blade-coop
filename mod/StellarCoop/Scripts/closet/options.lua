@@ -67,6 +67,7 @@
 local U=require('core.unreal')
 local Fits=require('closet.fits')
 local Colour=require('closet.colour')
+local Pace=require('closet.pace')
 local Options={}
 Options.FILE='coop-closet-options.txt'
 Options.CHECK=1 -- s: how often the shape keys written are read back.
@@ -158,13 +159,19 @@ function Options.new(o)
     local redress,reshow={},{} -- Fits whose variant or toggles changed since the last tick.
     local said,checked={},nil -- Gone values said; Fits.PACKS as of the last check.
     -- 'part:slot' (dress.parts()'s order) -> {c, index, mid, set={['kind|name']=value written}}; 'part:name' -> {c,
-    -- name, v} of each shape key written; 'address:slot' of each slot with a pack colour control.
-    local slots,morphs,owned,held={},{},{},{}
+    -- name, v} of each shape key written; 'address:slot' of each slot with a pack colour control. The tick's painter's
+    -- (self.painter gives a paint with a state of its own).
+    local st={slots={},morphs={},owned={},held={}}
     -- changed: grows with each value change; seen, drawn, painted: applied(), changed and Fits.PACKS as last written.
     local changed,seen,drawn,painted=0,nil,nil,nil
     local seen_head=nil -- head.applied() as last painted.
     local clock,due=o.clock or os.clock,0 -- The next read back of the shape keys written.
     local names,textures={},{} -- FNames by text; finish textures by path (false: does not load).
+    -- Closet/dress.lua's Dress.GONE (closet/wiring.lua gives it): paths the game does not have, never loaded.
+    local gone=o.gone or {}
+    -- Review: closet/dress.lua's Dress.LATE and Dress.found (closet/wiring.lua gives them): paths not in
+    -- after their async wait, found with no load. late_said: their line said once a path.
+    local late,found_late,late_said=o.late or {},o.found or function() return nil end,{}
     local function fname(text)
         names[text]=names[text] or FName(text)
         return names[text]
@@ -227,6 +234,41 @@ function Options.new(o)
         local kind,i=split(key)
         return kind=='toggle' and 'toggle on slot '..tostring(i) or tostring(kind)..' '..tostring(i)
     end
+    -- A toggle's value in the kept set: its leader's (Fits.leader), else the leader's pack value. Also the leader.
+    local function resolved(list,set,t)
+        local lead=Fits.leader(list,t)
+        local on=set and index_of(lead) and set['toggle:'..index_of(lead)]
+        if on==nil then on=lead.Value~=false end
+        return on,lead
+    end
+    -- Why toggle i of fit, just set to on in variant v, cannot show it (toggles()'s rules), or nil: every toggle on
+    -- slot i follows another one, or a slot it leads is shared with a toggle that is off (of two, an off one wins).
+    local function blocked(fit,v,i,on)
+        local f=Fits.get(fit)
+        local list=f and f.Controls and f.Controls.MaterialToggles or {}
+        local set=values[fit..' '..v]
+        local leads,follows=false,nil
+        for _,t in ipairs(list) do
+            local lead=Fits.leader(list,t)
+            if index_of(lead)==i then leads=true elseif index_of(t)==i then follows=follows or lead end
+        end
+        if not leads then
+            return follows and ('closet: %s toggle %d follows %s'):format(fit,i,tostring(follows.DisplayName)) or nil
+        end
+        if not on then return nil end
+        for _,t in ipairs(list) do
+            local s=index_of(t)
+            if s and index_of(Fits.leader(list,t))==i then
+                for _,u in ipairs(list) do
+                    if index_of(u)==s and index_of(Fits.leader(list,u))~=i and not resolved(list,set,u) then
+                        return ('closet: %s toggle %d shares slot %d with %s, which is off'):format(fit,i,s,
+                            tostring(u.DisplayName))
+                    end
+                end
+            end
+        end
+        return nil
+    end
     -- After a pack scan: each kept value whose outfit, variant or control is gone, said once.
     local function check()
         if checked==Fits.PACKS or next(Fits.PACKS)==nil then return end
@@ -237,6 +279,7 @@ function Options.new(o)
             elseif f and not dress.loads(f.Mesh) then
                 -- Fits.CHOSEN keeps v: the next pack scan tries it again (the pack may be fixed).
                 Fits.PACKS[fit]=Fits.pack(Fits.ITEMS[fit],1)
+                Fits.REV=Fits.REV+1 -- Changed in place: the studio's mesh set made again.
                 redress[fit]=true
                 say('options: '..fit..' variant '..v..': its mesh does not load: the first is worn')
             end
@@ -248,19 +291,54 @@ function Options.new(o)
             elseif not (f.Variants or {})[tonumber(v)] then
                 say('options: '..fit..' has no variant '..v..': its saved options are ignored')
             else
+                -- A hair's parts not read yet (closet/head/parts.lua): its toggles are known later.
+                local unread=f.Slot=='Hair' and #((f.Controls or {}).MaterialToggles or {})==0
                 for key in pairs(set) do
-                    if default(fit,key)==nil then say('options: '..fit..' has no '..what(key)..': ignored') end
+                    if default(fit,key)==nil and not (unread and split(key)=='toggle') then
+                        say('options: '..fit..' has no '..what(key)..': ignored')
+                    end
                 end
             end
         end
     end
     -- A finish's texture, nil when it does not load (said once; a texture the engine freed is found again).
-    local function texture(path)
+    -- route (the studio painter's 1747 ms tick loaded TK_REKU251226A's 28 finishes one by one):
+    -- {find=fn(path)->obj|nil, a lookup with no load; ask=fn(path)->true while an async load of it is under way}.
+    -- A texture not in memory is then asked and left for a later paint (route.waiting); one still not in after the
+    -- ask's wait is loaded here as before (said in the log).
+    -- Measured in game ('not in after its async load: loaded in this frame', then 'does not load' in studio
+    -- ticks of 112 and 110 ms): a path in Dress.GONE is left out with no load. review: one not in after its
+    -- async wait (the route's 'late', or in Dress.LATE: o.late, found with no load by o.found) is left out of this paint
+    -- with no load and nothing kept, so a later paint finds it once it is in.
+    local function texture(path,route)
         local t=textures[path]
         if t==false then return nil end
         if t and U.valid(t) then return t end
+        local found=route and route.find(path)
+        if not found and not route and late[path] then found=found_late(path) end
+        local left=not found and gone[path] and 'it is in Dress.GONE'
+        local why=not found and late[path] and 'late'
+        if route and not found and not left and not why then
+            local asked
+            asked,why=route.ask(path)
+            if asked then route.waiting=true; return nil end
+            if why~='late' then log('options: '..tostring(path)..' not in after its async load: loaded in this frame') end
+        end
+        if left then
+            textures[path]=false
+            log('options: '..tostring(path)..' left out with no load: '..left)
+            return nil
+        end
+        if why=='late' then
+            if not late_said[path] then
+                late_said[path]=true
+                log('options: '..tostring(path)..' left out of this paint: not in after its async wait, found once '
+                    ..'it is in, never loaded on the game thread')
+            end
+            return nil
+        end
         local ok,got=pcall(function()
-            local x=U.valid(StaticFindObject(path))
+            local x=found or U.valid(StaticFindObject(path))
             if not x then
                 pcall(LoadAsset,path)
                 x=U.valid(StaticFindObject(path))
@@ -302,6 +380,12 @@ function Options.new(o)
         if split(key)=='toggle' then reshow[fit]=true end
         local line=('closet: %s variant %d %s %s'):format(fit,v,key,word(value))
         log('options: '..line)
+        local kind,i=split(key)
+        local why=kind=='toggle' and blocked(fit,v,i,value)
+        if why then
+            log('options: '..why)
+            return true,why
+        end
         return true,line
     end
     -- A key's range and step (a colour's for channel ch: r, g, b or a); nil for a key with no range.
@@ -399,8 +483,20 @@ function Options.new(o)
         return true,'closet: '..fit..' variant '..v
     end
     -- {[fit]={[slot]=shown}}: every toggle's value, a follower's its leader's, for the outfits with a kept toggle in
-    -- the variant they wear or a follower.
+    -- the variant they wear or a follower. Callers only read it.
+    -- Measured in game ('head: wear took 30.0 ms: ... plan 30.0' in a pass where the collector ran): each call
+    -- walked every pack's toggles and made a table a toggle (Fits.leader's), about 320 KB and 1.8 ms a call on 402
+    -- packs in lua5.4; a wear asks it three or four times. The map is kept until a value changes (changed), a variant
+    -- or parts read changes a fit (Fits.REV) or the catalogue changes (Fits.PACKS).
+    local kept_toggles,kept_at,kept_rev,kept_packs,toggles_said=nil,nil,nil,nil,false
     function self.toggles()
+        if kept_toggles and kept_at==changed and kept_rev==Fits.REV and kept_packs==Fits.PACKS then
+            if not toggles_said then
+                toggles_said=true
+                log('options: the toggles map kept until a value, a variant or the catalogue changes')
+            end
+            return kept_toggles
+        end
         local out={}
         for id,fit in pairs(Fits.PACKS) do
             local list=fit.Controls and fit.Controls.MaterialToggles or {}
@@ -413,15 +509,20 @@ function Options.new(o)
                 for _,t in ipairs(list) do
                     local i=index_of(t)
                     if i then
-                        local lead=Fits.leader(list,t)
-                        local on=set and index_of(lead) and set['toggle:'..index_of(lead)]
-                        if on==nil then on=lead.Value~=false end
-                        map[i]=map[i]~=false and on
+                        map[i]=map[i]~=false and resolved(list,set,t)
+                    end
+                end
+                -- A hair whose parts closet/head/parts.lua has not read yet lists no toggle: its kept ones alone.
+                if #list==0 then
+                    for key,v in pairs(set or {}) do
+                        local kind,i=split(key)
+                        if kind=='toggle' then map[i]=v end
                     end
                 end
                 out[id]=map
             end
         end
+        kept_toggles,kept_at,kept_rev,kept_packs=out,changed,Fits.REV,Fits.PACKS
         return out
     end
     -- The kept values of an outfit in variant v as file words ('<key>=<value>', sorted): closet/presets.lua keeps them.
@@ -477,23 +578,34 @@ function Options.new(o)
         local ok,at=pcall(U.address,c)
         return ok and map[tostring(at)..':'..tostring(index)]==true
     end
-    function self.holds(c,index) return at_slot(held,c,index) end
-    function self.owns(c,index) return at_slot(owned,c,index) end
+    -- holds, owns and shaped over the state s (the tick's st, or a painter's own).
+    local function answers(s)
+        local a={}
+        function a.holds(c,index) return at_slot(s.held,c,index) end
+        function a.owns(c,index) return at_slot(s.owned,c,index) end
+        function a.shaped(c,name)
+            local ok,at=pcall(U.address,c)
+            if not ok then return nil end
+            for _,m in pairs(s.morphs) do
+                if m.name==name then
+                    local same,mat=pcall(U.address,m.c)
+                    if same and mat==at then return m.v end
+                end
+            end
+        end
+        return a
+    end
+    local ticked=answers(st)
+    function self.holds(c,index) return ticked.holds(c,index) end
+    function self.owns(c,index) return ticked.owns(c,index) end
     -- Grows with each paint (a value change, a new look, a pack rescan): closet/colour.lua paints after each.
     local paints=0
     function self.revision() return paints end
+    -- Grows with each value, variant or toggle change: the studio's quiet signature (closet/equip/studio.lua).
+    function self.changes() return changed end
     -- The value (0 to 1) of the shape key name last written on component c, or nil: closet/shape.lua puts it back.
     -- By address, as mine() compares: each read of her body (dress.parts) is a new UE4SS wrapper.
-    function self.shaped(c,name)
-        local ok,at=pcall(U.address,c)
-        if not ok then return nil end
-        for _,m in pairs(morphs) do
-            if m.name==name then
-                local same,mat=pcall(U.address,m.c)
-                if same and mat==at then return m.v end
-            end
-        end
-    end
+    function self.shaped(c,name) return ticked.shaped(c,name) end
 
     -- A slot's dynamic instance (an instance already there is reused); nil when the slot has no material or the
     -- engine refuses (said in the log).
@@ -539,6 +651,18 @@ function Options.new(o)
             if x==lead then return self.get(fit,v,kind..':'..n) end
         end
     end
+    -- The finish textures fit's current values paint (each TextureOptions control's option, a follower's its
+    -- leader's), known missing ones left out: closet/equip/studio.lua's warm asks them before the wear.
+    function self.assets(fit)
+        local f,out=Fits.get(fit),{}
+        local list=f and type(f.Controls)=='table' and f.Controls.TextureOptions
+        for _,c in ipairs(type(list)=='table' and list or {}) do
+            local v=type(c)=='table' and value_of(fit,f.Variant,'finish',list,c)
+            local path=math.type(v) and type(c.Textures)=='table' and c.Textures[v+1]
+            if type(path)=='string' and path~='' and textures[path]~=false then out[#out+1]=path end
+        end
+        return out
+    end
     -- The stock hair fit worn in parts, or nil: a stock ponytail follows its variant and values.
     local function stock_hair(parts)
         for _,part in ipairs(parts) do
@@ -546,10 +670,17 @@ function Options.new(o)
             if f and f.Slot=='Hair' and f.Origin=='original' then return part.fit,f end
         end
     end
-    -- Every material value and shape key of each worn pack outfit on its component.
-    local function paint(parts)
-        local kept,mine_now,held_now,shaped={},{},{},{}
-        local wrote=0
+    -- Every material value and shape key of each worn pack outfit on its component, kept in state st ({slots, morphs,
+    -- owned, held}). Returns the values written and how many parts it painted.
+    -- R (a run, the studio painter's) keeps the paint's place. Each slot value or shape key is a unit;
+    -- once closet/pace.lua's span is spent (Pace.over, asked before each unit but a call's first) the paint stops and
+    -- answers nil. The next call with the same r skips the units done (no engine call) and goes on. Outside a span it
+    -- runs through in one call.
+    local function paint_in(st,parts,r)
+        r=r or {}
+        if not r.kept then r.kept,r.mine,r.held,r.shaped,r.hits,r.wrote,r.done={},{},{},{},{},0,0 end
+        local kept,mine_now,held_now,shaped=r.kept,r.mine,r.held,r.shaped
+        local u,worked=0,false
         local hair_fit,hair=stock_hair(parts)
         for i,part in ipairs(parts) do
             local f=part.c and Fits.PACKS[part.fit]
@@ -562,7 +693,10 @@ function Options.new(o)
                     for n,c in ipairs(list) do
                         for _,index in ipairs(indices_of(c)) do
                             local name=type(c.ParamName)=='string' and c.ParamName
-                            if name then
+                            if name then u=u+1 end
+                            if name and u>r.done then
+                                if worked and Pace.over() then return nil end
+                                worked,r.done=true,u
                                 local lead_fit,lead_n=part.fit,n -- The control whose value it takes.
                                 local value
                                 if follows then
@@ -585,13 +719,13 @@ function Options.new(o)
                                 if kind=='colour' then value={R=value.R,G=value.G,B=value.B,A=value.A}
                                 elseif kind=='finish' then
                                     local path=type(c.Textures)=='table' and c.Textures[value+1]
-                                    value=type(path)=='string' and texture(path) or nil
+                                    value=type(path)=='string' and texture(path,st.route) or nil
                                 end
                                 local key=i..':'..index
-                                local s=kept[key] or mine(slots[key],part.c) or instance(part.c,index)
+                                local s=kept[key] or mine(st.slots[key],part.c) or instance(part.c,index)
                                 if s then
-                                    kept[key]=s
-                                    if value~=nil then put(s,kind,name,value); wrote=wrote+1 end
+                                    kept[key],r.hits[i]=s,true
+                                    if value~=nil then put(s,kind,name,value); r.wrote=r.wrote+1 end
                                 end
                             end
                         end
@@ -601,18 +735,58 @@ function Options.new(o)
                 for _,c in ipairs(list) do
                     local name=type(c)=='table' and (type(c.ShapeKeyName)=='string' and c.ShapeKeyName~='' and
                         c.ShapeKeyName or type(c.DisplayName)=='string' and c.DisplayName~='' and c.DisplayName)
-                    if name then
+                    if name then u=u+1 end
+                    if name and u>r.done then
+                        if worked and Pace.over() then return nil end
+                        worked,r.done=true,u
                         local value=value_of(part.fit,f.Variant,'shape',list,c)
                         local key=i..':'..name
-                        local was=morphs[key]
-                        shaped[key]={c=part.c,name=name,v=value}
-                        if not (was and was.v==value) then morph(part.c,name,value); wrote=wrote+1 end
+                        local was=st.morphs[key]
+                        shaped[key],r.hits[i]={c=part.c,name=name,v=value},true
+                        if not (was and was.v==value) then morph(part.c,name,value); r.wrote=r.wrote+1 end
                     end
                 end
             end
         end
-        slots,morphs,owned,held=kept,shaped,mine_now,held_now
-        return wrote
+        local painted_parts=0
+        for _ in pairs(r.hits) do painted_parts=painted_parts+1 end
+        st.slots,st.morphs,st.owned,st.held=kept,shaped,mine_now,held_now
+        return r.wrote,painted_parts
+    end
+    local function paint(parts) return paint_in(st,parts) end
+    -- A paint of the values on another parts list (the Equipment page's studio) with its own state: it never gives back
+    -- or replaces what the tick set, and the reverse. paint(parts,again) -> how many parts it painted; again (a new look
+    -- on those parts: its instances and curves are new) forgets its state first, as the tick does at each new look.
+    -- The second value answers holds, owns and shaped for this painter's state (the studio's colour and shape painters).
+    -- Measured in game (as closet/colour.lua's painter): a paint with the same parts (component, fit, mesh), the same
+    -- values (changed) and the same catalogue as the last one makes no engine call; again always paints.
+    -- Route is texture()'s (the studio painter's), nil: a finish loads in the paint. paint(parts,again,
+    -- go_on) also answers more: 'budget' when the paint stopped at its span's budget (a later call with go_on and the
+    -- same parts key goes on from there, again ignored), 'wait' when a finish waits for its async load (painted at the
+    -- next call), else false.
+    function self.painter(route)
+        local own={slots={},morphs={},owned={},held={},route=route}
+        local drawn,n,run,run_key=nil,0,nil,nil
+        return function(parts,again,go_on)
+            local bits={tostring(changed),tostring(Fits.PACKS)}
+            for _,part in ipairs(parts) do
+                local ok,at=pcall(U.address,part.c)
+                bits[#bits+1]=tostring(ok and at or part.c)..'|'..tostring(part.fit)..'|'..tostring(part.mesh)
+            end
+            local key=table.concat(bits,';')
+            if not (go_on and run and key==run_key) then
+                if not again and key==drawn then return n,false end
+                if again then own.slots,own.morphs={},{} end
+                if route then route.waiting=false end
+                run,run_key={},key
+            end
+            local _,got=paint_in(own,parts,run)
+            if got==nil then return n,'budget' end
+            n,run=got,nil
+            local wait=route~=nil and route.waiting==true
+            drawn=not wait and key or nil
+            return n,wait and 'wait' or false
+        end,answers(own)
     end
     -- A variant or toggle change of a worn outfit shown (a head fit: put on again by head.rewear); one that cannot show
     -- now is asked again at the next tick.
@@ -646,7 +820,7 @@ function Options.new(o)
         local now=clock()
         if now<due then return false end
         due=now+Options.CHECK
-        for _,m in pairs(morphs) do
+        for _,m in pairs(st.morphs) do
             local ok,v=pcall(function() return U.valid(m.c) and m.c:GetMorphTarget(fname(m.name)) end)
             if ok and type(v)=='number' and math.abs(v)<=Options.ZERO and math.abs(m.v)>Options.ZERO then
                 return true
@@ -666,9 +840,9 @@ function Options.new(o)
         local parts=dress.parts()
         if not parts then return end -- Paused or stopped: the body wears another look.
         -- A new look or head piece: its components and instances are new.
-        if gen~=seen or put~=seen_head then slots,morphs={},{} end
+        if gen~=seen or put~=seen_head then st.slots,st.morphs={},{} end
         if gone then -- The curves went with a worn mesh put on again: every shape key is written again.
-            morphs={}
+            st.morphs={}
             log('options: a shape key written is gone (a worn mesh was put on again): written again')
         end
         local wrote=paint(parts)
@@ -679,8 +853,8 @@ function Options.new(o)
     -- coop off: the changes not shown yet dropped, the shape keys set removed; the values stay for the next look.
     function self.stop()
         redress,reshow={},{}
-        for _,m in pairs(morphs) do morph(m.c,m.name,0) end
-        slots,morphs,owned,held,seen,seen_head={},{},{},{},nil,nil
+        for _,m in pairs(st.morphs) do morph(m.c,m.name,0) end
+        st.slots,st.morphs,st.owned,st.held,seen,seen_head={},{},{},{},nil,nil
     end
     return self
 end

@@ -1,9 +1,10 @@
 -- Copyright (C) 2026 MotherSphere and the Stellar Blade Online contributors
 -- SPDX-License-Identifier: LicenseRef-SBO-1.0-or-later
 -- SBO License 1.0 or later, in LICENSE and at github.com/MotherSphere/stellar-blade-coop; NOTICE adds a permission.
--- fight/tiers/ui/page.lua: the world tiers page (export tiers_page), a module page under MODES (ui/kit/model.lua says
--- its shape). Its title is nil while SP has no SBO mode installed: no row then. Rows: this save's setting (Select
--- turns it over), the state (on, held or off; Select says why) and the seeds of the open kills (Select pays them now).
+-- fight/tiers/ui/page.lua: the world tiers page (export tiers_page), a page on the SBO menu's Modes tab
+-- (ui/kit/model.lua says its shape). Its title is nil while SP has no SBO mode installed: no row then. Rows: this
+-- save's setting (Select turns it over), the state (on, held or off; Select says why) and the seeds of the open kills
+-- (Select pays them now).
 -- Words: the tiers table of ui/text/.
 local Page={}
 -- o: installed() (true with SP's SBO mode), state() (fight/tiers/tiers.lua's: want, why, native, held, save, open),

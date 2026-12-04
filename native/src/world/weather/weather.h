@@ -39,12 +39,12 @@ inline std::string line(State s, uint8_t region, const worldclock::Weather &w, w
   return b;
 }
 
-// The wxf= row, no newline: each coming spell as region:kind:from:to in UTC seconds, separated by ';'.
-inline std::string forecast_line(const worldclock::Coming *c, int n) {
-  std::string s = "wxf=";
+// The wxf= row, no newline: now=<the shared clock in UTC seconds>, then each coming spell as region:kind:from:to in UTC
+// seconds on that clock, separated by ';'. Lua compares the spells with that now, never with the PC's own clock.
+inline std::string forecast_line(uint64_t now_ms, const worldclock::Coming *c, int n) {
+  std::string s = "wxf=now=" + std::to_string(now_ms / 1000);
   for (int i = 0; i < n; ++i) {
-    if (i)
-      s += ';';
+    s += ';';
     s += std::string(region_name(c[i].region)) + ":" + worldclock::word(c[i].kind) + ":" +
          std::to_string(c[i].from_ms / 1000) + ":" + std::to_string(c[i].to_ms / 1000);
   }

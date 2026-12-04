@@ -10,7 +10,8 @@
 --   gun_zoom=hold|toggle  firing mode while RMB / LT is held (default), or turned on and off by a press
 --   gun_spread=<degrees>  how far a round may land off the reticle point, seen from the camera (0 to 10; spread
 --                         below unless set; 0: every round on the point)
--- On a pad, a tap of D-pad Right (released within pad_tap s) toggles: a hold of it is the bike's (bike/ride.lua).
+-- On a pad, a tap of D-pad Right (released within pad_tap s) toggles: a hold of it is the function wheel's
+-- (main/functions.lua).
 local Config={}
 
 Config.DEFAULTS={

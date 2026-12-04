@@ -923,6 +923,8 @@ function Sbo.new(o)
     function self.target() return lobby_at(link.sbo()) end
     -- In the lobby world: in Xion's or a hall's.
     function self.in_lobby() return self.target()~=nil end
+    -- SB's black of the arrival's hold is up (online/lobby/arrival.lua's held()).
+    function self.arrival_held() return arrival.held() end
     -- A lobby drawn at random among those an entry would use: a hall's key, or 'xion'.
     function self.draw() return pick().key end
     -- The hall lobby pak's version when the halls are in use, else 'xion'.

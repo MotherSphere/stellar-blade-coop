@@ -19,7 +19,8 @@
 -- The sky dressing, from the status line's sun while the native part's light is ours: the painted domes of a real-sky
 -- map hidden; SBO's star layer (a StaticMeshComponent tagged SBO_Stars on the first dome's actor, the dome's
 -- mesh with SB's star material, found again by its tag after a Lua reload) shown at night; each SkyCreator's own time
--- turned with our sun; Xion's night dome in place of its day dome at night. Each part is looked up once per world (a
+-- turned with our sun; Xion's night dome in place of its day dome at night; Xion's lamps lit at night
+-- (world/daynight/lamps.lua). Each part is looked up once per world (a
 -- new EVE address), a dome of a streamed sublevel each time that sublevel comes (its IsLevelVisible read every 2 s
 -- while live), each write made only when its value changes. A dome SB shows again while live (a talk or cutscene may)
 -- is read every 2 s and hidden again (recheck). SB's look comes back at an off, coop off included,
@@ -31,7 +32,13 @@
 -- address changes): kept for this Lua load, so a new EVE in the same world finds them again; also in coop-sky.txt
 -- (o.store, link.store's), so a Lua reload that starts while the native part still holds a cycle reads them there, not
 -- the light it dimmed. o.world(eve) gives the world's address.
+-- Xion's night twins (DESIGN-A 6.6): on a row with twins, the live passes look at the world's SBEnvControlVolume
+-- actors every 2 s, TWIN_LOOKS looks at most, until Rule.twins pairs some, then send them once for this world in one
+-- ask, "sky twin 0x<world> 0x<day volume> 0x<night preset> ...": the native part then draws SB's own night presets
+-- into the day volumes. At the next EVE after a sent ask, "sky twin clear" drops them, so a new world at the old
+-- world's address never meets them.
 local Rule=require('world.daynight.rule')
+local Lamps=require('world.daynight.lamps')
 local U=require('core.unreal')
 local Daynight={}
 local FLAG_EVERY=8 -- Xion's story-night flag read every 8 passes of 250 ms: every 2 s.
@@ -48,6 +55,10 @@ local SUN,SKY_LIGHT='/Script/Engine.DirectionalLight','/Script/Engine.SkyLight'
 local VOLUME='/Script/Engine.PostProcessVolume'
 local FOG='/Script/Engine.ExponentialHeightFog'
 local LAMPS={'/Script/Engine.PointLight','/Script/Engine.SpotLight'} -- The Terrace's night* lamps are of these.
+local ENV_VOLUME='/Script/SB.SBEnvControlVolume'
+local NONE=-1 -- twins_wait once this world's twins are sent or their search failed: no more search.
+-- Looks for a world's twins at most (30 s): each look finds the class by its path (StaticFindObject).
+local TWIN_LOOKS=15
 -- An 8-bit sRGB channel (FColor's) as linear light, as FLinearColor(FColor) reads it.
 local function linear(c)
     c=c/255
@@ -61,6 +72,11 @@ function Daynight.new(o)
     local line,why=nil,nil -- This pass's decision.
     local eve_at,map,where=nil,nil,nil -- EVE's address, her world's map and its key (the map and its address).
     local flag,flag_wait,story=nil,0,false -- Xion's story-night volume this world, passes to its next read, its state.
+    local world_at,twins_wait,twins_told=nil,0,false -- This world's address; passes to the next twin search, or NONE.
+    local twins_looks=0 -- This world's twin searches.
+    -- Whether the native part holds pairs this load sent; whether they are to be dropped (a new EVE since).
+    -- shortcut: a Lua reload forgets an earlier load's pairs, which then hold only for their world's address.
+    local twins_sent,twins_clear=false,false
     local first,stopped=true,false
     local w=nil -- This world's dressing: the parts found at its first live pass, each with the state last written.
     local leftover=nil -- Whether an earlier Lua load may have left its dressing in the world this load starts in.
@@ -68,6 +84,7 @@ function Daynight.new(o)
     local unsaved=false -- kept has values coop-sky.txt lacks.
     local store=o.store or {save=function() return true end,load=function() end}
     local star_now=0 -- The star fade of the last pass (Rule.star_fade), 0 while the sky is not ours.
+    local lone=nil -- An alone row's lamps (lamps.lua) made before this world's first live pass, or nil.
 
     -- The story-night flag of a row that has one: looked up once per world, read every 2 s. A miss or a read that
     -- raises is logged once and leaves the cycle running in that world.
@@ -398,6 +415,8 @@ function Daynight.new(o)
             w.ppv=v and ok and {c=v,what=e.ppv,original=original(e.ppv,{bias})[1],bias=bias} or nil
         end
         if row.terrace then w.terrace=terrace() end
+        if row.lamps then w.lamps=lone or Lamps.new({level=o.level,log=o.log},row.lamps) end
+        lone=nil
         if unsaved and where then save_kept() end
         local lights=e and string.format(', %s %s, %s %s%s',e.sun,w.sun and 'found' or 'missing',e.sky,
             w.sky and 'found' or 'missing',e.ppv and ', '..e.ppv..' '..(w.ppv and 'found' or 'missing') or '') or ''
@@ -508,10 +527,18 @@ function Daynight.new(o)
     -- during its story night).
     local function dress(row,live,n,story_held)
         if not w then
-            if not (live or leftover) then return end
+            if not (live or leftover) then
+                -- An alone row's lamp levels start shown and nothing of SB's hides them: their day side all the same.
+                if row.lamps and row.lamps.alone then
+                    lone=lone or Lamps.new({level=o.level,log=o.log},row.lamps)
+                    lone.pass(false,false,story_held)
+                end
+                return
+            end
             leftover=false
             enter(row)
         end
+        if w.lamps then w.lamps.pass(live,live and n.el<=Rule.NIGHT_DOME_AT,story_held) end
         if w.watched and live then -- At once when the sky becomes ours again: a sublevel may have come meanwhile.
             w.wait=w.wait-1
             if w.wait<0 or not w.live then
@@ -580,6 +607,43 @@ function Daynight.new(o)
         if w.ppv then put(w.ppv,'bias',w.ppv.original,function(c,v) c.Settings.AutoExposureBias=v end) end
     end
 
+    -- The night twins of a twins row's world, from a live pass: a search every LOOK_EVERY passes until it finds pairs,
+    -- then one ask. A world with none yet is logged once; a search that raises is logged and not tried again there.
+    local function twins(row)
+        if not row.twins or twins_wait==NONE or not world_at then return end
+        twins_wait=twins_wait-1
+        if twins_wait>=0 then return end
+        twins_wait,twins_looks=LOOK_EVERY-1,twins_looks+1
+        local ok,e=pcall(function()
+            local volumes,by={},{}
+            for _,a in ipairs(o.actors_of(ENV_VOLUME)) do
+                local data=U.valid(a.EnvSettingData)
+                local v={name=U.text(a:GetFName()),data=data and U.text(data:GetFName()),actor=a,preset=data}
+                volumes[#volumes+1],by[v.name]=v,v
+            end
+            local found=Rule.twins(volumes)
+            if #found==0 then
+                if not twins_told then twins_told=true; o.log('daynight: no night twins in this world yet') end
+                return
+            end
+            local words={string.format('sky twin 0x%x',world_at)}
+            for _,p in ipairs(found) do
+                words[#words+1]=string.format('0x%x 0x%x',o.address(by[p.day].actor),o.address(by[p.night].preset))
+            end
+            local asked_ok,said=o.ask(table.concat(words,' '))
+            if asked_ok then twins_wait,twins_sent=NONE,true end
+            o.log('daynight: night twins for this world: '..#found
+                ..(asked_ok and '' or ', not asked: '..tostring(said)))
+        end)
+        if not ok then
+            twins_wait=NONE
+            o.log('daynight: the night twins search failed in this world: '..U.why(e))
+        elseif twins_wait~=NONE and twins_looks>=TWIN_LOOKS then
+            twins_wait=NONE
+            o.log('daynight: no night twins in this world after '..TWIN_LOOKS..' looks')
+        end
+    end
+
     local function send(want,reason)
         line,why=want,reason
         local ok,said=true,nil
@@ -619,7 +683,9 @@ function Daynight.new(o)
             eve_at,map=at,her and o.map_of(her) or nil
             local found,place=pcall(function() return her and o.world(her) end)
             where=map and found and place and map..' '..tostring(place) or nil
-            flag,flag_wait,story,w=nil,0,false,nil -- Looked up again: the old world's parts died with it.
+            flag,flag_wait,story,w,lone=nil,0,false,nil,nil -- Looked up again: the old world's parts died with it.
+            world_at,twins_wait,twins_told,twins_looks=found and math.tointeger(place) or nil,0,false,0
+            twins_clear=twins_sent
         end
         local row=Rule.row(map)
         local n=row and row.cycle=='on' and Rule.native(o.status()) or nil -- Its zone type before the decision.
@@ -645,9 +711,14 @@ function Daynight.new(o)
             end
         end
         send(want,reason)
+        if twins_clear and o.ask('sky twin clear') then -- Before this world's search; a refusal: again next pass.
+            twins_sent,twins_clear=false,false
+            o.log('daynight: night twins dropped')
+        end
         if row and row.cycle=='on' then
             local live=line~='sky off' and n~=nil and LIVE[n.state]==true and n.el~=nil and n.h~=nil
             dress(row,live,n,why=='Xion story night')
+            if live then twins(row) end
             star_now=live and Rule.star_fade(n.el) or 0
         else leftover=false; star_now=0 end
     end

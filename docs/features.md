@@ -53,8 +53,8 @@ achievements, which cannot be taken back.
   host's Steam friend waits until the host accepts them. With Friends join without asking off, the host's friends wait
   too. The invited friend joins once their save has loaded, even if Steam had to start their game. The menu also finds
   sessions, invites, leaves and changes the settings. F6 shows the status and F8 leaves the session. On any controller
-  the game reads (a DualSense with Steam Input off included), View held for 1 s opens the menu. The mouse works in it
-  too.
+  the game reads (a DualSense with Steam Input off included), the pad drives the menu once F5 has opened it. The mouse
+  works in it too.
 - The game's pause menu gets an Online tab after Settings. RB on Settings (E on the keyboard) or a click on the tab
   opens the Online page, laid out like the game's Settings page: SBO's settings and session rows with their values.
   Its rows change a value, take a key or run as the game's Settings rows do, through the same code as the co-op menu.
@@ -117,11 +117,12 @@ achievements, which cannot be taken back.
   which a result panel shows. Your best of each world goes in `coop-records.txt`. The native part calls SB's check on
   the game thread. Its one write to game memory is the setup byte SB itself sets on a photo challenge row before it
   checks it. Not tested in game yet (see [online/modes/photohunt.md](online/modes/photohunt.md)).
-- The bike: F3, D-pad Right held 1 s or `coop bike` puts EVE on a motorbike from the game's files, on any save. She
-  rides it with the left stick, leans into turns, drifts with R2 or B and jumps with the game's Jump; her attacks and
-  items are off while she rides. Your friend's ghost of you and the match-lobby ghosts show the bike. It stays where she
-  gets off, one place for each save, where the players linked with you see it too. Its riding model adapts dCharisma1's
-  Eve On Wheels, with his consent. It is not tested in game yet (see [vehicles/bike.md](vehicles/bike.md)).
+- The bike: F3, the function wheel (D-pad Right held 1 s, or F1 held) or `coop bike` puts EVE on a motorbike from
+  the game's files, on any save. She rides it with the left stick, leans into turns, drifts with R2 or B and jumps with
+  the game's Jump; her attacks and items are off while she rides. Your friend's ghost of you and the match-lobby ghosts
+  show the bike. It stays where she gets off, one place for each save, where the players linked with you see it too. Its
+  riding model adapts dCharisma1's Eve On Wheels, with his consent. It is not tested in game yet (see
+  [vehicles/bike.md](vehicles/bike.md)).
 - Gun mode: F4 (`gun_key`) or a tap of D-pad Right gives EVE the NIKKE DLC's rifle outside its missions, on any save,
   as a third-person shooter. `gun_mode=off` (Options, Controls) turns it off. While its rifle layer is rebuilt, the
   key only shows the notice `Gun mode: rebuilding`. It brings the rifle out only with the optional pak `zNGMSpike_P`
@@ -129,7 +130,8 @@ achievements, which cannot be taken back.
   2026-11-21, on game build 26123051. It has not been played between two players. An earlier version of its rounds on
   a co-op save ran in the 2026-11-21 test: the count's first read came 0.37 s after the rifle out. Its page records no
   game test of the fixes the rounds got after that test (see
-  [fight/gunmode.md](fight/gunmode.md#rounds-on-a-co-op-save)).
+  [fight/gunmode.md](fight/gunmode.md#rounds)).
+- The function wheel: D-pad Right held 1 s, or F1 held: gun mode, bike, Warp to Xion, Warp to last camp.
 - Day and night: the sun moves across the sky on the maps that can show it, by one clock that every SBO player shares
   through UTC, so players on the same map see the same sky with no network message. One real hour is one game day; the
   night runs from about :52 to :12 past each hour. It runs in solo play, in online sessions, in the hall lobbies, in
@@ -156,12 +158,18 @@ achievements, which cannot be taken back.
   `BS_1000` outfit, for 5000 gold. The game does the buy and puts the suit in EVE's inventory. Each player buys in
   their own game. Nothing of the shop goes over the Steam link. Its rows go in at the title screen and never reach your
   own saves. It has not been tested in game yet (see [world/teamshop.md](world/teamshop.md)).
-- The Stellar Closet: F1 (`closet_key`), a tap of D-pad Left on a controller or `coop closet menu` opens the closet
-  menu in the game world, the SBO lobby world included. In it EVE wears pieces of different outfits together, slot by
-  slot: base body, skin suit, underwear, stockings, top, pants, shoes, gloves, belt, coat, cape, jewellery and body
-  hardware. A full-body outfit overrides the body slots. A tap is a press let go before 0.3 s. Holding D-pad Left for
-  0.3 s still opens the emote wheel. Its page records one check in game: the read of the stock hairs for the Head tab
+- The Stellar Closet: the game's Equipment page holds it. Open it from the pause menu, from the Closet row of the SBO
+  menu's Online tab or with `coop closet menu`. In it EVE wears pieces of different outfits together, slot by slot:
+  base body, skin suit, underwear, stockings, top, pants, shoes, gloves, belt, coat, cape, jewellery and body
+  hardware. A full-body outfit overrides the body slots. Its page records one check in game: the read of the stock hairs for the Head tab
   passed on 2026-11-27 with 25 hairs and 3 ponytails (see [closet/closet.md](closet/closet.md)).
+- Characters: `coop character <id>` puts one of 12 SBO characters on EVE in place of her own look, display only. Lily
+  has 7 outfits, so the list holds 18 ids. The character creator opens at the first Online arrival while no
+  character is stored, then from `coop character pick` or the Character row of the pause menu's Online page. It shows
+  the pick on SB's own menu stage. The pick is kept in `coop-creator.txt` and on the SBO server when signed in. Players
+  of the shared world receive it as a look number, which nothing draws yet. The characters' pak `zSBO_Characters_P`
+  ships with the next release. The creator has not been tested in game (see
+  [characters/characters.md](characters/characters.md)).
 - The Xion lift (experimental test tool): `coop lift place` places each end of a lift where EVE stands, its top end in
   Stellar Blade's Xion and its bottom end in SBO Xion. The cabin is Stellar Blade's own, spawned at run time.
   `menu_key` in the cabin, or View held 1 s on a pad, starts the ride. It needs the Steam link, a co-op save and the

@@ -77,29 +77,31 @@ assert(capture_look==look,'The capture holds the same table: dyes and effects of
 assert(logged('keys: F6 is also bound by a mod loaded earlier; both run') and not logged('keys: F5 is also bound')
     and not logged('keys: F8 is also bound'),'Checked before our own bind')
 -- Every F-key but F10 bound once, with Shift, Ctrl, Alt, then alone (a modified press first); then Alt+Enter, Enter
--- and the fourteen navigation keys (E for the tabs of the lobby's settings and of the Sessions screen, F for its
--- Refresh; Esc last of them, after the closet camera's twelve keys: Shift+U and Shift+O before the plain U and O, P
--- last),
+-- and the fifteen navigation keys (E for the tabs of the lobby's settings and of the Sessions screen, F for its
+-- Refresh, G for the closet's favourite on the Equipment page; Esc last of them, after the closet camera's fifteen keys: Shift+U and Shift+O before the plain U and O, P,
+-- Page Up and Page Down, then N, Save preset, last), Tab (the chat box's quick strip),
 -- then the left mouse button (the co-op menu, the co-op saves' question) and the right one (the co-op menu).
-assert(#binds==44+2+14+12+2,#binds)
+assert(#binds==44+2+15+15+1+2,#binds)
 assert(binds[1].key=='Key.F1' and binds[1].modifiers[1]==0x10 and binds[2].modifiers[1]==0x11
     and binds[3].modifiers[1]==0x12 and binds[4].key=='Key.F1' and not binds[4].modifiers and binds[44].key=='Key.F12')
 for _,b in ipairs(binds) do assert(b.key~='Key.F10','F10 opens the console') end
-for i,k in ipairs({{'U',0x10},{'O',0x10},{'J'},{'L'},{'I'},{'K'},{'U'},{'O'},{'C'},{'BACKSPACE'},{'V'},{'P'}}) do
-    assert(binds[59+i].key=='Key.'..k[1] and mod(binds[59+i].modifiers)==k[2],'camera key '..k[1])
+for i,k in ipairs({{'U',0x10},{'O',0x10},{'J'},{'L'},{'I'},{'K'},{'U'},{'O'},{'C'},{'BACKSPACE'},{'V'},{'P'},{'PAGE_UP'},
+        {'PAGE_DOWN'},{'N'}}) do
+    assert(binds[60+i].key=='Key.'..k[1] and mod(binds[60+i].modifiers)==k[2],'camera key '..k[1])
 end
 assert(binds[45].key=='Key.RETURN' and binds[45].modifiers[1]==0x12 and binds[46].key=='Key.RETURN'
-    and not binds[46].modifiers and binds[58].key=='Key.E' and binds[59].key=='Key.F' and binds[72].key=='Key.ESCAPE'
-    and binds[73].key=='Key.LEFT_MOUSE_BUTTON' and binds[74].key=='Key.RIGHT_MOUSE_BUTTON' and not binds[73].modifiers
-    and not binds[74].modifiers)
+    and not binds[46].modifiers and binds[58].key=='Key.E' and binds[59].key=='Key.F' and binds[60].key=='Key.G'
+    and binds[76].key=='Key.ESCAPE' and binds[77].key=='Key.TAB' and not binds[77].modifiers
+    and binds[78].key=='Key.LEFT_MOUSE_BUTTON' and binds[79].key=='Key.RIGHT_MOUSE_BUTTON' and not binds[78].modifiers
+    and not binds[79].modifiers)
 local executed=executes
 press('F8'); assert(executes==executed+1 and #queued==1 and #asked==0,'Nothing runs before the flush')
 flush(); assert(executes==executed+1 and asked[1]=='leave' and printed[#printed-1]=='[StellarCoop] key F8: leave\n')
 assert(last():find('OK: asked the native part: leave',1,true),last())
 press('F5'); flush()
-assert(#asked==1 and logged('key F5: menu') and last()=='[StellarCoop] STOP: the co-op menu opens in the game world '
-    ..'only\n' and said[#said]=='The co-op menu opens in the game world only.'
-    and said_en[#said]=='The co-op menu opens in the game world only.','F5 opens the menu, never hosts')
+assert(#asked==1 and logged('key F5: menu') and last()=='[StellarCoop] STOP: the SBO menu opens in the game world '
+    ..'only\n' and said[#said]=='The SBO menu opens in the game world only.'
+    and said_en[#said]=='The SBO menu opens in the game world only.','F5 opens the menu, never hosts')
 press('F11'); press('F5','SHIFT'); flush(); assert(#asked==1 and not logged('key F11') and not logged('key Shift+F5'),
     'Keys no action holds: nothing')
 clock=clock+1 -- Past the drop of a plain press right after a modified one (below).
@@ -114,8 +116,8 @@ kit_language='fr-FR'; press('F6'); flush()
 assert(last()=='[StellarCoop] OK: Co-op: not in a session.\n' and said[#said]=='Co-op : aucune session en cours.',
     "The log in English, the screen in the game's language")
 press('F5'); flush()
-assert(last()=='[StellarCoop] STOP: the co-op menu opens in the game world only\n'
-    and said[#said]=='Le menu co-op ne s\'ouvre que dans le monde du jeu.',said[#said])
+assert(last()=='[StellarCoop] STOP: the SBO menu opens in the game world only\n'
+    and said[#said]=='Le menu SBO ne s\'ouvre que dans le monde du jeu.',said[#said])
 -- coop mark: every word typed, cleaned like a chat line, in one request; none is a mark with no text.
 coop('mark','boss','start','\27[31m','\226\128\174ok')
 assert(asked[#asked]=='mark boss start [31m ok'
@@ -200,15 +202,16 @@ assert(rt.o.ready()==true,'A link and a player controller: the teleport tabs may
 cv.pc=nil; assert(rt.o.ready()==false,'No player controller yet'); cv.pc=cv.stale
 assert(rt.o.ready()==false,'Another object at the old address'); cv.pc=cv.PC
 assert(pt.o.ready()==true and pt.o.enabled()==true,'The pause menu\'s Online tab: as the teleport tabs, on by default')
--- The Online page's two native reads (main/boot.lua), handed to the tab: how many of 5 (coop_pause_enter) or 12
--- (coop_pause_page) arguments come back is the answer, as a word or a tab; any other count is nil and why.
+-- The Online and Shop pages' native reads (main/boot.lua), handed to the tab: how many of 5 (coop_pause_enter,
+-- coop_pause_enter_shop), 13 (coop_pause_page) or 10 (coop_pause_asked) arguments come back is the answer, as a word or
+-- a tab; any other count is nil and why.
 for n,word in ipairs({'entered','shown','none','locked','off'}) do
     pe.answer=n
     local got=pt.o.enter()
     assert(got==word,'coop_pause_enter '..n..': '..tostring(got))
 end
-for n=1,9 do pp.answer=n; assert(pt.o.tab()==n,'coop_pause_page '..n) end
-for n,word in pairs({[10]='other',[11]='none',[12]='off'}) do
+for n=1,10 do pp.answer=n; assert(pt.o.tab()==n,'coop_pause_page '..n) end
+for n,word in pairs({[11]='other',[12]='none',[13]='off'}) do
     pp.answer=n; assert(pt.o.tab()==word,'coop_pause_page '..n)
 end
 pe.answer,pp.answer=0,0
@@ -216,8 +219,13 @@ local no_word,no_why=pt.o.enter()
 assert(no_word==nil and no_why=='coop_pause_enter answered 0')
 no_word,no_why=pt.o.tab()
 assert(no_word==nil and no_why=='coop_pause_page answered 0')
-assert(pe.calls==6 and pp.calls==13,pe.calls..' '..pp.calls)
-pe.answer,pp.answer=1,11
+assert(pe.calls==6 and pp.calls==14,pe.calls..' '..pp.calls)
+pe.answer,pp.answer=1,12
+assert(pt.o.enter(10)=='entered' and ps.calls==1 and pe.calls==6,'Tab 10: the Shop entry')
+pa.answer=10; assert(pt.o.asked()==10)
+pa.answer=9; assert(pt.o.asked()==9)
+pa.answer=0; assert(pt.o.asked()==nil)
+pa.answer=9
 assert(ra.steers==2 and ra.steered_at==1,'The driving each frame, before the native tick: the pose has its yaw')
 -- coop race: its words to online/modes/race/run.lua (record, cp, save, cancel, quit on any slot), its start on the
 -- co-op save slot only; race.new got the [DR] logger, the link, the ghost, the Doro look, the notices, Night
@@ -501,6 +509,9 @@ assert(on_line:find('|Kaanta: secret one|Kaanta joined.|',1,true) and on_line:fi
 local made=table.concat(chat_calls,'|',calls+1)
 assert(made:find('^session false|receive Kaanta secret one [%d.]+|fail|session true|receive Kaanta secret two [%d.]+$'),
     made)
+chat_lines={{text='\u{E000}4 Thanks!'},{text='\u{E000}9 x'}}; loops[2].f(); local tail=table.concat(said,'|')
+assert(tail:find('Kaanta: Thanks!',1,true) and tail:find('Kaanta: x',1,true) and not tail:find('\u{E000}',1,true),
+    'U10: a quick reply on the line above EVE, never the marker')
 kit_language='fr-FR'; chatting=true; chat_lines={{text='secret three'}}; loops[2].f(); chatting=nil
 assert(table.concat(said,'|'):find('|Kaanta : secret three|',1,true),"In the game's language")
 for i=#said,1,-1 do
@@ -955,6 +966,17 @@ loops[1].f()
 assert(wr.restores==wr.r+1 and wr.ticks==wr.t+1,'Both each frame')
 assert(last()=='[StellarCoop] STOP: coop wear stopped on an error: x\n',last())
 wr.says=nil
+-- coop character: its words to characters/wear.lua, coop-character.txt and the status line through the link; its
+-- tick in the 250 ms pass.
+assert(ch.o.store=='store coop-character.txt' and ch.o.log and ch.o.status and ch.o.closet_worn and ch.o.wear_worn,
+    'coop-character.txt through the link')
+ch.o.log('put tachy: CH_NPC_TachyNPC_Body')
+assert(last()=='[StellarCoop][CH] put tachy: CH_NPC_TachyNPC_Body\n',last())
+coop('character','raven')
+assert(last()=='[StellarCoop] OK: ch put raven\n',last())
+ch.t=ch.ticks
+loops[2].f()
+assert(ch.ticks==ch.t+1,'Its tick in the 250 ms pass')
 -- coop scene: a scene's name on a co-op save only, the list and stop on any (an extra word reaches it, to be refused
 -- there); each frame its restore (done once, inside it) and its tick, whose message is reported.
 sc.o.log('play: CreateSBZoneEvent(6, LYC02GO_E_Theater_002) called')
@@ -1182,6 +1204,7 @@ assert(gd.stops==1,'off ends what coop gardener fight does')
 assert(td.stops==1,'off ends what coop tendril fight does')
 assert(mx.stops==1,'off ends what coop mxiii does')
 assert(wr.stops==1,'off gives EVE the game\'s meshes back')
+assert(ch.stops==1,'off gives EVE her own look back from a coop character')
 assert(sc.stops==1,'off stops a scene')
 assert(ln.stops==1,'off ends the cut scene lines')
 assert(gl.stops==1,'off puts bGlide back')
@@ -1223,6 +1246,7 @@ assert(#asked==before and #printed==lines+4 and printed[lines+1]=='[StellarCoop]
 coop('status'); assert(last():find('OK: mod=v',1,true),'status still answers')
 local drawn,probed,recruited=notice_ticks,probe_ticks,rc_ticks
 dr.t,ra.t,ra.s,lv.t,li.t,wr.t,sc.t,ln.t=dr.ticks,ra.ticks,ra.steers,lv.ticks,li.ticks,wr.ticks,sc.ticks,ln.ticks
+ch.t=ch.ticks
 gl.t,em.t,gd.t,td.t,mx.t=gl.ticks,em.ticks,gd.ticks,td.ticks,mx.ticks
 loops[1].f(); assert(ticks==23 and notice_ticks==drawn,'No native tick and nothing drawn after coop off')
 assert(mx.ticks==mx.t,'No coop mxiii tick after coop off')
@@ -1232,6 +1256,7 @@ assert(li.ticks==li.t,'No Lion tick after coop off')
 assert(gd.ticks==gd.t,'No Gardener tick after coop off')
 assert(td.ticks==td.t,'No Tendril tick after coop off')
 assert(wr.ticks==wr.t,'No coop wear tick after coop off')
+assert(ch.ticks==ch.t,'No coop character tick after coop off')
 assert(sc.ticks==sc.t,'No coop scene tick after coop off')
 assert(ln.ticks==ln.t,'No coop lines tick after coop off')
 assert(gl.ticks==gl.t,'No coop glide tick after coop off')
@@ -1317,19 +1342,23 @@ assert(logged('ghost: K2_DestroyActor: no world') and notice_stops==stops+1 and 
 toggle_raise,active=nil,false
 status_text='mod=v proto=3 steam=ready\nlink=none lobby=0\nlast=#1 ready\n'
 -- An older DLL without the Online page's exports: each read gives nil and the loadlib reason. Nothing is called.
-pe.missing,pp.missing=true,true
+pe.missing,pp.missing,ps.missing,pa.missing=true,true,true,true
 load_main(true)
 do
     local word,why=pt.o.enter()
     assert(word==nil and why=='the native part has no coop_pause_enter (not exported)',tostring(why))
+    word,why=pt.o.enter(10)
+    assert(word==nil and why=='the native part has no coop_pause_enter_shop (not exported)',tostring(why))
     word,why=pt.o.tab()
     assert(word==nil and why=='the native part has no coop_pause_page (not exported)',tostring(why))
-    assert(pe.calls==0 and pp.calls==0)
+    word,why=pt.o.asked()
+    assert(word==nil and why=='the native part has no coop_pause_asked (not exported)',tostring(why))
+    assert(pe.calls==0 and pp.calls==0 and ps.calls==0 and pa.calls==0)
 end
-pe.missing,pp.missing=false,false
-
--- closet_key (F1 unless set) runs the closet action: the closet menu's toggle (closet/ui/menu.lua), which opens it or
--- is its Back; a refused open is reported. The loader stub of an off closet module takes the press and raises nothing.
+pe.missing,pp.missing,ps.missing,pa.missing=false,false,false,false
+-- the_sbo_menu_keys: closet_key (F1 unless set) opens the function wheel at its F-key, or closes the SBO menu while it
+-- is open; menu_key (F5 unless set) toggles the SBO menu on its Online tab, or runs the lobby's key in the SBO lobby.
+-- An off closet module does not matter: the key is the function wheel's. closet_key=none: F1 does nothing.
 ;(function()
     local Loader=require('main.loader')
     local M
@@ -1338,22 +1367,35 @@ pe.missing,pp.missing=false,false
     settings_text=''
     load_main(true)
     Loader.run=run
-    local toggles,answer=0,{true,'closet menu: open'}
-    M.closet_menu={toggle=function() toggles=toggles+1; return table.unpack(answer) end,
-        is_open=function() return false end}
+    local toggles,ids=0,{}
+    M.menu.toggle=function(id) toggles=toggles+1; ids[#ids+1]=tostring(id); return true end
+    local presses,closes={},0
+    M.functions={press=function(d,k) presses[#presses+1]=d..':'..tostring(k) end}
     clock=clock+1
     key('F1')
-    assert(toggles==1 and logged('key F1: closet'),'F1 toggles the closet menu')
-    answer={false,'Stellar Closet does not open in combat.'}
+    assert(presses[1]=='key:1' and logged('key F1: closet'),'F1 opens the function wheel')
+    local is_open,close=M.menu.is_open,M.menu.close
+    M.menu.is_open=function() return true end; M.menu.close=function() closes=closes+1 end
     clock=clock+1
     key('F1')
-    assert(toggles==2 and last()=='[StellarCoop] STOP: Stellar Closet does not open in combat.\n',last())
-    M.closet_menu=Loader.STUB
+    assert(closes==1 and #presses==1,'F1 with the SBO menu open closes it')
+    M.menu.is_open,M.menu.close=is_open,close
+    M.off_modules.closet='boom'
     clock=clock+1
-    local lines=#printed
     key('F1')
-    assert(#printed==lines+1 and printed[lines+1]=='[StellarCoop] key F1: closet\n',
-        'the stub takes the press and raises nothing')
+    assert(#presses==2,'the closet module off: F1 still opens the function wheel')
+    M.off_modules.closet=nil
+    clock=clock+1
+    key('F5')
+    assert(toggles==1 and ids[#ids]=='online' and #presses==2,'F5: the Online tab')
+    local lobby=0
+    local in_lobby,lobby_key=M.sbo.in_lobby,M.lobby_key
+    M.sbo.in_lobby=function() return true end
+    M.lobby_key=function() lobby=lobby+1 end
+    clock=clock+1
+    key('F5')
+    assert(lobby==1 and toggles==1,'F5 in the SBO lobby: the lobby\'s key')
+    M.sbo.in_lobby,M.lobby_key=in_lobby,lobby_key
     settings_text='closet_key=none\n'
     load_main(true)
     clock=clock+1
@@ -1361,11 +1403,14 @@ pe.missing,pp.missing=false,false
     assert(not table.concat(printed,'|'):find('key F1',1,true),'closet_key=none: F1 does nothing')
 end)()
 
--- The closet's HUD entry (closet/wiring.lua): ticked with the closet key's F-key, F1 unless set, nil for none; ten times
--- a second at most. A key with Shift, Ctrl or Alt gives nil too: the entry shows one key icon, so Shift+F3 would show
--- F3, the bike's key. coop off takes it off. Without the native part no closet menu is built and no key or chord opens
--- it: the entry is not ticked.
+-- The SBO menu's HUD entry (main/frame.lua): ticked with the chat's key, Enter, whatever closet_key says; ten times a
+-- second at most. coop off takes it off. Without the native part no closet menu is built and no key or chord opens
+-- it: the entry is not ticked. The runtime ticks it, the closet module on or off.
 ;(function()
+    local M
+    local Loader=require('main.loader')
+    local run=Loader.run
+    Loader.run=function(state,list) M=state; return run(state,list) end
     local function keys(text,native)
         settings_text=text
         load_main(native~=false)
@@ -1374,69 +1419,17 @@ end)()
         return hu.keys
     end
     local k=keys('')
-    assert(k[1]=='F1' and #k>=2 and #k<=3,'F1 by default, ten times a second: '..table.concat(k,' '))
-    assert(keys('closet_key=F3\n')[1]=='F3','the closet key\'s F-key')
-    assert(keys('closet_key=Shift+F3\n')[1]=='none','a key with a modifier: nil')
-    assert(keys('closet_key=none\n')[1]=='none','no closet key: nil')
+    assert(k[1]=='Enter' and #k>=2 and #k<=3,'the chat key on the keyboard, ten times a second: '..table.concat(k,' '))
     assert(#keys('',false)==0,'no tick without the native part')
     keys('')
+    M.off_modules.closet='boom'; hu.keys={}; for _=1,10 do clock=clock+0.02; loops[1].f() end; assert(hu.keys[1]=='Enter','the closet module off: the entry still ticks'); M.off_modules.closet=nil
     local hides=hu.hides
     coop('off')
     assert(hu.hides==hides+1,'coop off takes the entry off')
 end)()
 
--- The pad reads for the closet: M.pad_bits() gives X, L3 and R3 held as bits (1, 2, 4) from coop_padbits' 8 arguments,
--- M.pad_levels() the right stick's x and y (-1 to 1) and the triggers (0 to 1) from four coop_levels calls of 260, each
--- answer saying which level it is. An older DLL without them: one log line, both nil, the wheel's reads still load.
-;(function()
-    local Loader=require('main.loader')
-    local M
-    local run=Loader.run
-    Loader.run=function(state,list) M=state; return run(state,list) end
-    settings_text=''
-    load_main(true)
-    assert(M.pad_bits()==0,'nothing held')
-    pr.bits=5
-    assert(M.pad_bits()==5,'X and R3')
-    local rx,ry,lt,rt=M.pad_levels()
-    assert(rx==0 and ry==0 and lt==0 and rt==0 and pr.calls==4,'at rest, in four calls')
-    pr.levels={1+130+64,1+195+16,1+64,1+65} -- Out of order: each answer says which level it is.
-    rx,ry,lt,rt=M.pad_levels()
-    assert(rx==1 and ry==-1 and lt==1 and rt==0.25,table.concat({rx,ry,lt,rt},' '))
-    pr.missing=true
-    load_main(true)
-    Loader.run=run
-    assert(M.pad_bits==nil and M.pad_levels==nil and M.wheel_reads~=nil
-        and logged('Native pad bits and levels unavailable: coop_padbits: not exported'),table.concat(printed,'|'))
-    pr.missing=false
-end)()
-
--- The held keys for the closet camera: M.held_keys() gives the bits of coop_keys' 512 arguments (1 right mouse, 2
--- middle mouse, 4 Shift, 8 I, 16 J, 32 K, 64 L, 128 U, 256 O). An older DLL without it: one log line, nil, the pad's
--- reads still load.
-;(function()
-    local Loader=require('main.loader')
-    local M
-    local run=Loader.run
-    Loader.run=function(state,list) M=state; return run(state,list) end
-    settings_text=''
-    load_main(true)
-    assert(M.held_keys()==0,'nothing held')
-    kh.bits=1+4+64
-    assert(M.held_keys()==69,'right mouse, Shift and L')
-    assert(cc.o.held_keys()==69 and cc.o.pointer~=nil and cc.o.pointer==M.kit.pointer,'the closet camera reads them and the kit\'s mouse')
-    kh.bits=511
-    assert(M.held_keys()==511,'all nine')
-    kh.missing=true
-    load_main(true)
-    Loader.run=run
-    assert(M.held_keys==nil and M.pad_bits~=nil and logged('Native held keys unavailable: coop_keys: not exported'),
-        table.concat(printed,'|'))
-    kh.missing=false
-end)()
-
 -- The mouse wheel for the closet camera: M.mouse_wheel() gives the notches of coop_wheel's 130 arguments (65 + the
--- notches, up positive). An older DLL without it: one log line, nil, the held keys still load.
+-- notches, up positive). An older DLL without it: one log line, nil, the emote wheel's reads still load.
 ;(function()
     local Loader=require('main.loader')
     local M
@@ -1447,39 +1440,17 @@ end)()
     assert(M.mouse_wheel()==0,'no turn')
     mw.notches=3
     assert(M.mouse_wheel()==3,'three notches up')
-    assert(cc.o.mouse_wheel()==3,'the closet camera reads them')
+    assert(cc.o.mouse_wheel()==3,'the studio camera reads them')
     mw.notches=-64
     assert(M.mouse_wheel()==-64,'64 notches down')
     mw.notches=0
     mw.missing=true
     load_main(true)
     Loader.run=run
-    assert(M.mouse_wheel==nil and M.held_keys~=nil and logged('Native mouse wheel unavailable: coop_wheel: not exported'),
+    assert(M.mouse_wheel==nil and M.wheel_reads~=nil
+        and logged('Native mouse wheel unavailable: coop_wheel: not exported'),
         table.concat(printed,'|'))
     mw.missing=false
-end)()
-
--- The held menu keys for the closet menu's repeat: M.nav_held() gives the bits of coop_nav's 4 arguments (1 up, 2
--- down). An older DLL without it: one log line, nil.
-;(function()
-    local Loader=require('main.loader')
-    local M
-    local run=Loader.run
-    Loader.run=function(state,list) M=state; return run(state,list) end
-    settings_text=''
-    load_main(true)
-    assert(M.nav_held()==0,'nothing held')
-    nk.bits=2
-    assert(M.nav_held()==2,'down held')
-    nk.bits=3
-    assert(M.nav_held()==3,'both')
-    nk.bits=0
-    nk.missing=true
-    load_main(true)
-    Loader.run=run
-    assert(M.nav_held==nil and M.mouse_wheel~=nil and logged('Native menu keys unavailable: coop_nav: not exported'),
-        table.concat(printed,'|'))
-    nk.missing=false
 end)()
 
 -- Without the native tick export, the pose path's commands say so.

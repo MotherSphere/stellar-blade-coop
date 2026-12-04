@@ -27,14 +27,14 @@
 -- the fetch's other lines with a 32-byte money name, within 200 bytes; coop gift's notices with a 32-byte name and
 -- alias within 200 bytes; the 30 module names in every table; the notice
 -- of a module that failed to load with the longest of them within 200 bytes; the Online page's words, one for each
--- category and section of ui/kit/online_model.lua, each within its column; Stellar Closet's menu words: a slot name
--- for each of closet/slots.lua's Slots.LIST ids, a tab for each Slots.MENUS id and a region for each Slots.REGIONS
--- name, each tab within 16 columns, each key hint within 14, its notices within 200 bytes, the Colour tab's name and
--- about line for each closet/colour.lua role and a name for Off and each swatch, the roles within a row's title column,
--- the swatches within its value column, the Body tab's shape value (closet/shape.lua) at 100 within its value column,
--- the presets rows' titles (closet/presets.lua) within the title column and the filter's values within the value one;
+-- category and section of ui/kit/online_model.lua, each within its column; Stellar Closet's Equipment page words: a
+-- slot name for each of closet/slots.lua's Slots.LIST ids and a region page label for each Slots.MENUS id, each label
+-- within 16 columns, its notices within 200 bytes, a name for each closet/colour.lua role and for Off and each swatch,
+-- the roles within a row's title column, the swatches within its value column, the Shape page's value
+-- (closet/shape.lua) at 100 within its value column, a preset with no name within the title column;
 -- the SBO sign-in's notices within 200 bytes, banned with a 60-byte reason and with no_reason; the shared world's
--- notices, each of T.en's keys in every table, within 200 bytes with channel 65535 and a ban's end date.
+-- notices, each of T.en's keys in every table, within 200 bytes with channel 65535 and a ban's end date; the weather
+-- forecast's header, regions and spells within the Online page's columns.
 package.path='mod/StellarCoop/Scripts/?.lua;'..package.path
 local T=require('ui.text')
 local CULTURES=require('ui.text.culture').CULTURES -- The game's text cultures.
@@ -66,11 +66,11 @@ assert(T.fr and next(T.fr),'French stays complete')
 -- Every one of the 22 tables names the ghost's drone, sounds and faces rows.
 for culture,t in pairs(T) do if type(t)=='table' and t.row and t.row.dyes then
     assert(type(t.row.drone)=='string' and type(t.row.sounds)=='string' and type(t.row.faces)=='string',culture) end end
--- The modules' names for the off notice: exactly T.en's 34 keys in every table (tests/tools/modules_test.py checks
+-- The modules' names for the off notice: exactly T.en's 35 keys in every table (tests/tools/modules_test.py checks
 -- them against main.lua's MODULES).
 local MODULE_KEYS=0
 for _ in pairs(T.en.modules) do MODULE_KEYS=MODULE_KEYS+1 end
-assert(MODULE_KEYS==34,'T.en.modules: '..MODULE_KEYS..' names')
+assert(MODULE_KEYS==35,'T.en.modules: '..MODULE_KEYS..' names')
 for name,t in pairs(T) do
     if type(t)=='table' and next(t) then
         local n=0
@@ -126,6 +126,8 @@ local function notices(w)
         'join_refused','bike','gun','gift','spseeds','tiers','raids'}) do
         for _,text in pairs(w[group]) do if text~=w.group.places then lines[#lines+1]=fill(text) end end
     end
+    for _,text in pairs(w.hub.refused) do lines[#lines+1]=text end -- Why the SBO menu does not open (ui/kit/hub.lua).
+    for _,text in pairs(w.hub.shop) do lines[#lines+1]=text end -- The Shop tab's rows and lock word (ui/kit/hub_shop.lua).
     -- A member in a solo area (online/group/group.lua): each place with a 32-byte name.
     for _,place in pairs(w.group.places) do lines[#lines+1]=w.group.solo:format(NAME,place) end
     -- The bike's refusals (vehicles/bike/ride.lua) with the paid fetch's offer after them, as its mount joins them:
@@ -248,20 +250,16 @@ local function notices(w)
     local longest=''
     for _,name in pairs(w.modules) do if #name>#longest then longest=name end end
     lines[#lines+1]=w.module_off:format(longest)
-    -- Stellar Closet's notices (closet/ui/menu.lua): each refused open, each close, each answer of Make preview
-    -- pictures, the save, the failed wear and the reset, the body switched to a 32-byte outfit name and the clipping
-    -- limbs.
-    for _,group in ipairs({'refused','closed','thumbs'}) do
-        for _,text in pairs(w.closet[group]) do lines[#lines+1]=text end
-    end
-    lines[#lines+1]=w.closet.saved
-    lines[#lines+1]=w.closet.failed
+    -- Stellar Closet's notices (closet/equip/page.lua and page_model.lua): each answer of Clear preview pictures, the
+    -- reset, the Preview picture's answers (saved with a 32-byte outfit name) and a pack face not built on EVE's
+    -- skeleton (closet/head/wear.lua).
+    for _,text in pairs(w.closet.thumbs) do lines[#lines+1]=text end
     lines[#lines+1]=w.closet.reset_done
-    lines[#lines+1]=fill(w.closet.presets.saved) -- A preset's name: a 32-byte one.
-    lines[#lines+1]=w.closet.presets.none
-    lines[#lines+1]=fill(w.closet.switched)
-    local r=w.closet.regions
-    lines[#lines+1]=w.closet.clips:format(table.concat({r.ArmUpper,r.Forearm,r.Hand,r.Calf,r.Foot},', '))
+    lines[#lines+1]=w.closet.equip.no_open -- The SBO menu's Closet row when the pause menu does not open.
+    lines[#lines+1]=fill(w.closet.picture.saved)
+    lines[#lines+1]=w.closet.picture.none
+    lines[#lines+1]=w.closet.picture.failed
+    lines[#lines+1]=w.closet.head.face_rig
     return lines
 end
 -- Columns a word takes: an East Asian wide character two, a combining mark none, any other one.
@@ -293,6 +291,31 @@ for name in pairs(CULTURES) do
         fits(name..' value',text,VALUE)
     end
     for k,text in pairs(w.hint) do fits(name..'.hint.'..k,text,HINT) end
+    for i=1,8 do fits(name..'.chat.quick.'..i,w.chat.quick[i],23) end -- A chip of 600 units: (600-60)//23.
+    -- The chat box's hint (online/session/chat.lua's field, 1132 units, Mideum 34: about 18 units a column) names Tab.
+    fits(name..'.chat.hint',w.chat.hint,1132//18); assert(w.chat.hint:find('Tab',1,true),name..'.chat.hint: no Tab')
+    -- The pad keyboard's row 5 (online/session/ui/chat_pad.lua): keys of 300 units, (300-60)//23 = 10 columns; Shift,
+    -- Space and Delete start after their pad glyph's 56 units, (244-60)//23 = 8; Keyboard is a chip.
+    local k=w.chat.keys
+    fits(name..'.chat.keys.shift',k.shift,7); fits(name..'.chat.keys.space',k.space,8)
+    fits(name..'.chat.keys.delete',k.delete,8); fits(name..'.chat.keys.send',k.send,10)
+    fits(name..'.chat.keys.quick',k.quick,10); fits(name..'.chat.keys.keyboard',k.keyboard,23)
+    fits(name..'.chat.keys.accents',k.accents,10); fits(name..'.chat.keys.letters',k.letters,10)
+    for k,text in pairs(w.hub.tabs) do fits(name..'.hub.tabs.'..k,text,16) end -- The SBO menu's strip (ui/kit/hub.lua).
+    for k,text in pairs(w.hub.shop) do fits(name..'.hub.shop.'..k,text,LABEL) end -- The Shop tab's rows (ui/kit/hub_shop.lua).
+    fits(name..'.hub.lobby_menu',w.hub.lobby_menu,LABEL) -- The Online tab's rows.
+    -- The Closet row's description in the Online tab's detail line (the rows' 1640 units, about 23 a column), a clean
+    -- chat line; its header head.closet is checked with the other headers.
+    fits(name..'.hub.closet_desc',w.hub.closet_desc,1640//UNIT)
+    assert(Chat.clean(w.hub.closet_desc)==w.hub.closet_desc,name..'.hub.closet_desc: not clean chat text')
+    assert(w.head.closet=='STELLAR CLOSET',name..'.head.closet: the brand in upper case, as the other headers')
+    assert(type(w.closet.equip.no_open)=='string',name..': closet row texts')
+    -- The friend picker (ui/kit/friend_picker.lua): its header, its note rows, its state values, its note.
+    local pk=w.picker
+    fits(name..'.picker.title',pk.title,40)
+    for _,k in ipairs({'reading','empty','overlay'}) do fits(name..'.picker.'..k,pk[k],LABEL) end
+    for _,k in ipairs({'online','busy','away'}) do fits(name..'.picker.'..k,pk[k],VALUE) end
+    assert(Chat.clean(pk.sent:format('W'))==pk.sent:format('W'),name..'.picker.sent: over 200 bytes or a control')
     -- The co-op saves' question (online/saves/saves.lua): its text within 5 body rows of 78 columns, as each phase
     -- shows it, the question with the invite line a held invite adds.
     local s=w.saves
@@ -463,37 +486,104 @@ for name in pairs(CULTURES) do
     -- columns, so Thai's marks count as nothing), the notice when the game stays paused within the feed's 200 bytes.
     local pt=w.pause_tab
     fits(name..'.pause_tab.tab',pt.tab,16)
+    fits(name..'.hub.tabs.shop',w.hub.tabs.shop,16) -- The 10th tab button copies the 16-column TextWidthValue.
     assert(Chat.clean(pt.stuck)==pt.stuck,name..'.pause_tab.stuck: '..#pt.stuck..' bytes or a control')
-    -- Stellar Closet's menu (closet/ui/view.lua): a tab's word within the game's tab button (16 columns, as the
-    -- Online tab's), a key hint within the menu's hint cell (HINT).
+    assert(Chat.clean(pt.shop_stuck)==pt.shop_stuck,
+        name..'.pause_tab.shop_stuck: '..#pt.shop_stuck..' bytes or a control')
+    -- A region page's label (closet/equip/page_model.lua's region rows): within 16 columns, as a tab button's word.
     for k,text in pairs(w.closet.tabs) do fits(name..'.closet.tabs.'..k,text,16) end
-    -- A fitting tab's label is its word through closet.beta ("%s (Beta)"), within the same 16 columns.
-    for _,menu in ipairs(require('closet.slots').MENUS) do
-        if menu[3] then fits(name..'.closet.beta '..menu[1],w.closet.beta:format(w.closet.tabs[menu[1]]),16) end
-    end
-    for k,text in pairs(w.closet.hints) do fits(name..'.closet.hints.'..k,text,HINT) end
-    -- The Colour tab's rows: a role's name within a row's title column, a swatch's name within its value column.
+    -- The Global colours rows: a role's name within a row's title column, a swatch's name within its value column.
     for k,text in pairs(w.closet.colour.roles) do fits(name..'.closet.colour.roles.'..k,text,LABEL) end
     for k,text in pairs(w.closet.colour.swatches) do fits(name..'.closet.colour.swatches.'..k,text,VALUE) end
-    -- The Body tab's shape rows (closet/shape.lua): a value of 100 within a row's value column.
+    -- The Shape page's rows (closet/shape.lua): a value of 100 within a row's value column.
     fits(name..'.closet.shape.value',w.closet.shape.value:format(100),VALUE)
-    -- The Full tab's presets rows (closet/presets.lua): Save look as preset, Preset 99 and the filter row's title
-    -- within a row's title column, its values within the value column.
-    local pr=w.closet.presets
-    fits(name..'.closet.presets.save',pr.save,LABEL)
-    fits(name..'.closet.presets.name',pr.name:format(99),LABEL)
-    fits(name..'.closet.presets.filter',pr.filter,LABEL)
-    fits(name..'.closet.presets.all',pr.all,VALUE)
-    fits(name..'.closet.presets.favourites',pr.favourites,VALUE)
-    -- The Head tab (closet/ui/menu.lua): Game's own as the Hair or Ponytail row's value and No ponytail as a tile's
-    -- name within the value column, the pack ponytail's detail line.
-    local hd=w.closet.head
-    fits(name..'.closet.head.own',hd.own,VALUE)
-    fits(name..'.closet.head.no_ponytail',hd.no_ponytail,VALUE)
-    assert(type(hd.pack_ponytail)=='string' and hd.pack_ponytail~='',name..'.closet.head.pack_ponytail: missing')
+    -- A preset row with no name (closet/equip/rows.lua): Preset 99 within a row's title column.
+    fits(name..'.closet.presets.name',w.closet.presets.name:format(99),LABEL)
+    -- The Equipment page's rows (closet/equip/rows.lua): each label within a row's title column (the filter row with
+    -- its longest value), a clean chat line each.
+    local eq=w.closet.equip
+    assert(eq.save_preset==nil,name..'.closet.equip.save_preset: presets live only on the Presets page')
+    for _,k in ipairs({'reset','make_thumbs','clear_thumbs','stock'}) do
+        fits(name..'.closet.equip.'..k,eq[k],LABEL)
+        assert(Chat.clean(eq[k])==eq[k],name..'.closet.equip.'..k..': not clean chat text')
+    end
+    -- The closet's sorts after SB's (closet/equip/page.lua): each name in its hint ('Sort: %s') within a label (the
+    -- hint line lays its hints out by their width).
+    assert(eq.filter==nil and eq.filters==nil,name..'.closet.equip: no Show: row any more')
+    assert(select(2,eq.hints.sort:gsub('%%s',''))==1,name..'.closet.equip.hints.sort: one %s')
+    for _,k in ipairs({'custom','stock','fav'}) do
+        local text=eq.hints.sort:format(eq.sorts[k])
+        fits(name..'.closet.equip.sorts.'..k,text,LABEL)
+        assert(Chat.clean(text)==text,name..'.closet.equip.sorts.'..k..': not clean chat text')
+    end
+    -- The closet's pages (closet/equip/page_model.lua): each row's label within a row's title column, a clean chat line
+    -- each; the three Yes/No questions (header rows) clean chat lines, the preset's name a 12-place one.
+    for _,k in ipairs({'global','wear','rename','delete','name','save','yes','no'}) do
+        fits(name..'.closet.equip.'..k,eq[k],LABEL)
+        assert(Chat.clean(eq[k])==eq[k],name..'.closet.equip.'..k..': not clean chat text')
+    end
+    -- The Presets page (closet/equip/page_model.lua): its rows' labels within a row's title column; the Overwrite
+    -- question a header row like Delete's; the missing pieces line a clean chat line.
+    for _,k in ipairs({'save_look','load','overwrite'}) do
+        fits(name..'.closet.equip.'..k,eq[k],LABEL)
+        assert(Chat.clean(eq[k])==eq[k],name..'.closet.equip.'..k..': not clean chat text')
+    end
+    assert(select(2,eq.overwrite_ask:gsub('%%s',''))==1,name..'.closet.equip.overwrite_ask: one %s')
+    assert(Chat.clean(eq.missing)==eq.missing,name..'.closet.equip.missing: not clean chat text')
+    assert(w.closet.tabs.presets,name..'.closet.tabs.presets: the Presets button and page')
+    for _,text in ipairs({eq.reset_ask,eq.clear_ask,eq.delete_ask:format(('W'):rep(12)),
+            eq.overwrite_ask:format(('W'):rep(12))}) do
+        assert(Chat.clean(text)==text,name..'.closet.equip: '..text..': not clean chat text')
+    end
+    -- The studio camera's hint line (closet/equip/page.lua over SB's key hints): each word within a key hint's cell,
+    -- clean text with its longest keyboard key name in front.
+    for _,k in ipairs({'pan','light','bright','reset','leave'}) do
+        local text=eq.hints[k]
+        fits(name..'.closet.equip.hints.'..k,text,HINT)
+        assert(Chat.clean('Shift+I J K L  '..text)=='Shift+I J K L  '..text,name..'.closet.equip.hints.'..k..': not clean')
+    end
+    -- The Camera/Lighting mode's name and the light's move hints (Schizo 1 Dec 2026): within a label, as the Colour
+    -- hint (the hint line lays its hints out by their width, closet/equip/hints.lua's width), clean with the longest
+    -- keyboard key names in front.
+    for _,k in ipairs({'camera','move'}) do
+        local text=eq.hints[k]
+        fits(name..'.closet.equip.hints.'..k,text,LABEL)
+        assert(Chat.clean('Left Right PgUp PgDn  '..text)=='Left Right PgUp PgDn  '..text,
+            name..'.closet.equip.hints.'..k..': not clean')
+    end
+    -- The camera mode's pad hints (Schizo 3 Dec 2026: 'LT + right stick pans'): the right stick's Rotate/Zoom (rotate
+    -- and zoom joined by '/') and Square held + a trigger's Brightness (bright_hold): each within a label, clean.
+    local joined=(eq.hints.rotate or '?')..'/'..(eq.hints.zoom or '?')
+    for k,text in pairs({rotate=joined,bright_hold=eq.hints.bright_hold}) do
+        assert(type(eq.hints[k])=='string' and eq.hints[k]~='',name..'.closet.equip.hints.'..k..': missing')
+        fits(name..'.closet.equip.hints.'..k,text,LABEL)
+        assert(Chat.clean(text)==text,name..'.closet.equip.hints.'..k..': not clean')
+    end
+    -- A region page's favourite mark (G, R3) and Make preview's hints (P5): Make preview, Take picture, Cancel. Each
+    -- within a label, clean with its keyboard key name in front.
+    for _,k in ipairs({'fav','preview','snap','cancel'}) do
+        local text=eq.hints[k]
+        fits(name..'.closet.equip.hints.'..k,text,LABEL)
+        assert(Chat.clean('Space  '..text)=='Space  '..text,name..'.closet.equip.hints.'..k..': not clean')
+    end
+    -- Save preset on the top Equipment screen (Schizo 1 Dec 2026) and its line after a save with a 12-place name:
+    -- within a label, clean chat text, one %s.
+    fits(name..'.closet.equip.hints.save_preset',eq.hints.save_preset,LABEL)
+    assert(select(2,eq.hints.preset_saved:gsub('%%s',''))==1,name..'.closet.equip.hints.preset_saved: one %s')
+    local saved=eq.hints.preset_saved:format(('W'):rep(12))
+    fits(name..'.closet.equip.hints.preset_saved',saved,LABEL)
+    for _,text in ipairs({eq.hints.save_preset,saved}) do
+        assert(Chat.clean(text)==text,name..'.closet.equip.hints: '..text..': not clean chat text')
+    end
+    -- The Colour & options hint (D-pad Right, Right arrow) on a highlighted suit row: within a label (the hint line lays
+    -- its hints out by their width), clean with its keyboard key name in front. No Colour and options row any more.
+    fits(name..'.closet.equip.hints.colour',eq.hints.colour,LABEL)
+    assert(Chat.clean('Right arrow  '..eq.hints.colour)=='Right arrow  '..eq.hints.colour,
+        name..'.closet.equip.hints.colour: not clean')
+    assert(eq.colour==nil,name..'.closet.equip.colour: no Colour and options row any more')
 end
--- Stellar Closet's names: a slot name for each Slots.LIST id, a tab for each Slots.MENUS id, a region for each
--- Slots.REGIONS name, and no other (the other tables have T.en's keys, checked above).
+-- Stellar Closet's names: a slot name for each Slots.LIST id, a region page label for each Slots.MENUS id, and no
+-- other (the other tables have T.en's keys, checked above).
 local Slots=require('closet.slots')
 local function keys_are(at,words,list)
     local want={}
@@ -508,14 +598,13 @@ for _,entry in ipairs(Slots.LIST) do slot_ids[#slot_ids+1]=entry[1] end
 for _,menu in ipairs(Slots.MENUS) do menu_ids[#menu_ids+1]=menu[1] end
 assert(#slot_ids==73 and #menu_ids==10 and #Slots.REGIONS==10,'closet/slots.lua: '..#slot_ids..' slots')
 keys_are('T.en.closet.slots.',T.en.closet.slots,slot_ids)
-keys_are('T.en.closet.tabs.',T.en.closet.tabs,menu_ids)
-keys_are('T.en.closet.regions.',T.en.closet.regions,Slots.REGIONS)
--- The Colour tab (closet/colour.lua): a name and an about line for each role, a name for Off and each swatch.
+-- The tabs also name the Presets button and page (closet/equip/buttons.lua), which is no Slots.MENUS id.
+keys_are('T.en.closet.tabs.',T.en.closet.tabs,{'presets',table.unpack(menu_ids)})
+-- The Global colours rows (closet/colour.lua): a name for each role, a name for Off and each swatch.
 local Colour=require('closet.colour')
 local swatch_ids={'off'}
 for _,s in ipairs(Colour.SWATCHES) do swatch_ids[#swatch_ids+1]=s[1] end
 keys_are('T.en.closet.colour.roles.',T.en.closet.colour.roles,Colour.ROLES)
-keys_are('T.en.closet.colour.about.',T.en.closet.colour.about,Colour.ROLES)
 keys_are('T.en.closet.colour.swatches.',T.en.closet.colour.swatches,swatch_ids)
 -- Thai writes a leading vowel (U+0E40 to U+0E44) before its consonant: no word ends on one.
 local function thai(t,at)
@@ -664,6 +753,20 @@ for name in pairs(CULTURES) do
     local p=T.pick(name).online_page
     for k,text in pairs(p.cat) do fits(name..'.online_page.cat.'..k,text,16) end
     for k,text in pairs(p.sec) do fits(name..'.online_page.sec.'..k,text,40) end
+end
+-- The weather forecast's section (world/weather/ui/forecast.lua) in every language: T.en's kinds and regions, its
+-- header within a section's 40 columns, a region within the page's title column (580 units: 25), a spell and a
+-- running one with the longest kind within its value column (960 units: 41), calm too.
+for name in pairs(CULTURES) do
+    local x=T.pick(name).weather
+    fits(name..'.weather.forecast',x.forecast,40)
+    for k in pairs(T.en.weather.regions) do fits(name..'.weather.regions.'..k,assert(x.regions[k],k),25) end
+    for k in pairs(T.en.weather.kinds) do
+        local kind=assert(x.kinds[k],name..'.weather.kinds.'..k)
+        fits(name..'.weather.spell '..k,x.spell:format(kind,'23:59','23:59'),41)
+        fits(name..'.weather.now '..k,x.now:format(kind,'23:59'),41)
+    end
+    fits(name..'.weather.calm',x.calm,41)
 end
 
 -- The SBO sign-in's notices (online/auth/wiring.lua) within the feed's 200 bytes in every language: banned with a

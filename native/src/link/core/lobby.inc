@@ -273,23 +273,16 @@ private:
           } else if (listed_) {
             event("hosting lobby " + id + " (public: listed)");
             notice("Hosting a public session: other players can find it in Find a session.");
-          } else if (!code_.empty()) { // A match lobby's host shares the code: no overlay over the game.
-            if (session)
-              api_.invite_dialog(friends_, lobby_);
-            event("hosting " + (session ? "" : seeking_ + " match ") + "lobby " + id + ", join code " + code_ +
-                  (session ? ": invite dialog opened" : ""));
+          } else if (!code_.empty()) { // No overlay over the game: the code, or the Online tab's friend picker.
+            event("hosting " + (session ? "" : seeking_ + " match ") + "lobby " + id + ", join code " + code_);
             notice(session ? "Hosting. Your join code is " + code_ + "."
                            : "Hosting a private " + seeking_ + " match. Your join code is " + code_ + ".");
           } else if (hosting_ == Who::invitation) {
-            api_.invite_dialog(friends_, lobby_);
-            event("hosting lobby " + id +
-                  " without a join code: its high part is not 0x01860000; invite dialog opened");
-            notice("Hosting without a join code (unexpected lobby id): invite a friend from the Steam overlay "
-                   "(Shift+Tab).");
+            event("hosting lobby " + id + " without a join code: its high part is not 0x01860000");
+            notice("Hosting without a join code (unexpected lobby id). Invite a friend from the Online tab.");
           } else {
-            api_.invite_dialog(friends_, lobby_);
-            event("hosting lobby " + id + ": invite dialog opened");
-            notice("Hosting: invite a friend from the Steam overlay (Shift+Tab).");
+            event("hosting lobby " + id + " (friends only)");
+            notice("Invite a friend from the Online tab.");
           }
         }
       }

@@ -67,7 +67,7 @@ link_files['coop-guide.txt']=nil
 load_main(true)
 kit_ready=true; quarter(); assert(kit_shown.guide)
 pad(2); assert(gfocus()=="Don't show again")
-pad(1); pad(7); assert(gfocus()=='Next' and not kit_shown.menu and not logged('pad: menu'))
+pad(1); pad(7); assert(gfocus()=='Next' and not kit_shown.sbo_menu and not logged('pad: menu'))
 pad(5); assert(page()=='Page 1 of 9','A within 1 s: nothing')
 clock=clock+1
 pad(5); assert(page()=='Page 2 of 9','A runs Next')
@@ -82,7 +82,7 @@ assert(kit_shown.saves and kit_holder=='saves')
 coop('ui','reset')
 saves_info,at_title,kit_ready={},false,false
 
--- In the world: the co-op menu's Guide row closes the menu and opens the guide on its first page, its keys the
+-- In the world: the SBO menu's Guide row (Help tab) closes the menu and opens the guide on its first page, its keys the
 -- guide's; menu_key and View held do nothing while it is open; the game's input back 150 ms after Esc closes it. coop
 -- guide opens it too; coop ui reset closes it; coop off stops it.
 link_files['coop-guide.txt']='x\n'
@@ -90,12 +90,12 @@ in_world=true
 load_main(true)
 kit_ready=true; quarter()
 assert(not kit_shown.guide,'Never by itself in the world')
-key('F5'); to('Guide'); key('RETURN')
-assert(not kit_shown.menu and kit_shown.guide and kit_holder=='guide' and page()=='Page 1 of 9')
+key('F5'); tab('Help'); to('Guide'); key('RETURN')
+assert(not kit_shown.sbo_menu and kit_shown.guide and kit_holder=='guide' and page()=='Page 1 of 9')
 assert(logged('guide: open (asked)') and logged('menu: guide open'))
 clock=clock+0.25; loops[1].f(); assert(kit_input and kit_holder=='guide','The menu\'s late give-back leaves it alone')
-key('F5'); assert(kit_shown.guide and not kit_shown.menu,'menu_key: nothing')
-pad(7); assert(kit_shown.guide and not kit_shown.menu,'View held: nothing')
+key('F5'); assert(kit_shown.guide and not kit_shown.sbo_menu,'menu_key: nothing')
+pad(7); assert(kit_shown.guide and not kit_shown.sbo_menu,'View held: nothing')
 key('RIGHT_ARROW'); assert(page()=='Page 2 of 9')
 key('ESCAPE'); assert(not kit_shown.guide and kit_input,'Esc closes it; the input 150 ms later')
 clock=clock+0.25; loops[1].f(); assert(not kit_input,'The game has its input back')
@@ -110,7 +110,7 @@ quarter()
 coop('guide'); assert(kit_shown.guide and page()=='Page 1 of 9' and last()=='[StellarCoop] OK: guide open\n')
 coop('guide'); assert(last()=='[StellarCoop] OK: the guide is open\n')
 coop('ui','reset'); assert(not kit_shown.guide and logged('guide: closed on page 1 (coop ui reset)'))
-key('F5'); to('Join with a code'); key('RETURN')
+key('F5'); tab('Online'); to('Join with a code'); key('RETURN') -- It opens on its last tab: Help.
 coop('guide'); assert(kit_shown.code and not kit_shown.guide and kit_holder=='code','Nor over the code box')
 coop('ui','reset')
 coop('guide','x'); assert(last()=='[StellarCoop] STOP: Use: coop guide\n')

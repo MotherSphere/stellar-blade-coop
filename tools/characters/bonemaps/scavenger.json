@@ -1,0 +1,85 @@
+{
+  "about": "Bone map of SB's scavenger skeleton (CH_NPC_ScavengerFemale_A_Skeleton: Hazel, Olivia, Kara) onto EVE's body bones, for the character maps that name it as base. Each target is the EVE body bone (bonemaps/eve_body_deform_bones.json, mirrored bones left out) whose skin lies at the same place: the limb segment its weighted vertices sit on and their weighted mean t along it (0 = upper joint, 1 = lower joint), measured on CH_NPC_ScavengerFemale_A and CH_P_EVE_08 in the bind pose. Twist joints sit one step earlier than Kaya's (forearm and calf Twist at t 0, Twist1 at t 0.5; Kaya t 0.5 and 1.0), so they are mapped by the skin they carry, not by name: forearm Twist t 0.59 -> Forearm-Tw1 (EVE t 0.51), Twist1 t 0.87 -> Forearm-Tw0 (0.86); calf Twist t 0.49 -> Calf-Tw1 (0.45), Twist1 t 0.82 -> Calf-Tw0 (0.83); thigh Twist t 0.34 -> Thigh-Tw1 (0.41), Twist1 t 0.68 -> Bip001-Thigh (0.72), one step later than Kaya's thigh. Sub bones (scale helpers at a joint) follow their limb bone, as Kaya's. Shoulder: Deltoid (upper arm t 0.15, clavicle 32 %) -> UpperArm-Tw0 (t 0.32); Clavicle helper (clavicle t 0.62, upper arm 27 %) -> Shoulder1 (0.52, 33 %); Trap (clavicle t 0.94) -> Bip001-Clavicle (0.65); Scapula (upper arm t 0.21, clavicle 38 %) -> Shoulder0 (0.20, 54 %); EVE's Deltoid R, Venter and AX1T are mirrored and not used. Hip (thigh t 0.13) and Vente (t -0.19) hang from the pelvis in her rig (Dm-X-Hip), EVE's Hip-Reg (t 0.08) and Venter2 (t -0.02) from the thigh: each goes half to Bip001-Pelvis, half to the EVE helper. Knee and KneeBack hang from her thigh, EVE's Knee from the calf on the left and the thigh on the right: they go half to the thigh, half to the calf on both sides. Back straps (Ab_BAcc, rigid bodies in game) and the hip bag (Ab_Bag2) have no EVE chain. The strap's top piece follows Bip001-Spine2 (its rig parent, the skin it blends with), the next the spine segment it lies on (Bip001-Spine), the pieces from the hips down Bip001-Pelvis: a hanging strap does not follow a leg. The bag lies on the spine segment (t 0.86): Bip001-Spine. X = L and R.",
+  "drop": [
+    "SC_LinkTarget"
+  ],
+  "bones": {
+    "Ab-L-UpperArm-Twist": "Ab-L-UpperArm-Tw0",
+    "Ab-L-UpperArm-Twist1": "Ab-L-UpperArm-Tw1",
+    "Ab-L-UpperArm-Sub": "Bip001-L-UpperArm",
+    "Ab-L-biceps": "Bip001-L-UpperArm",
+    "Ab-L-Forearm-Sub": "Bip001-L-Forearm",
+    "Ab-L-ForeArm-Twist": "Ab-L-Forearm-Tw1",
+    "Ab-L-ForeArm-Twist1": "Ab-L-Forearm-Tw0",
+    "Ab-L-Deltoid": "Ab-L-UpperArm-Tw0",
+    "Ab-L-Clavicle": "Ab-L-Shoulder1",
+    "Ab-L-Trap": "Bip001-L-Clavicle",
+    "Ab-L-Scapula": "Ab-L-Shoulder0",
+    "Ab-L-Hip": {
+      "Bip001-Pelvis": 0.5,
+      "Ab-L-Hip-Reg": 0.5
+    },
+    "Ab-L-Vente": {
+      "Bip001-Pelvis": 0.5,
+      "Ab-L-Venter2": 0.5
+    },
+    "Ab-L-Thigh-Twist": "Ab-L-Thigh-Tw1",
+    "Ab-L-Thigh-Twist1": "Bip001-L-Thigh",
+    "Ab-L-Thigh-Sub": "Bip001-L-Thigh",
+    "Ab-L-KneeBack": {
+      "Bip001-L-Thigh": 0.5,
+      "Bip001-L-Calf": 0.5
+    },
+    "Ab-L-Calf-Sub": "Bip001-L-Calf",
+    "Ab-L-Calf-Twist": "Ab-L-Calf-Tw1",
+    "Ab-L-Calf-Twist1": "Ab-L-Calf-Tw0",
+    "Ab_BAcc04L": "Bip001-Pelvis",
+    "Ab_BAcc05L": "Bip001-Pelvis",
+    "Ab_BAcc06L": "Bip001-Pelvis",
+    "Ab-R-UpperArm-Twist": "Ab-R-UpperArm-Tw0",
+    "Ab-R-UpperArm-Twist1": "Ab-R-UpperArm-Tw1",
+    "Ab-R-UpperArm-Sub": "Bip001-R-UpperArm",
+    "Ab-R-biceps": "Bip001-R-UpperArm",
+    "Ab-R-Forearm-Sub": "Bip001-R-Forearm",
+    "Ab-R-ForeArm-Twist": "Ab-R-Forearm-Tw1",
+    "Ab-R-ForeArm-Twist1": "Ab-R-Forearm-Tw0",
+    "Ab-R-Deltoid": "Ab-R-UpperArm-Tw0",
+    "Ab-R-Clavicle": "Ab-R-Shoulder1",
+    "Ab-R-Trap": "Bip001-R-Clavicle",
+    "Ab-R-Scapula": "Ab-R-Shoulder0",
+    "Ab-R-Hip": {
+      "Bip001-Pelvis": 0.5,
+      "Ab-R-Hip-Reg": 0.5
+    },
+    "Ab-R-Vente": {
+      "Bip001-Pelvis": 0.5,
+      "Ab-R-Venter2": 0.5
+    },
+    "Ab-R-Thigh-Twist": "Ab-R-Thigh-Tw1",
+    "Ab-R-Thigh-Twist1": "Bip001-R-Thigh",
+    "Ab-R-Thigh-Sub": "Bip001-R-Thigh",
+    "Ab-R-KneeBack": {
+      "Bip001-R-Thigh": 0.5,
+      "Bip001-R-Calf": 0.5
+    },
+    "Ab-R-Calf-Sub": "Bip001-R-Calf",
+    "Ab-R-Calf-Twist": "Ab-R-Calf-Tw1",
+    "Ab-R-Calf-Twist1": "Ab-R-Calf-Tw0",
+    "Ab_BAcc04R": "Bip001-Pelvis",
+    "Ab_BAcc05R": "Bip001-Pelvis",
+    "Ab_BAcc06R": "Bip001-Pelvis",
+    "Ab-NeckSub": "Bip001-Neck",
+    "Ab_BAcc01": "Bip001-Spine2",
+    "Ab_BAcc02": "Bip001-Spine",
+    "Ab_BAcc03": "Bip001-Pelvis",
+    "Ab_Bag2": "Bip001-Spine",
+    "Ab-L-Knee": {
+      "Bip001-L-Thigh": 0.5,
+      "Bip001-L-Calf": 0.5
+    },
+    "Ab-R-Knee": {
+      "Bip001-R-Thigh": 0.5,
+      "Bip001-R-Calf": 0.5
+    }
+  }
+}

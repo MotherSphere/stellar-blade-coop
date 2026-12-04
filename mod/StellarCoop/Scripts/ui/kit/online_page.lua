@@ -16,21 +16,27 @@
 -- in the list, right or select into the rows, up and down there over the headers, back to the list; back in the list
 -- closes the pause menu. In the rows, as on SB's Settings page: left and right change the focused row's value, select
 -- gives a list row its next value or runs an action row, a click on a row's value part goes down on its left half and
--- up on its right half, a click elsewhere on a row is select. Each press runs through the co-op menu's own model and
+-- up on its right half (a slider with a jump_step, the closet's: the click sets the value under it, the left button
+-- held drags it, a held left or right repeats faster and faster), a click elsewhere on a row is select. Each press runs through the co-op menu's own model and
 -- code (o.act: ui/kit/menu.lua's act), so both menus change a value and run a row the same way. A press the co-op
 -- menu's rules refuse (a row not shown now, a range at its end, a write refused) plays SB's refusal sound and changes
 -- nothing; the pane says why when there is a why. Select on a key row waits for the next key as the co-op menu does:
 -- the row reads Press a key, the pane says which keys; an F-key (main/keys.lua through ui/kit/pause_tab.lua's capture)
 -- is checked against the other keys by the co-op menu's own bind, Enter puts back its default, Esc or B stops the wait,
 -- the mouse and the other words do nothing meanwhile. Host a session asks first (a second Select within 3 s, as Leave),
--- then hosts in place with the Create a session screen's request; Invite and Write a bug report run in place too.
--- Guide, Find a session and Join with a code open a sub-page: its rows show in place of the category's (the left list
--- stays), back returns to its row, a click on a list item shows that category. On Chat, which still needs the game's
--- text box, it answers 'away':
+-- then hosts in place with the Create a session screen's request; Write a bug report runs in place too.
+-- Guide, Find a session, Join with a code and Invite a friend (ui/kit/friend_picker.lua: the online Steam friends,
+-- select invites one) open a sub-page: its rows show in place of the category's (the left list stays), back returns
+-- to its row, a click on a list item shows that category. Every way out of a sub-page runs its close (leave_sub).
+-- On Chat, which still needs the game's text box, it answers 'away':
 -- ui/kit/pause_tab.lua closes the pause menu, then runs the row as the co-op menu does. The Test tools and the
 -- developer pages stay in the co-op menu (F5), the menu for admins and debugging: the page has no row that opens it.
+-- Lobby menu answers 'away'. Version is an info row.
 -- The modules' blocks (o.blocks, main/input.lua: SBO's account, the staff tools) show in a category of their own, SBO,
 -- before Help: each block a section, its rows option or rolling rows with their own words and press (Page.blocks).
+-- A row's press may answer a function as its third value: it runs once the pause menu closed, as a row of AWAY.
+-- The weather forecast (o.forecast, main/input.lua: world/weather's block) shows as a section of Display after Sky, a
+-- row a region with its coming spells (Page.with_forecast); select on it does nothing but SB's refusal sound.
 -- Every engine call runs in pcall on the game thread. An engine error that is not a part's own turns the page off until
 -- the mod reloads with one line; the Online tab then opens the co-op menu as before. A look a part refuses is logged
 -- once a kind. Only UI: no save, no SetInputMode, no Slate focus taken. main/input.lua builds it behind its own guard.
@@ -41,6 +47,7 @@ local Parts=require('ui.kit.parts')
 local Model=require('ui.kit.model')
 local Online=require('ui.kit.online_model')
 local Join=require('core.line')
+local Picker=require('ui.kit.friend_picker')
 -- Slots in the rows window, the most lines it holds (11 rows of 130 in 1448; a longer category scrolls); seconds
 -- between mouse looks: none, SB's own menus answer the mouse at once and a look each 0.1 s read as lag in the game;
 -- seconds between two reads of the state while the page shows (an online session that began or ended).
@@ -89,6 +96,8 @@ function Page.label(w,gw,row,ctx)
     if row.text then return row.text end
     if row.member then return w.lobby.set.mute:format(Join.name(row.name) or '') end
     if row.id=='guide' then return gw.row end
+    if row.id=='lobby_menu' then return w.hub.lobby_menu end
+    if row.id=='version' then return w.lobby.set.version end
     local label=w.row[row.id or row.key] or ''
     if row.id=='remove' then label=label:format(Join.name(ctx.stranger and ctx.stranger.name) or w.ask.someone) end
     return label
@@ -97,7 +106,9 @@ end
 -- row and a block's row: its own ('' keeps SB's word off).
 function Page.value(w,row,ctx)
     if row.sub or row.block then return row.shown end
+    if row.shown~=nil then return row.shown end -- A row of another model that carries its value (shop_model's lock).
     if row.id=='copy' then return ctx.code end
+    if row.id=='version' then return ctx.version end
     if row.member then return w.value[row.muted and 'on' or 'off'] end
     local v=row.key and ctx.values and ctx.values[row.key]
     if v==nil or row.bind then return v end
@@ -119,6 +130,7 @@ local function lines(cat)
     return out
 end
 local function first(list) for i,line in ipairs(list) do if not line.head then return i end end end
+Page.lines,Page.first=lines,first -- The SBO menu's Settings tab (ui/kit/hub_settings.lua) places its cursor with them.
 -- The modules' blocks as the SBO category's sections: list is o.blocks's answer, {{id=, label=, rows={{id=, text=,
 -- shown=, desc=, kind= ('option' or 'rolling'), press=function(dir) -> ok, note}}}}; cache keeps each row's table by
 -- block and row id, so the cursor follows a row from one draw to the next. A block with no row is left out.
@@ -145,14 +157,25 @@ function Page.with_blocks(cats,sections)
     table.insert(cats,at,{id=Online.BLOCKS,sections=sections})
     return cats
 end
--- The cursor: in the left list (list) or in the rows, its category, its line in that category and the first line
--- shown (top).
+-- The categories with the forecast's sections (Page.blocks's) in Display after Sky, when Display shows.
+function Page.with_forecast(cats,sections)
+    for _,cat in ipairs(cats) do
+        if cat.id=='display' then
+            local at=#cat.sections+1
+            for i,sec in ipairs(cat.sections) do if sec.id=='sky' then at=i+1 end end
+            for j,sec in ipairs(sections) do table.insert(cat.sections,at+j-1,sec) end
+        end
+    end
+    return cats
+end
+-- The cursor (at: the layout its window scrolls in; nil is Page.AT): in the left list (list) or in the rows, its
+-- category, its line in that category and the first line shown (top).
 function Page.cursor() return {list=true,cat=1,row=2,top=0} end
 -- The lines of list shown from line top+1 down the rows window, as SB's Settings rows: each line's index i, its y and
 -- its height h. A header is head high with a band above it unless it is the first line shown, a row h high; the lines
 -- that end inside the window.
-function Page.place(list,top)
-    local A,out=Page.AT.rows,{}
+function Page.place(list,top,at)
+    local A,out=(at or Page.AT).rows,{}
     local y=A.y
     for i=top+1,#list do
         local h=list[i].head and A.head or A.h
@@ -166,7 +189,7 @@ end
 -- Keeps the cursor's line in view with one line around it (a header above the first row shows), the window filled down
 -- to the category's last line.
 local function scroll(cur,list)
-    local function last(top) return top+#Page.place(list,top) end
+    local function last(top) return top+#Page.place(list,top,cur.at) end
     local top=cur.top
     while top>0 and last(top-1)>=#list do top=top-1 end
     if cur.row<=top+1 then top=math.max(0,cur.row-2)
@@ -196,6 +219,29 @@ function Page.move(cur,cats,word)
     elseif word=='back' then cur.list=true end
     return nil
 end
+-- The mouse wheel's notches n (up positive) over cats: the cursor walks the rows one row a notch (from the list, onto
+-- the first row first), stopping at the first and the last row; the window follows it (scroll), so the mouse reaches
+-- the rows below the window. true when the cursor moved.
+function Page.wheel(cur,cats,n)
+    if #cats==0 or n==0 then return false end
+    cur.cat=math.max(1,math.min(cur.cat,#cats))
+    local list=lines(cats[cur.cat])
+    if not first(list) then return false end
+    local was=not cur.list and cur.row
+    local steps=math.abs(n)
+    if cur.list or not list[cur.row] or list[cur.row].head then -- The first notch lands on the first row.
+        cur.list,cur.row,steps=false,first(list),steps-1
+    end
+    local dir=n>0 and -1 or 1
+    for _=1,steps do
+        local i=cur.row+dir
+        while list[i] and list[i].head do i=i+dir end
+        if not list[i] then break end
+        cur.row=i
+    end
+    scroll(cur,list)
+    return cur.row~=was
+end
 -- What a press (word: 'select', 'left' or 'right') asks of a row: 'change' and -1 or 1 for left or right on a setting
 -- row with values or a range; 'select' for select on any other row and for left or right on a mute row (drawn as a
 -- two-value row: the arrows mute or unmute); 'sub' and -1 or 1 for select on a sub-page's row and for left or right on
@@ -209,26 +255,92 @@ function Page.press(row,word)
     if row.member or word=='select' then return 'select' end
     if row.key and not row.bind then return 'change',word=='left' and -1 or 1 end
 end
+-- The co-op menu's answer to a press on row (Page.press's how and dir) at now: online_model's owner of the row points
+-- at it, then changes or selects it. action, key, text (model.lua's), or nil: no owner, the row not shown now (the
+-- session ended, the code went), a range at its end, a confirm whose row went. The SBO menu's Settings tab shares it.
+function Page.ask(model,ctx,row,how,dir,now)
+    local m=model.owner(row)
+    if not m then return nil end
+    m.point(ctx,row)
+    if m.current(ctx)~=row then return nil end
+    if how=='change' then return m.change(ctx,ctx.values,dir) end
+    return m.select(ctx,now,ctx.values)
+end
+-- What a word does while a key row waits for its key: 'stop' (back), 'Enter' (select: the default), else nil.
+function Page.wait(word) return word=='back' and 'stop' or word=='select' and 'Enter' or nil end
+-- The cursor on row (by identity) in category id, after the categories changed (a row shown or hidden, the session's
+-- categories gone); a row gone (or none) puts it on its category's first row.
+function Page.keep(cur,cats,id,row)
+    if #cats==0 then return end
+    for i,cat in ipairs(cats) do if cat.id==id then cur.cat=i end end
+    cur.cat=math.min(cur.cat,#cats)
+    local list=lines(cats[cur.cat])
+    cur.row=first(list)
+    for i,line in ipairs(list) do if row~=nil and line.row==row then cur.row=i end end
+    scroll(cur,list)
+end
 -- The press a left click at x (the page's units) makes on row: left or right on the two halves of a rolling or slider
 -- row's value part (Page.AT.value, where SB draws it), select elsewhere on the row.
-function Page.word_at(row,x)
-    local from,w=Page.AT.rows.x+Page.AT.rows.shift+Page.AT.value.x,Page.AT.value.w
+function Page.word_at(row,x,at)
+    at=at or Page.AT
+    local V=at.value or Page.AT.value
+    local from,w=at.rows.x+at.rows.shift+V.x,V.w
     if Page.kind(row)=='option' or x<from or x>=from+w then return 'select' end
     return x<from+w/2 and 'left' or 'right'
 end
+-- The steps (row.jump_step each, in the units of row.min, row.max and row.default: a row whose owner takes many
+-- steps in one change) from a slider row's value to the value under x on its value part (Page.AT.value), rounded;
+-- nil for a row with no jump_step (the co-op menu's ranges: the halves step) or an x off the value part (clamp:
+-- an x off it counts as its nearest end, a drag's). shortcut: the whole value part counts as the track (SB's bar in it
+-- is not measured), tune it at a game check.
+function Page.jump(row,x,at,clamp)
+    local step=tonumber(row.jump_step)
+    if Page.kind(row)~='slider' or not step or step<=0 or not row.min or not row.max then return nil end
+    at=at or Page.AT
+    local V=at.value or Page.AT.value
+    local from=at.rows.x+at.rows.shift+V.x
+    if not clamp and (x<from or x>=from+V.w) then return nil end
+    local f=math.max(0,math.min(1,(x-from)/V.w))
+    local n=(row.min+f*(row.max-row.min)-(tonumber(row.default) or row.min))/step
+    return n>=0 and math.floor(n+0.5) or -math.floor(-n+0.5)
+end
+-- A left or right held on a slider row repeats: none for wait s (its press made one step), then slow steps a second
+-- rising to fast over ramp s. Page.repeats(held): the steps made after held s.
+Page.REPEAT={wait=0.4,slow=6,fast=40,ramp=2}
+function Page.repeats(held)
+    local R=Page.REPEAT
+    local u=held-R.wait
+    if u<=0 then return 0 end
+    local a=(R.fast-R.slow)/R.ramp
+    if u<=R.ramp then return math.floor(R.slow*u+a*u*u/2) end
+    return math.floor(R.slow*R.ramp+a*R.ramp*R.ramp/2+R.fast*(u-R.ramp))
+end
 -- What is under x, y (the kit's pointer, in the page's units) in the boxes SB draws the page's parts in: 'list' and the
 -- category, or 'row' and the slot of a row (a header's slot is no row), or nil.
-function Page.under(cats,cur,x,y)
-    local L,R=Page.AT.list,Page.AT.rows
-    for i=1,#cats do
+function Page.under(cats,cur,x,y,at)
+    at=at or Page.AT
+    local L,R=at.list,at.rows
+    for i=1,L and #cats or 0 do
         local top=L.y+(i-1)*L.pitch
         if x>=L.x and x<L.x+L.w and y>=top and y<top+L.h then return 'list',i end
     end
     local list=cats[cur.cat] and lines(cats[cur.cat]) or {}
     local from=R.x+R.shift
-    for i,p in ipairs(Page.place(list,cur.top)) do
+    for i,p in ipairs(Page.place(list,cur.top,at)) do
         if not list[p.i].head and x>=from and x<from+R.w and y>=p.y and y<p.y+p.h then return 'row',i end
     end
+end
+-- The categories as one: a header per category (its label) over its rows, for a layout with no list (at.list nil).
+-- Categories with no row are left out; a flat set stays as it is.
+function Page.flat(cats,w)
+    if #cats==1 and cats[1].flat then return cats end
+    local secs={}
+    for _,cat in ipairs(cats) do
+        local rows={}
+        for _,sec in ipairs(cat.sections) do for _,row in ipairs(sec.rows) do rows[#rows+1]=row end end
+        if #rows>0 then secs[#secs+1]={id=cat.id,label=cat.label or w.online_page.cat[cat.id] or cat.id,rows=rows} end
+    end
+    return {{id='flat',flat=true,sections=secs}}
 end
 -- What to draw: list {kind='tab', label=, look=} per category; rows, one per slot ({kind='header', head=true,
 -- label=, y=}, {kind=, label=, value=, percent= (a slider's), row=, look=, y=} or false; y: Page.place's); detail
@@ -237,20 +349,22 @@ end
 -- the mouse, cur.over) or 'normal'. The pane's description is the last press's note
 -- (cur.note: a confirm's question, a refusal's why, the reload note) while the cursor is in the rows, else the
 -- row's own (a sub-page's row.desc). A header shows its section's label when it has one (a sub-page's).
-function Page.specs(cats,cur,w,gw,ctx)
+function Page.specs(cats,cur,w,gw,ctx,at)
+    at=at or Page.AT
+    if not at.list then cats=Page.flat(cats,w) end
     local out={list={},rows={},detail={title='',desc=''}}
     if #cats==0 then
         for i=1,Page.ROWS do out.rows[i]=false end
         return out
     end
     cur.cat=math.max(1,math.min(cur.cat,#cats))
-    for i,cat in ipairs(cats) do
-        out.list[i]={kind='tab',label=w.online_page.cat[cat.id] or cat.id,
+    for i,cat in ipairs(at.list and cats or {}) do
+        out.list[i]={kind='tab',label=cat.label or w.online_page.cat[cat.id] or cat.id,
             -- As SB's Settings list: the white box is the cursor's alone; an item under the mouse only turns white.
             look=i==cur.cat and (cur.list and 'focus' or 'select') or i==cur.over and 'select' or 'normal'}
     end
     local list=lines(cats[cur.cat])
-    local placed=Page.place(list,cur.top)
+    local placed=Page.place(list,cur.top,at)
     for i=1,Page.ROWS do
         local p=placed[i]
         local line=p and list[p.i]
@@ -268,7 +382,7 @@ function Page.specs(cats,cur,w,gw,ctx)
     end
     -- The F5 menu's rows have no description today: the pane shows the name alone, its media part collapsed (draw).
     local line=not cur.list and list[cur.row]
-    out.detail.title=line and line.row and Page.label(w,gw,line.row,ctx) or out.list[cur.cat].label
+    out.detail.title=line and line.row and Page.label(w,gw,line.row,ctx) or out.list[cur.cat] and out.list[cur.cat].label or ''
     out.detail.desc=not cur.list and (cur.note or line and line.row and line.row.desc) or ''
     return out
 end
@@ -314,6 +428,7 @@ local FILL={
         text_of(w,'Text_Desc'):SetText(FText(s.desc))
     end},
 }
+Page.FILL=FILL -- ui/kit/rows.lua makes the same parts with the same fills.
 -- o: {log=function(line) ([PT] lines), words=function() ui/text's words now, guide_words=function() ui/text/guide's,
 -- ctx=function() online_model's ctx (mode, chat, code, stranger, values, members), theme=ui/kit/kit.lua's
 -- THEME, pointer=function() the mouse in the viewport's layout units (ui/kit/kit.lua's pointer): x, y, or nil,
@@ -321,22 +436,38 @@ local FILL={
 -- note, bind=function(key, name) the co-op menu's take of a key pressed for a key row (ui/kit/menu.lua's bind):
 -- taken, written, note, sessions=function() the Sessions screen (online/session/ui/sessions.lua: its enter, texts and
 -- ask) or nil while the online sessions are off, code=function() the code box (online/session/join.lua's Join.box:
--- its chars and join) or nil while they are off}.
+-- its chars and join) or nil while they are off, link=function() core/link.lua's link or nil (the friend picker's),
+-- model= the arrangement drawn (online_model's by default; ui/kit/shop_model.lua's for the Shop page), away_rows= a set
+-- of more answers that close the pause menu first (shop_model's AWAY), mouse_wheel=function() main/boot.lua's
+-- M.mouse_wheel: the wheel's notches since the last call, up positive, or nil, forecast=function() the weather's block
+-- maker (function(words) -> a Page.blocks block or nil) or nil while the weather is off}.
 function Page.new(o)
     local log,theme=o.log,o.theme
+    local AT=o.at or Page.AT
     local wanted={}
     for _,kind in ipairs(Page.KINDS) do wanted[#wanted+1]=Parts.CLASS[kind] end
     Keep.want(wanted)
-    local model=Online.new()
-    local LIST=#Online.CATEGORIES -- The most categories a state shows.
+    local model=o.model or Online.new()
+    local LIST=o.model and o.model.LIST or #Online.CATEGORIES -- The most categories a state shows.
+    local away_rows=o.away_rows or {}
     local self={}
     local off=nil -- Why the page is off for the Lua load, or nil.
     local master,tree,canvas=nil,nil,nil
-    local shown,cur,ctx,cats=false,Page.cursor(),{},{}
+    -- A cursor at the start: in the layout it scrolls in, in the rows when there is no list to be in.
+    local function start()
+        local c=Page.cursor()
+        c.at,c.list=AT,AT.list~=nil
+        return c
+    end
+    local shown,cur,ctx,cats=false,start(),{},{}
     local slots={list={},rows={}}
     -- The item under the mouse at the last look ('list1', 'row3'; nil: none; false: no look yet); when to look again.
     local hover,hover_at=false,0
+    local hover_x,hover_y=nil,nil -- The pointer at the last look: only a moved pointer looks again.
     local refresh_at=0 -- When the state is read again (tick); 0 at each show.
+    -- The slider row a left press began on ({row, id}; false: a press on anything else; nil: up); the direction held
+    -- ({word, since, done}) and whether none was held since the show (hold).
+    local dragging,holding,released=nil,nil,false
     -- The kit's sounds by name. 'wheel_move' is ui_move, the wave SB's Settings list item holds in its Movesound
     -- animation: a list item reached by the mouse or the keys. 'tab' is the FocusChangedSound of SB's Settings list
     -- and rows: a row reached, and a click that shows another category.
@@ -386,7 +517,7 @@ function Page.new(o)
             keep(text(s.label,theme.grey,34,x+36,y+30))
             return rec
         end
-        local at=kind=='tab' and Page.AT.list or Page.AT.rows
+        local at=kind=='tab' and AT.list or AT.rows
         if kind~='tab' then x=x+at.shift end -- Where SB draws its row, so the mouse boxes hold.
         rec.back=keep(border(theme.clear,x,y,at.w,at.h-10))
         rec.bar=keep(border(theme.beta,x,y,6,at.h-10))
@@ -479,12 +610,12 @@ function Page.new(o)
     -- The guide's pages (ui/text/guide.lua's): one row a page with its title, its body in the pane. The pane's
     -- description wraps: WB_Setting_SlotDetail's Text_Desc is a RichTextBlock with AutoWrapText true in
     -- SettingDetail_ScrollBox (its scroll bar collapsed), SizeBox_Contents 780 by 1344 (the class export of 26123051).
-    -- Its header and 9 rows fit the rows window. Select on a page does nothing.
+    -- Its header and 9 rows fit the rows window. Select on a page runs nothing: SB's refusal sound, as on Version.
     subs.guide={sections=function(sub,w,gw,opener)
         local rows={}
         for i,p in ipairs(gw.pages) do rows[i]=sub_row(sub,'p'..i,{kind='option',text=p.title,shown='',desc=p.body}) end
         return {{id='guide',label=Page.label(w,gw,opener,ctx),rows=rows}}
-    end,press=function() return nil end}
+    end,press=function() refuse(); return nil end}
     -- Find a session through the Sessions screen's own tab, searches and joins (o.sessions): Search (left or right:
     -- the other tab and its search), Refresh (the screen's word: SB's Cancel while our search runs), then a header
     -- naming the tab (or the status while no row shows) over one row a session with its value, its details in the pane.
@@ -561,37 +692,88 @@ function Page.new(o)
         refuse(why)
         return nil
     end}
+    -- Invite a friend through the friend picker (ui/kit/friend_picker.lua): a header, then one row a friend with her
+    -- state, or one row for a note (reading, none online) or for Steam's overlay (no link, no answer). Select on a
+    -- friend invites her, the note in the pane; on the overlay row it runs the co-op menu's invite (Steam's overlay) in
+    -- place, as the row did before the picker. close: friends stop (leave_sub, on every way out).
+    local picking=nil -- The open picker, or nil.
+    subs.invite={open=function()
+        if picking then picking.close() end
+        picking=Picker.new{link=o.link or function() end,words=o.words}
+        picking.open(os.clock())
+        return true
+    end,sections=function(sub,w)
+        if not picking then return nil end
+        local rows={}
+        for i,item in ipairs(picking.items(os.clock())) do
+            rows[i]=sub_row(sub,item.id..(item.pal and item.pal.id or ''),
+                {kind='option',text=item.text,shown=item.value or '',desc=item.text,item=item})
+        end
+        return {{id='invite',label=w.picker.title,rows=rows}}
+    end,press=function(_,row)
+        if not picking then refuse(); return nil end
+        local ok,note,how=picking.press(row.item)
+        if how=='overlay' then
+            ctx=o.ctx()
+            local done,n=o.act('invite',nil,nil,ctx)
+            cur.note=n
+            sound(done and 'confirm' or 'refuse')
+        elseif ok then
+            cur.note=note
+            sound('confirm')
+        else refuse() end
+        return nil
+    end,close=function()
+        if picking then picking.close() end
+        picking=nil
+    end}
+    -- The sub-page sub (the cursor's by default) left: its close, when it has one.
+    local function leave_sub(sub)
+        sub=sub or cur.sub
+        if sub and subs[sub.id].close then subs[sub.id].close() end
+    end
     -- online_model's categories for the ctx now, the sub-page in its opener's category (the cursor's). No sub-page any
     -- more when no category lists its opener (an online session began) or it cannot show: keep then puts the cursor on
     -- the category's first row.
     local block_rows={}
     local function categories()
-        local list=Page.with_blocks(model.categories(ctx),Page.blocks(o.blocks and o.blocks(o.words()),block_rows))
+        local list=model.categories(ctx)
+        if not AT.list then return Page.flat(list,o.words()) end -- No sub-pages with no list: one folded set.
+        list=Page.with_blocks(list,Page.blocks(o.blocks and o.blocks(o.words()),block_rows))
+        local forecast=o.forecast and o.forecast()
+        if forecast then list=Page.with_forecast(list,Page.blocks({forecast(o.words())},block_rows)) end
         local sub=cur.sub
         if not sub then return list end
         cur.sub=nil
-        for i,cat in ipairs(list) do
-            for _,sec in ipairs(cat.sections) do
-                for _,row in ipairs(sec.rows) do
-                    if row==sub.row then
-                        local sections=subs[sub.id].sections(sub,o.words(),o.guide_words(),row)
-                        if sections then cur.sub,cur.cat,list[i]=sub,i,{id=cat.id,sections=sections} end
-                        return list
+        local function find()
+            for i,cat in ipairs(list) do
+                for _,sec in ipairs(cat.sections) do
+                    for _,row in ipairs(sec.rows) do
+                        if row==sub.row then
+                            local sections=subs[sub.id].sections(sub,o.words(),o.guide_words(),row)
+                            if sections then cur.sub,cur.cat,list[i]=sub,i,{id=cat.id,sections=sections} end
+                            return
+                        end
                     end
                 end
             end
         end
+        find()
+        if not cur.sub then leave_sub(sub) end -- Dropped: an online session began or ended.
         return list
     end
     local function draw()
         local w,gw=o.words(),o.guide_words()
         cats=categories()
-        local s=Page.specs(cats,cur,w,gw,ctx)
-        local A=Page.AT
-        for i=1,LIST do sync(slots.list,i,s.list[i],A.list.x,A.list.y+(i-1)*A.list.pitch) end
+        local s=Page.specs(cats,cur,w,gw,ctx,AT)
+        local A=AT
+        if A.list then
+            for i=1,LIST do sync(slots.list,i,s.list[i],A.list.x,A.list.y+(i-1)*A.list.pitch) end
+        end
         for i=1,Page.ROWS do sync(slots.rows,i,s.rows[i],A.rows.x,s.rows[i] and s.rows[i].y) end
         local d=slots.detail
-        if not d then
+        if not A.detail then -- No pane in this layout.
+        elseif not d then
             d=make('detail',s.detail,A.detail.x,A.detail.y)
             d.title_now,d.desc_now,slots.detail=s.detail.title,s.detail.desc,d
             -- No item of the page has media (the F5 menu has none). SB's pane keeps its media part above the title:
@@ -618,6 +800,7 @@ function Page.new(o)
     local function fail(why)
         off=U.why(why)
         shown=false
+        pcall(leave_sub)
         pcall(function() if U.valid(canvas) then canvas:SetVisibility(COLLAPSED) end end)
         log('online page: off until the mod reloads: '..off..'; the Online tab opens the co-op menu as before')
     end
@@ -647,10 +830,14 @@ function Page.new(o)
     end
     -- Shown (its parts drawn for the state now, the cursor on the first category, no confirm pending) or collapsed.
     function self.show(on)
+        leave_sub() -- Shown again or collapsed: the cursor starts over.
+        cur.sub=nil
         if off or not canvas then shown=false; return end
         local ok,why=pcall(function()
             if on then
-                ctx,cur,hover,refresh_at=o.ctx(),Page.cursor(),false,0
+                ctx,cur,hover,refresh_at=o.ctx(),start(),false,0
+                dragging,holding,released=nil,nil,false
+                if o.mouse_wheel then o.mouse_wheel() end -- Turns made while the page was hidden are dropped.
                 model.forget()
                 draw()
                 canvas:SetVisibility(SELF_HIT_TEST_INVISIBLE)
@@ -677,32 +864,33 @@ function Page.new(o)
     end
     -- A press (Page.press's words) on row at now, through the co-op menu's model for that row (online_model's owner:
     -- the same change, select, show rules and confirm window as the co-op menu) and its code (o.act). The ctx is read
-    -- again before and after. 'away' and the row's id for a row of AWAY (it still needs the game world), 'close' once
+    -- again before and after. 'away' and the row's id for a row of AWAY (it still needs the game world), 'away' and a
+    -- function for a block row whose press answers one (characters' Character row opens the creator), 'close' once
     -- the Online tab was written off (the pause menu closes as Back closes it), else nil. A row that opens a sub-page
     -- opens it (press then puts the cursor on its first row); a sub-page's row runs its sub-page's press.
-    local function act(row,word,now)
+    local function act(row,word,now,times)
         local how,dir=Page.press(row,word)
         if not how then return nil end
+        if times and how=='change' then dir=dir*times end -- A slider's jump, drag or held repeat: many steps at once.
         if how=='sub' and row.block then -- A block's row: its module's press, its note in the pane.
-            local ok,n=false,nil
-            if row.press then ok,n=row.press(dir) end
+            local ok,n,run=false,nil,nil
+            if row.press then ok,n,run=row.press(dir) end
             cur.note=n
             sound(ok and 'confirm' or 'refuse')
+            -- A press that answers a function: it runs once SB closed the pause menu (it needs the game's keys).
+            if ok and type(run)=='function' then return 'away',run end
             return nil
         end
         if how=='sub' then
             if not cur.sub then refuse(); return nil end
             return subs[row.sub].press(cur.sub,row,dir,now)
         end
+        -- The page's own rows (online_model's): no model.lua owner.
+        if row.id=='lobby_menu' then sound('confirm'); return 'away','lobby_menu' end
+        if row.id=='version' then refuse(); return nil end
         ctx=o.ctx()
-        local m=model.owner(row)
-        if not m then refuse(); return nil end
-        m.point(ctx,row)
-        if m.current(ctx)~=row then refuse(); return nil end -- Not shown now: the session ended, the code went.
-        local action,key,text
-        if how=='change' then action,key,text=m.change(ctx,ctx.values,dir)
-        else action,key,text=m.select(ctx,now,ctx.values) end
-        if not action then refuse(); return nil end -- A range at its end, a confirm whose row went.
+        local action,key,text=Page.ask(model,ctx,row,how,dir,now)
+        if not action then refuse(); return nil end -- Not shown now, a range at its end, a confirm whose row went.
         if action=='rebind' then -- The row waits for the next key: capture, or Enter for its default.
             cur.capturing,cur.note=key,o.words().capture
             sound('confirm')
@@ -718,8 +906,9 @@ function Page.new(o)
             return nil
         end
         -- A row that still needs the game world runs once SB closed the pause menu (ui/kit/pause_tab.lua). Host a
-        -- session, Invite and Write a bug report run here (the user's decision of stage 3).
-        if AWAY[action] then sound('confirm'); return 'away',action end
+        -- session and Write a bug report run here (the user's decision of stage 3). Invite a friend is a sub-page.
+        if AWAY[action] or away_rows[action] then sound('confirm'); return 'away',action end
+        -- shop_model's 'locked' (off a co-op save) goes to o.act too, which answers false and the lock word.
         local ok,n=o.act(action,key,text,ctx)
         cur.note=n
         sound(not ok and 'refuse' or (action=='set' or action=='mute') and 'change' or 'confirm')
@@ -730,13 +919,7 @@ function Page.new(o)
     -- the session's categories gone); a row gone (or none) puts it on its category's first row.
     local function keep(id,row)
         cats=categories()
-        if #cats==0 then return end
-        for i,cat in ipairs(cats) do if cat.id==id then cur.cat=i end end
-        cur.cat=math.min(cur.cat,#cats)
-        local list=lines(cats[cur.cat])
-        cur.row=first(list)
-        for i,line in ipairs(list) do if row~=nil and line.row==row then cur.row=i end end
-        scroll(cur,list)
+        Page.keep(cur,cats,id,row)
     end
     -- The state read again (tick, every Page.REFRESH s): an online session that began or ended (Host a session from
     -- the page), a player who came or went. The list and the rows drawn for it, the cursor kept on its row (in the list
@@ -752,9 +935,9 @@ function Page.new(o)
         draw()
     end
     -- The row under the cursor pressed with word at now; act's answer.
-    local function press(word,now)
+    local function press(word,now,times)
         local id,row=cats[cur.cat].id,lines(cats[cur.cat])[cur.row].row
-        local a,b=act(row,word,now)
+        local a,b=act(row,word,now,times)
         keep(id,row)
         return a,b
     end
@@ -775,10 +958,11 @@ function Page.new(o)
         if off or not shown then return nil end
         local ok,a,b=pcall(function()
             if cur.capturing then
-                if word=='back' then
+                local how=Page.wait(word)
+                if how=='stop' then
                     cur.capturing,cur.note=nil,nil
                     sound('back')
-                elseif word=='select' then take('Enter') end -- Space or the pad's A, as Enter: the default.
+                elseif how then take(how) end -- Space or the pad's A, as Enter: the default.
                 draw()
                 return nil
             end
@@ -789,8 +973,10 @@ function Page.new(o)
             if line and line.row and (word=='select' or word=='left' or word=='right') then a,b=press(word,now)
             elseif word=='back' and cur.sub and not cur.list then -- Out of the sub-page, on the row that opened it.
                 local opener=cur.sub.row
+                leave_sub()
                 cur.sub=nil
                 keep(cats[cur.cat].id,opener)
+            elseif word=='back' and not AT.list then a='close' -- The rows are the page.
             else a=Page.move(cur,cats,word) end
             if moved(was) then sound(cur.list and 'wheel_move' or 'tab') end
             draw()
@@ -805,6 +991,7 @@ function Page.new(o)
         local was=where()
         if kind=='list' then
             if i~=cur.cat or not cur.list then
+                leave_sub()
                 cur.sub,cur.list,cur.cat,cur.row,cur.top=nil,true,i,first(lines(cats[i])),0
             end
         elseif kind=='row' then cur.list,cur.row=false,cur.top+i
@@ -817,7 +1004,7 @@ function Page.new(o)
     local function under()
         local x,y=o.pointer()
         if x then
-            local kind,i=Page.under(cats,cur,x,y)
+            local kind,i=Page.under(cats,cur,x,y,AT)
             return kind,i,x
         end
     end
@@ -844,7 +1031,12 @@ function Page.new(o)
                 return nil
             end
             local was,sub=where(),cur.sub
-            local a,b=press(Page.word_at(lines(cats[cur.cat])[cur.row].row,x),now)
+            local row=lines(cats[cur.cat])[cur.row].row
+            local n=Page.jump(row,x,AT) -- A slider with a step: the click's place is its value.
+            local a,b
+            if n then
+                if n~=0 then a,b=press(n>0 and 'right' or 'left',now,math.abs(n)) end
+            else a,b=press(Page.word_at(row,x,AT),now) end
             moved(was) -- A row gone: the cursor on another one.
             if cur.sub~=sub then sound('tab') end -- A sub-page opened: the cursor on its first row, as the keys sound.
             draw()
@@ -852,6 +1044,50 @@ function Page.new(o)
         end)
         if not ok then fail(a); return nil end
         return a,b
+    end
+    -- Each frame while shown, the left mouse button held (down): the slider row a press began on (Page.jump) follows
+    -- the mouse's x, its nearest end off the value part. Up, or a press on anything else: nothing.
+    function self.drag(down,now)
+        if off or not shown or cur.capturing or not down then dragging=nil; return end
+        local ok,why=pcall(function()
+            local x,y=o.pointer()
+            if not x then return end
+            if dragging==nil then
+                local kind,i=Page.under(cats,cur,x,y,AT)
+                local line=kind=='row' and cats[cur.cat] and lines(cats[cur.cat])[cur.top+i]
+                dragging=line and line.row and Page.jump(line.row,x,AT) and {row=line.row,id=cats[cur.cat].id} or false
+                return
+            end
+            if not dragging then return end
+            local n=Page.jump(dragging.row,x,AT,true)
+            if not n or n==0 then return end
+            act(dragging.row,n>0 and 'right' or 'left',now,math.abs(n))
+            keep(dragging.id,dragging.row)
+            draw()
+        end)
+        if not ok then fail(why) end
+    end
+    -- Each frame while shown, the direction held now ('left', 'right' or nil: the keys, the D-pad or the left stick):
+    -- on a slider row under the cursor it repeats (Page.repeats). A direction already held when the page showed waits
+    -- for its release (the press that opened the page).
+    function self.hold(word,now)
+        if off or not shown or cur.capturing or (word~='left' and word~='right') then
+            holding=nil
+            if not word then released=true end
+            return
+        end
+        if not released then return end
+        if not holding or holding.word~=word then holding={word=word,since=now,done=0}; return end
+        local n=Page.repeats(now-holding.since)-holding.done
+        if n<=0 then return end
+        holding.done=holding.done+n
+        local ok,why=pcall(function()
+            local line=not cur.list and cats[cur.cat] and lines(cats[cur.cat])[cur.row]
+            if not (line and line.row and Page.kind(line.row)=='slider') then return end
+            press(word,now,n)
+            draw()
+        end)
+        if not ok then fail(why) end
     end
     -- Each frame while shown: every REFRESH s, the state read again (refresh). Every HOVER s, the item the mouse moved
     -- onto (another one than at the last look). A row takes the cursor and its focus look. A list item is lit only, as
@@ -864,9 +1100,27 @@ function Page.new(o)
             local ok,why=pcall(refresh)
             if not ok then return fail(why) end
         end
+        -- The mouse wheel: read each frame (turns made while a key row waits are dropped), the cursor walks the rows.
+        local turns=o.mouse_wheel and o.mouse_wheel() or 0
+        if turns~=0 and not cur.capturing then
+            local ok,why=pcall(function()
+                local was=where()
+                cur.over=nil
+                Page.wheel(cur,cats,turns)
+                if moved(was) then sound('tab') end
+                draw()
+            end)
+            if not ok then return fail(why) end
+        end
         if now<hover_at or cur.capturing then return end
         hover_at=now+Page.HOVER
         local ok,why=pcall(function()
+            -- A resting pointer looks at nothing: the keys change the rows under it (a category, a scroll), so the
+            -- item under it changes without the mouse moving (game run of 4 Dec 2026: up in the list put the cursor
+            -- in the rows under the parked mouse).
+            local x,y=o.pointer()
+            if hover~=false and x==hover_x and y==hover_y then return end
+            hover_x,hover_y=x,y
             local kind,i=under()
             local key=kind and kind..i
             local moved=hover~=false and key~=hover
@@ -900,6 +1154,8 @@ function Page.new(o)
     end
     -- The master went (a map change, the menu destroyed): every reference dropped, no engine call.
     function self.forget()
+        leave_sub()
+        cur.sub=nil
         master,tree,canvas,shown=nil,nil,nil,false
         slots={list={},rows={}}
     end

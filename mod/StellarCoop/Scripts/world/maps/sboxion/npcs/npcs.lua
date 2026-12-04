@@ -25,13 +25,26 @@
 -- (the gate guard at Z -596, the street at G18 at -228), past TALK.
 -- coop xion npc: the clip (a number of the row's clips) and a turn of the mesh in degrees, picked by hand for the NPC
 -- nearest to EVE, for this Lua load only, on its body at once. A pick also lets a body that failed try again.
+-- Shelter: rain, a storm, snow, sand or a toxic storm drawn at WET or more (world/weather's export, its wx= line) sends
+-- an NPC whose row has a dry spot there; below WET it goes back. Either move happens only while EVE is more than SIGHT
+-- cm from both spots, so she never sees it. A body shown at that moment moves through the engine's body_turn
+-- (K2_SetWorldLocationAndRotation on its mesh, a place change); one not shown is made at the spot it is at when she
+-- comes near. Each move says so once. A dry spot stands in its row's level, on the room side of its frame: the talk
+-- keeps the row's frame. The dry spots are chosen in game: none is filled yet. Each arrival starts at home.
 -- A body that cannot be made says so once and is not tried again until the next arrival or a pick. An error in a pass
 -- turns the part off with one log line until the next arrival. Each body's actor path is kept in the store
 -- (coop-xion-npcs.txt), so the next Lua load (Ctrl+R) removes the bodies this one left.
 -- tests/lua/world/maps/sboxion/npcs/npcs_test.lua covers it.
 local U=require('core.unreal')
 local Keep=require('core.keep')
-local Npcs={NEAR=3000,FAR=3500,TALK=300,AGAIN=600,WAIT=8,DROPS=3,MESH_YAW=-90}
+local Npcs={NEAR=3000,FAR=3500,TALK=300,AGAIN=600,WAIT=8,DROPS=3,MESH_YAW=-90,WET=0.3,SIGHT=3000}
+local SHELTER={rain=true,storm=true,snow=true,sand=true,toxic=true} -- The kinds an NPC takes shelter from.
+-- Copy of world/weather/weather.lua's DRAWN: the wx= states that draw the weather (off, none and down do not).
+local DRAWN={on=true,held=true,still=true}
+-- Is wx (the weather export's now(): the wx= line as a table, or nil) one to take shelter from.
+function Npcs.wet(wx)
+    return wx~=nil and DRAWN[wx.state]==true and SHELTER[wx.k]==true and (tonumber(wx.a) or 0)>=Npcs.WET
+end
 local NPC='/Game/Art/Character/NPC/'
 local ENGINEER,GUARD,MALE=NPC..'CH_NPC_EngineerMale/',NPC..'CH_NPC_XionGuard/',NPC..'CH_NPC_CitizenMale_A/'
 local FEMALE,SCAVENGER=NPC..'CH_NPC_CitizenFemale_A/',NPC..'CH_NPC_ScavengerFemale_A/'
@@ -43,7 +56,7 @@ local function clips(dir,names)
 end
 -- name: the key of its words (ui/text: xion.<name> and xion.<name>_hello). room: the level it stands in. frame: the
 -- room's origin (the middle of its door wall) and its inward yaw, as its layout gives them. On the district's plate
--- an NPC in the open has the plate's edge as its frame.
+-- an NPC in the open has the plate's edge as its frame. dry (optional): its spot out of the weather, {X=,Y=,Z=,yaw=}.
 Npcs.LIST={
     -- The repairer of the repair shop D011, at the workbench with the tool board: the spot (132, -347) of the room's
     -- layout, facing the bench.
@@ -108,7 +121,7 @@ do
     Keep.want(paths)
 end
 local function place(at) return string.format('(%.0f, %.0f, %.0f)',at.X,at.Y,at.Z) end
-local function far(n,at) return math.sqrt((at.X-n.at.X)^2+(at.Y-n.at.Y)^2+(at.Z-n.at.Z)^2) end
+local function far(p,at) return math.sqrt((at.X-p.X)^2+(at.Y-p.Y)^2+(at.Z-p.Z)^2) end
 local function short(path) return path:match('[^.]+$') end
 -- Is a place inside the NPC's room: past the door wall along the room's inward yaw.
 local function inside(n,at)
@@ -117,20 +130,28 @@ local function inside(n,at)
 end
 
 -- o: log(m), world, the engine calls (world/maps/sboxion/engine.lua's body, body_clip, body_turn, body_same,
--- body_gone, body_sweep and levels; a fake in the tests), say(name) (shows the NPC's line; optional), store
+-- body_gone, body_sweep and levels; a fake in the tests), weather() (world/weather's now(): the wx= line as a table,
+-- nil while that module is off; optional: without it no weather), say(name) (shows the NPC's line; optional), store
 -- (core/link.lua's store for the bodies' actor paths: save(line), load(); optional) and gate(umap) (true when the pak
 -- holds the room level of that game path; optional: without it every room counts as held).
 function Npcs.new(o)
     local log,world=o.log,o.world
     local store=o.store or {save=function() return true end,load=function() end}
     local off=nil -- The error that turned the part off until the next arrival.
-    -- By row: {shown=<world.body's display>, failed=, spoke=, shut=<said>, wait=<passes>, drops=, absent=<no room>}.
+    -- By row: {shown=<world.body's display>, failed=, spoke=, shut=<said>, wait=<passes>, drops=, absent=<no room>,
+    -- dry=<at its dry spot>}.
     local state={}
     local pick={} -- By row: {clip=<a number of its clips>, turn=<degrees>}, coop xion npc's choice.
     local last=nil -- Where EVE was at the last pass.
     local self={}
     for i in ipairs(Npcs.LIST) do state[i],pick[i]={},{clip=1,turn=0} end
-    local function yaw_of(i) return Npcs.LIST[i].yaw+Npcs.MESH_YAW+pick[i].turn end
+    -- Where row i stands now: its dry spot while sheltered, else its own.
+    local function spot(i)
+        local n=Npcs.LIST[i]
+        if state[i].dry then return n.dry,n.dry.yaw end
+        return n.at,n.yaw
+    end
+    local function yaw_of(i) return select(2,spot(i))+Npcs.MESH_YAW+pick[i].turn end
     -- The shown bodies' actor paths in the store, <name>=<path> each.
     local function save()
         local parts={}
@@ -172,7 +193,7 @@ function Npcs.new(o)
             return
         end
         local clip=n.clips[pick[i].clip]
-        local ok,d=pcall(world.body,n.at,yaw_of(i),n.mesh)
+        local ok,d=pcall(world.body,(spot(i)),yaw_of(i),n.mesh)
         if ok then
             local played,e=pcall(world.body_clip,d,clip)
             if not played then
@@ -186,13 +207,30 @@ function Npcs.new(o)
         end
         s.shown=d
         save()
-        log(string.format('npcs: %s stands in %s at %s, yaw %.0f, clip %s',n.name,n.room,place(n.at),yaw_of(i),
+        log(string.format('npcs: %s stands in %s at %s, yaw %.0f, clip %s',n.name,n.room,place((spot(i))),yaw_of(i),
             short(clip)))
+    end
+    -- Row i to its dry spot (dry true) or back, out of EVE's sight. A body that cannot move is removed: it is made
+    -- again at its new spot when she comes near.
+    local function shelter(i,dry)
+        local n,s=Npcs.LIST[i],state[i]
+        if not n.dry or (s.dry==true)==dry or far(n.at,last)<=Npcs.SIGHT or far(n.dry,last)<=Npcs.SIGHT then return end
+        s.dry=dry or nil
+        local to=spot(i)
+        log(string.format('npcs: %s %s %s',n.name,dry and 'takes shelter at' or 'goes back to',place(to)))
+        if not s.shown then return end
+        local ok,why=pcall(world.body_turn,s.shown,to,yaw_of(i))
+        if ok then return end
+        log('npcs: '..n.name..' cannot move: '..U.why(why))
+        remove(i)
     end
     local function tick(at)
         last=at
+        local read,wx=pcall(o.weather or function() end)
+        local wet=read and Npcs.wet(wx)
         for i,n in ipairs(Npcs.LIST) do
-            local s,d=state[i],far(n,at)
+            shelter(i,wet)
+            local s,d=state[i],far((spot(i)),at)
             if s.shown and not world.body_same(s.shown) then -- The engine dropped its actor.
                 remove(i)
                 s.drops=(s.drops or 0)+1
@@ -260,7 +298,7 @@ function Npcs.new(o)
     function self.command(what,value)
         local i,best=1,math.huge
         for k,n in ipairs(Npcs.LIST) do
-            local d=last and far(n,last) or k
+            local d=last and far((spot(k)),last) or k
             if d<best then i,best=k,d end
         end
         local n,s,p=Npcs.LIST[i],state[i],pick[i]
@@ -284,7 +322,7 @@ function Npcs.new(o)
         s.failed,s.wait=false,nil
         if shown then
             local ok,why=pcall(function()
-                if what=='turn' then world.body_turn(s.shown,n.at,yaw_of(i))
+                if what=='turn' then world.body_turn(s.shown,(spot(i)),yaw_of(i))
                 else world.body_clip(s.shown,n.clips[p.clip]) end
             end)
             if not ok then return false,n.name..': '..U.why(why) end

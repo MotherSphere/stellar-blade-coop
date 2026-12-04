@@ -78,42 +78,58 @@ function M.inbox()
             local got=M.chat.receive((m and m.name) or (M.link.friend()) or '',line.text,M.chat_clock)
             if got and not M.kit.ready() then
                 local function said(w) return w.chat.said:format(got.name~='' and got.name or w.chat.partner) end
-                M.notice.say(said(M.words())..got.text,said(T.en)..got.text)
+                local function body(w) return got.quick and w.chat.quick[got.quick] or got.plain or got.text end
+                M.notice.say(said(M.words())..body(M.words()),said(T.en)..body(T.en))
             end
         end
     end
 end
--- A pad event, routed as the keys route theirs (main/keys.lua): an open lobby screen (its question, C, B) takes
--- the six navigation words, and menu (View held 1 s) closes B or C to the room; the menu open takes the six navigation
--- words, and menu closes it; the co-op saves' question takes up, down, select and back; with nothing open, in a world
--- with our HUD shown, menu sits EVE down, stands her up or opens B in the lobby world (lobby_key) and opens the co-op
--- menu elsewhere, as menu_key does, its refusals said the same way. The host's question and the joiner's wait, while
--- one is open, take every word first (A is Jump and the D-pad uses items: for 1 s after it shows a press does nothing;
--- Decline has the focus, so a stray A declines; a held stick's or D-pad's repeats never move that focus). While the menu waits for a key only back acts: it stops the wait
--- (menu.nav). The chat's box and the code box take only back, which closes them as Esc does: nothing is typed or sent.
--- A pad alone is never stuck there. LB and RB (tab_left, tab_right) change C's tabs while C is open; nothing
--- elsewhere.
--- The Sessions screen or the Create a session screen, after the lobby's, takes them all and Y (refresh, the Sessions
--- screen's only); menu closes it.
--- bike (D-pad Right held 1 s) gets EVE on the bike or off it as bike_key does, in a world with our HUD shown, none of
--- our screens open (the host's question, the Sessions screen and the Create a session screen included) and the game
--- neither paused nor showing one of its own screens, such as its inventory or map; otherwise it logs why and does
--- nothing. pause_tab (RB on the pause menu's last tab or LB on its first: the native part's event 12) goes to the
--- Online tab only (ui/kit/pause_tab.lua), never to one of our screens. left and right (the D-pad or the left stick)
--- that nothing above took switch the member spectate watches while our EVE is down in a shared boss fight
--- (fight/enemies/spectate.lua).
+-- A pad event, routed as the keys route theirs (main/keys.lua). The host's question and the joiner's wait, while one
+-- is open, take every word first (A is Jump and the D-pad uses items: for 1 s after it shows a press does nothing;
+-- Decline has the focus, so a stray A declines; a held stick's or D-pad's repeats never move that focus).
+-- menu (View held 1 s, the native part's event 7):
+-- - nothing open, in a world with our HUD shown: in the lobby world near a seat SB's chairs left to menu_key, or while
+--   EVE sits, it sits her down or stands her up (lobby_key, when seat_hint has a word); in the Xion lift's cabin it
+--   rides the lift (M.lift_press); at a module's spot it opens that module's page on the SBO menu's Modes tab
+--   (M.spot_press); elsewhere it does nothing;
+-- - the SBO menu open, on any tab: it closes the menu; while the menu waits for a key it does nothing;
+-- - the Sessions or Create a session screen open: it closes it; an open lobby screen (its question, C, B): it closes
+--   B or C to the room;
+-- - the chat box open: nothing.
+-- While the chat box is open (no lobby screen over it) every other word goes to its pad layer (chat.lua's pad): the
+-- strip and the on-screen keyboard. The code box takes only back, which closes it as Esc does: nothing is typed.
+-- The open SBO menu, the Sessions screen and the Create a session screen take the six navigation words, LB and RB
+-- (tab_left, tab_right) and Y (refresh); an open lobby screen takes the six, LB and RB on C's settings. While the menu
+-- waits for a key only back acts: it stops the wait (menu.nav). The co-op saves' question takes up, down, select and
+-- back. A pad alone is never stuck anywhere.
+-- closet (D-pad Left tapped, the native part's event 14, after its left) opens nothing: SB binds CrossKey_Left to that
+-- button and main/pass.lua asks closet off, so it should not come. One that still comes is logged only. With the chat
+-- box open its left went to the box.
+-- chat (D-pad Left pressed with LB already held, the native part's event 15, after its left) opens the chat box on its
+-- pad keyboard through the chat module's export (M.chat_wheel.run('pad'), the function wheel's Chat), with our HUD
+-- shown, none of our screens open, the game neither paused nor showing one of its own screens and no fight or cutscene
+-- (M.chat_guard, main/ui.lua: a fight is an engaged enemy near, since LB's Guard puts EVE in battle stance). Otherwise
+-- it logs why and does nothing. The box's refusal (outside a session, chat off) is said, as the function wheel's Chat says it. A quiet one
+-- (again within 10 s) is logged only. SB still gets LB and D-pad Left.
+-- function wheel (D-pad Right held 1 s, the native part's event bike) opens the function wheel (main/functions.lua),
+-- in a world with our HUD shown, none of our screens open (the host's question, the Sessions screen and the Create a
+-- session screen included) and the game neither paused nor showing one of its own screens, such as its inventory or
+-- map; otherwise it logs why and does nothing. pause_tab (RB on the pause menu's last tab or LB on its first: the
+-- native part's event 12) goes to the Online tab only (ui/kit/pause_tab.lua), never to one of our screens. left and
+-- right (the D-pad or the left stick) that nothing above took switch the member spectate watches while our EVE is down
+-- in a shared boss fight (fight/enemies/spectate.lua).
 -- wheel (D-pad Left held 0.3 s, the native part's event 13) opens the emote wheel (eve/ui/wheel.lua) with
 -- emote_pad=dpad_left, in a world with our HUD shown and none of our screens open; otherwise it logs why and does
 -- nothing. While the wheel is open it takes LB and RB (its pages), A (play) and B (cancel); every other word is dropped.
--- closet (D-pad Left tapped, the native part's event 14, after its left) opens the closet menu as closet_key does
--- (closet/ui/menu.lua's toggle), under the bike's refusals and not while spectate watches (D-pad Left switches the
--- member then). A refusal of the menu's own (combat, a cutscene) is logged only: D-pad Left is tapped in play. Open,
--- the tap does nothing: its left moved in the menu. B closes it.
--- While the pause menu's Online page shows (ui/kit/pause_tab.lua), every word but pause_tab goes to it first: up, down,
--- left, right, select and back act there, the others do nothing.
+-- While the pause menu's Online or Shop page shows (ui/kit/pause_tab.lua), every word but pause_tab goes to it first:
+-- up, down, left, right, select and back act there, the others do nothing. Before it, while the pause menu's Equipment
+-- page shows (closet/equip/page.lua, M.closet_equip.shown), each word but pause_tab goes to the page's pad: select on
+-- our row wears it; left and right are swallowed there (the left stick makes them too); the words it does not take
+-- (back with nothing of ours up among them, so SB's own Back runs) go on down this list. R3 and the D-pad Right press
+-- are read by the page's tick, not here. An off closet's stub answers nil: nothing changes.
 M.PAD={'up','down','left','right','select','back','menu','tab_left','tab_right','bike','refresh','pause_tab','wheel',
-    'closet'}
--- bike_key and the pad's bike: EVE on the bike or off it, logged as a command is. A refusal also goes on screen, in
+    'closet','chat'}
+-- bike_key: EVE on the bike or off it, logged as a command is. A refusal also goes on screen, in
 -- English as the bike gives it, since the press shows nothing else.
 function M.bike_press(by)
     if M.off then return M.report(false,M.OFF) end
@@ -123,8 +139,8 @@ function M.bike_press(by)
     M.report(ok,message)
     if not ok then M.say(tostring(message)) end
 end
--- menu_key or View held in the Xion lift's cabin (world/xionlift) with the co-op menu shut: the lift's press, reported.
--- true when the ride starts; after a refusal the co-op menu opens as elsewhere.
+-- menu_key or View held in the Xion lift's cabin (world/xionlift) with the SBO menu shut: the lift's press, reported.
+-- true when the ride starts; after a refusal menu_key opens the SBO menu as elsewhere (main/keys.lua).
 function M.lift_press()
     if M.menu.is_open() or not (M.lift and M.lift.near()) then return false end
     local ok,why=M.lift.press()
@@ -135,15 +151,15 @@ end
 -- and the raid kiosk (world/raids/kiosk.lua). Each export has hint() ({say=function(words)} at the spot, else nil)
 -- and press() (true when the press was its own). An export no module set is skipped.
 M.SPOTS={'sp_spots','raid_kiosk'}
--- The menu's hint of the first spot EVE stands at, or nil.
+-- The SBO menu's hint of the first spot EVE stands at, or nil.
 function M.spot_hint()
     for _,name in ipairs(M.SPOTS) do
         local h=M[name] and M.guarded(name,M[name].hint)
         if h then return h end
     end
 end
--- menu_key or View held with the co-op menu shut: the first spot that takes the press opens its module's page. true
--- when one took it.
+-- menu_key or View held with the SBO menu shut: the first spot that takes the press opens its module's page on the
+-- SBO menu's Modes tab. true when one took it.
 function M.spot_press()
     if M.menu.is_open() then return false end
     for _,name in ipairs(M.SPOTS) do
@@ -151,18 +167,16 @@ function M.spot_press()
     end
     return false
 end
--- menu_key's path with nothing open in a world: B in the lobby world, the co-op menu elsewhere, its refusals said. p: a
--- module page to open it on (the pause tab's 'open_menu' answer; the Online page has no Test tools row any more).
--- by_key: View held, which presses the Xion lift in its cabin first, then a module's spot; the pause tab's way
--- never does.
-local function open_menu(p,by_key)
+-- menu_key's path with nothing open in a world: B in the lobby world, the SBO menu on its Online tab elsewhere (its
+-- Shop tab when p is 'shop'), its refusals said.
+local function open_menu(p)
     if M.sbo.in_lobby() then return M.lobby_key() end
-    if by_key and (M.lift_press() or M.spot_press()) then return end
-    local ok,why,shown,en=M.menu.toggle(not p and M.booth.near(require('core.where').me()) or nil,p)
+    local ok,why,shown,en=M.menu.open(p=='shop' and 'shop' or 'online') -- The pause menu's Shop tab: the menu's.
     if why then M.report(ok,why); M.say(shown or why,en) end
 end
 function M.pad_event(what)
     if what=='pause_tab' then return M.pause_tab.event(os.clock()) end
+    if M.closet_equip.pad(what) then return end -- The Equipment page took it (nil from an off closet's stub).
     if M.pause_tab.page_shown() then return M.pause_tab.nav(what,os.clock()) end
     if M.wheel and M.wheel.is_open() then
         if what=='tab_left' or what=='tab_right' or what=='select' or what=='back' then M.wheel.nav(what) end
@@ -185,34 +199,44 @@ function M.pad_event(what)
             or (M.approval.is_open() or M.lobby.is_open() or M.code_box.is_open() or M.box.is_open() or M.menu.is_open()
                 or M.saves_ui.is_open() or M.open_screen()~=nil) and 'one of our screens is open'
             or M.kit~=nil and M.kit.paused(true) and 'the game is paused or shows one of its screens'
-        if why then log('pad: bike ignored: '..why); return end
-        log('pad: bike')
-        M.bike_press('the pad')
-        return
+            or not M.functions and 'the function wheel is not built'
+        if why then log('pad: function wheel ignored: '..why); return end
+        log('pad: function wheel')
+        if M.off then return M.report(false,M.OFF) end
+        return M.functions.press('pad')
     end
-    if what=='closet' then
-        if M.closet_menu.is_open() then return end
-        local why=M.approval.is_open() and 'one of our screens is open'
-            or not M.hud_shown and 'our HUD is not shown'
-            or (M.lobby.is_open() or M.code_box.is_open() or M.box.is_open() or M.menu.is_open()
+    if what=='chat' then
+        local why=not M.hud_shown and 'our HUD is not shown'
+            or (M.approval.is_open() or M.lobby.is_open() or M.code_box.is_open() or M.box.is_open() or M.menu.is_open()
                 or M.saves_ui.is_open() or M.open_screen()~=nil) and 'one of our screens is open'
             or M.kit~=nil and M.kit.paused(true) and 'the game is paused or shows one of its screens'
-            or M.spectate and M.spectate.watching() and 'spectate is watching'
-        if why then log('pad: closet ignored: '..why); return end
-        log('pad: closet')
+            or M.chat_guard~=nil and M.chat_guard()
+        if why then log('pad: chat ignored: '..why); return end
+        log('pad: chat')
         if M.off then return M.report(false,M.OFF) end
-        local ok,refused=M.closet_menu.toggle()
-        if ok==false then log('pad: closet refused: '..tostring(refused)) end
+        local ran,ok,message,shown=pcall(function() return M.chat_wheel.run('pad') end)
+        if not ran then ok,message,shown=false,ok,nil end
+        if message==nil then return log('pad: chat: the online sessions are off') end -- Their stub answers nothing.
+        log(tostring(message))
+        if shown then M.say(shown,message) elseif shown==nil and not ok then M.say(tostring(message),message) end
         return
     end
+    if what=='closet' then return log('pad: D-pad Left tap ignored') end
     if M.approval.is_open() then return M.approval.nav(what) end
     local screen=M.open_screen()
     if screen and not M.lobby.is_open() then
         if what~='menu' then return screen.nav(what) end
+        if screen==M.menu then
+            if M.menu.capturing() then return end
+            log('pad: menu')
+            return M.menu.close()
+        end
         log('pad: menu')
-        -- On the closet menu View held is its Preview picture (the keyboard's P): B closes it.
-        if screen==M.closet_menu then return screen.nav('picture') end
         return screen.close()
+    end
+    if M.box.is_open() and not M.lobby.is_open() then -- Before the tab words: LB, RB and Y are the keyboard's.
+        if what~='menu' then M.box.pad(what) end
+        return
     end
     if what=='tab_left' or what=='tab_right' or what=='refresh' then
         if what~='refresh' and M.lobby.is_open()=='settings' then M.lobby.nav(what) end
@@ -226,21 +250,16 @@ function M.pad_event(what)
         end
         return
     end
-    if M.code_box.is_open() or M.box.is_open() then
-        if what=='back' then (M.code_box.is_open() and M.code_box or M.box).cancel() end
+    if M.code_box.is_open() then
+        if what=='back' then M.code_box.cancel() end
         return
-    end
-    if M.menu.is_open() then
-        if what~='menu' then return M.menu.nav(what) end
-        if M.menu.capturing() then return end
-        log('pad: menu')
-        return M.menu.toggle()
     end
     if M.saves_ui.is_open() then
         if what=='up' or what=='down' or what=='select' or what=='back' then M.saves_ui.nav(what) end
     elseif what=='menu' and M.hud_shown then
-        log('pad: menu')
-        open_menu(nil,true)
+        log('pad: menu') -- Logged even when the hold does nothing here: the log shows it reached Lua.
+        if M.seat_hint() then return M.lobby_key() end
+        if not M.lift_press() then M.spot_press() end -- The Xion lift's ride, else a module's spot.
     elseif (what=='left' or what=='right') and M.spectate and M.spectate.watching() then
         M.spectate.switch(what)
     end
@@ -257,52 +276,110 @@ local function pt_log(m) print('[StellarCoop][PT] '..tostring(m)..'\n') end
 -- (ui/kit/menu.lua); a row that still needs the game world runs through the co-op menu's away once the pause tab closed
 -- the pause menu. Find a session shows in its rows through the Sessions screen's own tab, searches and joins
 -- (online/session/ui/sessions.lua), Join with a code through the code box's own check and join
--- (online/session/join.lua): each nil while the online sessions are off.
+-- (online/session/join.lua): each nil while the online sessions are off. Lobby menu and our version in its ctx. Invite
+-- a friend lists the online Steam friends through the link.
+-- The weather forecast's section comes from world/weather's forecast export, nil while the weather is off.
 local page_built,page=pcall(function()
-    local Model=require('ui.kit.model')
     return require('ui.kit.online_page').new({log=pt_log,words=M.words,
         sound=function(name) if M.kit then M.kit.sound(name) end end,
         guide_words=function()
             return require('ui.text.guide').pick(M.kit and M.kit.language(),M.settings and M.settings.ui_language)
         end,
         ctx=function()
-            local link=M.link
-            local values=Model.read(link and link.settings_text() or '')
-            if not link then return {values=values} end
-            return {mode=link.mode(),chat=M.box~=nil and M.box.can()==true,code=link.code(),stranger=link.stranger(),
-                values=values,members=link.members(),words=M.words()}
+            local c=M.online_ctx()
+            c.words=c.words or M.words() -- online_ctx gives no words with no link; the page titles index them.
+            -- No M.sbo without the native part.
+            c.lobby,c.version=M.sbo~=nil and M.sbo.in_lobby()==true,M.VERSION
+            return c
         end,
         theme=require('ui.kit.kit').THEME,pointer=function() if M.kit then return M.kit.pointer() end end,
+        mouse_wheel=function() return M.mouse_wheel and M.mouse_wheel() end,
         act=function(...) return M.menu.act(...) end,bind=function(...) return M.menu.bind(...) end,
         -- The modules' blocks of the SBO category: each export a function(words) -> its block or nil.
         blocks=function(words)
             local list={}
-            for _,name in ipairs({'name_block','staff_block'}) do
+            for _,name in ipairs({'name_block','staff_block','character_block'}) do
                 local b=type(M[name])=='function' and M[name](words) or nil
                 if type(b)=='table' then list[#list+1]=b end
             end
             return list
         end,
         sessions=require('main.loader').get(M,'online.session','sessions'),
-        code=require('main.loader').get(M,'online.session','code_box')})
+        code=require('main.loader').get(M,'online.session','code_box'),
+        forecast=require('main.loader').get(M,'world.weather','forecast'),
+        link=function() return M.link end}) -- Invite a friend's picker (ui/kit/friend_picker.lua).
 end)
 if not page_built then
     pt_log('online page: off until the mod reloads: '..tostring(page))
     page=nil
 end
-M.pause_tab=require('ui.kit.pause_tab').new({log=pt_log,page=page,
+-- The Shop page (tab 10): the same page over ui/kit/shop_model.lua, behind its own guard. A row a shop of M.shops (an
+-- off module's left out: with both off it shows empty); select answers 'away' and the shop opens once the pause menu
+-- closed (away below). Off a co-op save each row shows the lock word and its act refuses with it.
+local shop_built,shop_page=pcall(function()
+    local Shop=require('ui.kit.shop_model')
+    return require('ui.kit.online_page').new({log=pt_log,words=M.words,
+        sound=function(name) if M.kit then M.kit.sound(name) end end,
+        guide_words=function()
+            return require('ui.text.guide').pick(M.kit and M.kit.language(),M.settings and M.settings.ui_language)
+        end,
+        ctx=function() return {} end,
+        theme=require('ui.kit.kit').THEME,pointer=function() if M.kit then return M.kit.pointer() end end,
+        mouse_wheel=function() return M.mouse_wheel and M.mouse_wheel() end,
+        model=Shop.new({words=M.words,shops=function() return M.shops and M.shops() or {} end,
+            coop_slot=function(w) return M.coop_slot(w) end}),
+        away_rows=Shop.AWAY,act=function() return false,M.words().hub.shop.locked end})
+end)
+if not shop_built then
+    pt_log('shop page: off until the mod reloads: '..tostring(shop_page))
+    shop_page=nil
+end
+M.pause_tab=require('ui.kit.pause_tab').new({log=pt_log,page=page,shop=shop_page,
     sound=function(name) if M.kit then M.kit.sound(name) end end,
     ready=function() return M.link~=nil and require('core.unreal').controller()~=nil end,
     enabled=function() return M.settings~=nil and M.settings.pause_tab==true end,
-    word=function() return M.words().pause_tab.tab end,paused=function() return M.kit~=nil and M.kit.paused(true) end,
-    open=open_menu,notice=function() M.say(M.words().pause_tab.stuck,T.en.pause_tab.stuck) end,
+    word=function() return M.words().pause_tab.tab end,shop_word=function() return M.words().hub.tabs.shop end,
+    paused=function() return M.kit~=nil and M.kit.paused(true) end,
+    open=open_menu,
+    -- The give-up notice: a shop step's own words, the SBO menu's for the others.
+    notice=function(what)
+        if type(what)=='string' and what:find('^shop_') then
+            return M.say(M.words().pause_tab.shop_stuck,T.en.pause_tab.shop_stuck)
+        end
+        M.say(M.words().pause_tab.stuck,T.en.pause_tab.stuck)
+    end,
     -- A row of the Online page that needs the game world, once SB closed the pause menu: the co-op menu's own run of
-    -- it. The bug report's words go on the notice line, where the co-op menu shows them under its rows.
+    -- it. The bug report's words go on the notice line, where the co-op menu shows them under its rows. A shop of the
+    -- Shop page: its open from M.shops, as the F5 Shop tab opens it; a refusal said on screen.
+    -- A block row's function (ui/kit/online_page.lua's act) is called here, in pcall: the pause tab's own log line
+    -- names a string.
     away=function(action)
+        if type(action)=='function' then
+            local ok,why=pcall(action)
+            if not ok then pt_log('online page: a block row failed after the close: '..tostring(why)) end
+            return
+        end
+        if action=='lobby_menu' then -- As the F5 Online tab's Lobby menu row (main/ui.lua).
+            local ok,why=M.lobby.open('menu')
+            if ok then M.sbo.to_menu() else M.report(false,why) end
+            return
+        end
+        local id=action:match('^shop_(%a+)$')
+        if id then
+            for _,shop in ipairs(M.shops and M.shops() or {}) do
+                if shop.id==id then
+                    local ok,why=shop.open()
+                    if not ok and why then M.say(why) end
+                    return
+                end
+            end
+            return log('pause tab: shop '..id..' is off; nothing opened')
+        end
         local ok,note=M.menu.away(action)
         if action=='report' and note then M.say(note,ok and T.en.report or note) end
     end,
-    ask=function(line) return M.ask(line)() end,close=M.pause_close,enter=M.pause_enter,tab=M.pause_page})
+    ask=function(line) return M.ask(line)() end,close=M.pause_close,enter=M.pause_enter,tab=M.pause_page,
+    asked=M.pause_asked})
 RegisterConsoleCommandHandler('coop',function(_,parameters)
     M.typed_at=os.clock()
     -- A seventh word too, so a command that takes six (coop leviathan show) refuses one more.

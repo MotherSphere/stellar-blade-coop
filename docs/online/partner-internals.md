@@ -203,7 +203,8 @@ When a remote table arrives, the native part checks it and hands it to Lua as `c
   skeletal mesh, a material, a physics asset) or it is not used.
 - A mod's asset that `LoadAsset` does not find (it looks in the cooked asset registry, where added assets usually are
   not) is loaded through `AssetRegistryHelpers:GetAsset` with an asset data holding only its path, which loads it by
-  path. This is still one asset a frame. The build line lists each mod asset with how it came (`in memory`,
+  path. A game-folder path that `LoadAsset` misses takes the same step: SBO's own pak `zSBO_Characters_P` (the
+  `coop character` bodies, faces and hairs) is not in that registry either. This is still one asset a frame. The build line lists each mod asset with how it came (`in memory`,
   `by LoadAsset`, `by GetAsset` or `missing`).
 - Each part gets the render flags of every EVE part in the game's Blueprint: lighting channels 0 and 1, and custom
   depth with stencil 10, the game's value for the player.

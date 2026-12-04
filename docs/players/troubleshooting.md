@@ -166,8 +166,8 @@ For the host:
 - `Could not copy the join code <code>.`: the Windows clipboard was busy. Select Copy my code again, or read the code
   from that row. On Linux, if the code does not paste outside the game, read it from the row too: no test has yet
   checked that Proton passes it on to the desktop's clipboard.
-- `Hosting without a join code (unexpected lobby id): ...`: Steam gave the lobby an id that a code cannot hold. The
-  invite dialog opens instead; invite the player from it.
+- `Hosting without a join code (unexpected lobby id). ...`: Steam gave the lobby an id that a code cannot hold.
+  Invite the player from the Online tab instead.
 
 ## The ghost and its looks
 
@@ -457,9 +457,9 @@ Look at the `pad:` lines in `coop-link.log`:
   their own `xinput1_3.dll`.
 - `Native pad unavailable (no controller in the co-op menu)` in `UE4SS.log`: `StellarCoop.dll` is older than the
   scripts. Install the whole folder of one version again.
-- `pad: XInput pads connected: ...` or the game's controller input and still nothing: hold View for a full second, in a world with the game's HUD
-  shown. The mod reads the controller only while the game's window is in front. If the menu cannot open, the same
-  `STOP:` line as for F5 shows. A join popup ignores every button for 1 s after it shows. In the chat box and the
+- `pad: XInput pads connected: ...` or the game's controller input and still nothing: hold D-pad Right 1 s in a world
+  with the game's HUD shown: the function wheel opens, or its reason shows on screen. The mod reads the controller only while the game's
+  window is in front. A join popup ignores every button for 1 s after it shows. In the chat box and the
   code box only B acts (it closes them).
 
 ### Screen notices stopped

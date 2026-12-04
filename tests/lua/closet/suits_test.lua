@@ -63,6 +63,7 @@ local tests = {
         eq(it.Image, '/Game/Art/UI/Texture/Item/NanoSuit/BS_Default.BS_Default', 'the game icon, plain')
         eq(it.Mesh, '/Game/C/E08/E08.E08', 'mesh')
         eq(it.HidePonytail, false, 'keeps its ponytail')
+        eq(items['SB.BS_Bayo'].Alias, 'BS_Bayo', 'the equipment alias, for closet/equip/rows.lua')
         eq(items['SB.BS_Bayo'].HidePonytail, true, 'bUseHidePonytail kept on the item')
         eq(items['SB.BS_Bayo'].DisplayName, 'BS_Bayo', 'no name: the row')
         same(missing, {'BS_Bare: no mesh in equipment row BS_Bare', 'BS_Gone: no equipment row BS_Gone'}, 'said')
@@ -79,6 +80,7 @@ local tests = {
         local s = items['SB.BS_05_E'].Variants
         eq(#s, 2, 'by equipment alias: BS_05_Var2_E is BS_05_E\'s')
         eq(s[2].Mesh, '/Game/C/E09/V02_B.V02_B', 'its mesh')
+        same({s[1].Row, s[2].Row}, {'BS_05_E', 'BS_05_Var2_E'}, "each variant's ItemTable row (an equipped suit's)")
     end,
 
     a_suit_variant_swaps_the_mesh_through_fits = function()

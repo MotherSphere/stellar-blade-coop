@@ -149,6 +149,46 @@ held=0
 assert(w.open(spec('pad')))
 w.tick(clock)
 assert(not w.is_open() and closes[6].why=='released with nothing pointed at','D-pad Left released')
+-- D-pad Right's hold (the function wheel): 3 holds it open, Left's 1 does not; its release hint is UI_DPad_Right.
+-- Blank slots (false): their piece shows, no name, never pointed at.
+local blank={pages={{title='F',slots={{id='a',label='A'},{id='b',label='B'},false,{id='d',label='D'},false,false}}},
+    device='pad',dpad='right',closed=function(why,id) closes[#closes+1]={why=why,id=id} end}
+held=3; stick=0
+assert(w.open(blank)); w.tick(clock)
+assert(w.is_open() and v.sets[6].bg[5].on and not v.sets[6].names[5].on and v.sets[6].names[4].on)
+stick=49; w.tick(clock)  -- 242.5 degrees: slot 5, blank.
+for _,f in ipairs(v.sets[6].focus) do assert(not f.on,'A blank slot is never lit') end
+stick=1; w.tick(clock); held=0; w.tick(clock)
+assert(closes[#closes].id=='a' and closes[#closes].why=='release')
+held=1; assert(w.open(blank)); w.tick(clock)
+assert(not w.is_open(),'D-pad Left held does not hold the function wheel')
+held=1
+-- The other D-pad direction joins the hold (4): either wheel closes with nothing played, the slot pointed at too.
+for _,c in ipairs({{blank,3},{spec('pad'),1}}) do
+    held=c[2]; stick=1
+    assert(w.open(c[1])); w.tick(clock)
+    assert(w.is_open())
+    held=4; w.tick(clock)
+    assert(not w.is_open() and closes[#closes].id==nil and closes[#closes].why=='both D-pad directions held'
+        and sounds[#sounds]=='back','Both held: closed, nothing played')
+end
+held=1; stick=0
+-- A key wheel with its F-key still held reads 73 from the stick (the pad's cancel): open, nothing pointed or played.
+fkey=2
+assert(w.open(spec('key')))
+local quiet=#sounds
+stick=73; w.tick(clock)
+assert(w.is_open() and not lit() and #sounds==quiet,'73 points at nothing in a key wheel')
+stick=0; fkey=0; w.tick(clock)
+assert(not w.is_open() and closes[#closes].id==nil and closes[#closes].why=='released with nothing pointed at')
+-- A one-page keyboard wheel: no Next category hint, neither its word nor its icon.
+fkey=1
+assert(w.open({pages=blank.pages,device='key',key=1,closed=blank.closed}))
+assert(v.labels[3].s=='' and not v.icons[3].on,'One page: no Next category hint')
+assert(v.labels[2].s~='' and v.icons[2].on)
+fkey=0
+w.tick(clock)
+assert(not w.is_open())
 -- A guard reason, the window lost (73, 2, 13), the HUD hidden, the game paused, coop ui reset: closed, nothing played.
 held,fkey,stick=1,2,0
 local s=spec('pad')
@@ -157,7 +197,7 @@ s.guard=function() return guard end
 assert(w.open(s))
 guard='EVE is in the air'
 w.tick(clock)
-assert(closes[7].why=='EVE is in the air' and closes[7].id==nil)
+assert(closes[#closes].why=='EVE is in the air' and closes[#closes].id==nil)
 for _,lost in ipairs({{'stick',73,'pad'},{'held',2,'pad'},{'fkey',13,'key'}}) do
     assert(w.open(spec(lost[3])))
     reads[lost[1]]=function() return lost[2] end

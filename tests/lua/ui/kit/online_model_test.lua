@@ -4,8 +4,8 @@
 -- The Online page's arrangement (ui/kit/online_model.lua): its categories in the solo state and in an online session,
 -- each with its sections and the rows visible now. No Test tools category and no row that opens the co-op menu: F5
 -- keeps them. Every row of today's main page and Options is placed once or left out with a reason. Hidden rows, empty
--- sections and empty categories drop. The order stays the same from call to call. Only ui/kit/online_page.lua
--- requires it.
+-- sections and empty categories drop. The order stays the same from call to call. Only ui/kit/online_page.lua requires
+-- it.
 package.path='mod/StellarCoop/Scripts/?.lua;'..package.path
 local O=require('ui.kit.online_model')
 local Model=require('ui.kit.model')
@@ -120,7 +120,7 @@ for _,cat in ipairs(O.CATEGORIES) do
         for _,row in ipairs(sec.rows) do placed[row]=(placed[row] or 0)+1 end
     end
 end
-local today={[O.MUTES]=true}
+local today={[O.MUTES]=true,[O.LOBBY]=true,[O.VERSION]=true}
 local left={}
 for _,list in ipairs({Model.MAIN,Model.OPTIONS}) do
     for _,row in ipairs(list) do
@@ -176,6 +176,10 @@ assert(ids(lone)=='session world combat modes controls display others photo save
     'No other player and no stranger: no players category')
 assert(ids(page.categories({mode='none',values=VALUES}))==ids(page.categories(SOLO)),
     'With module pages or none: the same categories')
+assert(find(page.categories({mode='none',values=VALUES,lobby=true}),'session','play')=='host find join_code lobby_menu',
+    'The lobby world: Lobby menu under Play online')
+assert(find(page.categories({mode='none',values=VALUES,version='0.9.0'}),'help','help')=='guide report version',
+    'Our version under Help')
 
 -- The order is stable: the same rows, the same tables, in the same order from call to call; the mute rows in the
 -- members' order, each the same table for her with her name and mute now; solo's categories in the session's order.
@@ -238,10 +242,12 @@ do
     assert(mains.select(SOLO,61,VALUES)=='confirm_host','Host forgotten too')
 end
 
--- Only the pause menu's Online page (ui/kit/online_page.lua) requires it: the co-op menu still draws model.lua's pages.
+-- Only the pause menu's Online page (ui/kit/online_page.lua) and the SBO menu's Settings tab (ui/kit/hub_settings.lua)
+-- require it.
 local scripts=0
 for path in io.popen("find mod/StellarCoop/Scripts -name '*.lua'"):lines() do
-    if not path:find('ui/kit/online_model.lua',1,true) and not path:find('ui/kit/online_page.lua',1,true) then
+    if not path:find('ui/kit/online_model.lua',1,true) and not path:find('ui/kit/online_page.lua',1,true)
+        and not path:find('ui/kit/hub_settings.lua',1,true) then
         local file=assert(io.open(path))
         local text=file:read('a')
         file:close()

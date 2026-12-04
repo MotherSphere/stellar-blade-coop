@@ -34,6 +34,29 @@ local tests = {
         same(fit.Pieces, {}, 'no piece map') eq(Fits.pack(it, 3), nil, 'no third variant')
         eq(Fits.pack(item('q', {File = '~mods\\Q\\QDekcns.json'}), 1).Pack, 'Q', 'a name without the dot')
     end,
+    -- Hair parts (Schizo 1 Dec 2026): a hair with no part toggles of its own gets one per material slot of its mesh,
+    -- named by its slot, on by default, once closet/head/parts.lua read the slot names. A pack's own toggles win.
+    a_hair_without_toggles_gets_one_per_mesh_slot = function()
+        local it = item('h.hair', {Slot = 'Hair'})
+        it.UserConfigs.MaterialToggles = {}
+        same(Fits.pack(it, 1).Controls.MaterialToggles, {}, 'no slot names read: no parts')
+        Fits.SLOT_NAMES['/Game/P/V1.V1'] = {[0] = 'Hair', [1] = 'Headphones', [2] = ''}
+        local fit = Fits.pack(it, 1)
+        same(fit.Controls.MaterialToggles, {{MaterialIndex = 0, DisplayName = 'Hair', Part = 1, Value = true},
+            {MaterialIndex = 1, DisplayName = 'Headphones', Part = 2, Value = true},
+            {MaterialIndex = 2, DisplayName = '', Part = 3, Value = true}},
+            'one toggle a slot, named by the slot, Part its place')
+        same(fit.Toggles, {[0] = true, [1] = true, [2] = true}, 'all on')
+        same(it.UserConfigs.MaterialToggles, {}, "the item's own list untouched")
+        same(Fits.pack(it, 2).Controls.MaterialToggles, {}, 'variant 2 has another mesh: no names read')
+        local own = item('k.hair', {Slot = 'Hair'})
+        own.Variants[1].Mesh = '/Game/P/V1.V1'
+        same(Fits.pack(own, 1).Toggles, {[3] = false, [4] = true, [5] = false}, "the pack's own toggles win")
+        local suit = item('s.suit')
+        suit.UserConfigs.MaterialToggles = {}
+        same(Fits.pack(suit, 1).Controls.MaterialToggles, {}, 'a suit gets no parts')
+        Fits.SLOT_NAMES['/Game/P/V1.V1'] = nil
+    end,
     a_whole_fit_shows_all_but_hidden_and_off_toggles = function()
         same(Fits.shows(Fits.pack(item('p.suit'), 1), 9), {[0] = true, [1] = true, [2] = true, [4] = true,
             [6] = true, [8] = true}, '3 and 5 off, 7 hidden')
@@ -85,6 +108,17 @@ local tests = {
             same(Fits.heads('Ponytail'), {'p'}) eq(Fits.get('b').Slot, 'Hair')
             local all = Fits.all()
             ok(all.s and not all.b and not all.p and not all['SB.Hair_001'], 'Fits.all: suits only')
+        end)
+        Fits.use(nil)
+        ok(ok_use and good, why)
+    end,
+    -- An Unlisted head item (closet/head/stock.lua's EARRING_NONE, FACE_NONE: a preset's empty SB slot) is a fit no
+    -- slot lists (no tile, no row).
+    unlisted_heads_are_fits_no_slot_lists = function()
+        local ok_use = pcall(Fits.use, {e = item('e', {Slot = 'EarringL', Origin = 'original'}),
+            n = item('n', {Slot = 'EarringL', Origin = 'original', Unlisted = true})})
+        local good, why = pcall(function()
+            same(Fits.heads('EarringL'), {'e'}) eq(Fits.get('n').Unlisted, true) eq(Fits.get('n').Slot, 'EarringL')
         end)
         Fits.use(nil)
         ok(ok_use and good, why)
@@ -163,5 +197,38 @@ local tests = {
         eq(Fits.piece('AiK_CH27_14595', 'Mask'), nil) eq(Fits.get('nope'), nil) eq(Fits.piece('nope', 'Shoes'), nil)
         eq(Fits.piece('AiK_CH27_14595', 'BaseBody'), nil, 'BaseBody is a pseudo slot of every fit with Skin')
     end,
+    pack_line_is_readable_not_the_raw_id = function()
+        eq(Fits.pack_line({Pack = 'AiK_CH55_9855', Outfit = 'AiK : Neurolink Prototype Suit'}, 'AiK_CH55_9855'), 'AiK')
+        eq(Fits.pack_line({Pack = 'AiK', Author = 'AiK', Outfit = 'Ocean Maid'}, 'AiK_CH27_14595'), 'AiK / AiK')
+        eq(Fits.pack_line({Pack = 'AiK_CH55_9855', Description = 'A custom suit', Outfit = 'X'}, 'AiK_CH55_9855'),
+            'A custom suit')
+        eq(Fits.pack_line({Pack = 'AiK_CH55_9855'}, 'AiK_CH55_9855'), '', 'no readable line: not the raw id')
+    end,
 }
+-- Measured in game (the merge's 'packs 16.0'): Fits.use_steps makes Fits.use's pack fits, at least
+-- one a call while under its budget. It sets Fits.ITEMS and Fits.PACKS at its last call only.
+tests.use_in_steps_makes_the_same_fits = function()
+    local catalogue = {}
+    for i = 1, 5 do
+        local id = 'p' .. i
+        catalogue[id] = {UniqueFitID = id, DisplayName = id, Slot = 'FullOutfit', File = '~mods\\P\\p.dekcns.json',
+            Variants = {{Mesh = '/Game/P/' .. id .. '.' .. id, HiddenMats = {}}}, UserConfigs = {MaterialToggles = {}}}
+    end
+    Fits.use(catalogue)
+    local whole = Fits.PACKS
+    Fits.use(nil)
+    local before = Fits.PACKS
+    local now = 0
+    local step = Fits.use_steps(catalogue, function() now = now + 1; return now end)
+    local calls = 0
+    repeat calls = calls + 1 until step(0) or calls > 20
+    eq(calls, 5, 'one fit a call at budget 0')
+    same(Fits.PACKS, whole, "Fits.use's fits") eq(Fits.ITEMS, catalogue)
+    local again = Fits.use_steps(catalogue)
+    Fits.use(nil)
+    eq(Fits.PACKS ~= before and Fits.PACKS ~= whole, true, 'a new table each use')
+    local packs = Fits.PACKS
+    ok(again(1) and Fits.PACKS ~= packs, 'a budget of 1 s: all in one call')
+    Fits.use(nil)
+end
 run('fits_test', tests)

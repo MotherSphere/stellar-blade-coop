@@ -32,13 +32,13 @@ int main() {
   assert(weather::line(State::held, 0, clear, worldclock::Src::steam, 4294967295u) ==
          "wx=held r=wasteland k=clear a=0.000 w=0.000 m=1.000 au=1 bolt=0,0,0 src=test cal=1 tox=4294967295");
 
-  // 3. The wxf= line: none, one, two entries, in UTC seconds.
-  assert(weather::forecast_line(nullptr, 0) == "wxf=");
+  // 3. The wxf= line: the shared clock's now, then none, one, two entries, in UTC seconds.
+  assert(weather::forecast_line(1763380000999ULL, nullptr, 0) == "wxf=now=1763380000");
   const worldclock::Coming c[2] = {{1, worldclock::Kind::sand, 1763380920000ULL, 1763381370000ULL},
                                    {9, worldclock::Kind::rain, 1763384000999ULL, 1763385000000ULL}};
-  assert(weather::forecast_line(c, 1) == "wxf=desert:sand:1763380920:1763381370");
-  assert(weather::forecast_line(c, 2) ==
-         "wxf=desert:sand:1763380920:1763381370;halls:rain:1763384000:1763385000");
+  assert(weather::forecast_line(1763380000999ULL, c, 1) == "wxf=now=1763380000;desert:sand:1763380920:1763381370");
+  assert(weather::forecast_line(1763380000999ULL, c, 2) ==
+         "wxf=now=1763380000;desert:sand:1763380920:1763381370;halls:rain:1763384000:1763385000");
 
   // 4. The bench's wxt= line: frame p50, p95, p99 in us and the frame count of the window.
   assert(weather::bench_line(16667, 17012, 33340, 3598) == "wxt=p50=16667 p95=17012 p99=33340 n=3598");

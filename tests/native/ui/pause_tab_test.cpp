@@ -1,10 +1,11 @@
 // Copyright (C) 2026 MotherSphere and the Stellar Blade Online contributors
 // SPDX-License-Identifier: LicenseRef-SBO-1.0-or-later
 // SBO License 1.0 or later, in LICENSE and at github.com/MotherSphere/stellar-blade-coop; NOTICE adds a permission.
-// The Online tab's decision (ui/pause_tab.h), checked on the build machine: RB opens it only on the GameMenu logic's
-// highest enabled tab and LB only on its lowest, while SB's tab lock is off; a list SB never builds passes on; one open
-// a press and release of the same shoulder; the close is SB's own, its result counts the ones Lua reads. On the Online
-// page (tab 9) SB's Back is held while the shoulders and the pause key reach SB. page_of finds a tab's page in a fake
+// The Online and Shop tabs' decision (ui/pause_tab.h), checked on the build machine: RB opens Online (9) only on the
+// GameMenu logic's highest enabled tab and LB opens Shop (10) only on its lowest, while SB's tab lock is off; RB on 9
+// opens 10 and LB on 10 opens 9; a list SB never builds passes on; one open a press and release of the same shoulder;
+// the close is SB's own, its result counts the ones Lua reads. On tabs 9 and 10 SB's Back is held while the shoulders
+// and the pause key reach SB. page_of finds a tab's page in a fake
 // of SB's tab -> page TMap. The slot's swap chains after SB's input or another mod's hook, never over our own.
 #include "ui/pause_tab.h"
 
@@ -53,7 +54,7 @@ int main() {
   static_assert(kPageCalls == 0xb0 && kDeactivate == 0x20);
   static_assert(int(Enter::entered) == 1 && int(Enter::shown) == 2 && int(Enter::none) == 3 &&
                 int(Enter::locked) == 4 && int(Enter::off) == 5); // coop_pause_enter's result counts.
-  static_assert(int(Tab::other) == 10 && int(Tab::none) == 11 && int(Tab::off) == 12); // coop_pause_page's, past 9.
+  static_assert(kShop == 10 && int(Tab::other) == 11 && int(Tab::none) == 12 && int(Tab::off) == 13); // Past 10.
   const Action rb = Action::right_shoulder, lb = Action::left_shoulder, passes = Action::passes, other = Action::other;
   const int32_t all[] = {1, 2, 3, 4, 5, 6, 7, 8};
   { Gate g; assert(g.decide(8, all, 8, 0, rb, 1000) == Verdict::open); }      // RB on Settings.
@@ -70,16 +71,22 @@ int main() {
   { Gate g; assert(g.decide(1, all, 8, 0, rb, 1000) == Verdict::pass); }      // RB on Equipment: SB's next.
   { const int32_t no_first[] = {8, 3, 2}; Gate g; assert(g.decide(2, no_first, 3, 0, lb, 0) == Verdict::open); }
   { Gate g; assert(g.decide(9, all, 8, 0, lb, 1000) == Verdict::pass); }      // LB on the Online page: Settings.
-  { Gate g; // An LB press and its release: one open; RB inside that latch is another press and reaches SB.
-    assert(g.decide(1, all, 8, 0, lb, 1000) == Verdict::open);
-    assert(g.decide(9, all, 8, 0, lb, 1100) == Verdict::drop && g.decide(9, all, 8, 0, rb, 1200) == Verdict::pass);
-    assert(g.decide(9, all, 8, 0, lb, 1500) == Verdict::pass); // A later LB on the page: SB's previous, Settings.
+  { Gate g; // An LB press and its release: one open of the Shop; RB inside that latch is another press and reaches SB.
+    assert(g.decide(1, all, 8, 0, lb, 1000) == Verdict::open && g.target() == 10);
+    assert(g.decide(10, all, 8, 0, lb, 1100) == Verdict::drop && g.decide(10, all, 8, 0, rb, 1200) == Verdict::pass);
+    assert(g.decide(10, all, 8, 0, lb, 1500) == Verdict::open && g.target() == 9); // A later LB on the Shop: Online.
   }
   { Gate g; // The RB latch keeps LB: an LB on Equipment just after RB opened still opens.
     assert(g.decide(8, all, 8, 0, rb, 1000) == Verdict::open && g.decide(1, all, 8, 0, lb, 1100) == Verdict::open);
   }
   { Gate g; assert(g.decide(8, all, 8, 0, other, 1000) == Verdict::pass); }   // Back on an SB page.
-  { Gate g; assert(g.decide(9, all, 8, 0, rb, 1000) == Verdict::pass); }      // RB on the Online page: SB's next.
+  { Gate g; assert(g.decide(9, all, 8, 0, rb, 1000) == Verdict::open && g.target() == 10); } // RB on Online: Shop.
+  { Gate g; assert(g.decide(8, all, 8, 0, rb, 1000) == Verdict::open && g.target() == 9); }
+  { Gate g; assert(g.decide(1, all, 8, 0, lb, 1000) == Verdict::open && g.target() == 10); } // LB on Equipment: Shop.
+  { Gate g; assert(g.decide(10, all, 8, 0, lb, 1000) == Verdict::open && g.target() == 9); } // LB on Shop: Online.
+  { Gate g; assert(g.decide(10, all, 8, 0, rb, 1000) == Verdict::pass); }  // RB on Shop: SB's next, Equipment.
+  { Gate g; assert(g.decide(10, all, 8, 0, other, 1000) == Verdict::held); }
+  { Gate g; assert(g.decide(9, all, 8, 1, rb, 1000) == Verdict::pass); }    // SB's tab lock.
   { Gate g;                                                                    // A list SB never builds.
     assert(g.decide(8, all, 0, 0, rb, 0) == Verdict::pass && g.decide(8, all, 17, 0, rb, 0) == Verdict::pass &&
            g.decide(8, nullptr, 8, 0, rb, 0) == Verdict::pass); }
@@ -95,10 +102,10 @@ int main() {
   { Gate g; assert(g.decide(9, all, 8, 0, other, 1000) == Verdict::held); }
   { Gate g; assert(g.decide(9, all, 8, 1, other, 1000) == Verdict::held); }
   { Gate g; assert(g.decide(9, all, 8, 0, passes, 1000) == Verdict::pass); }
-  { Gate g; // Lua entered the page after the open: the RB's release lands on tab 9 and is dropped, a later RB is SB's.
+  { Gate g; // Lua entered the page after the open: the RB's release lands on tab 9 and is dropped, a later RB opens 10.
     assert(g.decide(8, all, 8, 0, rb, 1000) == Verdict::open);
     assert(g.decide(9, all, 8, 0, rb, 1100) == Verdict::drop);
-    assert(g.decide(9, all, 8, 0, rb, 1500) == Verdict::pass);
+    assert(g.decide(9, all, 8, 0, rb, 1500) == Verdict::open && g.target() == 10);
   }
   // page_of, the lookup FUN_141d926d0 makes.
   {
@@ -131,8 +138,8 @@ int main() {
     m.buckets[1] = 0;
     assert(page_of(m.at(), 9) == 0);
   }
-  assert(tab_answer(0) == 10 && tab_answer(1) == 1 && tab_answer(8) == 8 && tab_answer(9) == 9);
-  assert(tab_answer(10) == 10 && tab_answer(12) == 10 && tab_answer(-1) == 10);
+  assert(tab_answer(1) == 1 && tab_answer(8) == 8 && tab_answer(9) == 9);
+  assert(tab_answer(10) == 10 && tab_answer(11) == 11 && tab_answer(0) == 11 && tab_answer(-1) == 11);
   // The swap of 0x145c26768 chains after what the slot holds now: SB's input or another mod's hook. A slot that holds
   // our hook already, or 0, is left as it is.
   const uint64_t hook = 0x7ff800001000, foreign = 0x7ff900002000;

@@ -35,8 +35,9 @@ written through a `.tmp` and a rename. A Lua reload finishes that step with the 
 | `coop raid leave` | Ends an open-world raid, with no refund |
 | `coop raid spot` | EVE's map and place, for filling `spots.lua` |
 
-The Raid bosses page under MODES lists one row per raid. Select asks, a second Select within 3 s starts it. During a
-raid the page starts with Leave the raid and Co-op menu.
+The Raid bosses page on the SBO menu's Modes tab lists one row per raid. Select asks, a second Select within 3 s
+starts it. During a raid the page starts with Leave the raid and Co-op menu. Co-op menu switches to the SBO menu's
+Online tab.
 
 ## Tests
 

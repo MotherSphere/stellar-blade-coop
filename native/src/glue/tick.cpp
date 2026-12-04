@@ -268,15 +268,18 @@
 // slots back.
 // status() says which source runs (pad=slate or pad=xinput).
 //
-// The pause menu's Online tab (ui/pause_tab.h): once a run the worker swaps the GameMenu logic's input slot of the
-// game's image for a hook on the game thread. RB on the highest enabled tab (Settings) and LB on the lowest one, while
-// SB's tab lock is off and Lua's pausetab is on, become coop_pad's event 12 in place of SB's wraps; every other action
-// runs SB's function with the same arguments. Coop off and a fault of the hook give the slot back. coop_pause_close
-// closes the pause menu for the tab with SB's own close, the one SB's Back runs, so its menu-close save and the shown
-// tab's deactivate run as in the game. coop_pause_enter enters the Online page, tab 9: it runs the shown page's
-// deactivate as SB's tab change does, then writes 9 as the current tab. coop_pause_page reads the open menu's tab for
-// Lua's poll. While tab 9 shows, the hook keeps every action but the shoulders and the pause key from SB, so SB's Back
-// reaches only Lua. Both exports run on the pinned build before coop off, under the hook's latch.
+// The pause menu's Online and Shop tabs (ui/pause_tab.h): once a run the worker swaps the GameMenu logic's input slot
+// of the game's image for a hook on the game thread. While SB's tab lock is off and Lua's pausetab is on, RB on the
+// highest enabled tab (Settings) asks tab 9 (Online), LB on the lowest one asks tab 10 (Shop), RB on 9 asks 10 and LB
+// on 10 asks 9: each becomes coop_pad's event 12 in place of SB's move, so the ring reads Settings, Online, Shop,
+// Equipment. coop_pause_asked tells Lua which tab the last event asked. Every other action runs what the slot held
+// before ours with the same arguments: SB's input or another mod's hook (ui/pause_tab.h's may_swap). Coop off and a
+// fault of the hook give the slot back. coop_pause_close closes the pause menu for the
+// tab with SB's own close, the one SB's Back runs, so its menu-close save and the shown tab's deactivate run as in the
+// game. coop_pause_enter enters tab 9 and coop_pause_enter_shop tab 10: each runs the shown page's deactivate as SB's
+// tab change does, then writes its tab as the current one. coop_pause_page reads the open menu's tab for Lua's poll.
+// While tab 9 or 10 shows, the hook keeps every action but the shoulders and the pause key from SB, so SB's Back
+// reaches only Lua. The exports run on the pinned build before coop off, under the hook's latch.
 //
 // The game's tutorial and record popups during online play (online/session/options.h): once a run the worker swaps the
 // save slots of SB's Tutorial and RecordPopup options, both or neither, for wrappers. Every 250 ms in game, while a
@@ -287,12 +290,25 @@
 // the player turns on during online play stays on. A fault ends the force for the run: the pass then only puts the kept
 // values back. A second fault stops it with the slots still ours while an option is forced.
 //
-// The closet (closet/): coop_padbits, coop_levels, coop_keys, coop_nav and coop_wheel hand Lua the pads' last poll, the
-// keys held (GetAsyncKeyState) and the mouse wheel's notches (closet/keys.h). For the wheel, closet/wheel_game.inc
-// subclasses SB's game window (UnrealWindow) at coop_wheel's first call with it in front: our window procedure counts
-// WM_MOUSEWHEEL and hands every message on. After coop off nothing is subclassed. coop_tick then gives the window's
-// procedure back. No game memory is read or written. Lua's closet on or off (Command::closet) turns the pad's D-pad
-// Left tap on or off (ui/pad.h's kCloset).
+// The closet (closet/): coop_padbits, coop_levels, coop_keys, coop_nav, coop_navpress (coop_navdrop forgets its counts)
+// and coop_wheel hand Lua the pads' last poll, the keys held (GetAsyncKeyState), the Up and Down arrow presses and the
+// mouse wheel's notches (closet/keys.h). For the presses and the wheel, closet/wheel_game.inc subclasses SB's game
+// window (UnrealWindow) at the first call of coop_navpress, coop_clicks or coop_wheel with it in front: our window
+// procedure counts WM_KEYDOWN of VK_UP and VK_DOWN, WM_LBUTTONDOWN (coop_clicks) and WM_MOUSEWHEEL and hands every
+// message on. After coop off nothing is subclassed. coop_tick then gives the window's procedure back. No game memory is
+// read or written. Lua's closet on or off (Command::closet) turns the pad's D-pad Left tap on or off (ui/pad.h's
+// kCloset). coop_equip_hold_off, _all, _camera and _pick set the closet's hold on SB's Equipment and Hair Salon input
+// (closet/equip_hold.h): the first call swaps both logics' input slot for a hook on the game thread, which keeps an
+// action from SB as the level says (all: every action but the pause key; camera: the triggers and Cancel; pick: Confirm
+// and the triggers). Coop off and a fault of the hook give both slots back at the next coop_tick, the level off.
+// coop_equip_sticks_on and _off set the stick hold of the closet camera mode: the first call swaps the Equipment
+// logic's tick slot for a hook that writes SB's right stick floats 0 before SB's tick reads them; coop off and its
+// fault give the slot back the same way.
+// coop_pause_open_equip opens SB's pause menu on its
+// Equipment page for the SBO menu's Closet row (closet/pause_open.h): SB's own request, the one SB's pause key makes,
+// or SB's tab change when the menu is already open. It runs on the pinned build before coop off, under its latch.
+// coop_closet_sb hands Lua SB's equipped suit, hair, earring and face accessory of our EVE (closet/sb_equip.h), one
+// character a call, for the closet's presets: a read of SB's own map, never a write.
 //
 // This file is one translation unit made of the parts in the module folders and glue/tick/, included below in this
 // order: a part sees what the parts before it declare, and the game thread's parts share one anonymous namespace. Each
@@ -342,6 +358,9 @@
 #include "world/daynight/sky.h"
 #include "world/weather/weather.h"
 #include "online/mmo/world.h" // The SBO relay's weather lines (glue/tick/weather_worker_shared.inc).
+#include "online/mmo/acts/acts.h"   // The realm sender's Watch (online/mmo/acts/acts_game.inc).
+#include "online/mmo/acts/outfit.h" // Her outfit's walk and watch.
+#include "online/mmo/bodies/clips_table.h" // clip_id, show_id, show_row.
 #include "game/travel.h"
 #include "glue/tick.h"
 #include "link/protocol.h"
@@ -368,6 +387,10 @@
 #include "world/raids/raid.h"
 #include "online/modes/photohunt/photohunt.h"
 #include "closet/keys.h"
+#include "closet/equip_hold.h"
+#include "closet/pause_open.h"
+#include "closet/sb_equip.h"
+#include "characters/stage.h"
 #include "game/codec.h"
 #include "game/events.h"
 #include "game/partner/engine.h"
@@ -426,6 +449,8 @@ void set_map_hash(uint32_t hash) { map_hash_now.store(hash, std::memory_order_re
 #include "glue/tick/debug_game_shared.inc" // Before nightop_game.inc, which takes its UI calls and ui_reads.
 #include "eve/debug_game.inc"
 #include "ui/pause_tab_game.inc" // After debug_game_shared.inc: its UI calls and ui_reads.
+#include "closet/pause_open_game.inc" // After the pause tab's part: pause_tab_menu, ui_reads.
+#include "characters/stage_game.inc"
 #include "online/modes/nightop/nightop_game.inc"
 #include "world/teamshop/teamshop_game.inc" // After debug_game_shared.inc and rows_game.inc: its UI calls and names.
 // After debug_game_shared.inc and fight_game_shared.inc: its UI finder and game_function.
@@ -466,12 +491,17 @@ void set_map_hash(uint32_t hash) { map_hash_now.store(hash, std::memory_order_re
 #include "glue/tick/saves_worker_shared.inc"
 #include "online/saves/saves_worker.inc"
 #include "glue/tick/fight_worker_shared.inc"
+// After theater_game.inc, freeze_game_shared.inc, anim_game_shared.inc and fight_worker_shared.inc: the theater's
+// last read, the controller reach, anim_live's way and swap_slot.
+#include "online/mmo/acts/acts_game.inc"
 #include "fight/enemies/fight_worker.inc"
 #include "fight/enemies/spectate_worker.inc" // After fight_worker_shared.inc: its swap_slot, slot_value and Filter.
 // After fight_worker_shared.inc and freeze_game_shared.inc: swap_slot, slot_value, Filter and story_scene.
 #include "online/partner/sound_worker.inc"
 #include "online/group/region_tabs_worker.inc"
 #include "ui/pause_tab_worker.inc" // After pause_tab_game.inc: its hook and flags.
+#include "closet/equip_hold_game.inc" // After the pause tab's part and fight_worker_shared.inc: swap_slot, Filter.
+#include "closet/sb_equip_game.inc"    // After fight_game_shared.inc: its fault_filter.
 #include "glue/tick/sbo_worker_shared.inc"
 #include "online/lobby/sbo_worker.inc"
 #include "online/modes/nightop/nightop_worker.inc"
@@ -499,6 +529,7 @@ void set_map_hash(uint32_t hash) { map_hash_now.store(hash, std::memory_order_re
 #include "online/lobby/hud_worker.inc" // After fight_worker_shared.inc: its fault_where.
 #include "online/lobby/loading_worker.inc" // Likewise.
 #include "world/daynight/sky_worker.inc" // Likewise.
+#include "characters/stage_worker.inc" // Likewise.
 #include "world/weather/weather_worker.inc" // After worker.inc and the shared clock: its say and now_ms.
 #include "world/weather/weather_game.inc" // After weather_worker.inc and theater_game.inc: their handover fields.
 #include "online/session/options_worker.inc" // After options_game.inc and world_worker_shared.inc: its flags and hex.
@@ -509,11 +540,12 @@ void set_map_hash(uint32_t hash) { map_hash_now.store(hash, std::memory_order_re
 
 
 // Called by Lua for each pad event it takes (package.loadlib(dll, "coop_pad")), in lua_CFunction's shape, the Lua state
-// ignored. The DLL links no Lua, so the event is the result count: Lua passes 14 arguments and gets that many of them
-// back, 0 for none or ui/pad.h's event 1 to 14, so this never returns more than 14. Event 12 is the Online tab's (RB on
-// the pause menu's last tab or LB on its first, pause_tab_game.inc's hook), posted before the pads' next one; event 13
-// is D-pad Left held 300 ms (the emote wheel); event 14 is D-pad Left pressed while LB is held (the closet menu). Polls
-// the pads at most once per 8 ms, so Lua can take several events in one frame. Never throws, never waits.
+// ignored. The DLL links no Lua, so the event is the result count: Lua passes 15 arguments and gets that many of them
+// back, 0 for none or ui/pad.h's event 1 to 15, so this never returns more than 15. Event 12 is the SBO tabs' (RB or LB
+// at an end of the pause menu's ring, pause_tab_game.inc's hook; coop_pause_asked names the tab), posted before the
+// pads' next one; event 13 is D-pad Left held 300 ms (the emote wheel); event 14 is D-pad Left tapped (ui/pad.h's
+// kCloset), made only while Lua asks closet on; event 15 is D-pad Left pressed with LB held (ui/pad.h's kChat, the chat
+// box). Polls the pads at most once per 8 ms, so Lua can take several events in one frame. Never throws, never waits.
 extern "C" __declspec(dllexport) int coop_pad(void *) noexcept {
   using namespace coop::pose;
   const uint64_t now = GetTickCount64();
@@ -521,27 +553,35 @@ extern "C" __declspec(dllexport) int coop_pad(void *) noexcept {
     pad_next_poll = now + kPadPollMs;
     poll_pad(now);
   }
-  if (pause_tab_asked.exchange(false))
+  if (const int32_t t = pause_tab_asked.exchange(0)) {
+    pause_tab_target = t;
     pad.post(coop::Pad::kPauseTab);
+  }
   const int event = pad.next();
-  return event >= 0 && event <= 14 ? event : 0;
+  return event >= 0 && event <= 15 ? event : 0;
 }
 
 // The emote wheel's reads while it is open, each in lua_CFunction's shape with the Lua state ignored, its answer the
 // result count of the arguments Lua passes. They read the pads' last poll (coop_pad's) and the keyboard, never the
 // game's memory. Never throw, never wait.
 // coop_stick (Lua passes 73): the right stick's 5 degree sector, ui/pad.h's stick_sector (0 in its dead zone, 1 to 72
-// clockwise from up); 73 when no window of SB's is in front.
+// clockwise from up); 73 when no window of SB's is in front. Also 73 after each change of focus until the next fresh
+// D-pad press (ui/pad.h's PadFocus::cancels).
 extern "C" __declspec(dllexport) int coop_stick(void *) noexcept {
   using namespace coop::pose;
-  return game_in_front() ? pad.sector() : 73;
+  if (pad_focus.cancels(1) || !game_in_front())
+    return 73;
+  return pad.sector();
 }
-// coop_held (Lua passes 2): 1 while D-pad Left is held, 0 when not; 2 when no window of SB's is in front.
+// coop_held (Lua passes 4): ui/pad.h's dpad_held, 1 while D-pad Left is held alone, 3 while D-pad Right is, 4 while
+// both are (a wheel open closes and plays nothing), 0 when neither. 2 when no window of SB's is in front. Also 2 after
+// each change of focus until the next fresh D-pad press: the holds are forgotten, so a wheel held across it closes and
+// plays nothing.
 extern "C" __declspec(dllexport) int coop_held(void *) noexcept {
   using namespace coop::pose;
-  if (!game_in_front())
+  if (pad_focus.cancels(0) || !game_in_front())
     return 2;
-  return (pad.held() & coop::PadState::DPAD_LEFT) ? 1 : 0;
+  return coop::dpad_held(pad.held());
 }
 // coop_fkey (Lua passes 13): the lowest of F1 to F12 held now (GetAsyncKeyState), 1 to 12, or 0; 13 when no window of
 // SB's is in front. UE4SS's binds see a key's press only: this is how the wheel sees its key's release.
@@ -557,43 +597,74 @@ extern "C" __declspec(dllexport) int coop_fkey(void *) noexcept {
 
 // The closet's reads (closet/), in the same shape: the pads' last poll (coop_pad's), the keyboard and the mouse, never
 // the game's memory. Never throw, never wait.
-// coop_padbits (Lua passes 8): 1 + closet/keys.h's pad_bits of the buttons held (1 X, 2 L3, 4 R3); 1 when no window of
-// SB's is in front.
+// coop_padbits (Lua passes 16): 1 + closet/keys.h's pad_bits of the buttons held (1 X, 2 L3, 4 R3, 8 Back); 1 when no
+// window of SB's is in front.
 extern "C" __declspec(dllexport) int coop_padbits(void *) noexcept {
   using namespace coop::pose;
   return 1 + (game_in_front() ? coop::closet::pad_bits(pad.held()) : 0);
 }
-// coop_levels (Lua passes 260): one of four levels a call, in turn: closet/keys.h's pad_level, 1 + 65 * which + the
-// level (which 0 the right stick's x, 1 its y, 2 the left trigger, 3 the right one), so each answer says which it is
-// and four calls give all four. A stick axis's level is 0 to 64 (32 at rest), a trigger's 0 to 64 (0 at rest); at rest
-// when no window of SB's is in front. Called by Lua on the game thread only.
+// coop_levels (Lua passes 390): one of six levels a call, in turn: closet/keys.h's pad_level, 1 + 65 * which + the
+// level (which 0 the right stick's x, 1 its y, 2 the left trigger, 3 the right one, 4 the left stick's x, 5 its y), so
+// each answer says which it is and six calls give all six. A stick axis's level is 0 to 64 (32 at rest), a trigger's 0
+// to 64 (0 at rest); at rest when no window of SB's is in front. Called by Lua on the game thread only.
 extern "C" __declspec(dllexport) int coop_levels(void *) noexcept {
   using namespace coop::pose;
   static int which = 0;
   const int answer = coop::closet::pad_level(game_in_front() ? pad.read() : coop::PadState{}, which);
-  which = (which + 1) % 4;
+  which = (which + 1) % 6;
   return answer;
 }
-// coop_keys (Lua passes 512): 1 + closet/keys.h's held_keys bits of the keys held now (GetAsyncKeyState): 1 right
-// mouse, 2 middle mouse, 4 Shift, 8 I, 16 J, 32 K, 64 L, 128 U, 256 O; 1 when no window of SB's is in front. The closet
-// camera's held keys and drags: UE4SS's binds see a key's press only.
+// coop_keys (Lua passes 1024): 1 + closet/keys.h's held_keys bits of the keys held now (GetAsyncKeyState): 1 right
+// mouse, 2 middle mouse, 4 Shift, 8 I, 16 J, 32 K, 64 L, 128 U, 256 O, 512 left mouse; 1 when no window of SB's is in
+// front. The closet camera's held keys and drags: UE4SS's binds see a key's press only.
 static_assert(coop::closet::kHeldKeys[0] == VK_RBUTTON && coop::closet::kHeldKeys[1] == VK_MBUTTON &&
-              coop::closet::kHeldKeys[2] == VK_SHIFT);
+              coop::closet::kHeldKeys[2] == VK_SHIFT && coop::closet::kHeldKeys[9] == VK_LBUTTON);
 extern "C" __declspec(dllexport) int coop_keys(void *) noexcept {
   using namespace coop::pose;
-  // GetAsyncKeyState reads the physical buttons: with the buttons swapped, the right (logical) one is VK_LBUTTON.
+  // GetAsyncKeyState reads the physical buttons: with the buttons swapped, the right (logical) one is VK_LBUTTON and
+  // the left one VK_RBUTTON.
   const bool swapped = GetSystemMetrics(SM_SWAPBUTTON) != 0;
   return coop::closet::held_keys(game_in_front(), [swapped](int vk) {
-    return (GetAsyncKeyState(swapped && vk == VK_RBUTTON ? VK_LBUTTON : vk) & 0x8000) != 0;
+    if (swapped && (vk == VK_RBUTTON || vk == VK_LBUTTON))
+      vk = vk == VK_RBUTTON ? VK_LBUTTON : VK_RBUTTON;
+    return (GetAsyncKeyState(vk) & 0x8000) != 0;
   });
 }
 
-// coop_nav (Lua passes 4): closet/keys.h's nav_keys of the keys held now (GetAsyncKeyState): 1 + 1 up, + 2 down; 1 when
-// no window of SB's is in front. The closet menu's repeat of a held up or down key.
-static_assert(coop::closet::kNavUp[0] == VK_UP && coop::closet::kNavDown[0] == VK_DOWN);
+// coop_nav (Lua passes 16): closet/keys.h's nav_keys of the keys held now (GetAsyncKeyState): 1 + 1 up, + 2 down,
+// + 4 left, + 8 right; 1 when no window of SB's is in front. The closet menu's repeat of a held key.
+static_assert(coop::closet::kNavUp[0] == VK_UP && coop::closet::kNavDown[0] == VK_DOWN &&
+              coop::closet::kNavLeft[0] == VK_LEFT && coop::closet::kNavRight[0] == VK_RIGHT);
 extern "C" __declspec(dllexport) int coop_nav(void *) noexcept {
   using namespace coop::pose;
   return coop::closet::nav_keys(game_in_front(), [](int vk) { return (GetAsyncKeyState(vk) & 0x8000) != 0; });
+}
+
+// coop_navpress (Lua passes 290): closet/wheel_game.inc's nav_press_read, 2 + the Up arrow presses + 17 * the Down
+// arrow presses since the last call (each 0 to 16, the rest kept); 1 when no window of SB's is in front, after coop off
+// or while its game window could not be subclassed. The closet's Equipment page walks its rows by them: UE4SS's binds
+// miss a press shorter than their poll. Called by Lua on the game thread only. Never throws, never waits.
+extern "C" __declspec(dllexport) int coop_navpress(void *) noexcept {
+  using namespace coop::pose;
+  return nav_press_read(game_in_front());
+}
+
+// coop_clicks (Lua passes 18): closet/wheel_game.inc's click_read, 2 + the left mouse button's presses since the last
+// call (0 to 16, the rest kept); 1 when no window of SB's is in front, after coop off or while its game window could
+// not be subclassed. The closet's pages press the row under the mouse by them: UE4SS's left mouse bind ran no click
+// there in the game check after e8b46507 (as it misses an arrow press shorter than its poll). Called by Lua on the game
+// thread only. Never throws, never waits.
+extern "C" __declspec(dllexport) int coop_clicks(void *) noexcept {
+  using namespace coop::pose;
+  return click_read(game_in_front());
+}
+
+// coop_navdrop (Lua passes 1): closet/wheel_game.inc's nav_press_drop, every Up and Down arrow press and left click
+// counted so far forgotten; answers 1. A closet page opening drops the presses made on SB's list before it. Called by
+// Lua on the game thread only. Never throws, never waits.
+extern "C" __declspec(dllexport) int coop_navdrop(void *) noexcept {
+  coop::pose::nav_press_drop();
+  return 1;
 }
 
 // coop_wheel (Lua passes 130): closet/wheel_game.inc's wheel_read, 65 + the wheel's whole notches since the last call
@@ -604,6 +675,42 @@ extern "C" __declspec(dllexport) int coop_wheel(void *) noexcept {
   return wheel_read(game_in_front());
 }
 
+// Called by Lua on the game thread while its closet page shows in SB's Equipment page or Hair Salon
+// (package.loadlib(dll, "coop_equip_hold_off"), "_all", "_camera", "_pick"), in lua_CFunction's shape, the Lua state
+// ignored. One export a level, as the DLL links no Lua and cannot read its arguments: each sets closet/equip_hold.h's
+// Hold. The answer is the result count: Lua passes 2 arguments and gets back 1 when the level is set, 2 when the hold
+// is off (not the pinned build, coop off, a slot that held another value, or after the hook's fault). Never throws,
+// never waits.
+extern "C" __declspec(dllexport) int coop_equip_hold_off(void *) noexcept {
+  return coop::pose::equip_hold_set(coop::equip_hold::Hold::off);
+}
+extern "C" __declspec(dllexport) int coop_equip_hold_all(void *) noexcept {
+  return coop::pose::equip_hold_set(coop::equip_hold::Hold::all);
+}
+extern "C" __declspec(dllexport) int coop_equip_hold_camera(void *) noexcept {
+  return coop::pose::equip_hold_set(coop::equip_hold::Hold::camera);
+}
+extern "C" __declspec(dllexport) int coop_equip_hold_pick(void *) noexcept {
+  return coop::pose::equip_hold_set(coop::equip_hold::Hold::pick);
+}
+// The top hold (closet/equip_hold.h's keeps_top: SB's UI_FaceButton_Top kept and counted while the closet's own sort is
+// on), called by Lua on the game thread like the levels: coop_equip_top_on and _off (Lua passes 2: 1 set, 2 off) and
+// coop_equip_top_read (Lua passes 18: 2 + the kept presses since the last read, 0 to 16, the rest kept; 1 off). Never
+// throws, never waits.
+extern "C" __declspec(dllexport) int coop_equip_top_on(void *) noexcept { return coop::pose::equip_top_set(true); }
+extern "C" __declspec(dllexport) int coop_equip_top_off(void *) noexcept { return coop::pose::equip_top_set(false); }
+extern "C" __declspec(dllexport) int coop_equip_top_read(void *) noexcept { return coop::pose::equip_top_read(); }
+// The stick hold (closet/equip_hold.h's pauses_sticks: SB's right stick rotate and zoom paused in the closet camera
+// mode), called by Lua on the game thread like the levels: coop_equip_sticks_on and _off (Lua passes 2: 1 set, 2 off).
+// Never throws, never waits.
+extern "C" __declspec(dllexport) int coop_equip_sticks_on(void *) noexcept { return coop::pose::equip_sticks_set(true); }
+extern "C" __declspec(dllexport) int coop_equip_sticks_off(void *) noexcept {
+  return coop::pose::equip_sticks_set(false);
+}
+// SB's list close for Back on the closet's Custom list (closet/equip_hold.h's close_verdict), called by Lua on the game
+// thread like the levels: coop_equip_list_close (Lua passes 2: 1 asked, SB's next Equipment tick closes its list in
+// state 2; 2 off). Never throws, never waits.
+extern "C" __declspec(dllexport) int coop_equip_list_close(void *) noexcept { return coop::pose::equip_close_ask(); }
 // Called by Lua on the game thread when the pause menu's Online tab closes the pause menu (package.loadlib(dll,
 // "coop_pause_close")), in lua_CFunction's shape, the Lua state ignored. The DLL links no Lua, so the answer is the
 // result count, ui/pause_tab.h's Close: Lua passes 3 arguments and gets back 1 when SB's own close ran, 2 when SB has
@@ -619,15 +726,71 @@ extern "C" __declspec(dllexport) int coop_pause_close(void *) noexcept {
 // off (not the pinned build, coop off, or after its fault). Never throws, never waits.
 extern "C" __declspec(dllexport) int coop_pause_enter(void *) noexcept {
   using namespace coop::pose;
-  return static_cast<int>(game_pinned && !blocked ? pause_tab_enter() : coop::pause_tab::Enter::off);
+  return static_cast<int>(game_pinned && !blocked ? pause_tab_enter(coop::pause_tab::kPage)
+                                                  : coop::pause_tab::Enter::off);
+}
+// Called by Lua on the game thread to show its Shop page in the pause menu (package.loadlib(dll,
+// "coop_pause_enter_shop")): coop_pause_enter's answers for tab 10, out of 5 arguments. Never throws, never waits.
+extern "C" __declspec(dllexport) int coop_pause_enter_shop(void *) noexcept {
+  using namespace coop::pose;
+  return static_cast<int>(game_pinned && !blocked ? pause_tab_enter(coop::pause_tab::kShop)
+                                                  : coop::pause_tab::Enter::off);
+}
+// Called by Lua on the game thread when coop_pad hands it event 12 (package.loadlib(dll, "coop_pause_asked")), in
+// lua_CFunction's shape, the Lua state ignored. Lua passes 10 arguments and gets back the tab the last open asked for,
+// 9 (Online) or 10 (Shop), or 0 before any open, off the pinned build or after coop off. Never throws, never waits.
+extern "C" __declspec(dllexport) int coop_pause_asked(void *) noexcept {
+  using namespace coop::pose;
+  return game_pinned && !blocked ? pause_tab_target.load() : 0;
 }
 // Called by Lua on the game thread each frame its Online page shows (package.loadlib(dll, "coop_pause_page")), in
-// lua_CFunction's shape, the Lua state ignored. Lua passes 12 arguments and gets back the open pause menu's tab, 1 to 9
-// (9: the Online page), or ui/pause_tab.h's Tab: 10 for another number, 11 when SB has no pause menu open, 12 when the
-// tab is off (not the pinned build, coop off, or after its fault). Never throws, never waits.
+// lua_CFunction's shape, the Lua state ignored. Lua passes 13 arguments and gets back the open pause menu's tab, 1 to 10
+// (9: the Online page, 10: the Shop page), or ui/pause_tab.h's Tab: 11 for another number, 12 when SB has no pause menu
+// open, 13 when the tab is off (not the pinned build, coop off, or after its fault). Never throws, never waits.
 extern "C" __declspec(dllexport) int coop_pause_page(void *) noexcept {
   using namespace coop::pose;
   return game_pinned && !blocked ? pause_tab_tab() : static_cast<int>(coop::pause_tab::Tab::off);
+}
+
+// Called by Lua on the game thread when the SBO menu's Closet row asks for the pause menu's Equipment page
+// (package.loadlib(dll, "coop_pause_open_equip")), in lua_CFunction's shape, the Lua state ignored. The answer is the
+// result count, closet/pause_open.h's Open: Lua passes 4 arguments and gets back 1 when SB took the request to open
+// the menu on Equipment (it opens at the UI manager's next tick), 2 when the menu was already open (now on Equipment),
+// 3 when nothing changed (SB's tab lock, not playing, a request waiting, or SB's refusal in a cutscene or photo mode),
+// 4 when the part is off (not the pinned build, coop off, or after its fault). Never throws, never waits.
+extern "C" __declspec(dllexport) int coop_pause_open_equip(void *) noexcept {
+  using namespace coop::pose;
+  return static_cast<int>(game_pinned && !blocked ? pause_open_equip() : coop::pause_open::Open::off);
+}
+
+// Called by Lua on the game thread when the closet takes a preset (package.loadlib(dll, "coop_closet_sb")), in
+// lua_CFunction's shape, the Lua state ignored. The answer is the result count: Lua passes 129 arguments and gets back
+// 1 + the next character of closet/sb_equip.h's text (2 to 128), 1 at its end (the next call reads a new text), 0
+// when the part is off (not the pinned build, coop off, or after its fault). Never throws, never waits.
+extern "C" __declspec(dllexport) int coop_closet_sb(void *) noexcept {
+  using namespace coop::pose;
+  return game_pinned && !blocked ? sb_equip_next() : 0;
+}
+
+// SB's Esc-menu stage for the character creator (characters/stage.h), each called by Lua on the game thread
+// (package.loadlib(dll, "coop_stage_enter") and so on) in lua_CFunction's shape, the Lua state ignored. Lua passes 8
+// arguments and gets back characters/stage.h's Answer as the result count. Off on another build and after the stage's
+// fault. Never throw, never wait.
+// coop_stage_enter: SB's enter wrapper once the DLL's own lookup found the studio at state 2; on, entering, busy,
+// missing, or off (also after coop off).
+extern "C" __declspec(dllexport) int coop_stage_enter(void *) noexcept {
+  using namespace coop::pose;
+  return int(game_pinned ? stage_call(StageOp::enter) : coop::stage::Answer::off);
+}
+// coop_stage_leave: SB's leave wrapper once the view switch is done; leaving, wait, idle, or off. After coop off too.
+extern "C" __declspec(dllexport) int coop_stage_leave(void *) noexcept {
+  using namespace coop::pose;
+  return int(game_pinned ? stage_call(StageOp::leave) : coop::stage::Answer::off);
+}
+// coop_stage_state: idle, entering, on, leaving, missing, or off.
+extern "C" __declspec(dllexport) int coop_stage_state(void *) noexcept {
+  using namespace coop::pose;
+  return int(game_pinned ? stage_call(StageOp::state) : coop::stage::Answer::off);
 }
 
 // Called by Lua once per frame (package.loadlib(dll, "coop_tick")), in lua_CFunction's shape: the Lua state is
@@ -652,6 +815,7 @@ extern "C" __declspec(dllexport) int coop_tick(void *) noexcept {
   if (blocked) // The closet's subclass of the game window, given back once after coop off.
     wheel_give_back();
   clock_step(); // The world clock's offset slewed toward Steam's (glue/tick/clock_shared.inc): no game memory.
+  equip_hold_tick(); // The closet's hold: its slots back once after coop off or its fault.
   if (engine_on && !blocked)
     guarded_tick();
   // Her drone for the capture, its own latch: a look each second while her capture is live, none after coop off or its
@@ -699,6 +863,10 @@ extern "C" __declspec(dllexport) int coop_tick(void *) noexcept {
   // the screen, to give it back once; after a fault one release, then nothing.
   if (game_pinned && (!blocked || spectate_holding()))
     spectate_tick(clock_us() / 1000);
+  // SB's menu stage, its own latch: a pass each 100 ms while the DLL holds it (the repair after a map change); after
+  // coop off only while it holds it, to send SB's leave once the view switch is done.
+  if (game_pinned && !stage_faulted && (!blocked || stage_holding()))
+    stage_tick();
   // Enemies we run out of a shown ghost, their own latch: a pass each frame while collide is on, none after coop off or
   // their first fault.
   if (game_pinned && !push_faulted && !blocked)
@@ -813,6 +981,10 @@ extern "C" __declspec(dllexport) int coop_tick(void *) noexcept {
   // selfie photo; none after coop off or its first fault.
   if (game_pinned && !photohunt_faulted && !blocked)
     photohunt_tick();
+  // The realm sender, its own latch: a pass each frame while the realm is on or its probe runs; after coop off and
+  // after its fault only to give the show slot back.
+  if (game_pinned && (realm_hooked || (!realm_faulted && !blocked && (realm_want || realm_probe))))
+    realm_tick();
   LARGE_INTEGER left;
   QueryPerformanceCounter(&left);
   coop_tick_us = micros_between(entry, left); // The next gap line's "that tick took".

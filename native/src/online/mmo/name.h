@@ -3,7 +3,8 @@
 // SBO License 1.0 or later, in LICENSE and at github.com/MotherSphere/stellar-blade-coop; NOTICE adds a permission.
 // Her SBO name, the name other players see in the shared world (SBO-Server docs/api.md "SBO names"): GET and PUT
 // /v1/me/name with the API token of the SBO sign-in. coop name shows it (GET). coop name <pseudo> checks the name
-// first (PUT with "check":true, nothing stored), then sets it (PUT). Every answer of api.md's table becomes one word
+// first (PUT with "check":true, nothing stored), then sets it (PUT). The creator's Identity tab checks a name alone
+// (check(), the word free when no one holds it). Every answer of api.md's table becomes one word
 // that Lua says in the player's language. A 401 asks one fresh sign-in, then the same call once more. The glue posts
 // each call (glue/realm.h). Pure: tests/native/online/mmo/name_test.cpp checks it.
 #pragma once
@@ -64,12 +65,14 @@ public:
   bool show() { return start(Step::show, std::string()); }
   // coop name <pseudo>: a check, then the change. False while another call runs.
   bool set(std::string name) { return start(Step::check, std::move(name)); }
+  // A check alone: free when the change would go through, else the refusal's word. False while another call runs.
+  bool check(std::string name) { return start(Step::check_only, std::move(name)); }
   // A call waits for the glue: wants the token.
   bool due() const { return step_ != Step::none && !posting_; }
   // The call to post now. The glue sends its answer to answer().
   Call next() {
     posting_ = true;
-    return step_ == Step::show ? Call{} : Call{true, name_body(want_, step_ == Step::check)};
+    return step_ == Step::show ? Call{} : Call{true, name_body(want_, step_ != Step::set)};
   }
   // The answer to the call posted (status 0: no answer); ignored when none was posted. True when it was a 401 for the first time: the glue drops the
   // token, signs in again and the call waits for the new token.
@@ -97,6 +100,8 @@ public:
         next_ = next;
       return finish("shown");
     }
+    if (status == 200 && json && step_ == Step::check_only && f.count("free") && f["free"].text == "true")
+      return finish("free");
     if (status == 200 && json && step_ == Step::check && f.count("free") && f["free"].text == "true") {
       step_ = Step::set; // Free: the change itself next.
       return false;
@@ -141,7 +146,7 @@ public:
   }
 
   // name=<state> shown=<hex> next=<unix s> note=<n>:<word> why=<word> until=<unix s> busy=<0|1>: state none, set,
-  // reset, sanctioned or - (not asked yet); shown her name as hex or -; the note's count and word (shown, set,
+  // reset, sanctioned or - (not asked yet); shown her name as hex or -; the note's count and word (shown, set, free,
   // name_invalid with why, name_reserved, name_blocked, name_sanction, name_taken, too_soon with until, rate_limited,
   // refused, unreachable). No line end.
   std::string status_line() const {
@@ -151,7 +156,7 @@ public:
   }
 
 private:
-  enum class Step : uint8_t { none, show, check, set };
+  enum class Step : uint8_t { none, show, check, set, check_only };
   static bool text(const std::map<std::string, Value> &f, const char *key, std::string &out) {
     const auto it = f.find(key);
     if (it == f.end() || it->second.kind != 's')

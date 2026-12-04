@@ -59,16 +59,17 @@ function Suits.items(rows)
     for alias, s in pairs(by_alias) do
         local configs = lists()
         local mesh = Stock.plain(s.eq.MountingResourcePath)
-        local list = {{Name = s.name, Mesh = mesh, Materials = {}, UserConfigs = configs}}
+        -- Row: each variant's ItemTable row (an equipped suit's, closet/presets.lua's SB items).
+        local list = {{Name = s.name, Mesh = mesh, Materials = {}, UserConfigs = configs, Row = s.row}}
         local more = variants[alias] or {}
         table.sort(more, function(a, b) return a[1] < b[1] end)
         for _, v in ipairs(more) do
             list[#list + 1] = {Name = v[2].name, Mesh = Stock.plain(v[2].eq.MountingResourcePath), Materials = {},
-                UserConfigs = configs}
+                UserConfigs = configs, Row = v[2].row}
         end
         local id = 'SB.' .. s.row
         -- HidePonytail: the base row's bUseHidePonytail, kept on the item (closet/dress.lua does not read it).
-        items[id] = {UniqueFitID = id, Slot = 'FullOutfit', Origin = 'original', DisplayName = s.name,
+        items[id] = {UniqueFitID = id, Slot = 'FullOutfit', Origin = 'original', Alias = alias, DisplayName = s.name,
             Image = Stock.plain(s.it.Asset2D), Mesh = mesh, HidePonytail = s.eq.bUseHidePonytail == true,
             Variants = list, UserConfigs = configs, PieceHints = {}}
     end

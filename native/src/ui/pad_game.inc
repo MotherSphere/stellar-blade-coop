@@ -18,6 +18,7 @@ coop::Pad pad;
 coop::PadSlots pad_slots;
 uint64_t pad_next_poll = 0;
 coop::PadKeys pad_keys; // The hooks' record; its names written by the worker before the first swap.
+coop::PadFocus pad_focus; // Whether SB's window was in front at the last poll.
 std::atomic<bool> pad_closet{false}; // Lua's closet on or off (ask_pad_closet): the tap's, off until Lua says on.
 
 // The three slots' targets once swapped (ui/pad.h's coop::slate): each records the key into pad_keys, then runs the
@@ -48,15 +49,11 @@ void poll_pad(uint64_t now) {
   const XInputGetStateFn get = xinput_get;
   if (!slate && !get)
     return; // Not loaded yet (the worker's first pass), or no XInput and no hook.
-  // XInput answers whatever window is in front: with another program's there, the pad is that program's. Nothing is
-  // read and the held state goes (a disconnect for ui/pad.h), so nothing acts on a menu the player cannot see. The
-  // hooks' holds go too: Slate may never deliver the release of a button held across an alt-tab.
-  if (!game_in_front()) {
-    if (slate)
-      pad_keys.clear();
-    pad.step(coop::PadState{}, now);
+  // With another program's window in front nothing is read, so nothing acts on a screen the player cannot see
+  // (ui/pad.h's PadFocus). Each change of focus forgets the holds: Slate may never deliver the release of a button held
+  // across an alt-tab.
+  if (!pad_focus.poll(game_in_front(), pad, pad_keys, now))
     return;
-  }
   const bool closet = pad_closet.load(std::memory_order_relaxed);
   if (slate) {
     pad.step(pad_keys.state(), now, closet);

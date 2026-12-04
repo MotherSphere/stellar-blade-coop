@@ -20,7 +20,7 @@ std::atomic<uint64_t> sky_want_word{sky::pack(sky::Want{})};
 // mutex the game thread only try-locks, so the worker never prints a light torn between two passes.
 std::atomic<uint8_t> sky_state{uint8_t(sky::State::off)};
 std::atomic<uint32_t> sky_worlds{0};
-std::atomic<int> sky_elements{0}, sky_sunlit{0}, sky_overlay{0};
+std::atomic<int> sky_elements{0}, sky_sunlit{0}, sky_overlay{0}, sky_twinned{0};
 std::atomic<bool> sky_seen{false}, sky_faulted{false};
 std::mutex sky_drawn_m;
 sky::Light sky_drawn_light{}; // Both under sky_drawn_m.
@@ -32,6 +32,14 @@ uint64_t sky_next_ms = 0;
 worldclock::Overrides sky_overrides; // The game thread's copy of glue/tick/weather_worker_shared.inc's table.
 uint32_t sky_overrides_seen = 0;
 uintptr_t sky_last_world = 0;
+// Xion's night twins as the worker took them (sky twin): the worker writes them under sky_twins_m and counts each
+// change; the game thread copies them into sky_writer when the count moved, with a try-lock, outside the __try.
+std::mutex sky_twins_m;
+sky::Twin sky_twins_ask[sky::kMaxTwins] = {}; // These three under sky_twins_m.
+int sky_twins_n = 0;
+uintptr_t sky_twins_world = 0;
+std::atomic<uint32_t> sky_twins_seq{0};
+uint32_t sky_twins_seen = 0; // The game thread's.
 // The client's zone type for the sky line's zt= (world/daynight/rule.lua keeps SB's light in a Boss Challenge zone and
 // the training room). The client is the global 0x1470373F8, read directly: its getter FUN_141a987d0 allocates while
 // it is 0 (weather/ghidra/zone.md #1). Its zone FName is the 8 bytes at client +0x68 (#2). FUN_141d01910(&FName) gives
@@ -76,6 +84,7 @@ __declspec(noinline) void sky_body(const sky::Want &want) {
   const sky::State s = sky_writer.pass(world, settings, want, now_ms(), &sky_overrides);
   sky_elements = sky_writer.elements();
   sky_sunlit = sky_writer.sunlit();
+  sky_twinned = sky_writer.twinned();
   sky_overlay = sky_writer.overlay();
   sky_seen = sky_writer.seen();
   sky_state = uint8_t(s);
@@ -125,6 +134,11 @@ void sky_tick() {
     const uint8_t zt = sky_zone_type;
     if (blocked || !due || (zt != sky::kZoneBoss && zt != sky::kZoneTraining))
       return;
+  }
+  if (sky_twins_seq.load() != sky_twins_seen && sky_twins_m.try_lock()) { // A busy lock waits for the next frame.
+    sky_writer.twins(sky_twins_world, sky_twins_ask, sky_twins_n);
+    sky_twins_seen = sky_twins_seq.load();
+    sky_twins_m.unlock();
   }
   __try {
     if (idle)

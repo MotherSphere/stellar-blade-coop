@@ -80,7 +80,7 @@ yet, the first kills and the cap's lines of the last hour.
 | `coop tiers pay` | Pays the open kills now |
 | `coop tiers force <1-3\|boss>` | The next spawn that can roll gets that tier (a test word) |
 
-The World tiers page under MODES in the co-op menu shows the setting, the state and the open seeds. Select turns the
+The World tiers page on the SBO menu's Modes tab shows the setting, the state and the open seeds. Select turns the
 setting over, says why the tiers are off or held, or pays now.
 
 ## Tests

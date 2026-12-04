@@ -69,6 +69,59 @@ local function rig(file, options)
 end
 
 local tests = {
+    -- painter(): the shape on another parts list (the Equipment page's studio), as the tick puts it on dress.parts().
+    painter_paints_the_given_parts = function()
+        local r = rig()
+        r.s.set('Breasts', 50) r.s.set('Hips', 30)
+        r.s.tick()
+        local body, skirt = component('StudioBody', r.body_mesh), component('StudioSkirt', r.skirt_mesh)
+        local belt = component('StudioBelt', r.belt_mesh)
+        local n = r.s.painter()({{c = body, mesh = '/Game/Body', slots = {}},
+            {c = skirt, mesh = '/Game/Skirt', slots = {}}, {c = belt, mesh = '/Game/Belt', slots = {}}})
+        eq(n, 3, 'three parts shaped')
+        same(body.curves, r.body.curves, 'the body as the tick shaped it')
+        same(skirt.curves, r.skirt.curves, 'the skirt as the tick shaped it')
+        same(belt.curves, r.belt.curves, 'the belt as the tick shaped it')
+    end,
+    -- A painter keeps its own state: it never removes the pawn's curves, and the tick never removes the studio's.
+    a_painter_keeps_its_own_state = function()
+        local r = rig()
+        r.s.set('Breasts', 50)
+        r.s.tick()
+        local calls = #r.body.calls
+        local studio = component('StudioBody', r.body_mesh)
+        local paint = r.s.painter()
+        paint({{c = studio, mesh = '/Game/Body', slots = {}}})
+        eq(#r.body.calls, calls, 'no call on the pawn') eq(r.body.curves.Breasts, 0.5)
+        local scalls = #studio.calls
+        r.s.set('Breasts', 0) r.s.set('Butt', 40)
+        r.s.tick()
+        eq(r.body.curves.Breasts, nil, 'the tick removed the pawn curve') eq(r.body.curves.Butt, 0.4)
+        eq(#studio.calls, scalls, 'no call on the studio') eq(studio.curves.Breasts, 0.5, 'the studio curve stays')
+        paint({{c = studio, mesh = '/Game/Body', slots = {}}})
+        eq(studio.curves.Breasts, nil, 'its own painter removes it') eq(studio.curves.Butt, 0.4)
+    end,
+    -- painter(options): a name it lets go of gets the studio's options value back (closet/options.lua's painter
+    -- answers), never the pawn's. paint(parts, true) sets every value again (curves gone with a mesh put on again).
+    a_painter_asks_its_own_options_answers = function()
+        local pawn = 0
+        local r = rig(nil, {shaped = function() pawn = pawn + 1; return 0.9 end})
+        r.s.set('Breasts', 50)
+        local studio = component('StudioBody', r.body_mesh)
+        local parts = {{c = studio, mesh = '/Game/Body', slots = {}}}
+        local paint = r.s.painter({shaped = function(c, name) return c == studio and name == 'Breasts' and 0.2 or nil end})
+        paint(parts)
+        eq(studio.curves.Breasts, 0.5)
+        studio.curves = {} -- The studio body put on again: its curves went with the mesh.
+        paint(parts)
+        eq(studio.curves.Breasts, nil, 'the same state: nothing set')
+        paint(parts, true)
+        eq(studio.curves.Breasts, 0.5, 'again: set again')
+        r.s.set('Breasts', 0)
+        paint(parts)
+        eq(studio.curves.Breasts, 0.2, 'let go: the studio options value back')
+        eq(pawn, 0, 'the pawn options never asked')
+    end,
     -- Gun mode's rebuild (SetSkeletalMesh with another body, then hers, in one frame) empties her body's curves while
     -- dress.applied() stays: the curves set are read back once a second and the shape goes on again.
     a_curve_gone_with_a_rebuilt_body_is_set_again = function()
@@ -327,4 +380,27 @@ local tests = {
         eq(r.body.curves.Butt, nil, 'a name options does not hold is removed')
     end,
 }
+-- Words and take (closet/presets.lua's snapshot): the values as words split by tabs, those words back (a name left out
+-- 0), kept in the file.
+tests.words_and_take_round_trip = function()
+    local Shape = require('closet.shape')
+    local st = {}
+    st.save = function(l) st.file = l; return true end
+    st.load = function() return st.file end
+    st.clear = function() st.file = nil end
+    local s = Shape.new({dress = {}, store = st})
+    s.set('Breasts', 40)
+    s.set('Big Butt', 70)
+    local words = s.words()
+    eq(words, 'Big Butt=70\tBreasts=40')
+    local t = Shape.new({dress = {}, store = {save = function() return true end, load = function() end,
+        clear = function() end}})
+    t.set('Waist', 30)
+    ok(t.take(words))
+    eq(t.get('Big Butt'), 70) eq(t.get('Breasts'), 40) eq(t.get('Waist'), 0, 'a name the words leave out is 0')
+    s.take('')
+    eq(s.get('Breasts'), 0) eq(st.file, nil, 'no words: the file cleared')
+    s.take(words)
+    eq(st.file, words, 'kept in the file')
+end
 run('shape_test', tests)

@@ -34,11 +34,12 @@ assert(kit_views.chat and feed and #feed.rows==12)
 -- Enter with the box closed: it opens 0.1 s later, unless a coop command came from the console around that Enter
 -- (UE4SS calls our bind whatever has the keyboard: that Enter was the console's), in either order.
 local function enter() key('RETURN'); clock=clock+0.1; loops[1].f() end
+link_mode='none' -- No online session: the chat holds none.
 local printed_before=#printed
 enter()
 assert(chat_calls[#chat_calls]:find('^system Chat needs a session or the PvP lobby%. ')
     and not kit_said('show chat true') and #printed==printed_before,'On screen only')
-chat_active=true
+chat_active,link_mode,chatting=true,'host',true -- A friend is linked: the lines go to the native part.
 local calls_at=#chat_calls
 key('RETURN'); coop('status'); clock=clock+0.2; loops[1].f()
 handler(nil,{'status'}); clock=clock+0.2; key('RETURN'); clock=clock+0.2; loops[1].f() -- A slow frame between.
@@ -63,7 +64,7 @@ key('RETURN')
 assert(chat_calls[#chat_calls]:find('^send Bonjour é ') and box_text=='' and not logged('Bonjour'))
 n=#printed
 key('F6'); key('F5'); key('F8')
-assert(#printed==n and #asked==0 and not kit_said('show true'),'Our F-keys do nothing while typing')
+assert(#printed==n and #asked==0 and not kit_said('show sbo_menu true'),'Our F-keys do nothing while typing')
 box_text='brouillon'
 key('ESCAPE')
 assert(kit_calls[#kit_calls]=='show chat false' and box_text=='','Esc: closed, the draft gone')
@@ -89,10 +90,10 @@ kit_ready=true; quarter()
 key('F5'); quarter()
 assert(kit_said('show feed false') and focus()=='Leave the session' and menu_view.note.s=='Kaanta: connection lost.')
 to('Chat'); key('RETURN')
-assert(kit_said('show false')<kit_said('show chat true') and kit_said('show chat true')<kit_said('input true chat')
+assert(kit_said('show sbo_menu false')<kit_said('show chat true') and kit_said('show chat true')<kit_said('input true chat')
     and kit_said('input true chat')<kit_said('show feed true'),'The menu closed, the box open, the feed back')
 clock=clock+0.2; loops[1].f(); quarter()
-assert(kit_said('input true chat')>(kit_said('input false') or 0),"The menu's late give-back leaves the box its keys")
+assert(kit_said('input true chat')>(kit_said('input false sbo_menu') or 0),"The menu's late give-back leaves the box its keys")
 -- The session ends while it is open: closed, the game's input back 150 ms later.
 chat_active=false; quarter()
 assert(kit_said('show chat false'))
@@ -161,6 +162,22 @@ coop('off'); quarter()
 assert(last_session()=='false','coop off: no session')
 chat_active,in_world,kit_ready,sb.here=false,false,false,false
 
+-- Hosting or joined with nobody heard yet (outside the lobby): the same alone session, the line stays on our screen
+-- with one notice. Mode none outside the lobby: no session.
+settings_text,status_text,link_mode='',plain,'none'
+load_main(true)
+in_world,kit_ready=true,true
+chatting,sb.here,link_mode=false,false,'host'; quarter()
+assert(last_session()=='true','Hosting alone: a session')
+calls_at,said_at=#chat_calls,#said_lines
+chat_out={'seul'}; quarter()
+assert(#said_lines==said_at and not fails(calls_at) and alones(calls_at)==1,'Hosting alone: on our screen, one notice')
+link_mode='guest'; quarter()
+assert(last_session()=='true','Joined alone: a session')
+link_mode='none'; quarter()
+assert(last_session()=='false','Mode none outside the lobby: no session')
+chat_active,in_world,kit_ready=false,false,false
+
 -- Join codes (online/session/join.lua for real on the fake kit; join_test tests it). who_can_join=invitation hosts with
 -- a code (0.11's code reads as invitation). Join
 -- with a code closes the menu and opens the code box, the input passing from the menu to the box; while it is open the
@@ -173,29 +190,30 @@ load_main(true)
 coop('host'); assert(asked[#asked]=='host invitation 4' and logged('OK: asked the native part: host invitation 4'))
 in_world,kit_ready=true,true; quarter()
 key('F5'); to('Join with a code'); key('RETURN')
-assert(not kit_shown.menu and kit_shown.code and kit_holder=='code' and kit_views.code.title.s=='JOIN WITH A CODE')
+assert(not kit_shown.sbo_menu and kit_shown.code and kit_holder=='code' and kit_views.code.title.s=='JOIN WITH A CODE')
 assert(lv.o.blocked()==true,'The code box open')
 n=#asked
 key('S'); key('SPACE'); key('F6'); key('F5')
-assert(kit_shown.code and not kit_shown.menu and #asked==n and not logged('key F6: status'),'Typing: our keys rest')
+assert(kit_shown.code and not kit_shown.sbo_menu and #asked==n and not logged('key F6: status'),'Typing: our keys rest')
 code_text='0cs-cbmh'; key('RETURN')
 assert(asked[#asked]=='join 0CS-CBMH' and not kit_shown.code and kit_input)
 clock=clock+0.25; loops[1].f(); assert(not kit_input,'The game gets its keys back 150 ms after')
 key('F5'); to('Join with a code'); key('RETURN'); code_text='0CS'
 key('ESCAPE'); assert(not kit_shown.code and code_text=='' and asked[#asked]=='join 0CS-CBMH','Esc: nothing asked')
 link_mode,link_code,link_refused,link_lobby='host','0CS-CBMH',0,'7000'
+clock=clock+0.25; loops[1].f() -- The code box's late give-back: another screen holds the input until then.
 key('F5'); to('Copy my code'); assert(select(2,focus())=='0CS-CBMH')
-key('RETURN'); assert(asked[#asked]=='copy' and kit_shown.menu,'Copied: the menu stays')
+key('RETURN'); assert(asked[#asked]=='copy' and kit_shown.sbo_menu,'Copied: the menu stays')
 link_stranger={id='76561198000000009',name='Stranger'}
 key('DOWN_ARROW'); assert(focus()=='Remove Stranger')
 key('RETURN'); assert(menu_view.note.s=='Select again within 3 s to remove and block Stranger.' and asked[#asked]=='copy')
 key('RETURN'); assert(asked[#asked]=='remove 76561198000000009')
 link_pending={id='76561198000000008',name='Two'}
 quarter()
-assert(not kit_shown.menu and kit_shown.ask and kit_holder=='ask' and kit_views.ask.title.s=='Two wants to join')
+assert(not kit_shown.sbo_menu and kit_shown.ask and kit_holder=='ask' and kit_views.ask.title.s=='Two wants to join')
 assert(lv.o.blocked()==true,"The host's question open")
 n=#asked
-key('F5'); key('F6'); assert(not kit_shown.menu and #asked==n and not logged('key F6: status'),'Our keys rest')
+key('F5'); key('F6'); assert(not kit_shown.sbo_menu and #asked==n and not logged('key F6: status'),'Our keys rest')
 -- It opened on its own: a walk forward and a jump, then any key for 1 s, answer nothing; later W, S and Space still
 -- do nothing there.
 key('W'); key('SPACE'); key('UP_ARROW'); key('RETURN'); key('ESCAPE')
@@ -226,13 +244,13 @@ settings_text,in_world,kit_ready='',false,false
 -- which never shows with it. The members' rows (a session of more than 2 players) after the arrow. Score attack's card,
 -- board and result panel (online/modes/scoreattack/ui/board.lua), then the fishing tournament's corner board and result
 -- panel (online/modes/fishing/ui/board.lua), then the photo hunt's card and result panel
--- (online/modes/photohunt/ui/board.lua), after the HUDs, under the menu. The closet menu (closet/ui/view.lua) after the
--- wheel, before the host's question, which draws over it.
+-- (online/modes/photohunt/ui/board.lua), after the HUDs, under the menu. The wheel, then the character creator's screen and its
+-- name box (characters/ui/creator_view.lua), before the host's question, which draws over them.
 settings_text,status_text,link_mode='',plain,'host'
 load_main(true)
-assert(table.concat(kit_order,' ')=='chat feed card status marker arrow member1 member2 member3 member4 member5 member6 '
+assert(table.concat(kit_order,' ')=='chat feed chat_quick chat_keys card status marker arrow member1 member2 member3 member4 member5 member6 '
     ..'scoreattack scoreattack_board scoreattack_result fishing fishing_result photohunt photohunt_result code guide '
-    ..'menu line_hint wheel closet_menu ask ask_popup badge saves',
+    ..'sbo_menu_body wheel line_hint sbo_menu character_creator character_creator_name ask ask_popup badge saves',
     table.concat(kit_order,' '))
 in_world,kit_ready,chatting=true,true,true
 mate_v={hp=500,max_hp=1000,shield=0,max_shield=0,blocks=0,beta=0,max_beta=0,burst=0,max_burst=0,tachy=0,max_tachy=0,
@@ -272,7 +290,7 @@ assert(kit_said('slow true title') and not kit_shown.saves,'The title: the root 
 kit_ready=true; quarter()
 assert(kit_shown.saves and kit_input and kit_holder=='saves' and saves_view.rows[1].st=='focus')
 assert(lv.o.blocked()==true,"The saves' question open")
-key('DOWN_ARROW'); assert(saves_view.rows[2].st=='focus' and not kit_shown.menu)
+key('DOWN_ARROW'); assert(saves_view.rows[2].st=='focus' and not kit_shown.sbo_menu)
 clock=clock+1 -- It takes a choice 1 s after it shows.
 key('UP_ARROW'); key('RETURN')
 clock=clock+0.25; loops[1].f()

@@ -321,6 +321,8 @@ assert(#W.said==0 and select(2,t.press())=='not a guest in a session','The host 
 t=world(function(w) w.host,w.members={id='1'},{{id='1',slot=2,linked=true}} end)
 run(t,1)
 assert(#W.said==0,'No ghost in her slot yet')
+-- The follow cases here cover the guest's reaction to a host already on another map (the network half, the host's warp
+-- reaching her, is not testable in one process).
 -- The guest: the host on another map, an offer once (follow_host=ask), follow_key asks the host's camps. Of the
 -- answer, a name not in her table, a camp of another world and one this game does not know (FNAME_Find gives None)
 -- are skipped; the first that passes is asked of the native part with its FName (Xion_Camp_10: Xion_Camp and 11).
@@ -761,6 +763,60 @@ for _,case in ipairs({{'none:flow','flow'},{false,'no read yet'},{'2:DED10_Camp_
     assert(camps==nil and why==case[2],tostring(why))
 end
 assert(#W.requests==0 and #W.fnames==0)
+-- rested(), the function wheel's Warp to last camp: solo or the host, a co-op save, the camp EVE respawns at when the
+-- read lists it among the table's camps, through probe; else a word: guest, coop, none, busy.
+local function camp_world(change)
+    return world(function(w) w.mode='none'; w.linked=false; w.names={DED10_Camp_07=55}
+        w.camps='2:Xion_Camp_10,DED10_Camp_07'; w.rested='DED10_Camp_07'; if change then change(w) end end)
+end
+for _,mode in ipairs({'none','host'}) do
+    t=camp_world(function(w) w.mode=mode; w.linked=mode=='host' end)
+    ok,why=t.rested()
+    assert(ok==true and why=='going' and last(W.requests)=='travel DED10_Camp_07 55 0',mode..': '..tostring(why))
+end
+for _,case in ipairs({{function(w) w.mode='guest' end,'guest'},{function(w) w.mode=nil end,'busy'},
+    {function(w) w.slot='slot=main index=1 marker=4 saves=main' end,'coop'},
+    {function(w) w.rested=nil end,'none'},
+    {function(w) w.camps='2:Xion_Camp_10,DLC02_10_Camp_01'; w.rested='DLC02_10_Camp_01' end,'none'},
+    {function(w) w.rested='WLA10_Camp_01' end,'none'},
+    {function(w) w.camps=nil end,'busy'},{function(w) w.names={} end,'busy'}}) do
+    t=camp_world(case[1])
+    ok,why=t.rested()
+    assert(ok==false and why==case[2] and #W.requests==0,case[2]..': '..tostring(why))
+end
+-- The group follows the host's warp through the follow as it is: his EVE arrives on the camp's map (DED10_Camp_07 is
+-- a Drowned Eidos District camp), the guest on Xion's. always travels by itself 5 s later, ask offers it, off does
+-- nothing.
+assert(Travel.WORLDS.DrownedEidosDistrict==DEDA)
+local function follower(mode)
+    return world(function(w) w.settings.follow_host=mode; w.me={at={X=0,Y=0,Z=0},map=XION}; w.her_map=DEDA end)
+end
+t=follower('always')
+run(t,5.25)
+assert(W.said[1]==W_.auto:format('Kaanta','F7') and asked_id(),'always: the guest travels after the host')
+t=follower('ask')
+run(t,1)
+assert(#W.said==1 and W.said[1]==W_.offer:format('Kaanta','f02','F7') and #W.requests==0,tostring(W.said[1]))
+t=follower('off')
+run(t,10)
+assert(#W.said==0 and #W.requests==0,'off: no follow')
+-- Travel.entry: the title from the words; run gives ok, the English, the notice in the player's words; busy for
+-- anything unknown.
+local WT={travel={camp='C',camp_going='G',camp_guest='H',camp_none='N',busy='B'}}
+local e=Travel.entry(function() return nil end,function() return WT end)
+assert(e.title(WT)=='C' and select(3,e.run())=='B' and e.run()==false,'no Steam link: busy')
+e=Travel.entry(function() return {rested=function() return true,'going' end} end,function() return WT end)
+assert(e.run()==true and select(3,e.run())=='G' and select(2,e.run())=='last camp: going')
+e=Travel.entry(function() return {rested=function() return false,'guest' end} end,function() return WT end)
+assert(e.run()==false and select(3,e.run())=='H')
+e=Travel.entry(function() return {rested=function() return false,'none' end} end,function() return WT end)
+assert(select(3,e.run())=='N')
+e=Travel.entry(function() return {rested=function() return false,'odd text' end} end,function() return WT end)
+assert(select(3,e.run())=='B')
+-- The English words exist for every key run can give.
+for _,key in ipairs({'camp','camp_going','camp_guest','camp_coop','camp_none'}) do
+    assert(type(W_[key])=='string',key)
+end
 -- camp_near, for the bike's paid fetch (vehicles/bike/ride.lua): on Xion's map, an activated Xion camp's spawn point
 -- within 10 m; the spawn points walked once a map; nothing asked of the host or the native part.
 local c=world(function(w)

@@ -75,6 +75,24 @@ int main() {
   assert(n.set("x") && (n.next(), !n.answer(400, R"({"error":"name_invalid","why":"a b"})")));
   assert(n.status_line().find(" why=- ") != std::string::npos);
 
+  // A check alone: one PUT with "check":true, then free; nothing is set and no change follows.
+  assert(n.check("Mira") && n.due() && !n.check("x") && !n.set("x") && !n.show());
+  c = n.next();
+  assert(c.put && c.body == R"({"name":"Mira","check":true})");
+  assert(!n.answer(200, R"({"free":true})") && !n.due() && !n.take_set());
+  assert(n.status_line().find(" note=" + std::to_string(note + 2) + ":free ") != std::string::npos);
+  assert(n.status_line().find(" shown=4c797261 ") != std::string::npos);
+  assert(n.status_line().find(" busy=0") != std::string::npos);
+  // Its refusals are the check's words.
+  assert(n.check("Lyra") && (n.next(), !n.answer(409, R"({"error":"name_taken"})")) && !n.take_set());
+  assert(n.status_line().find(":name_taken ") != std::string::npos);
+  assert(n.check("x") && (n.next(), !n.answer(400, R"({"error":"name_invalid","why":"length"})")));
+  assert(n.status_line().find(":name_invalid why=length ") != std::string::npos);
+  assert(n.check("Lyra") && (n.next(), n.answer(401, "")) && n.due());
+  c = n.next();
+  assert(c.body == R"({"name":"Lyra","check":true})" && !n.answer(200, R"({"free":true})"));
+  assert(n.status_line().find(":free ") != std::string::npos && !n.due());
+
   // 401: one fresh sign-in, then the same call again; a second 401 ends it as refused.
   assert(n.set("Lyra"));
   n.next();

@@ -1036,7 +1036,9 @@ inline std::string masked(std::string_view text) {
 }
 // A request from Lua (coop-request.txt): "host [public|friends|invitation|closed] [ask]" (who_can_join, Who; host
 // alone is friends; code and private, the settings' older words, are invitation; ask: friends_ask=on, Steam friends
-// wait for the host's answer too), "invite", "leave", "report", "join" (a
+// wait for the host's answer too), "invite" (Steam's invite overlay), "invite <SteamID>" (Steam invites that friend to
+// our lobby, the friend picker's), "friends" (the online Steam friends on the status until "friends stop"), "leave",
+// "report", "join" (a
 // friend's lobby), "join <lobby id>", "join <code>" (code_lobby(); anything else after "join " that is no lobby id is
 // taken for a code, so a typo is answered), "copy" (our join code on the clipboard), for the host "allow <SteamID>" and
 // "deny <SteamID>" (her answer to a joiner who is not her Steam friend) and "remove <SteamID>"; for the session list
@@ -1073,8 +1075,11 @@ inline std::string masked(std::string_view text) {
 // on|off" (doro.lua: her mesh's tick option); for the day/night cycle
 // (world/daynight/sky.h, world/daynight/daynight.lua) "sky off|hold", "sky cycle <hz> <heading> [<dark> <wx> <region>]"
 // and "sky hour <minute> <hz> <heading> [<dark> <wx> <region>]" (whole numbers: hz 0 to 30, heading 0 to 359, minute 0
-// to 1439, dark 0 to 100, wx 0 or 1, region 0 to 127); for the weather (world/weather/weather.lua) "weather want
-// <on|off|held|still|none|down> <region 0 to 127> <exposed 0 or 1>", "weather set <kind> <game hours 1 to 24>",
+// to 1439, dark 0 to 100, wx 0 or 1, region 0 to 127) and "sky twin 0x<world> 0x<day volume> 0x<night preset> ..."
+// (Xion's night twins of that world, 1 to kSkyTwins pairs that replace the last ones) and "sky twin clear" (none);
+// for the weather
+// (world/weather/weather.lua) "weather want <on|off|held|still|none|down> <region 0 to 127> <exposed 0 or 1>",
+// "weather set <kind> <game hours 1 to 24>",
 // "weather clear" and "weather bench"; for the SBO lobby arrival's black
 // (online/lobby/arrival.lua, online/lobby/loading_game.inc) "loading lift"; for the co-op saves (game/slot.h,
 // game/twins.h) "saves probe" (read-only lines in the log), "saves convert" (make the co-op copies),
@@ -1161,7 +1166,7 @@ enum class Command {
   remove, copy, quests, camps, travel, mark, rows, gate, anim, shortcut, devinfo, gift, items, nightshop, roxanne,
   signal, match, mute, sbo, guardtext, hud, loading, world, scenes, bike, block, unblock, list, where, rules, sky,
   pausetab, popups, teamshop, score, spot, rest, mode, fishbook, dr, race, photohunt, spectate, sboxion, closet,
-  weather, realm, gm, sprun, tiers, raid
+  weather, realm, gm, friends, sprun, tiers, raid
 };
 constexpr size_t kMaxStage = 40; // sprun start: the stage word's bytes at most (online/modes/sp/run.h's kStageChars).
 constexpr uint32_t kMaxTierRate = 10'000'000; // tiers set: a rate of 10 in millionths.
@@ -1230,8 +1235,9 @@ enum class Quests { none, on, off, status, probe, record, replay, force };
 enum class WorldAsk : uint8_t { on, off, status };
 enum class BikeAsk : uint8_t { load, free, gate_on, gate_off };
 // sky: SB's light back, the minute shown kept (photo mode), the shared clock, or a pinned minute
-// (world/daynight/sky.h's Mode).
-enum class SkyAsk : uint8_t { off, cycle, hour, hold };
+// (world/daynight/sky.h's Mode); twin: Xion's night twins (sky.h's Twin), which leave the mode as it is.
+enum class SkyAsk : uint8_t { off, cycle, hour, hold, twin };
+constexpr int kSkyTwins = 16; // sky twin's pairs at most (world/daynight/sky.h's kMaxTwins).
 // weather (world/weather/weather.lua, world/weather/weather_worker.inc): the module's state with the map's region and
 // whether EVE stands exposed, a test spell for the current region, the test spells cleared, the frame time bench.
 enum class WeatherAsk : uint8_t { want, set, clear, bench };
@@ -1241,9 +1247,18 @@ enum class WeatherAsk : uint8_t { want, set, clear, bench };
 // kMaxSpotYaw, as Lua reads it while realm is on). "realm with <steamid>" and "realm with off" add a SteamID to her
 // join's members or drop it: the one-PC test of a host with a member bot (SBO-Server's sbo-world-bots --host). "realm
 // name" asks her SBO name, "realm name <hex>" sets it (its UTF-8 bytes as 2 to 96 lowercase hex digits, in text;
-// online/mmo/name.h). "realm watch on|off": a staff member's hidden watch at her next joins (realm wire 3). "gm <words>"
-// is the staff module's (online/staff/staff.h reads text): printable ASCII.
-enum class RealmAsk : uint8_t { on, off, map, at, with, name, watch };
+// online/mmo/name.h); "realm name check <hex>" checks it alone. "realm character" asks her stored character, "realm
+// character <id>" sets it (1 to 32 bytes of a-z, 0-9 and _, in text; online/mmo/character.h). "realm look <n>" keeps
+// the worn character's look for the realm wire (a u32 in map_hash; online/mmo/session.h). "realm watch on|off": a
+// staff member's hidden watch at her next joins (realm wire 3). "gm <words>" is the staff module's
+// (online/staff/staff.h reads text): printable ASCII. The realm sender (online/mmo/acts/): "realm probe on|off" logs
+// her moves and outfit as the game thread reads them (on); "realm outfit <48 hex>" is her outfit record (DESIGN 8.1:
+// its 24 bytes in text, refused unless ver is 1, the ponytail length at most 2, flags bits 2 to 7 and the pad zero);
+// "realm at" may carry three more words, "<state> <stance> <shot>": state 0 to 255 with only Lua's bits 2, 3, 5, 6
+// and 7 (photo, bike, menu, passage, interior), stance 0 or 1 (gun mode), shot "-" or "<clip id>,<ms since>" (id 16
+// to 4095, ms 0 to 65535).
+enum class RealmAsk : uint8_t { on, off, map, at, with, name, watch, name_check, character, look, probe, outfit };
+constexpr uint8_t kRealmLuaState = 0x04 | 0x08 | 0x20 | 0x40 | 0x80; // The state bits realm at may carry.
 enum class Spectate : uint8_t { none, on, off, status, test }; // spectate: what.
 constexpr uint64_t kMaxLoopbackMs = 1000, kMaxJitterMs = 500, kMaxFreezeS = 3600;
 constexpr size_t kMaxFightChars = 16;
@@ -1257,7 +1272,8 @@ struct Request {
   uint64_t ms = 0, jitter = 0, loss = 0; // loopback: the one-way delay, its jitter, the segment loss in %. freeze:
                                          // the seconds in ms.
   bool off = false;                      // loopback off, record off, replay off, freeze off, a gate off, anim stop,
-                                         // fight pvp off, unmute, list stop, photohunt off.
+                                         // fight pvp off, unmute, list stop, photohunt off,
+                                         // friends stop.
   uint8_t gate = 0;                      // gate: eve/debug_keys.h's Gate, 0 for fly, 1 for slowmo.
   uint8_t panel = 0;                     // devinfo: game/dev_panels.h's Panel, 0 off, 1 quest, 2 player.
   ShopAsk shop = ShopAsk::close;         // nightshop: open, open bolt, close or watch.
@@ -1271,7 +1287,8 @@ struct Request {
   Who who = Who::friends;                // host: who can join the lobby. list: everyone (public) or friends.
   int players = kMaxMembers;             // host: the session's players at most (max_players), 2 to kMaxMembers.
   bool code = false;                     // join: with a code; lobby 0 when it is no valid code.
-  uint64_t player = 0;                   // allow, deny, remove, mute, unmute, block, unblock: her SteamID (0: all).
+  uint64_t player = 0;                   // allow, deny, remove, mute, unmute, block, unblock,
+                                         // invite: her SteamID (0: all; invite: the overlay).
                                          // spot?: the member asked, not 0.
   Fight fight = Fight::none;
   SavesAsk saves = SavesAsk::none; // saves: which.
@@ -1316,12 +1333,15 @@ struct Request {
   uint8_t raid = 0;             // raid: 1 spawn (text: its ten fields), 2 drop.
   uint32_t ask = 0;             // items, fishbook, photohunt: Lua's number for its answer.
   RealmAsk realm = RealmAsk::off; // realm: what.
-  uint32_t map_hash = 0;          // realm map: the hash. realm at uses at.
+  uint32_t map_hash = 0;          // realm map: the hash. realm look: the look. realm at uses at.
   uint64_t realm_with = 0;        // realm with: the SteamID, 0 for off.
+  uint8_t realm_state = 0;        // realm at's extra words: Lua's state bits, the gun stance, the newest shot (id 0
+  bool realm_stance = false;      // for none) and its ms since.
+  uint16_t shot_id = 0, shot_ms = 0;
   std::array<uint64_t, 3> names{}; // photohunt: the rows' FNames (number << 32 | index), name_count of them.
   uint8_t name_count = 0;
   std::string text;             // mark: its text, or empty. gift: the payload. guardtext: what follows the word.
-                                // rules: the word.
+                                // rules: the word. realm name, name check: the name's bytes. realm character: the id.
   std::string zone, camp;       // where: the map segment and the camp alias (or empty).
   std::array<uint64_t, kLionTableCount> tables{}; // rows: the tables' addresses, in kLionTables' order.
   uint8_t batch = 0;                               // rows: which batch, its word's index in kRowWords.
@@ -1349,6 +1369,9 @@ struct Request {
   worldclock::Kind kind = worldclock::Kind::clear; // weather set: the kind.
   uint8_t hours = 0;            // weather set: game hours, 1 to 24.
   bool exposed = false;         // weather want: EVE stands under the open sky.
+  uint64_t twin_world = 0;      // sky twin: the world, its pairs' day volumes and their night presets.
+  uint8_t twins = 0;
+  uint64_t twin_volume[kSkyTwins] = {}, twin_night[kSkyTwins] = {};
 };
 // What follows "fight ": its words split on single spaces. Command::none when anything is off.
 inline Request parse_fight(const std::string &text) {
@@ -1649,7 +1672,11 @@ inline Request parse_request(std::string text) {
       r.code = true;
       r.lobby = code_lobby(what);
     }
-  } else if (split(text, f, 2, nullptr) && (f[0] == "allow" || f[0] == "deny" || f[0] == "remove") &&
+  } else if (text == "friends" || text == "friends stop")
+    r.command = Command::friends, r.off = text.size() > 7;
+  else if (split(text, f, 2, nullptr) && f[0] == "invite" && number(f[1], r.player) && r.player)
+    r.command = Command::invite;
+  else if (split(text, f, 2, nullptr) && (f[0] == "allow" || f[0] == "deny" || f[0] == "remove") &&
              number(f[1], r.player) && r.player)
     r.command = f[0] == "allow" ? Command::allow : f[0] == "deny" ? Command::deny : Command::remove;
   else if (split(text, f, 2, nullptr) && (f[0] == "mute" || f[0] == "unmute") && number(f[1], r.player) && r.player)
@@ -1851,6 +1878,33 @@ inline Request parse_request(std::string text) {
   } else if (text == "sky off" || text == "sky hold") {
     r.command = Command::sky;
     r.sky = text[4] == 'o' ? SkyAsk::off : SkyAsk::hold;
+  } else if (text == "sky twin clear") {
+    r.command = Command::sky, r.sky = SkyAsk::twin; // twins 0: the writer drops its pairs.
+  } else if (text.rfind("sky twin ", 0) == 0) {
+    // Words of 0x and 1 to 16 hex digits, each plausible: the world, then pairs.
+    const auto address = [](std::string_view w, uint64_t &out) {
+      if (w.size() < 3 || w.size() > 18 || w.substr(0, 2) != "0x" ||
+          w.find_first_not_of("0123456789abcdefABCDEF", 2) != std::string_view::npos)
+        return false;
+      out = 0;
+      for (char c : w.substr(2))
+        out = out << 4 | uint64_t(c <= '9' ? c - '0' : (c | 0x20) - 'a' + 10);
+      return game::plausible(out);
+    };
+    std::vector<uint64_t> v;
+    for (size_t at = 9, end = 0; at <= text.size(); at = end + 1) {
+      end = text.find(' ', at);
+      end = end == std::string::npos ? text.size() : end;
+      uint64_t a = 0;
+      if (!address(std::string_view(text).substr(at, end - at), a))
+        return Request();
+      v.push_back(a);
+    }
+    if (v.size() < 3 || v.size() % 2 == 0 || v.size() > 1 + 2 * size_t(kSkyTwins))
+      return Request();
+    r.command = Command::sky, r.sky = SkyAsk::twin, r.twin_world = v[0], r.twins = uint8_t(v.size() / 2);
+    for (size_t i = 0; i < r.twins; ++i)
+      r.twin_volume[i] = v[1 + 2 * i], r.twin_night[i] = v[2 + 2 * i];
   } else if (text.rfind("sky ", 0) == 0) {
     std::string w[8];
     // Without or with the tail <dark> <wx> <region>: 5 or 8 fields for hour, 4 or 7 for cycle.
@@ -1892,12 +1946,16 @@ inline Request parse_request(std::string text) {
   } else if (uint64_t hash = 0; split(text, f, 3, nullptr) && f[0] == "realm" && f[1] == "map" && number(f[2], hash) &&
                                 hash <= UINT32_MAX) {
     r.command = Command::realm, r.realm = RealmAsk::map, r.map_hash = static_cast<uint32_t>(hash);
+  } else if (uint64_t look = 0; split(text, f, 3, nullptr) && f[0] == "realm" && f[1] == "look" && number(f[2], look) &&
+                                look <= UINT32_MAX) {
+    r.command = Command::realm, r.realm = RealmAsk::look, r.map_hash = static_cast<uint32_t>(look);
   } else if (uint64_t id = 0; split(text, f, 3, nullptr) && f[0] == "realm" && f[1] == "with" &&
                               (f[2] == "off" || (f[2].size() == 17 && number(f[2], id) && id))) {
     r.command = Command::realm, r.realm = RealmAsk::with, r.realm_with = id;
   } else if (text == "realm name" || text.rfind("realm name ", 0) == 0) {
     std::string bytes;
-    const std::string hex = text.size() > 11 ? text.substr(11) : std::string();
+    const bool check = text.rfind("realm name check ", 0) == 0; // No name is "check": h and k are not hex digits.
+    const std::string hex = text.size() > 11 ? text.substr(check ? 17 : 11) : std::string();
     bool ok = text.size() == 10 || (hex.size() >= 2 && hex.size() <= 96 && hex.size() % 2 == 0);
     for (size_t i = 0; ok && i < hex.size(); i += 2) {
       const auto digit = [](char c) {
@@ -1908,19 +1966,53 @@ inline Request parse_request(std::string text) {
       bytes += char(hi << 4 | lo);
     }
     if (ok)
-      r.command = Command::realm, r.realm = RealmAsk::name, r.text = std::move(bytes);
+      r.command = Command::realm, r.realm = check ? RealmAsk::name_check : RealmAsk::name, r.text = std::move(bytes);
+  } else if (text == "realm character" || text.rfind("realm character ", 0) == 0) {
+    const std::string id = text.size() > 16 ? text.substr(16) : std::string();
+    if (text.size() == 15 || (!id.empty() && id.size() <= 32 &&
+                              std::all_of(id.begin(), id.end(), [](char c) {
+                                return (c >= 'a' && c <= 'z') || (c >= '0' && c <= '9') || c == '_';
+                              })))
+      r.command = Command::realm, r.realm = RealmAsk::character, r.text = id;
   } else if (text == "realm watch on" || text == "realm watch off") {
     r.command = Command::realm, r.realm = RealmAsk::watch, r.on = text[13] == 'n';
+  } else if (text == "realm probe on" || text == "realm probe off") {
+    r.command = Command::realm, r.realm = RealmAsk::probe, r.on = text[13] == 'n';
+  } else if (text.rfind("realm outfit ", 0) == 0 && text.size() == 13 + 48) {
+    std::string bytes;
+    bool ok = true;
+    for (size_t i = 13; ok && i < text.size(); i += 2) {
+      const auto digit = [](char c) {
+        return c >= '0' && c <= '9' ? c - '0' : c >= 'a' && c <= 'f' ? c - 'a' + 10 : -1;
+      };
+      const int hi = digit(text[i]), lo = digit(text[i + 1]);
+      if ((ok = hi >= 0 && lo >= 0))
+        bytes += char(hi << 4 | lo);
+    }
+    // ver 1; flags: the ponytail length (bits 0-1) at most 2, bits 2 to 7 zero; the u16 pad zero.
+    if (ok && bytes[0] == 1 && (uint8_t(bytes[1]) & 0xfc) == 0 && (bytes[1] & 3) <= 2 && !bytes[2] && !bytes[3])
+      r.command = Command::realm, r.realm = RealmAsk::outfit, r.text = std::move(bytes);
   } else if (text == "gm" || text.rfind("gm ", 0) == 0) {
     if (std::all_of(text.begin(), text.end(), [](char c) { return c >= 0x20 && c < 0x7f; }))
       r.command = Command::gm, r.text = text.size() > 3 ? text.substr(3) : std::string();
   } else if (text.rfind("realm at ", 0) == 0) {
-    std::string w[6];
-    bool ok = split(text, w, 6, nullptr);
+    std::string w[9];
+    const bool extra = split(text, w, 9, nullptr);
+    bool ok = extra || split(text, w, 6, nullptr);
     for (size_t i = 0; ok && i < r.at.size(); ++i)
       ok = signed_number(w[2 + i], i < 3 ? kMaxSpotAt : kMaxSpotYaw, r.at[i]);
+    uint64_t state = 0, stance = 0, id = 0, ms = 0;
+    if (ok && extra) {
+      const size_t comma = w[8].find(',');
+      ok = number(w[6], state) && state <= 255 && !(state & ~uint64_t(kRealmLuaState)) && number(w[7], stance) &&
+           stance <= 1 &&
+           (w[8] == "-" || (comma != std::string::npos && number(std::string_view(w[8]).substr(0, comma), id) &&
+                            id >= 16 && id <= 4095 && number(std::string_view(w[8]).substr(comma + 1), ms) &&
+                            ms <= 65535));
+    }
     if (ok)
-      r.command = Command::realm, r.realm = RealmAsk::at;
+      r.command = Command::realm, r.realm = RealmAsk::at, r.realm_state = uint8_t(state), r.realm_stance = stance,
+      r.shot_id = uint16_t(id), r.shot_ms = uint16_t(ms);
   } else if (text == "loading lift") {
     r.command = Command::loading;
   } else if (text == "world on" || text == "world off" || text == "world status") {

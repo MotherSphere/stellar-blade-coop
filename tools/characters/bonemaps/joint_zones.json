@@ -1,0 +1,26 @@
+{
+  "about": "Joint zones for blender/rebind.py --joints eve. Bone names are EVE's; X stands for L and R. A body vertex of the character is in a zone by its weight share on the zone's main bones (0.3 to 0.7) and by its distance d to the joint: the larger of its distance along each segment from the joint to an end joint and its distance to the joint minus radius_cm. Full EVE weights up to full_cm, back to her own weights at fade_cm. Skin with more than 0.05 weight on a zone's exclude bones keeps her own weights. The EVE weights and the blend are then spread by heat diffusion for diffuse_cm2 (a blur of about sqrt(2 t) cm; a zone may set its own). The character's breast and hip spring weights (the map's spring groups) stay. from: eve-ref is CH_P_EVE_01_Body, eve-body is CH_P_EVE_08 (its eve_body_slots only).",
+  "diffuse_cm2": 6.0,
+  "eve_body_slots": ["MI_CH_P_EVE_08_Suit", "MI_CH_P_EVE_BB_V01"],
+  "skip_bones": ["Ab_Belly", "Ab-L-Calf-Tw0-Spring", "Ab-R-Calf-Tw0-Spring", "Ab-AxKL1", "Ab-AxKL2", "Ab-AxKR1", "Ab-AxKR2",
+                 "Ab-Pelvis-AX-R", "Ab_Acc_ForearmL", "Ab_Acc_ForearmR", "Ab_UpperArmL_Spring", "Ab_UpperArmR_Spring",
+                 "Ab_ArmL_Spring", "Ab_ArmR_Spring", "Ab_LLeg_T01", "Ab_LLeg_T02", "Ab_RLeg_T01", "Ab_RLeg_T02", "Ac-acc01",
+                 "Ac-Acc02", "Ab-HoodC01", "Ab-TL-HairB01", "Ab_08neckAX01", "Ab-AxupL", "Ab-AxupLF", "Ab-AxupLK", "Ab-AxupR",
+                 "Ab-AxupRF", "Ab-AxupRK", "Ab_01_SideAx"],
+  "zones": [
+    {"name": "hips", "joint": "Bip001-Pelvis", "ends": [], "radius_cm": 0, "full_cm": 16, "fade_cm": 26,
+     "groups": ["Bip001-Pelvis", "Bip001-Spine", "Bip001-L-Thigh", "Bip001-R-Thigh"], "from": "eve-ref"},
+    {"name": "X hip", "joint": "Bip001-X-Thigh", "ends": ["Bip001-X-Calf"], "radius_cm": 10, "full_cm": 10, "fade_cm": 18,
+     "groups": ["Bip001-Pelvis", "Bip001-Spine", "Bip001-X-Thigh"], "from": "eve-ref"},
+    {"name": "X knee", "joint": "Bip001-X-Calf", "ends": ["Bip001-X-Thigh", "Bip001-X-Foot"], "radius_cm": 12, "full_cm": 8, "fade_cm": 15,
+     "groups": ["Bip001-X-Thigh", "Bip001-X-Calf"], "from": "eve-ref"},
+    {"name": "X ankle", "joint": "Bip001-X-Foot", "ends": ["Bip001-X-Calf", "Bip001-X-Toe0"], "radius_cm": 10, "full_cm": 5, "fade_cm": 10,
+     "groups": ["Bip001-X-Calf", "Bip001-X-Foot"], "from": "eve-ref"},
+    {"name": "X shoulder", "joint": "Bip001-X-UpperArm", "ends": [], "radius_cm": 0, "full_cm": 7, "fade_cm": 12,
+     "groups": ["Bip001-Spine2", "Bip001-X-Clavicle", "Bip001-X-UpperArm"], "exclude": ["Bip001-Neck", "Bip001-Head"], "from": "eve-body"},
+    {"name": "X elbow", "joint": "Bip001-X-Forearm", "ends": ["Bip001-X-UpperArm", "Bip001-X-Hand"], "radius_cm": 8, "full_cm": 5, "fade_cm": 10,
+     "groups": ["Bip001-X-UpperArm", "Bip001-X-Forearm"], "from": "eve-body", "diffuse_cm2": 1.0},
+    {"name": "X wrist", "joint": "Bip001-X-Hand", "ends": ["Bip001-X-Forearm", "Bip001-X-Finger2"], "radius_cm": 6, "full_cm": 3, "fade_cm": 7,
+     "groups": ["Bip001-X-Forearm", "Bip001-X-Hand"], "from": "eve-body"}
+  ]
+}

@@ -137,6 +137,285 @@ local function live()
 end
 
 local tests = {
+    -- Measured in game ('stock 5079 ms' at the first world, 178 synchronous loads): Stock.wanted names the paths
+    -- Stock.build would load that are not in memory, in its order, loads none and says nothing; the real read after it
+    -- still says its lines.
+    wanted_names_the_paths_to_load_and_loads_none = function()
+        local env, log = live()
+        local loads = #env.loaded
+        local mi = env.load('/Game/A/MI.MI')
+        env.loaded = {}
+        env.in_memory = function(path) return path == '/Game/A/MI.MI' and mi or nil end
+        local wanted = assert(Stock.wanted(env))
+        same(env.loaded, {}, 'nothing loaded')
+        eq(wanted[1], Stock.FACE_MESH, 'the face mesh first: the hair material is in memory')
+        for _, p in ipairs(wanted) do ok(p ~= '/Game/A/MI.MI', 'no path in memory') end
+        ok(#wanted > 1, "the cut hairs' materials too")
+        eq(#log, 0, 'nothing said')
+        local n = #wanted
+        env.in_memory = function() return nil end
+        wanted = assert(Stock.wanted(env))
+        eq(wanted[1], '/Game/A/MI.MI', 'in the read order') eq(wanted[2], Stock.FACE_MESH) eq(#wanted, n + 1)
+        ok(loads == 0, 'the env made nothing at its build')
+    end,
+    -- Measured in game ('s coroutine over Stock.build stopped in game): Stock.steps runs the read in
+    -- units on the caller's thread, to the budget a step: a load of 5 ms one a step, a new kind at the start of a step,
+    -- the tables found again in each step that reads them. Its answers are Stock.build's.
+    the_read_runs_in_units_a_slow_kind_one_a_step = function()
+        local env = live()
+        local now, finds = 0, 0
+        local find, load = env.find, env.load
+        env.find = function(p) finds = finds + 1; return find(p) end
+        env.load = function(p) now = now + 0.005; return load(p) end
+        for _, t in pairs(env.tables) do
+            local row = t.FindRow
+            t.FindRow = function(dt, k) now = now + 0.0005; return row(dt, k) end
+        end
+        local step, stats = Stock.steps(env, {clock = function() return now end})
+        local steps, done, items, why = 0, false, nil, nil
+        repeat
+            local before = #env.loaded
+            done, items, why = step(0.004)
+            steps = steps + 1
+            ok(#env.loaded - before <= 1, 'step ' .. steps .. ': ' .. (#env.loaded - before) .. ' loads')
+        until done or steps > 100
+        ok(done, 'it ends') eq(why, nil)
+        ok(steps > #env.loaded, 'each load in a step of its own: ' .. steps .. ' steps')
+        ok(finds > #Stock.TABLES, 'a table found again in a later step: ' .. finds .. ' finds')
+        eq(stats.steps, steps) eq(stats.kind, 'material', 'a load the slowest')
+        same(items, Stock.build(live()), "Stock.build's items")
+        eq(step(0.004), true, 'done stays done')
+    end,
+    -- Measured in game (the preload's paths gone again when their units ran, 37 synchronous loads, mesh units of
+    -- 22 to 27 ms): a unit whose load answers false (not in yet) ends its step and runs again at the next one; the read
+    -- ends with Stock.build's items.
+    the_unit_of_a_path_not_in_waits_for_the_next_step = function()
+        local env = live()
+        local load, calls, now = env.load, {}, 0
+        env.load = function(p)
+            calls[p] = (calls[p] or 0) + 1
+            if calls[p] <= 2 then return false end
+            now = now + 0.005
+            return load(p)
+        end
+        local step, stats = Stock.steps(env, {clock = function() return now end})
+        local steps, done, items, why = 0, false, nil, nil
+        repeat done, items, why = step(0.004); steps = steps + 1 until done or steps > 500
+        ok(done, 'it ends') eq(why, nil)
+        ok(next(calls) ~= nil, 'loads asked')
+        for p, n in pairs(calls) do eq(n, 3, p .. ': two waits, then its read') end
+        same(items, Stock.build(live()), "Stock.build's items")
+        eq(stats.what ~= nil and type(stats.what), 'string', "the slowest unit's path")
+    end,
+    -- With an async route the env asks a path not in memory async and answers false until it is in
+    -- (loaded true), for at most its wait; then, or with no route, LoadAsset as before.
+    the_env_asks_a_path_not_in_memory_async = function()
+        local saved = LoadAsset
+        local loads, asks, mem, now, done = {}, {}, {}, 0, false
+        local obj = {}
+        LoadAsset = function(p) loads[#loads + 1] = p; mem[p] = obj end
+        local good, why = pcall(function()
+            local function route(ask)
+                return {ask = ask or function(p) asks[#asks + 1] = p end, clock = function() return now end, wait = 2,
+                    loaded = function(p) if not mem[p] then return false end return done end}
+            end
+            local env = Stock.env(function() end, function(p) return mem[p] end, route())
+            eq(env.load('/Game/M.M'), false, 'asked, not in yet') same(asks, {'/Game/M.M'})
+            eq(env.load('/Game/M.M'), false, 'not in yet') eq(#asks, 1, 'asked once')
+            mem['/Game/M.M'] = obj
+            eq(env.load('/Game/M.M'), false, 'in memory, still loading')
+            done = true
+            ok(env.load('/Game/M.M') == obj, 'in') same(loads, {}, 'no LoadAsset')
+            done = false
+            eq(env.load('/Game/N.N'), false)
+            now = 2
+            ok(env.load('/Game/N.N') == obj, 'the wait out: loaded') same(loads, {'/Game/N.N'})
+            env = Stock.env(function() end, function(p) return mem[p] end, route(function() error('no EVE') end))
+            ok(env.load('/Game/P.P') == obj, 'no route: loaded at once') same(loads, {'/Game/N.N', '/Game/P.P'})
+        end)
+        LoadAsset = saved
+        ok(good, why)
+    end,
+    -- Review of 01c37afe: the env's find and load go through the find given (closet/wiring.lua: core/unreal.lua's
+    -- object_at, the soft path), never UE4SS's StaticFindObject (a walk of the object array); a miss loads, then finds
+    -- again through it.
+    the_env_finds_and_loads_through_the_find_given = function()
+        local saved_find, saved_load = StaticFindObject, LoadAsset
+        local walks, loads, finds, mem = 0, {}, {}, {}
+        StaticFindObject = function() walks = walks + 1 end
+        LoadAsset = function(p) loads[#loads + 1] = p; mem[p] = {IsValid = function() return true end,
+            type = function() return 'UObject' end} end
+        local good, why = pcall(function()
+            local env = Stock.env(function() end, function(p) finds[#finds + 1] = p; return mem[p] end)
+            eq(env.find('/Game/T.T'), nil)
+            ok(env.load('/Game/M.M') == mem['/Game/M.M'], 'loaded, then found')
+            same(loads, {'/Game/M.M'}) same(finds, {'/Game/T.T', '/Game/M.M', '/Game/M.M'})
+            ok(env.load('/Game/M.M') == mem['/Game/M.M']) eq(#loads, 1, 'in memory: no load')
+            eq(walks, 0, 'no StaticFindObject')
+            -- No find given: the walk as before.
+            Stock.env(function() end).find('/Game/T.T')
+            eq(walks, 1)
+        end)
+        StaticFindObject, LoadAsset = saved_find, saved_load
+        ok(good, why)
+    end,
+    -- Review of 083f44eb (tests/lua/main/idle_test.lua with EVE in a world: 18 StaticFindObject calls, the cut hairs'
+    -- names asked in each string table through core/unreal.lua's game_text): a key's words come through the find given,
+    -- the string table and the two libraries alike, never through UE4SS's StaticFindObject.
+    the_env_texts_find_the_string_tables_through_the_find_given = function()
+        local saved = {StaticFindObject, FName, EFindName}
+        local walks, finds = 0, {}
+        StaticFindObject = function() walks = walks + 1 end
+        EFindName = {FNAME_Find = 0}
+        FName = function(path) return {path = path, GetComparisonIndex = function() return 7 end} end
+        local function obj(t)
+            t.IsValid, t.type = function() return true end, function() return 'UObject' end
+            return t
+        end
+        local UI = '/Game/Local/Localize/StringTable_UI.StringTable_UI'
+        local mem = {[UI] = obj({}),
+            ['/Script/Engine.Default__KismetStringTableLibrary'] = obj({IsRegisteredTableEntry = function(_, id, key)
+                return id.path == UI and key == 'Item_Suit_001_Name' end}),
+            ['/Script/Engine.Default__KismetTextLibrary'] = obj({TextFromStringTable = function(_, id, key)
+                return {ToString = function() return id.path == UI and key == 'Item_Suit_001_Name' and 'Suit 01' end}
+            end})}
+        local good, why = pcall(function()
+            local env = Stock.env(function() end, function(p) finds[#finds + 1] = p; return mem[p] end)
+            eq(env.text('Item_Suit_001_Name'), 'Suit 01', 'the words of the table in memory')
+            eq(env.text('Item_None_Name'), nil, 'a key no table has')
+            eq(walks, 0, 'no StaticFindObject')
+            ok(#finds > 0 and finds[1] == '/Game/Local/Localize/ItemStringTable.ItemStringTable', tostring(finds[1]))
+            local libs = 0
+            for _, p in ipairs(finds) do if p:find('^/Script/Engine%.Default__Kismet') then libs = libs + 1 end end
+            ok(libs >= 2, 'the libraries through the find given: ' .. libs)
+        end)
+        StaticFindObject, FName, EFindName = saved[1], saved[2], saved[3]
+        ok(good, why)
+    end,
+    -- The preload runs a step a frame: the probe alone, then the asks and the polls each to the budget;
+    -- it ends once every path is in, at its wait, at an ask that raises or a load that cannot be told.
+    the_preload_asks_then_waits_a_step_a_frame = function()
+        local now, asked, lines = 0, {}, {}
+        local in_mem = {}
+        local function make(o)
+            o = o or {}
+            return Stock.preload({wanted = o.wanted or function() return {'/a', '/b', '/c'} end,
+                ask = o.ask or function(p) asked[#asked + 1] = p; now = now + 0.003 end,
+                loaded = o.loaded or function(p) now = now + 0.001; return in_mem[p] == true end,
+                clock = function() return now end, budget = 0.004, wait = 10, log = function(m) lines[#lines + 1] = m end})
+        end
+        local step = make()
+        eq(step(), false, 'the probe') same(asked, {}, 'no ask with the probe')
+        eq(step(), false) same(asked, {'/a', '/b'}, 'asks to the budget')
+        eq(step(), false) same(asked, {'/a', '/b', '/c'})
+        eq(step(), false, 'none in yet')
+        in_mem['/a'], in_mem['/b'] = true, true
+        eq(step(), false, 'one still out')
+        in_mem['/c'] = true
+        eq(step(), true, 'all in') eq(step(), true, 'done stays done')
+        ok(lines[#lines]:find('3 path(s) in after', 1, true), lines[#lines])
+        -- The wait out.
+        step = make({loaded = function() return false end})
+        for _ = 1, 4 do step() end
+        now = now + 10
+        eq(step(), true, 'the wait out') ok(lines[#lines]:find('not in after 10 s', 1, true), lines[#lines])
+        -- No async route: an ask that raises, a load that cannot be told, tables that do not read.
+        eq(make({ask = function() error('no LoadAsset') end})(), false)
+        step = make({ask = function() error('no LoadAsset') end})
+        step()
+        eq(step(), true, 'an ask that raises ends it')
+        step = make({loaded = function() return nil end})
+        for _ = 1, 3 do step() end
+        eq(step(), true, 'a load that cannot be told ends it')
+        eq(make({wanted = function() return nil, 'no table' end})(), true, 'no tables: the read as before')
+        ok(lines[#lines]:find('no table', 1, true), lines[#lines])
+        eq(make({wanted = function() return {} end})(), true, 'nothing to load')
+        -- The restore's preload (closet/wiring.lua) names its own lines.
+        local restore = Stock.preload({what = 'closet restore', wanted = function() return {'/a'} end,
+            ask = function() end, loaded = function() return true end, clock = function() return now end,
+            budget = 0.004, wait = 10, log = function(m) lines[#lines + 1] = m end})
+        restore()
+        ok(lines[#lines]:find('^closet restore: 1 path%(s%) to load asked async'), lines[#lines])
+        restore() eq(restore(), true)
+        ok(lines[#lines]:find('^closet restore: 1 path%(s%) in after'), lines[#lines])
+    end,
+    -- Review ('closet key icons: 5 of 5 path(s) not in after 5 s', then 9 of 10 found
+    -- 190 ms later): with o.late the poll goes past a path not in after its wait; the others are counted. At the wait's
+    -- end each path left gets the verdict, a budget a step; the line says no load follows. Without o.late, as before.
+    the_preload_polls_past_a_late_path = function()
+        local now, lines, in_mem, verdicts = 0, {}, {}, {}
+        local function make(late)
+            return Stock.preload({what = 'closet key icons', wanted = function() return {'/a', '/b', '/c'} end,
+                ask = function() end, loaded = function(p) now = now + 0.001; return in_mem[p] or false end,
+                late = late, clock = function() return now end, budget = 0.004, wait = 5,
+                log = function(m) lines[#lines + 1] = m end})
+        end
+        local step = make(function(p, took)
+            verdicts[#verdicts + 1] = p
+            return p == '/a' and took >= 1 -- '/a' the game lacks: not in after a 1 s wait.
+        end)
+        step() step() -- The probe, the asks.
+        in_mem['/b'], in_mem['/c'] = true, true
+        eq(step(), false, "'/a' within its wait holds the poll") same(verdicts, {'/a'})
+        now = now + 1
+        eq(step(), true, "past '/a' once it is late: '/b' and '/c' counted")
+        eq(lines[#lines]:match('^closet key icons: 2 of 3 path%(s%) in after %d+ ms, 1 not in after their wait: found '
+            .. 'once in, never loaded on the game thread$') ~= nil, true, lines[#lines])
+        -- The wait's end: each path left gets the verdict; one still loading is counted.
+        in_mem, verdicts, now = {['/c'] = true}, {}, 0
+        step = make(function(p) verdicts[#verdicts + 1] = p; return p == '/a' and now >= 5 end)
+        step() step()
+        eq(step(), false) same(verdicts, {'/a'}, 'held at the first path')
+        now = now + 5
+        eq(step(), false, "'/a' late, '/b' still loading at the wait out: its verdict at the next step")
+        eq(step(), true)
+        same(verdicts, {'/a', '/a', '/b', '/b'}, "each path left asked, '/c' in")
+        eq(lines[#lines], 'closet key icons: 2 of 3 path(s) not in after 5 s, 1 of them still loading: found once in, '
+            .. 'never loaded on the game thread')
+    end,
+    -- Measured in game ('probe 43 ms' in one pass): the probe runs in steps. wanted answers false while it goes on,
+    -- each call a step of the preload; the asks start at the step after it ended; its line gives its time and steps.
+    -- Stock.steps' wanted mode is that probe: Stock.wanted's paths, a 5 ms find one a step, no name looked up.
+    the_preload_probe_runs_in_steps = function()
+        local env = live()
+        local now, lines, asked, texts = 0, {}, {}, 0
+        local text = env.text
+        env.text = function(v) texts = texts + 1; return text(v) end
+        env.in_memory = function() now = now + 0.005; return nil end
+        local probe = Stock.steps(env, {mode = 'wanted', clock = function() return now end})
+        local step = Stock.preload({wanted = function()
+                local done, paths, why = probe(0.004)
+                if not done then return false end
+                return paths, why
+            end,
+            ask = function(p) asked[#asked + 1] = p end, loaded = function() return true end,
+            clock = function() return now end, budget = 0.004, wait = 10, log = function(m) lines[#lines + 1] = m end})
+        local steps = 0
+        repeat steps = steps + 1 until step() == false and #lines > 0 or steps > 100
+        ok(steps > 3, 'the probe took ' .. steps .. ' steps') same(asked, {}, 'no ask in a probe step')
+        local function none_in()
+            local e = live()
+            e.in_memory = function() return nil end
+            return Stock.wanted(e)
+        end
+        local n = #none_in()
+        ok(lines[1]:find(('^closet stock: %d path%%(s%%) to load asked async before the read %%(probe '
+            .. '%%d+ ms in %d pass%%(es%%)%%)$'):format(n, steps)), lines[1])
+        eq(texts, 0, 'no name looked up by the probe')
+        eq(step(), false) eq(#asked, n, 'the asks at the step after it')
+        -- Its paths are Stock.wanted's, each find of 5 ms in a step of its own.
+        env = live()
+        env.in_memory = function() now = now + 0.005; return nil end
+        probe = Stock.steps(env, {mode = 'wanted', clock = function() return now end})
+        local finds, done, paths = 0, false, nil
+        repeat
+            local t = now
+            done, paths = probe(0.004)
+            ok(now - t <= 0.005 + 1e-9, 'one 5 ms find a step at most')
+            finds = finds + 1
+        until done or finds > 100
+        same(paths, none_in(), "Stock.wanted's paths")
+    end,
     a_row_text_that_is_its_key_is_looked_up = function()
         -- In game the live row's FText gave back its ItemStringTable key (Item_Hair_003_Name on the tiles, Schizo's
         -- screenshot of 27 Nov 2026): such words are looked up as a key; a key the table lacks keeps the key.
@@ -150,8 +429,29 @@ local tests = {
         env.text = function(v) if type(v) == 'string' then return nil end return v:ToString() end
         r = assert(Stock.read(env))
         -- A key no table has reads as words (Item_BS_Bayonetta_01_Name on the tiles in game, 27 Nov 2026).
-        same(r.names, {Hair_001 = 'Hair 001', Earring_001 = 'E'}, 'no entry: the key as words')
-        eq(Stock.key_words('Item_BS_Bayonetta_01_Name'), 'Bayonetta 01', 'a suit key without its BS_')
+        same(r.names, {Hair_001 = 'Hair 01', Earring_001 = 'E'}, 'no entry: the key as words')
+        -- Game check of 8ed5d184: the type word goes after the name, the number has two digits.
+        eq(Stock.key_words('Item_BS_Bayonetta_01_Name'), 'Bayonetta Suit 01', 'a suit key')
+        eq(Stock.key_words('<Item_BS_Bayonetta_01_Name>'), 'Bayonetta Suit 01', 'a wrapped key')
+        eq(Stock.key_words('Item_NanoSuit_Bayonetta_3_Name'), 'Bayonetta Suit 03', 'NanoSuit is a suit')
+        eq(Stock.key_words('Item_FaceAccessory_Bayonetta_001_Name'), 'Bayonetta Glasses 01', 'glasses')
+        eq(Stock.key_words('Item_Earring_Bayonetta_002_Name'), 'Bayonetta Earrings 02', 'earrings')
+        eq(Stock.key_words('Item_Hair_Bayonetta_01_Name'), 'Bayonetta Hair 01', 'hair')
+        eq(Stock.key_words('Item_Hair_Long_Tail_Name'), 'Long Tail Hair', 'no number')
+        eq(Stock.key_words('Item_Gadget_X_01_Name'), 'Gadget X 01', 'a type with no word: kept in front')
+        eq(Stock.loc_key('<Item_BS_Bayonetta_04_Name>'), 'Item_BS_Bayonetta_04_Name')
+        env.text = function(v)
+            if type(v) == 'string' then return v == 'Item_Hair_001_Name' and 'Sharp Bob' or nil end
+            return '<' .. v:ToString() .. '>'
+        end
+        r = assert(Stock.read(env))
+        same(r.names, {Hair_001 = 'Sharp Bob', Earring_001 = 'E'}, 'a wrapped key looked up')
+        env.text = function(v)
+            if type(v) == 'string' then return nil end
+            return '<' .. v:ToString() .. '>'
+        end
+        r = assert(Stock.read(env))
+        same(r.names, {Hair_001 = 'Hair 01', Earring_001 = 'E'}, 'a wrapped key with no entry, as words')
     end,
     the_reader_loads_a_one_colour_hairs_mesh_materials = function()
         local env = live()
@@ -254,14 +554,51 @@ local tests = {
         ok(Stock.items(r)['SB.Hair_001'], 'the hair stays, no raise')
     end,
 
+    -- The catalogue in parts (Stock.item_parts): its making or one part that raises fails the read.
     a_raising_catalogue_is_a_failed_read = function()
         local env = live()
-        local items_was = Stock.items
-        Stock.items = function() error('bad row', 0) end
+        local parts_was = Stock.item_parts
+        Stock.item_parts = function() error('bad row', 0) end
         local items, why = Stock.build(env)
-        Stock.items = items_was
+        Stock.item_parts = function(rows)
+            local parts, its, miss = parts_was(rows)
+            parts[2] = function() error('bad part', 0) end
+            return parts, its, miss
+        end
+        local items2, why2 = Stock.build(live())
+        Stock.item_parts = parts_was
         eq(why, 'stock: bad row', 'why')
         ok(items['SB.Hair_024'] and items['SB.Hair_025'] and not items['SB.Hair_001'], 'the cut hairs only')
+        eq(why2, 'stock: bad part', 'a part that raises')
+        ok(items2['SB.Hair_024'] and not items2['SB.Hair_001'], 'the cut hairs only again')
+    end,
+    -- Measured in game ('the slowest unit 21 ms (items)', a 22 ms pass): the catalogue runs a unit a row (kind
+    -- items), the suits a unit of their own (kind suits); a step stops between them at its budget.
+    the_catalogue_runs_in_units_a_row = function()
+        local env = live()
+        local now = 0
+        local parts_was = Stock.item_parts
+        local made = 0
+        Stock.item_parts = function(rows)
+            local parts, its, miss = parts_was(rows)
+            made = #parts
+            for i, f in ipairs(parts) do parts[i] = function() now = now + 0.003; return f() end end
+            return parts, its, miss
+        end
+        local good, why = pcall(function()
+            local step = Stock.steps(env, {clock = function() return now end})
+            local most, steps = 0, 0
+            repeat
+                local t = now
+                local done = step(0.004)
+                most = math.max(most, now - t)
+                steps = steps + 1
+            until done or steps > 200
+            ok(made > 2, 'parts: ' .. made)
+            ok(most < 0.007, ('no step ran two parts of 3 ms: %.3f s'):format(most))
+        end)
+        Stock.item_parts = parts_was
+        ok(good, why)
     end,
 
     a_throwing_table_is_a_why = function()
@@ -304,6 +641,12 @@ local tests = {
         local items = assert(Stock.build(env))
         ok(items['SB.Hair_001'] and items['SB.Ponytail_None'] and items['SB.Hair_024'] and items['SB.Hair_025'],
             'stock and cut')
+        -- 's line (said once a Lua load: an earlier check may have said it).
+        for i = #log, 1, -1 do
+            if log[i]:find('^stock: the catalogue in %d+ unit%(s%), the suits in one of their own$') then
+                table.remove(log, i)
+            end
+        end
         same(log, {'stock: Earring_001: no equipment row Earring_001',
             'stock: Ponytail_Long: no equipment row Hair_Default_Part2',
             'stock: Ponytail_Short: no equipment row Hair_Default_Part2_Short'}, 'rows left out are said')
@@ -322,6 +665,7 @@ local tests = {
         eq(#it.Variants, 4, 'variants')
         eq(it.Variants[2].Materials[1], '/Game/A/MI_H07_V1', 'variant 2 material')
         eq(it.Variants[2].Mesh, '/Game/A/H07.H07', 'variant mesh')
+        eq(it.Variants[1].VariationIndex, 0) eq(it.Variants[2].VariationIndex, 1, "the game's colour number")
         eq(it.Mesh, '/Game/A/H07.H07', 'item mesh')
         eq(it.AnimationBP, '/Game/A/H07_AnimBP.H07_AnimBP_C', 'anim class')
         same(it.Rotation, {Pitch = -90, Yaw = 0, Roll = -90}, 'rotation')
@@ -469,6 +813,17 @@ local tests = {
         eq(items['SB.Ponytail_None'].Glyph, 'ponytail_none')
     end,
 
+    -- Nothing in the earring or face accessory slot (a preset of an empty SB slot): no mesh, listed nowhere.
+    empty_earring_and_face_accessory_fits = function()
+        local items = Stock.items(rows())
+        for id, slot in pairs({[Stock.EARRING_NONE] = 'EarringL', [Stock.FACE_NONE] = 'Glasses'}) do
+            local it = items[id]
+            ok(it, id)
+            eq(it.Slot, slot, id) eq(it.Mesh, '', id) eq(it.Variants[1].Mesh, '', id) eq(it.Unlisted, true, id)
+            eq(it.Origin, 'original', id)
+        end
+        eq(Stock.EARRING_NONE, 'SB.EarringL_None') eq(Stock.FACE_NONE, 'SB.Glasses_None')
+    end,
     stock_ponytails_follow_their_hair = function()
         local items = Stock.items(rows())
         eq(items['SB.Hair_001'].Ponytail, 'SB.Ponytail_Long', 'the hair brings the long ponytail')

@@ -17,7 +17,8 @@ The code:
   logic thread;
 - `native/src/world/weather/effect_job.h`: the weather's copy of the shared fight's effect start and job push;
 - `mod/StellarCoop/Scripts/world/weather/toxic/toxic.lua`: when a toxic storm can hurt EVE, her exposure, the notice;
-- `mod/StellarCoop/Scripts/world/weather/ui/notice.lua`: the notices' texts;
+- `mod/StellarCoop/Scripts/world/weather/ui/notice.lua`: the notices' texts and the Xion notices;
+- `mod/StellarCoop/Scripts/world/weather/ui/forecast.lua`: the forecast's rows and the Online page's block;
 - `mod/StellarCoop/Scripts/core/regions.lua` (shared): the map of each weather region;
 - `mod/StellarCoop/Scripts/world/weather/rule.lua`: the lines' parse, solo, the state, the sky bits;
 - `mod/StellarCoop/Scripts/world/weather/weather.lua`: the 250 ms pass and the test commands;
@@ -105,13 +106,13 @@ The worker writes two lines into `coop-status.txt`, again after each request and
 
 ```
 wx=on r=xion k=storm a=0.750 w=0.525 m=0.000 au=0 bolt=170000123,2500,1029 src=steam cal=1 tox=0
-wxf=desert:sand:1763380920:1763381370;halls:rain:1763384000:1763385000
+wxf=now=1763380000;desert:sand:1763380920:1763381370;halls:rain:1763384000:1763385000
 ```
 
 `wx=` gives the state, the region, the kind, its amount, the wind, the mist, the aurora, the last bolt (its window
 number, its age in ms, its distance in metres; 0,0,0 for none), the clock's source (`pc` or `steam`, or `test` or
-`server` where an override covers `t`), the calendar and the toxic ticks started on EVE. `wxf=` gives every region's next two spells inside the next
-120 real minutes, in UTC seconds. Both stay out of the `link:` lines of `UE4SS.log`. From the first `weather bench` of
+`server` where an override covers `t`), the calendar and the toxic ticks started on EVE. `wxf=` gives the shared clock's now, then every region's next two
+spells inside the next 120 real minutes, in UTC seconds on that clock. Both stay out of the `link:` lines of `UE4SS.log`. From the first `weather bench` of
 the run a third line follows: `wxt=p50=16667 p95=17012 p99=33340 n=3598`, the frame time of the window since the last
 `weather bench`, in us, with its frame count.
 
@@ -372,6 +373,26 @@ ticks may run and `toxic: stopped (<reason>)` when they stop: `calm`, `covered`,
 `pending death`, `scene`, `talk`, `photo mode`, `paused`, `fault` or `coop off`. A fault on either thread turns the
 toxic damage off for the run with one line `toxic fault ...`. After `coop off` no job is pushed. A job still queued then
 does nothing.
+
+## Forecast and the Xion notices
+
+Lua reads `wxf=` with `Rule.forecast` at each pass. `Forecast.rows` keeps her region first, then the regions of the
+members past the handshake, each once, with the first two spells of each. A member's region comes from her ghost's map
+(`online.partner`'s puppet for slot 0, `ghost_of` for the others) through `core/regions.lua`. With the partner module
+off no member has a map. The `forecast` export turns the rows into a block in the menu's words; `main/input.lua` hands
+it to the Online page, which puts it in Display after Sky. A spell that already runs shows its end only. The times
+are `os.date('%H:%M')` of the UTC seconds: the PC's local time. Whether a spell runs or comes is measured against
+the line's `now=`, never against `os.time`. The 10 minutes of the notices below use the same `now=`. On a PC whose clock
+is wrong the shared clock carries the Steam correction. `coop weather forecast` prints the same rows with the
+native kind words.
+
+The Xion notices are a part of the pass (`ui/notice.lua`). A new map of the `xion` region (`e04` or SBO Xion's
+`xion_p`) is an arrival: a loading screen in between and the same map again are not. The arrival's notice names the
+next spell of the region (running or coming) or calm. It waits while the state draws nothing (`off`, `none`, `down`)
+or the `wxf=` line is missing, as long as she stays on that map. While she stays, a spell that starts within 10 real
+minutes gets one notice, once per start time. This holds for a spell that starts while another one runs. A spell named by the arrival inside its 10 minutes gets no second one.
+Each notice writes one line, `weather: xion notice at arrival: rain at 14:05` or `weather: xion notice: rain at
+14:05`. `coop off` forgets the map: the next pass in Xion is an arrival.
 
 ## Ground snow and wet ground
 

@@ -48,6 +48,30 @@ function Rule.read_name(text)
     return {state=f.name,name=Rule.unhex(f.shown),next=tonumber(f.next) or 0,note=tonumber(note) or 0,word=word,
         why=f.why or '-',['until']=tonumber(f['until']) or 0,busy=f.busy=='1'}
 end
+-- The chr= line of a status text (online/mmo/character.h's status_line): {state=, id= (nil for none), note=, word=,
+-- busy=}, or nil when the text holds none.
+function Rule.read_character(text)
+    local line=('\n'..(text or '')):match('\n(chr=[^\r\n]*)')
+    if not line then return nil end
+    local f={}
+    for k,v in line:gmatch('(%w+)=(%S+)') do f[k]=v end
+    local note,word=(f.note or ''):match('^(%d+):(%S+)$')
+    return {state=f.chr,id=f.id~='-' and f.id or nil,note=tonumber(note) or 0,word=word,busy=f.busy=='1'}
+end
+-- The realm_outfit line of a status text (online/mmo/acts/outfit.h's status_line): {gen=, suit=, hair=, ear=, face=
+-- (row names, '-' for none), colours={4 numbers}, pony=, player=}, or nil when the text holds none.
+function Rule.read_outfit(text)
+    local line=('\n'..(text or '')):match('\n(realm_outfit [^\r\n]*)')
+    if not line then return nil end
+    local f={}
+    for k,v in line:gmatch('(%w+)=(%S+)') do f[k]=v end
+    local c={}
+    for n in (f.colours or ''):gmatch('-?%d+') do c[#c+1]=math.tointeger(tonumber(n)) end
+    local gen=math.tointeger(tonumber(f.gen or ''))
+    if not gen or #c~=4 then return nil end
+    return {gen=gen,suit=f.suit or '-',hair=f.hair or '-',ear=f.ear or '-',face=f.face or '-',colours=c,
+        pony=math.tointeger(tonumber(f.pony or '')) or 0,player=f.player=='1'}
+end
 -- A UTC day of a Unix time, as the notices write it.
 function Rule.day(t) return os.date('!%Y-%m-%d',t) end
 -- What a name answer says in words w (ui/text's sboname table), nil for none: the note's word of info

@@ -15,7 +15,8 @@
 -- module it reads is off; coop status runs. The same run with every module on comes first, with the same checks and no
 -- off line. For bike, one more case: with bike off and the tagged bike part of an earlier Lua load on EVE, the
 -- capture's leave_out gives that part's address (partner's copy), so the ghost never shows a bike while EVE does not
--- ride.
+-- ride. For closet, one more case: with closet off, no tab of the SBO menu is the Closet tab. It returns main.lua's
+-- state of the last load.
 local real_print=print
 dofile('tests/lua/main/fixture.lua')
 local Loader=require('main.loader')
@@ -37,7 +38,15 @@ local GUARDED={['fight.bosses']={function() return nr.o.rows(function() end,'buy
     ['online.group']={function() return nr.o.revive('Kaanta') end},
     ['online.session']={function() return menu.sessions.open() end}, -- The menu's Find a session row.
     ['story.scenes']={function() return ts.o.scene.talk('Sequence',{}) end},
-    ['online.modes.nightop']={function() return sb.o.recruiter.run() end},
+    ['online.modes.nightop']={function() return sb.o.recruiter.run() end,
+        function() -- The Shop tab's row (main/ui.lua's M.shops): an off module's row is missing.
+            for _,s in ipairs(M.shops()) do if s.id=='night' then return true,'listed' end end
+            return false,'no night shop row'
+        end},
+    ['world.teamshop']={function() -- The same for the team shop.
+        for _,s in ipairs(M.shops()) do if s.id=='team' then return true,'listed' end end
+        return false,'no team shop row'
+    end},
     ['eve']={function() return sb.o.emote.sit('chair') end},
     -- The lobby menu's Doro race rows (online/lobby/wiring.lua): its view holds no race, Select on Track is refused.
     ['online.modes.race']={function()
@@ -49,10 +58,9 @@ local GUARDED={['fight.bosses']={function() return nr.o.rows(function() end,'buy
             if why then return false,why end
         end
     end},
-    ['vehicles.bike']={function() -- The pad's bike hold (bike_key runs the same bike_press), past the keys' own
-    -- filters.
+    ['vehicles.bike']={function() -- bike_key's press (main/input.lua's bike_press), past the keys' own filters.
         local n=#printed
-        M.pad_event('bike')
+        M.bike_press('bike_key')
         for i=n+1,#printed do
             local why=printed[i]:match('%] STOP: (.-)\n$')
             if why then return false,why end
@@ -212,5 +220,18 @@ return function(name)
         package.preload[wiring],package.loaded[wiring]=nil,real
         StaticFindObject,UE.GetPlayer=find,nil
     end
+    if name=='closet' then -- Closet off: no Closet row on the Online tab (its stub's closet_open shows nothing).
+        package.loaded[wiring]=nil
+        package.preload[wiring]=function() error('injected: closet/wiring.lua does not load') end
+        load_main(true); kit_ready=true; quarter()
+        for _,tab in ipairs(M.hub_tabs()) do
+            assert(tab.title(T.en)~=T.en.hub.tabs.closet,'no Closet tab')
+        end
+        key('F5')
+        assert(kit_shown.sbo_menu and not screen():find(T.en.hub.tabs.closet,1,true),'no Closet row with the closet off')
+        key('ESCAPE')
+        package.preload[wiring],package.loaded[wiring]=nil,real
+    end
     print=real_print
+    return M
 end

@@ -1,0 +1,28 @@
+{
+  "about": "Kaya's hair (CH_NPC_Kaya_Body slot MI_CH_NPC_Kaya_Hair) on SB's EVE_HR_Nier_03 rig. Her front locks A and B sweep to her right (-Y in SBHair's frame); the rig's Front-A and Front-B sweep to its left and their limit capsules are shaped for that. On them her locks rested 4.0 and 4.7 cm inside (SB's own mesh: 1.2 and 0.4). Lock B (5.2 cm, middle) goes on Ab-Front-A-01 instead (worst 2.1 cm inside), lock A (7.3 cm, outer right) on Ab-Side-R-B-01, SB's front right side lock, which has only the head capsules (worst 0.7 cm inside). Lock C stays on Ab-Front-C-01.",
+  "asset": "SBO_Kaya_Hair",
+  "from": "MI_CH_NPC_Kaya_Hair",
+  "slots": [
+    ["MI_CH_NPC_Kaya_Hair", "/Game/Art/Character/NPC/CH_NPC_Kaya/Materials/MI_CH_NPC_Kaya_Hair"]
+  ],
+  "uv_sets": 1,
+  "skeleton": "/Game/DLC_1/Art/Character/PC/00_HR/EVE_HR_Nier_03/EVE_HR_Nier_03_Skeleton",
+  "socket": "Bip001-Head",
+  "rotation": [-90.0, 0.0, -90.0],
+  "anim_class": "/Game/DLC_1/Art/Character/PC/00_HR/EVE_HR_Nier_03/EVE_HR_Nier_03_AnimBP.EVE_HR_Nier_03_AnimBP_C",
+  "root": {"Bip001-Head": "Root"},
+  "chains": {
+    "Ab_BackHairA_1_L": "Ab-Long-L-A-01",
+    "Ab_BackHairA_1_R": "Ab-Long-R-A-01",
+    "Ab_BackHairB_1_L": "Ab-Long-Bk-A-01",
+    "Ab_BackHairB_1_R": "Ab-Long-R-B-01",
+    "Ab_BackHairC_1": "Ab-Long-Bk-B-01",
+    "Ab_SideHairA_1_L": "Ab-Side-R-A-01",
+    "Ab_SideHairB_1_L": "Ab-Side-R-C-01",
+    "Ab_SideHairA_1_R": "Ab-Side-L-A-01",
+    "Ab_SideHairB_1_R": "Ab-Side-L-D-01",
+    "Ab_FrontHairA_1": "Ab-Side-R-B-01",
+    "Ab_FrontHairB_1": "Ab-Front-A-01",
+    "Ab_FrontHairC_1": "Ab-Front-C-01"
+  }
+}

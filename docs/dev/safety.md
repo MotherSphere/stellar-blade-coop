@@ -101,7 +101,7 @@ claim the host accepts):
   rows name cosmetics the shop does not sell, and an Acquire row on PulseGrenade or ConcussionGrenade fires as it does
   for the console's buy. [Roxanne's choices](../online/modes/nightop-shop-internals.md#roxannes-night-operation-choices) route to her goodbye and call no quest,
   item or achievement function.
-- Gun mode's [rounds](../fight/gunmode.md#rounds-on-a-co-op-save) are sold in the camp vending machines, which carry
+- Gun mode's [rounds](../fight/gunmode.md#rounds) are sold in the camp vending machines, which carry
   the `AllShop` tag. A buy of them raises the game's BuyItem event with that tag, as a buy of drone ammo there does,
   so it counts toward the gold-spending trophy. Their drops are the game's own rolls in each player's own world. Their
   rows go in only once a co-op save from the co-op save files has loaded. From then on `coop saves main` is refused
@@ -240,7 +240,7 @@ feature or drops the input.
   after the native part read that EVE carries that many: for a `coop gift` send, with one of seven consumables and 1 to
   10 of it; for the bike's paid fetch at a Xion camp, on any save, with 500 `BetaCrystal` ([Bringing it
   back](../vehicles/bike-internals.md#bringing-it-back)); for gun mode's reload, with `Bullet_Nikke`, the rifle's round
-  ([Rounds on a co-op save](../fight/gunmode.md#rounds-on-a-co-op-save)). Gun mode removes once a reload, at most a
+  ([Rounds](../fight/gunmode.md#rounds)). Gun mode removes once a reload, at most a
   magazine (`cfg.mag_size`, 60) and at most the count she carries (the last read less the takes it does not show
   yet). It removes only while its rows are in and a co-op save is loaded. On your own saves the magazines stay free.
   It removes only while the game plays: SB's logic stops while the game is

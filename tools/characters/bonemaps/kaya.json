@@ -1,0 +1,82 @@
+{
+  "character": "kaya",
+  "dest": "/Game/Art/Character/SBO/Kaya",
+  "body": {
+    "asset": "SBO_Kaya_Body",
+    "uv_sets": 1,
+    "slots": [
+      ["MI_CH_NPC_Kaya_Shoes", "/Game/Art/Character/NPC/CH_NPC_Kaya/Materials/MI_CH_NPC_Kaya_Shoes"],
+      ["MI_CH_NPC_Kaya_Shirt", "/Game/Art/Character/NPC/CH_NPC_Kaya/Materials/MI_CH_NPC_Kaya_Shirt"],
+      ["MI_CH_NPC_Kaya_inner", "/Game/Art/Character/NPC/CH_NPC_Kaya/Materials/MI_CH_NPC_Kaya_Eyelashes"],
+      ["MI_CH_NPC_Kaya_Hair", "/Game/Art/Character/NPC/CH_NPC_Kaya/Materials/MI_CH_NPC_Kaya_Hair"],
+      ["MI_CH_NPC_Kaya_Baseskin", "/Game/Art/Character/NPC/CH_NPC_Kaya/Materials/MI_CH_NPC_Kaya_Baseskin"]
+    ],
+    "slot_on_bone": {"MI_CH_NPC_Kaya_Hair": "Bip001-Head"}
+  },
+  "face": {
+    "asset": "SBO_Kaya_Face",
+    "uv_sets": 4,
+    "slots": [
+      ["MI_CH_NPC_Kaya_Eyebrow", "/Game/Art/Character/NPC/CH_NPC_Kaya/Materials/MI_CH_NPC_Kaya_Eyebrow"],
+      ["MI_CH_NPC_Kaya_Eyelashes", "/Game/Art/Character/NPC/CH_NPC_Kaya/Materials/MI_CH_NPC_Kaya_Eyelashes"],
+      ["MI_CH_NPC_Kaya_Eyes", "/Game/Art/Character/NPC/CH_NPC_Kaya/Materials/MI_CH_NPC_Kaya_Eyes"],
+      ["MI_CH_NPC_Kaya_Eyeshadow", "/Game/Art/Character/NPC/CH_NPC_Kaya/Materials/MI_CH_NPC_Kaya_Eyeshadow"],
+      ["defaultMat", "/Game/Art/Character/NPC/CH_NPC_Kaya/Materials/MI_CH_NPC_Kaya_Head"],
+      ["MI_CH_NPC_Kaya_Tearline", "/Game/Art/Character/NPC/CH_NPC_Kaya/Materials/MI_CH_NPC_Kaya_Tearline"],
+      ["MI_CH_NPC_Kaya_Teeth", "/Game/Art/Character/NPC/CH_NPC_Kaya/Materials/MI_Teeth"],
+      ["Handle1", "/Game/Art/Character/NPC/CH_NPC_Kaya/Materials/MI_CH_NPC_Kaya_MouthOC"]
+    ],
+    "slot_on_bone": {}
+  },
+  "drop": ["Base"],
+  "lengths": {"Bip001-L-Calf": 37.9, "Bip001-L-Foot": 33.4, "Bip001-R-Calf": 37.9, "Bip001-R-Foot": 33.4},
+  "bones": {
+    "Ab-NeckSub": "Bip001-Neck",
+    "Ab-L-UpperArm-Twist": "Ab-L-UpperArm-Tw0",
+    "Ab-L-UpperArm-Twist1": "Ab-L-UpperArm-Tw1",
+    "Ab-L-UpperArm-Sub": "Bip001-L-UpperArm",
+    "Ab-L-ForeArm-Twist": "Ab-L-Forearm-Tw1",
+    "Ab-L-ForeArm-Twist1": "Ab-L-Forearm-Tw0",
+    "Ab-L-Forearm-Sub": "Bip001-L-Forearm",
+    "Ab-L-Thigh-Twist": "Ab-L-Thigh-Tw0",
+    "Ab-L-Thigh-Twist1": "Ab-L-Thigh-Tw1",
+    "Ab-L-Thigh-Sub": "Bip001-L-Thigh",
+    "Ab-L-Calf-Twist": "Ab-L-Calf-Tw1",
+    "Ab-L-Calf-Twist1": "Ab-L-Calf-Tw0",
+    "Ab-L-Calf-Sub": "Bip001-L-Calf",
+    "Ab-R-UpperArm-Twist": "Ab-R-UpperArm-Tw0",
+    "Ab-R-UpperArm-Twist1": "Ab-R-UpperArm-Tw1",
+    "Ab-R-UpperArm-Sub": "Bip001-R-UpperArm",
+    "Ab-R-ForeArm-Twist": "Ab-R-Forearm-Tw1",
+    "Ab-R-ForeArm-Twist1": "Ab-R-Forearm-Tw0",
+    "Ab-R-Forearm-Sub": "Bip001-R-Forearm",
+    "Ab-R-Thigh-Twist": "Ab-R-Thigh-Tw0",
+    "Ab-R-Thigh-Twist1": "Ab-R-Thigh-Tw1",
+    "Ab-R-Thigh-Sub": "Bip001-R-Thigh",
+    "Ab-R-Calf-Twist": "Ab-R-Calf-Tw1",
+    "Ab-R-Calf-Twist1": "Ab-R-Calf-Tw0",
+    "Ab-R-Calf-Sub": "Bip001-R-Calf",
+    "Ab_BeltStrap1": "Bip001-Spine",
+    "Ab_BeltStrap2": "Bip001-Pelvis",
+    "Ab_BeltStrap3": "Bip001-Pelvis",
+    "Ab_BeltStrap4": {"Bip001-L-Thigh": 0.5, "Bip001-R-Thigh": 0.5},
+    "Ab_BeltStrap5": {"Bip001-L-Thigh": 0.5, "Bip001-R-Thigh": 0.5},
+    "Ab_BeltStrap6": {"Ab-L-Thigh-Tw1": 0.5, "Ab-R-Thigh-Tw1": 0.5},
+    "Ab_BeltStrap7": {"Ab-L-Thigh-Tw1": 0.5, "Ab-R-Thigh-Tw1": 0.5},
+    "Ab_BeltStrap8": {"Ab-L-Thigh-Tw1": 0.5, "Ab-R-Thigh-Tw1": 0.5},
+    "Ab_BeltStrap9": {"Ab-L-Thigh-Tw1": 0.5, "Ab-R-Thigh-Tw1": 0.5},
+    "Ab_BeltStrap10": {"Ab-L-Thigh-Tw1": 0.5, "Ab-R-Thigh-Tw1": 0.5}
+  },
+  "joints": {"skip_slots": ["MI_CH_NPC_Kaya_Hair", "MI_CH_NPC_Kaya_inner"], "keep_vertices_on": ["Ab_BeltStrap"],
+             "zones_off": ["hips", "X hip", "X shoulder", "X elbow", "X wrist"], "from": {"X knee": "eve-body"}},
+  "smooth": {"iterations": 10, "factor": 0.5},
+  "neck_seam": {"full_cm": 1.5, "fade_cm": 3.0},
+  "spring": {
+    "groups": ["Ab-L-Breast", "Ab-R-Breast", "Ab-L-Hip-Reg", "Ab-R-Hip-Reg"],
+    "only_on": ["Bip001-Spine", "Bip001-Spine1", "Bip001-Spine2", "Bip001-Pelvis", "Bip001-L-Thigh", "Bip001-R-Thigh",
+                "Ab-L-Thigh-Tw0", "Ab-R-Thigh-Tw0"],
+    "skip_slots": ["MI_CH_NPC_Kaya_Hair", "MI_CH_NPC_Kaya_Shoes", "MI_CH_NPC_Kaya_inner"],
+    "neighbours": 8,
+    "fade_cm": [5.0, 10.0]
+  }
+}

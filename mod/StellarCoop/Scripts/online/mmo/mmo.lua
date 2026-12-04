@@ -5,19 +5,34 @@
 -- while realm is on, EVE's place and yaw (realm at), read through UE's reflection (no game memory read); it says each
 -- new notice of the native part's realm= line in the player's language. Her SBO name: coop name asks it, coop name
 -- <pseudo> sets it (the native part checks it first, online/mmo/name.h); each answer of its name= line is said in the
--- player's language; name_block() is the Online page's SBO name block. The join, the UDP session and the clock are
--- native (online/mmo/, glue/realm.h). o: ask(line) -> ok, why; status() -> the native status text; her() -> EVE or
--- nil; map_of(eve); place(eve) -> x, y, z (cm), yaw (degrees); tell(fn(words) -> text); log(line).
+-- player's language; name_block() is the Online page's SBO name block. name_check() checks a name alone and
+-- name_state() reads the answer; character() reads or sets her stored character and character_state() reads its chr=
+-- line (online/mmo/character.h): the character creator's calls. look(n) gives the native part the worn character's
+-- look for the realm wire (0 for EVE; online/mmo/session.h). The join, the UDP session and the clock are
+-- native (online/mmo/, glue/realm.h). The realm sender (online/mmo/acts/): each new realm_outfit line of the native
+-- part goes back as realm outfit <hex> (acts/items.lua's record), realm at carries Lua's state bits, the gun stance and
+-- the newest shot when o.at_state gives them, and coop realm probe on|off asks the sender's probe log. coop realm
+-- spike goes to online/mmo/bodies/spike.lua.
+-- o: ask(line) -> ok, why; status() -> the native status text; her() -> EVE or nil; map_of(eve); place(eve) -> x, y,
+-- z (cm), yaw (degrees); tell(fn(words) -> text); log(line); item_rows() -> {ItemTable row name = Id} (raises when
+-- unread); at_state() -> state bits, stance (0|1), shot ('-' or '<id>,<ms>'), or nil for the four-word realm at;
+-- spike(arg) -> ok, text.
 local Rule=require('online.mmo.rule')
+local Items=require('online.mmo.acts.items')
 local Mmo={}
-Mmo.USE='Use: coop realm [on|off|status|with <steamid>|with off]'
+Mmo.USE='Use: coop realm [on|off|status|with <steamid>|with off|probe on|probe off|spike [speed|off]]'
 Mmo.REFUSED='realm on: the shared world needs the SBO sign-in of the local test build'
 Mmo.NAME_REFUSED='coop name: SBO names need the SBO sign-in of the local test build'
 Mmo.NAME_BYTES=48 -- api.md: at most 48 bytes of UTF-8.
+Mmo.CHARACTER_REFUSED='character: the stored character needs the SBO sign-in of the local test build'
+Mmo.CHARACTER_BAD='character: an id is 1 to 32 bytes of a-z, 0-9 and _'
+Mmo.LOOK_BAD='look: a whole number from 0 to 4294967295'
 function Mmo.new(o)
     local self={}
     local sent_map,seen_note,seen_name=nil,nil,nil
     local last,named=nil,nil -- The last realm= and name= lines read.
+    local sent_outfit=nil -- The gen of the last realm_outfit line sent back.
+    local items=Items.new({rows=function() return o.item_rows() end,log=o.log})
     -- The realm's state for other modules: {joined, region (the map hash), wx (weather region index or nil), channel,
     -- roster}. joined holds 60 s past a lost session (online/mmo/join.h).
     function self.state()
@@ -44,9 +59,17 @@ function Mmo.new(o)
         if hash==held then sent_map=nil elseif hash~=sent_map and o.ask('realm map '..hash) then sent_map=hash end
         if last and last.phase~='off' and eve and hash~=0 then -- realm on, as the native part holds it.
             local x,y,z,yaw=o.place(eve)
-            if x then o.ask(string.format('realm at %d %d %d %d',math.floor(x+0.5),math.floor(y+0.5),math.floor(z+0.5),
-                Rule.yaw(yaw))) end
+            if x then
+                local at=string.format('realm at %d %d %d %d',math.floor(x+0.5),math.floor(y+0.5),math.floor(z+0.5),
+                    Rule.yaw(yaw))
+                local st,stance,shot
+                if o.at_state then st,stance,shot=o.at_state() end
+                if st then at=string.format('%s %d %d %s',at,st,stance,shot) end
+                o.ask(at)
+            end
         end
+        local fit=Rule.read_outfit(text) -- Her outfit, as the sender read it: its record to the worker once a gen.
+        if fit and fit.gen~=sent_outfit and o.ask('realm outfit '..items.outfit_hex(fit)) then sent_outfit=fit.gen end
         if last and last.note~=seen_note then
             local first=seen_note==nil
             seen_note=last.note
@@ -79,6 +102,38 @@ function Mmo.new(o)
         local ok,why=o.ask('realm name '..Rule.hex(text))
         return ok,ok and 'name check asked' or why
     end
+    -- A name checked alone, nothing set: the name= line's word is free when no one holds it.
+    function self.name_check(text)
+        local r=Rule.read(o.status())
+        if r and not r.signin then return false,Mmo.NAME_REFUSED end
+        if text==nil or text=='' then return false,'coop name: no name to check' end
+        if #text>Mmo.NAME_BYTES then return false,'coop name: at most '..Mmo.NAME_BYTES..' bytes' end
+        local ok,why=o.ask('realm name check '..Rule.hex(text))
+        return ok,ok and 'name check asked' or why
+    end
+    -- The name= line now (Rule.read_name's), nil before the native part wrote one.
+    function self.name_state() return Rule.read_name(o.status()) end
+    -- Her stored character: asked with no id, set with one ('eve' or a roster id).
+    function self.character(id)
+        local r=Rule.read(o.status())
+        if r and not r.signin then return false,Mmo.CHARACTER_REFUSED end
+        if id==nil then
+            local ok,why=o.ask('realm character')
+            return ok,ok and 'character asked' or why
+        end
+        if type(id)~='string' or #id>32 or not id:match('^[a-z0-9_]+$') then return false,Mmo.CHARACTER_BAD end
+        local ok,why=o.ask('realm character '..id)
+        return ok,ok and 'character '..id..' asked' or why
+    end
+    -- The worn character's look (the roster row's look, 0 for EVE): hello and presence carry it; a change while
+    -- seated sends a profile. The caller asks it at each change of the worn entry.
+    function self.look(n)
+        if math.type(n)~='integer' or n<0 or n>0xffffffff then return false,Mmo.LOOK_BAD end
+        local ok,why=o.ask('realm look '..n)
+        return ok,ok and 'look '..n or why
+    end
+    -- The chr= line now (Rule.read_character's), nil before the native part wrote one.
+    function self.character_state() return Rule.read_character(o.status()) end
     -- The Online page's SBO name block in words w (ui/kit/online_page.lua's o.blocks): her name, its state and when
     -- she may change it; select reads it again. Nothing in a build without the sign-in.
     function self.name_block(w)
@@ -95,10 +150,16 @@ function Mmo.new(o)
         end}}}
     end
     function self.command(sub,arg)
+        if sub=='spike' then return o.spike(arg) end
         if sub=='with' then -- A member bot's SteamID listed in her join, or none: the one-PC group test.
             if arg~='off' and not (arg and arg:match('^%d+$') and #arg==17) then return false,Mmo.USE end
             local ok,why=o.ask('realm with '..arg)
             return ok,ok and ('realm with '..arg) or why
+        end
+        if sub=='probe' then -- The sender's probe log (test A).
+            if arg~='on' and arg~='off' then return false,Mmo.USE end
+            local ok,why=o.ask('realm probe '..arg)
+            return ok,ok and ('realm probe '..arg) or why
         end
         if arg~=nil then return false,Mmo.USE end
         if sub=='on' or sub=='off' then

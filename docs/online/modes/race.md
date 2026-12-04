@@ -227,7 +227,7 @@ Races in a match have not been tested in game. Their code has run only in the te
 
 ### Starting a round
 
-1. In the SBO lobby, open the lobby menu (F5, or View held for 1 s). Its first four rows are the modes: Free-for-all,
+1. In the SBO lobby, open the lobby menu (F5). Its first four rows are the modes: Free-for-all,
    Score attack, Doro race and More modes. Select on Doro race picks it for Search and Private match until the mod
    reloads, marked `picked`. Score attack stays the mode picked when the menu first opens.
 2. Search joins an open public race lobby, or hosts one
@@ -301,7 +301,7 @@ her log. Her game sends nothing:
 
 | Notice | When |
 | --- | --- |
-| `Doro races are off in Options: you sit out this round.` | `race_match=off` |
+| `Doro races are off in the SBO menu's Settings: you sit out this round.` | `race_match=off` |
 | `Get off the bike to race in the next round.` | EVE rides the [bike](../../vehicles/bike.md) |
 | `Get up from your seat to race in the next round.` | Stellar Blade's own chair seats EVE in a [hall lobby](../lobby.md#hall-lobbies) |
 | `A Night Operation run is on: you sit out this round.` | A [Night Operation](nightop.md) run or a challenge of `coop challenge` is on |

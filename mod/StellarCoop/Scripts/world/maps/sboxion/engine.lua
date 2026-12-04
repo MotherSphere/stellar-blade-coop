@@ -113,7 +113,8 @@ end
 function Engine.body_clip(d,clip)
     d.mesh:PlayAnimation(assert(Actors.resolve(clip),clip..' is missing on this PC'),true)
 end
--- A body turned to yaw at its place.
+-- A body turned to yaw at a place: its own, or its dry spot or back when the NPCs take shelter (npcs.lua). A place
+-- change through K2_SetWorldLocationAndRotation on the mesh, no sweep, teleport.
 function Engine.body_turn(d,at,yaw)
     d.mesh:K2_SetWorldLocationAndRotation({X=at.X,Y=at.Y,Z=at.Z},{Pitch=0,Yaw=yaw,Roll=0},false,{},true)
 end

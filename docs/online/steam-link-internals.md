@@ -18,9 +18,9 @@ runs a pass every 50 ms, or every 5 ms while poses flow (the loopback, a recordi
   - `public`: a Public lobby (Steam's `ELobbyType` 2) carrying the session list's rows with `sbo_list=1`, so the
     Public tab of Find a session lists it (see [The session list](#the-session-list)). No invite dialog opens; the
     request `invite` opens it.
-  - `friends`, or `host` alone: a friends-only lobby (type 1) carrying the rows without `sbo_list`. Steam's invite
-    dialog opens.
-  - `invitation`: an invisible lobby (type 3) with a join code. Steam's invite dialog opens too. `code` and
+  - `friends`, or `host` alone: a friends-only lobby (type 1) carrying the rows without `sbo_list`. No invite dialog
+    opens: the notice says `Invite a friend from the Online tab.` `host` again while hosting says it again.
+  - `invitation`: an invisible lobby (type 3) with a join code. No invite dialog opens either. `code` and
     `private`, the words older settings files hold, mean the same.
   - `closed` (Private in the menus): an invisible lobby the host shuts to joins at once (`SetLobbyJoinable`). It has
     no code and no rows. No invite dialog opens. Asked again, or with `invite`, the game says
@@ -34,6 +34,10 @@ runs a pass every 50 ms, or every 5 ms while poses flow (the loopback, a recordi
   key `stellarcoop`: the protocol and the game's Steam build (`30:<build>`). A lobby from another protocol or game
   build is refused on joining, with both versions in the joiner's log and on screen. A lobby with no tag is another
   game's. It is refused as such.
+- `invite` opens Steam's invite overlay (the fallback). `invite <SteamID>` invites that friend to our lobby with
+  `ISteamMatchmaking::InviteUserToLobby`, with no overlay. `friends` puts the online Steam friends on the status
+  (`pals=<n>`, then `pal=<SteamID> <EPersonaState 1 to 6> <name>` each, in Steam's order, 100 at most; Offline and
+  Invisible are left out) until `friends stop`.
 - Anyone who has an invisible lobby's id can join it. The host's friends do not see it. Steamworks documents that a
   lobby search still returns it. The quick match's search (below) asks for `sbo_mode` and `sbo_state`, which an online
   session never carries. The session list's search asks for `sbo_list`, which an invisible one never carries. A player

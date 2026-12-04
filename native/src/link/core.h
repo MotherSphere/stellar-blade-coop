@@ -43,6 +43,10 @@ namespace coop {
 // kRowsRetryMs later while Steam does not know her ping location.
 constexpr int kDistanceWorldwide = 3, kBlocked = 1, kIgnored = 5, kIgnoredFriend = 6, kPingTextSize = 1024;
 constexpr size_t kMaxRows = 50;
+// The friend picker lists kMaxPals online Steam friends at most. Its list stops kPalsMs after the last friends request:
+// Lua asks again each 5 s while the picker is open, so a Lua reload with it open does not leave the list on.
+constexpr size_t kMaxPals = 100;
+constexpr uint64_t kPalsMs = 15000;
 constexpr uint64_t kListEveryMs = 5000, kWalkMs = 5000, kNameEveryMs = 5000, kRowsEveryMs = 300000,
                    kRowsRetryMs = 5000;
 // ESteamNetworkingConfigValue P2P_Transport_ICE_Enable and its values: 0 relays only, -1 is the Steam client's own.
@@ -285,6 +289,16 @@ private:
   size_t list_hidden_ = 0;
   uint64_t list_call_ = 0, list_at_ = 0;
   std::vector<std::pair<uint64_t, uint64_t>> walk_;
+  // The friend picker (friends, friends stop): the online Steam friends read at the last friends, in Steam's order,
+  // with their EPersonaState and name; whether the status shows them; when the last friends came.
+  struct Pal {
+    uint64_t id;
+    int state;
+    std::string name;
+  };
+  std::vector<Pal> pals_;
+  bool pals_on_ = false;
+  uint64_t pals_at_ = 0;
   // As a joiner the host has not let in yet: when the host's minute ends (0: not waiting).
   uint64_t wait_until_ = 0;
   std::string code_, copy_;

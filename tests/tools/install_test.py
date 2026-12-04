@@ -204,7 +204,8 @@ with tempfile.TemporaryDirectory() as tmp:
                               'makeup', 'mask', 'nails', 'necklace', 'none', 'original', 'piercing', 'ponytail',
                               'ponytail_long', 'ponytail_none', 'ponytail_short', 'ring',
                               'shine', 'shoes', 'skin_suit', 'skin_tone', 'sleeves', 'tan_lines', 'tattoo', 'top',
-                              'underwear', 'weapon')),
+                              'underwear', 'weapon', 'head', 'torso', 'arms', 'hips', 'legs', 'presets')),
+               'Scripts/ui/kit/icons/chat.png',
                *(f'Scripts/{name}.lua' for name in ('ui/kit/commands', 'ui/kit/guide', 'ui/text/guide')),
                *(f'Scripts/{name}.lua'
                  for name in ('vehicles/bike/fetch', 'vehicles/bike/model', 'vehicles/bike/others',
@@ -232,6 +233,7 @@ with tempfile.TemporaryDirectory() as tmp:
                               'core/mask', 'core/pak_gate', 'core/settings_file',
                               'core/unreal', 'core/ue4ss_settings', 'eve/chainspin', 'cutmenus/devmenu',
                               'cutmenus/ui/devmenu',
+                              'fight/gunmode/ui/wheel', 'vehicles/bike/ui/wheel', 'world/maps/sboxion/ui/wheel',
                               'eve/emote', 'eve/ui/wheel', 'eve/ui/tools', 'core/enemy', 'eve/flight',
                               'eve/glide', 'fight/bosses/gardener', 'fight/bosses/leviathan', 'fight/bosses/ui/viewer',
                               'story/scenes/lines', 'fight/bosses/lion', 'fight/bosses/lion_rows', 'cutmenus/mailbox',
@@ -269,24 +271,31 @@ with tempfile.TemporaryDirectory() as tmp:
                               'online/modes/race/match/model', 'online/modes/race/match/round',
                               'online/modes/race/match/tracks', 'online/modes/race/match/game',
                               'online/modes/race/ui/hud',
-                              'online/session/booth', 'online/session/chat',
+                              'online/session/booth', 'online/session/chat', 'online/session/chat/quick', 'online/session/chat/keys',
+                              'online/session/ui/chat_pad',
                               'online/group/group', 'online/lobby/halls_rows', 'world/teamshop/rows',
                               'online/session/join',
                               'online/saves/saves', 'online/lobby/sbo', 'online/auth/auth',
                               'online/mmo/commands', 'online/mmo/hash', 'online/mmo/mmo', 'online/mmo/rule',
+                              'online/mmo/bodies/spike',
+                              'online/mmo/bodies/clips', 'online/mmo/bodies/shows', 'online/mmo/bodies/paths',
+                              'online/mmo/acts/items',
                               'online/lobby/arrival', 'online/lobby/sbo_maps', 'online/group/travel',
-                              'world/daynight/daynight', 'world/daynight/rule',
+                              'world/daynight/daynight', 'world/daynight/lamps', 'world/daynight/rule',
                               'world/weather/weather', 'world/weather/rule', 'world/weather/rain/rain', 'world/weather/air/engine_fog',
                               'world/weather/storm/storm', 'world/weather/rain/wet', 'world/weather/air/wind',
                               'world/weather/air/clouds', 'world/weather/air/sand', 'world/weather/air/toxic_look', 'world/weather/toxic/toxic', 'world/weather/ui/notice',
+                              'world/weather/ui/forecast',
                               'world/weather/aurora/aurora',
                               'story/together/snapshot',
                               'world/maps/matrix13/quest/subtitles', 'online/session/ui/create',
                               'online/session/ui/create_model', 'ui/kit/kit',
                               'online/lobby/ui/lobby',
                               'online/lobby/ui/lobby_model', 'ui/kit/menu', 'ui/kit/model', 'ui/kit/notice',
-                              'ui/kit/parts', 'ui/kit/online_model', 'ui/kit/online_page',
-                              'ui/kit/pause_tab', 'ui/kit/wheel',
+                              'ui/kit/parts', 'ui/kit/online_model', 'ui/kit/online_page', 'ui/kit/shop_model',
+                              'ui/kit/pause_tab', 'ui/kit/wheel', 'ui/kit/hub', 'ui/kit/hub_model',
+                              'ui/kit/hub_view', 'ui/kit/rows', 'ui/kit/hub_online', 'ui/kit/hub_settings',
+                              'ui/kit/hub_help', 'ui/kit/hub_shop', 'ui/kit/friend_picker',
                               'online/group/region_tabs', 'online/session/ui/sessions',
                               'online/session/ui/sessions_model', 'ui/text',
                               'core/line',
@@ -300,13 +309,13 @@ with tempfile.TemporaryDirectory() as tmp:
                               'core/worlds',
                               'core/regions',
                               'core/keep',
-                              'ui/kit/hud_parts',
+                              'ui/kit/hud_parts', 'ui/kit/menu_hud',
                               'ui/text/culture',
                               *(f'ui/text/{c}' for c in ('en', 'fr', 'ar', 'da', 'de', 'es', 'es-MX', 'fi', 'it',
                                                          'ja', 'ko', 'nl', 'no', 'pl', 'pt', 'pt-BR', 'ru', 'sv',
                                                          'th', 'tr', 'zh-Hans', 'zh-Hant')),
                               *(f'main/{name}' for name in ('boot', 'base', 'loader', 'commands', 'ui', 'input',
-                                                             'frame', 'pass', 'keys')),
+                                                             'frame', 'pass', 'keys', 'functions')),
                               'online/modes/scoreattack/commands', 'online/modes/scoreattack/challenges',
                               'online/modes/scoreattack/model', 'online/modes/scoreattack/waves',
                               'online/modes/scoreattack/round', 'online/modes/scoreattack/run',
@@ -324,12 +333,22 @@ with tempfile.TemporaryDirectory() as tmp:
                               'world/maps/sboxion/sboxion', 'world/maps/sboxion/rooms/list',
                               'world/maps/sboxion/rooms/rooms', 'world/maps/sboxion/tetrapod',
                               'closet/cns_import', 'closet/commands', 'closet/dress', 'closet/fits', 'closet/json',
-                              'closet/slots', 'closet/ui/menu', 'closet/ui/model',
-                              'closet/ui/probe', 'closet/ui/view', 'closet/ui/camera', 'closet/ui/lights',
+                              'closet/slots', 'closet/ui/model', 'closet/ui/probe',
                               'closet/colour', 'closet/shape', 'closet/thumbs', 'closet/packs', 'closet/options',
-                              'closet/presets', 'closet/ui/hud', 'closet/head/cut', 'closet/head/stock',
-                              'closet/head/wear', 'closet/head/made', 'closet/suits', 'closet/pin',
+                              'closet/presets', 'closet/head/cut', 'closet/head/stock',
+                              'closet/head/wear', 'closet/head/made', 'closet/head/parts', 'closet/suits', 'closet/pin', 'closet/tints', 'closet/comrade_world',
+                              'closet/equip/studio', 'closet/equip/rows', 'closet/equip/list', 'closet/equip/icons',
+                              'closet/equip/salon', 'closet/equip/page', 'closet/equip/page_model',
+                              'closet/equip/buttons', 'closet/equip/region_list', 'closet/equip/detail',
+                              'closet/equip/camera', 'closet/equip/hints', 'closet/equip/names', 'closet/equip/comrades',
+                              'closet/equip/frame_guide', 'closet/equip/layout', 'closet/equip/sb_tile',
+                              'closet/equip/widget', 'closet/native',
+                              'closet/cache/index', 'closet/debug', 'closet/pace', 'closet/reads', 'closet/timer',
                               'world/maps/sboxion/npcs/npcs',
+                              'core/eve_bones', 'core/skeleton_size',
+                              'characters/aside', 'characters/arrival', 'characters/commands',
+                              'characters/front', 'characters/roster', 'characters/stage', 'characters/ui/creator',
+                              'characters/ui/creator_view', 'characters/size', 'characters/wear',
                               'world/xionlift/commands', 'world/xionlift/data', 'world/xionlift/engine',
                               'world/xionlift/lift', 'world/xionlift/spot',
                               'online/staff/commands', 'online/staff/hash', 'online/staff/staff',
@@ -354,9 +373,10 @@ with tempfile.TemporaryDirectory() as tmp:
                                                                    'online/saves', 'world/teamshop',
                                                                    'fight/gunmode', 'online/modes/scoreattack',
                                                                    'online/modes/fishing', 'online/modes/photohunt',
-                                                                   'world/maps/sboxion', 'closet', 'world/xionlift',
-                                                                   'online/auth', 'online/mmo', 'online/staff',
-                                                                   'online/modes/sp', 'fight/tiers', 'world/raids')),
+                                                                   'world/maps/sboxion', 'closet', 'characters',
+                                                                   'world/xionlift', 'online/auth', 'online/mmo',
+                                                                   'online/staff', 'online/modes/sp', 'fight/tiers',
+                                                                   'world/raids')),
                               'version'))}
     assert set(files) == shipped - docs, sorted(files)
     assert not [rel for rel in files
@@ -432,7 +452,7 @@ with tempfile.TemporaryDirectory() as tmp:
     try:
         code, out = run(install.install_pak, install.pak_sources(src), lobby, False)
     finally: install.shutil = shutil_
-    assert code == f'{lobby / "zSBO_Lobby.pak"} does not hash like {src / "zSBO_Lobby.pak"}: run --pak again', code
+    assert code == f'{lobby / "zSBO_Lobby.pak"} does not hash like {src / "zSBO_Lobby.pak"}: install it again', code
     assert run(install.install_pak, install.pak_sources(src), lobby, False)[0] is None
     assert files_of(paks) == {**others, **{f'~mods/{n}': d for n, d in pak2.items()}}
     (src / 'zSBO_Lobby.ucas').rename(tmp / 'aside.ucas')
@@ -512,6 +532,49 @@ with tempfile.TemporaryDirectory() as tmp:
                                   f'Installed 3 pak files into {lobby2}\n')
     finally: install.subprocess, install.sanitizers, install.version, install.package = saved
     assert files_of(lobby2) == pak2
+
+    # 19b. --realm-pak: the realm pak's three files go into ~mods/SBORealm, alone (no lobby pak in its folder) or
+    # beside --pak, backed up when replaced. A folder without one of them stops it before the tests and names the
+    # file. --pak copies the lobby set only, even from a folder that holds the realm set too. --uninstall backs up and
+    # removes the realm set as well. Never with --zip or --uninstall.
+    realm1, realm2 = ({name: f'{name} {n}'.encode() for name in install.REALM_PAK} for n in (1, 2))
+    rsrc, realm_dir = tmp / 'realm', lobby2 / install.REALM_DIR
+    put(rsrc, realm1)
+
+    def main2(*args):
+        return run(install.main, [*args, '--game', str(game2)])
+
+    saved = install.subprocess, install.sanitizers, install.version, install.package
+    install.subprocess = types.SimpleNamespace(run=tests_ran)
+    try:
+        (rsrc / 'zSBO_Realm_P.utoc').rename(tmp / 'aside.utoc')
+        assert main2('--realm-pak', str(rsrc)) == (f'No zSBO_Realm_P.utoc in {rsrc}', '')
+        (tmp / 'aside.utoc').rename(rsrc / 'zSBO_Realm_P.utoc')
+        assert main2('--realm-pak', str(rsrc), '--uninstall')[0] == 2
+        assert main2('--realm-pak', str(rsrc), '--zip')[0] == 2
+        assert not realm_dir.exists()
+        install.subprocess = types.SimpleNamespace(run=lambda *args, **kwargs: None, DEVNULL=None)
+        install.sanitizers, install.version = (lambda: []), (lambda: 'v')
+        install.package = lambda ver, dll, local: {'enabled.txt': b''}
+        code, out = main2('--realm-pak', str(rsrc))
+        assert code is None and out.endswith(f'Installed 3 pak files into {realm_dir}\n'), out
+        assert files_of(lobby2) == {**pak2, **{f'{install.REALM_DIR}/{n}': d for n, d in realm1.items()}}
+        put(src, realm2)  # The lobby folder now holds both sets.
+        old = set(backups())
+        code, out = main2('--pak', str(src), '--realm-pak', str(src))
+        new = sorted(set(backups()) - old)
+        assert code is None and f'Installed 3 pak files into {lobby2}\n' in out and out.endswith(
+            f'Installed 3 pak files into {realm_dir}\n'), out
+        assert files_of(lobby2) == {**pak2, **{f'{install.REALM_DIR}/{n}': d for n, d in realm2.items()}}
+        assert any(files_of(b / 'Paks') == realm1 for b in new)
+        code, out = main2('--pak', str(src))
+        assert code is None and f'{realm_dir}' not in out
+        assert files_of(lobby2) == {**pak2, **{f'{install.REALM_DIR}/{n}': d for n, d in realm2.items()}}
+    finally: install.subprocess, install.sanitizers, install.version, install.package = saved
+    old = set(backups())
+    code, out = main2('--uninstall')
+    assert code is None and ''.join(f'Removed {realm_dir / name}\n' for name in install.REALM_PAK) in out, out
+    assert files_of(lobby2) == {} and any(files_of(b / 'Paks') == realm2 for b in set(backups()) - old)
 
     # 20. --ue4ss writes SBO's UE4SS package (tools/ue4ss.py) into SB/Binaries/Win64 over a 1.3 install. It first
     # backs up each file it replaces or removes. The signature scripts the package lacks (FText_Constructor.lua,

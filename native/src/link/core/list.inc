@@ -48,6 +48,24 @@ private:
     event("Steam refused the lobby search");
     notice("Could not search: Steam refused.");
   }
+  // The friend picker: friends reads our Steam friends who are online (not Offline, not Invisible), kMaxPals at most,
+  // in Steam's order, for the status until friends stop. Any time, in a lobby or not: the picker invites from it.
+  void ask_pals(const Request &r) {
+    pals_.clear();
+    pals_on_ = !r.off, pals_at_ = now_;
+    if (r.off)
+      return event("friend list stopped");
+    const int n = api_.friend_count(friends_, kImmediateFriends);
+    for (int i = 0; i < n && pals_.size() < kMaxPals; ++i) {
+      const uint64_t id = api_.friend_by_index(friends_, i, kImmediateFriends);
+      const int state = api_.friend_state(friends_, id);
+      if (state == kPersonaOffline || state == kPersonaInvisible)
+        continue;
+      const char *name = api_.friend_persona(friends_, id);
+      pals_.push_back({id, state, row_text(name ? name : "", kRowName)});
+    }
+    event("Steam friends online: " + std::to_string(pals_.size()));
+  }
   // The Friends tab: each lobby of this game a Steam friend sits in, once, asked from Steam (RequestLobbyData). Steam
   // gives no data for a lobby we are not in until it answers: walk() reads each until its tag shows, kWalkMs at most.
   void walk_friends() {

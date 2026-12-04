@@ -329,4 +329,94 @@ npcs.tick({X=guard.X,Y=guard.Y,Z=-228+95})
 assert(#said==2 and #bodies==5 and #gone==0,'Nothing said from the street')
 assert(npcs.status()=='npcs 5 of 11 shown',npcs.status())
 pak=nil
+
+-- Shelter. Rain, a storm, snow, sand or a toxic storm drawn at WET or more sends an NPC with a dry spot there, only
+-- while EVE is more than SIGHT cm from both spots; below WET it goes back under the same rule. A body shown at that
+-- moment moves through the engine's body_turn, turned to the dry spot's yaw. No dry spot, no move. The weather
+-- module off (its export's stub, or no wx= line) is no weather. The dry spots are chosen in game: none is filled yet,
+-- so the repairer gets a fixture one, 40 m into his room.
+assert(Npcs.WET==0.3 and Npcs.SIGHT==3000)
+for _,n in ipairs(LIST) do assert(n.dry==nil,n.name..': the dry spots are chosen in game') end
+local wx=nil -- The weather export's now(): the wx= line as a table, or nil.
+local DRY={X=R.at.X+4000*math.cos(IN),Y=R.at.Y+4000*math.sin(IN),Z=R.at.Z,yaw=20}
+local function wet_fresh()
+    fresh()
+    npcs=Npcs.new({log=function(m) logs[#logs+1]=m end,world=world,store=store,
+        say=function(name) said[#said+1]=name end,weather=function() return wx end})
+    npcs.arrive()
+end
+local function sky(k,a,state) return {state=state or 'on',k=k,a=a} end
+R.dry=DRY
+-- Each kind at WET sends him in once EVE is 31 m behind his own spot, on the street side (more than 71 m from the dry
+-- spot). Clear and mist never do. The body is made at the dry spot when she comes within NEAR of it.
+for _,k in ipairs({'rain','storm','snow','sand','toxic'}) do
+    wet_fresh()
+    wx=sky(k,0.3)
+    pass(-3100)
+    assert(logged('npcs: repairer takes shelter at '),k)
+    pass(4000-Npcs.NEAR+1)
+    assert(#bodies==1 and bodies[1].at==DRY and bodies[1].yaw==DRY.yaw+Npcs.MESH_YAW,k..': the body at the dry spot')
+end
+for _,w in ipairs({sky('clear',1),sky('mist',1),sky('rain',0.29),sky('rain',1,'off'),sky('rain',1,'none'),{}}) do
+    wet_fresh()
+    wx=w
+    pass(-3100)
+    pass(Npcs.NEAR-1)
+    assert(#bodies==1 and bodies[1].at==R.at and not logged('shelter'),tostring(w.k)..' '..tostring(w.state))
+end
+-- Seen: EVE within SIGHT of either spot keeps him where he is.
+wet_fresh()
+wx=sky('rain',1)
+pass(Npcs.NEAR-1)
+pass(4000-Npcs.SIGHT+1)
+assert(#bodies==1 and bodies[1].at==R.at and not logged('shelter'),'Not while she sees one of the spots')
+-- More than SIGHT from both spots, within FAR of each (25 m aside of the middle between them): the shown body moves,
+-- turned by MESH_YAW and the pick. It stays shown.
+local SIDE={X=(R.at.X+DRY.X)/2-2500*math.sin(IN),Y=(R.at.Y+DRY.Y)/2+2500*math.cos(IN),Z=R.at.Z}
+npcs.tick(SIDE)
+assert(#bodies==1 and #gone==0 and bodies[1].at==DRY and bodies[1].yaw==DRY.yaw+Npcs.MESH_YAW
+    and logs[#logs]==string.format('npcs: repairer takes shelter at (%.0f, %.0f, %.0f)',DRY.X,DRY.Y,DRY.Z),logs[#logs])
+-- Far from the dry spot now: the body goes, measured from where it stands.
+pass(-(Npcs.SIGHT+1))
+assert(#gone==1,'Past FAR of the dry spot')
+-- Back below WET under the same rule, never in sight. The weather module off counts as no weather.
+wx=sky('rain',0.2)
+pass(4000-Npcs.SIGHT+1)
+assert(not logged('goes back'),'Not while she sees the dry spot')
+pass(-(Npcs.SIGHT+1))
+assert(logs[#logs]==string.format('npcs: repairer goes back to (%.0f, %.0f, %.0f)',R.at.X,R.at.Y,R.at.Z),logs[#logs])
+wx=sky('rain',1)
+pass(-(Npcs.SIGHT+1))
+assert(logged('takes shelter'))
+wx=nil
+pass(-(Npcs.SIGHT+1))
+assert(logs[#logs]:find('goes back',1,true),'No weather: home')
+-- A move whose call raises: one line, the body removed, made again at the new spot when she comes near.
+wet_fresh()
+wx=sky('rain',1)
+pass(Npcs.NEAR-1)
+world.body_turn=function() error('stuck',0) end
+pass(-(Npcs.SIGHT+1))
+world.body_turn=function(d,p,yaw) d.at,d.yaw=p,yaw end
+assert(#gone==1 and logged('npcs: repairer cannot move: stuck'),logs[#logs])
+pass(4000-Npcs.NEAR+1)
+assert(#bodies==2 and bodies[2].at==DRY,'Made again at the dry spot')
+-- coop xion npc turn on a sheltered body turns it at the dry spot.
+assert(npcs.command('turn','10') and bodies[2].at==DRY and bodies[2].yaw==DRY.yaw+Npcs.MESH_YAW+10)
+-- A weather read that raises counts as no weather: the part stays on.
+wet_fresh()
+wx=sky('rain',1)
+pass(-3100)
+npcs=Npcs.new({log=function(m) logs[#logs+1]=m end,world=world,store=store,weather=function() error('gone',0) end})
+npcs.arrive()
+pass(-3100)
+pass(Npcs.NEAR-1)
+assert(#bodies==1 and bodies[1].at==R.at and npcs.status()=='npcs 1 of '..#LIST..' shown')
+-- No dry spot: no move.
+R.dry=nil
+wet_fresh()
+wx=sky('rain',1)
+pass(-3100)
+pass(Npcs.NEAR-1)
+assert(#bodies==1 and bodies[1].at==R.at and not logged('shelter'),'No dry spot, no move')
 print('sboxion_npcs_test ok')

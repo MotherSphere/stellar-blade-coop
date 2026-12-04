@@ -115,7 +115,8 @@ function Wheel.new(o)
     local function hints(w)
         local left=CX-2*CELL
         local pad=spec.device=='pad'
-        return {pad and Parts.hint(left,HINT_Y,w.wheel.release,'UI_DPad_Left') or false,
+        return {pad and Parts.hint(left,HINT_Y,w.wheel.release,spec.dpad=='right' and 'UI_DPad_Right' or 'UI_DPad_Left')
+            or false,
             pad and Parts.hint(left+CELL,HINT_Y,w.wheel.point,'UI_RightThumbstick') or false,false,
             pad and Parts.hint(left+3*CELL,HINT_Y,w.hint.back,'Negative') or false,
             #spec.pages>1 and Parts.hint(CX-700,TAB_Y-33,'','UI_LeftShoulder') or false,
@@ -153,10 +154,11 @@ function Wheel.new(o)
         parts.sync(shown_parts,'wheel',specs,#specs)
         local pad=spec.device=='pad'
         for k,icon in pairs(v.fkeys) do icon.show(not pad and k==spec.key) end
+        local one=#spec.pages<2 -- One page: no Next category hint, its icon or its word.
         for i,word in ipairs({w.wheel.release,w.wheel.point,w.wheel.next,w.hint.back}) do
-            if v.icons[i] then v.icons[i].show(not pad) end
+            if v.icons[i] then v.icons[i].show(not pad and not (i==3 and one)) end
             local game=pad and kit.alive(shown_parts[i])
-            v.labels[i].set((pad and (i==3 or game)) and '' or word)
+            v.labels[i].set(((pad and (i==3 or game)) or (i==3 and one)) and '' or word)
         end
     end
     local function close(why,slot)
@@ -173,9 +175,10 @@ function Wheel.new(o)
         close(slot and how or 'released with nothing pointed at',slot)
     end
     function self.is_open() return open end
-    -- spec: {pages={{title=, slots={{id=, label=}, ...}}, ...} (3 to MOST slots a page; fewer leave slots empty),
-    -- page=the first shown, title=the centre's word while nothing is pointed at, device='key' (key: the F-key's
-    -- number, 1 to 12, whose release plays) or 'pad' (D-pad Left's), guard=function() -> why it must close or nil,
+    -- spec: {pages={{title=, slots={{id=, label=}, ...}}, ...} (3 to MOST slots a page; fewer leave slots empty; a
+    -- slot may be false: blank, its piece shown with no name, never pointed at), page=the first shown, title=the
+    -- centre's word while nothing is pointed at, device='key' (key: the F-key's number, 1 to 12, whose release plays)
+    -- or 'pad' (D-pad Left's, or D-pad Right's with dpad='right'), guard=function() -> why it must close or nil,
     -- closed=function(why, id, page)}. true; or false, a word of T.wheel for the screen ('off', 'world', 'native')
     -- and why in English.
     function self.open(s)
@@ -227,17 +230,26 @@ function Wheel.new(o)
         if why then return close(why) end
         local r=o.reads
         local held
+        -- A pad wheel gets 2 and 73 with XInput and another window in front, or after a change of focus until a new
+        -- D-pad press (the holds are forgotten, so it closes and plays nothing). With the game's own events and a
+        -- steady focus it stays open. 4 (D-pad Left and Right both held) closes either pad wheel with nothing played.
+        -- A key wheel closes with another window in front: keys never reach it.
         if spec.device=='pad' then
             local h=r.held()
             if h==2 then return close('the game window is not in front') end
-            held=h==1
+            -- The other D-pad direction joined the hold: never a release, so nothing plays by accident.
+            if h==4 then return close('both D-pad directions held') end
+            held=h==(spec.dpad=='right' and 3 or 1)
         else
             local f=r.fkey()
             if f==13 then return close('the game window is not in front') end
             held=f==spec.key
         end
         local sector=r.stick()
-        if sector==73 then return close('the game window is not in front') end
+        if sector==73 then
+            if spec.device=='pad' then return close('the game window is not in front') end
+            sector=0 -- A key wheel closed on its F-key above when the window is lost: 73 here is the pad's cancel.
+        end
         if not held then return play('release') end
         local n,at=ring(),nil
         if sector>0 then at=Wheel.slot(n,Wheel.sector_angle(sector))

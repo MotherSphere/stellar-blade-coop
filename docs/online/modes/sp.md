@@ -11,9 +11,10 @@ SBO's repository holds no SP stage, tier or reward name. They come from SP's ins
 SBO shows SP's parts only while SP's SBO mode is installed: SP's `Mods\RoguelikeMode\sbo-catalogue.txt` exists and
 holds an `sbo=` line of 1 or more (`economy.installed()`). Otherwise:
 
-- The co-op menu shows no MODES heading, no Survival Protocol row and no SP page. The menu reads as it did before SP
-  was added.
-- The cabinet and vending spots in SBO Xion show no hint. F5 or View held there opens the normal co-op menu.
+- The SBO menu shows no Modes tab, no Survival Protocol row and no SP page. The menu reads as it did before SP was
+  added.
+- The cabinet and vending spots in SBO Xion show no hint. F5 there opens the SBO menu on its Online tab. View held
+  there does nothing.
 - `coop sp start` refuses: `no reward list yet: start Survival Protocol once` with no catalogue, or `this Survival
   Protocol has no SBO mode: update it` with a catalogue that has no `sbo=` line. Nothing is written.
 - The relay neither reads `sbo-link-out.txt` nor writes `coop-sp-link-in.txt`. The economy writes no file:
@@ -48,8 +49,9 @@ The game's own Exit or `coop sp back` bring EVE back.
 
 ### SP's page
 
-The co-op menu's MODES heading has a Survival Protocol row while SP's SBO mode is installed, in every session state.
-Select opens SP's page. Back returns to that row. Every row works by pad and by keyboard and mouse. Each row runs its
+The SBO menu's Modes tab has a Survival Protocol row while SP's SBO mode is installed, in every session state.
+Select opens SP's page and puts its title on the status line. Back returns to that row. LB and RB (Q and E) reach the
+tab like any other. Every row works by pad and by keyboard and mouse. Each row runs its
 `coop sp` word through the console's checks, so `coop off` refuses it and the log line is the console's. The answer
 shows as the note under the rows.
 
@@ -272,7 +274,7 @@ A later check, buy or request writes it again only when the SteamID changed.
 | `coop.lua` | The relay of SP's lines and SBO's `spstart`. `coop sp start` picks the role here: solo, or host in a session |
 | `run/run.lua` | The run: the checks, the way out of SBO Xion, the request, `sprun start`, SP's result, `sprun back`, the request's removal |
 | `economy/` | Beta Seeds: the catalogue and result files, the ledger, the shop, the payout, the run request |
-| `ui/page.lua` | SP's page under MODES |
+| `ui/page.lua` | SP's page on the SBO menu's Modes tab |
 | `xion/spots.lua` | The cabinet and vending spots in SBO Xion and their hint |
 | `native/src/online/modes/sp/run.h` | The native trip with no Windows call: the guards, the stage pick by its word, the trip's states, the status line. `run_game.inc` reads the game and calls SB on the game thread. `run_worker.inc` takes Lua's requests |
 
@@ -315,5 +317,5 @@ reload mid-run.
 the ledger (`ledger_test`), the shop (`shop_test`) and the payout, the console words' bodies, the request, the file
 errors and `coop-sp-player.txt` (`economy_test`).
 `tests/native/online/modes/sp/run_test.cpp` checks the native trip's guards, stage pick, states and status line.
-`tests/lua/main/menu_test.lua` checks the MODES row, the page and the spots with the real `main.lua`, with SP and
+`tests/lua/main/menu_test.lua` checks the Modes tab, the page and the spots with the real `main.lua`, with SP and
 without it.

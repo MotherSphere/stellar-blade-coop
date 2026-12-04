@@ -102,17 +102,18 @@ setting is now on by default, the experimental ones included; most of them have 
   `coop photohunt start` (15 minutes, or 1 to 60). The host's game draws three photo targets of its map from SB's
   photo challenges. The first valid photo of a target that reaches the host takes its point. Not tested in game yet.
   See [Photo hunt](docs/online/modes/photohunt.md).
-- The bike (not tested in game yet): F3, D-pad Right held 1 s or `coop bike` puts EVE on a motorbike from the game's
-  files, on any save. Your friend's ghost of you rides it too. See [The bike](docs/vehicles/bike.md).
+- The bike (not tested in game yet): F3, the function wheel (D-pad Right held 1 s, or F1 held) or `coop bike` puts
+  EVE on a motorbike from the game's files, on any save. Your friend's ghost of you rides it too. See
+  [The bike](docs/vehicles/bike.md).
 - Gun mode (experimental): F4 (`gun_key`) or a tap of D-pad Right gives EVE the NIKKE DLC's rifle outside its
   missions, on any save, as a third-person shooter. It brings the rifle out only with the optional pak `zNGMSpike_P`,
   which SBO does not ship. Without it the key shows the notice `Gun mode: rebuilding`. It has been played on one PC
   only, not yet between two players. See [Gun mode](docs/fight/gunmode.md).
 - The emote wheel: hold F2, or D-pad Left for 0.3 s on a controller, point at an emote and let go. EVE plays it, as
   `coop emote <name>` does. Not tested in game yet. See [Emote wheel](docs/players/interface.md#emote-wheel).
-- The Stellar Closet: F1, a tap of D-pad Left or `coop closet menu` opens an outfit menu where EVE wears pieces of
-  different outfits together, slot by slot. Its page records one check in game: the read of the stock hairs for its
-  Head tab passed on 2026-11-27. See [Stellar Closet](docs/closet/closet.md).
+- The Stellar Closet: the game's Equipment page, opened from the pause menu, the Closet row of the SBO menu's Online
+  tab or `coop closet menu`, lets EVE wear pieces of different outfits together, slot by slot. Its page records one
+  check in game: the read of the stock hairs for its Head tab passed on 2026-11-27. See [Stellar Closet](docs/closet/closet.md).
 - Night Operation is a multiplayer wave-survival mode that Shift Up cut before release. `coop nightop` runs five timed
   waves alone or for both players, and the points buy items in a reward shop. `coop challenge` runs five short fights
   on the same code. See [Night Operation](docs/online/modes/nightop.md).

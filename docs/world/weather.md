@@ -104,6 +104,17 @@ The regions:
 
 The Nest, the labs, the ending, the beach, the FFA arena and the title screen have no region. They never get weather.
 
+## Forecast
+
+The Online page (pause menu, Online tab) shows the forecast under Display, after Sky. It has one row for the region
+you are in and one for each region where a member of your online session stands. Each row gives the next spell in the
+coming 2 real hours, in your local time: "Rain 14:05 to 14:40", or "Sandstorm until 14:40" when it already runs. The
+pane on the right lists the next two. "Clear for 2 hours" means no spell comes. Every PC reads the same calendar, so
+everyone sees the same times. `coop weather forecast` prints the same rows.
+
+When EVE arrives in Xion (the city of the story or SBO Xion), a notice names the next spell there. While she stays,
+another notice comes 10 real minutes before each spell starts. With `weather=off` in solo the notices stay quiet.
+
 ## Settings
 
 `weather=on` (Options, Display, Weather) is the default. `weather=off` keeps the sky clear in solo only. In an online
@@ -115,7 +126,7 @@ session, a match or the realm the weather stays on, as does day and night. When 
 | Command | What it does |
 | --- | --- |
 | `coop weather` or `coop weather status` | The weather here: its state, region, kind, amount, wind, mist, aurora and the clock's source. |
-| `coop weather forecast` | Every region's spells in the next 120 real minutes, in local time. |
+| `coop weather forecast` | The forecast's rows: your region, then the members' regions, the next two spells of each in the coming 120 real minutes, in local time. |
 | `coop weather set <kind> [hours]` | A test spell on this map's region: `clear`, `rain`, `storm`, `snow`, `sand`, `toxic` or `wind`, for 1 to 24 game hours (4 by default). Solo only. |
 | `coop weather clear` | The test spells and the test aurora taken away. Solo only. Leaving solo clears them too. |
 | `coop weather aurora` | A test aurora on the regions that get one, until the same word again, `coop weather clear` or the end of solo. It shows only in a dark sky: `coop daynight hour 23` gives one. Lua only: the calendar and the other players are left as they are. Solo only. |

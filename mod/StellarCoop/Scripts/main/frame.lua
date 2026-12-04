@@ -46,6 +46,13 @@ function M.peaked(key,name,f,...)
     M.took[key]=spent
     return ok,message
 end
+-- The SBO menu's entry in SB's HUD item column (M.menu_hud, ui/kit/menu_hud.lua; gun mode reads its lead() and moves its
+-- own entry right of ours): ten times a second, under a guard of its own, while the SBO menu exists (main/ui.lua builds
+-- it with the Steam link only, as main/keys.lua binds the keys: without it nothing the entry shows opens the menu). The
+-- entry opens the chat, so it shows the chat's key on the keyboard (main/keys.lua's RETURN bind). It is ticked with the
+-- closet module on or off.
+local hud_at=0
+local function hud_key() return 'Enter' end
 -- The chat's box, opened when Enter asked for it: box.open gives three results and guarded() only two, so its refusal
 -- is said in here. One function for every call, so its error is logged once a load.
 local function open_box()
@@ -138,6 +145,7 @@ LoopInGameThreadWithDelay(1,function()
         ok,message=M.guarded('kit',M.kit.tick,now)
         if message then M.report(ok,message) end
         M.guarded('menu',M.menu.tick,now)
+        if M.menu_hud and os.clock()>=hud_at then hud_at=os.clock()+0.1; M.guarded('menu hud',M.menu_hud.tick,hud_key()) end
         M.guarded('wheel',M.wheel.tick,now)
         M.guarded('lobby',M.lobby.tick,now)
         M.guarded('sessions',M.sessions.tick,now)

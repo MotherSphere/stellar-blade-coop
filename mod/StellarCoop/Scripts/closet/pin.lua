@@ -117,10 +117,12 @@ function Pin.new(o)
         log('hairpin: back on '..Pin.SOCKET)
         return true
     end
-    -- After the dress put a body mesh on body (CharacterMesh0); own: her own body mesh (the dress's kept one).
+    -- After the dress put a body mesh on body (CharacterMesh0); own: her own body mesh (the dress's kept one), or a
+    -- function that looks it up (called only for a body with no socket: the lookup can load it).
     function self.fit(eve,body,own)
         if moved and not valid(moved.c) then moved=nil end -- A new EVE: her new pin sits on its socket.
         if body:DoesSocketExist(FName(Pin.SOCKET)) then return self.give_back(body,eve) end
+        if type(own)=='function' then own=own() end
         local pin=Pin.find(eve,StaticFindObject(Pin.CLASS))
         if not pin then return leave('EVE has no '..Pin.NAME) end
         local s,why=Pin.socket(own)
