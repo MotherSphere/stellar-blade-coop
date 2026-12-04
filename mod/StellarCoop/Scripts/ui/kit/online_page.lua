@@ -32,6 +32,8 @@
 -- The modules' blocks (o.blocks, main/input.lua: SBO's account, the staff tools) show in a category of their own, SBO,
 -- before Help: each block a section, its rows option or rolling rows with their own words and press (Page.blocks).
 -- A row's press may answer a function as its third value: it runs once the pause menu closed, as a row of AWAY.
+-- The weather forecast (o.forecast, main/input.lua: world/weather's block) shows as a section of Display after Sky, a
+-- row a region with its coming spells (Page.with_forecast); select on it does nothing but SB's refusal sound.
 -- Every engine call runs in pcall on the game thread. An engine error that is not a part's own turns the page off until
 -- the mod reloads with one line; the Online tab then opens the co-op menu as before. A look a part refuses is logged
 -- once a kind. Only UI: no save, no SetInputMode, no Slate focus taken. main/input.lua builds it behind its own guard.
@@ -144,6 +146,17 @@ function Page.with_blocks(cats,sections)
     local at=#cats+1
     if cats[#cats] and cats[#cats].id=='help' then at=#cats end
     table.insert(cats,at,{id=Online.BLOCKS,sections=sections})
+    return cats
+end
+-- The categories with the forecast's sections (Page.blocks's) in Display after Sky, when Display shows.
+function Page.with_forecast(cats,sections)
+    for _,cat in ipairs(cats) do
+        if cat.id=='display' then
+            local at=#cat.sections+1
+            for i,sec in ipairs(cat.sections) do if sec.id=='sky' then at=i+1 end end
+            for j,sec in ipairs(sections) do table.insert(cat.sections,at+j-1,sec) end
+        end
+    end
     return cats
 end
 -- The cursor: in the left list (list) or in the rows, its category, its line in that category and the first line
@@ -322,7 +335,8 @@ local FILL={
 -- note, bind=function(key, name) the co-op menu's take of a key pressed for a key row (ui/kit/menu.lua's bind):
 -- taken, written, note, sessions=function() the Sessions screen (online/session/ui/sessions.lua: its enter, texts and
 -- ask) or nil while the online sessions are off, code=function() the code box (online/session/join.lua's Join.box:
--- its chars and join) or nil while they are off}.
+-- its chars and join) or nil while they are off, forecast=function() the weather's block maker (function(words) ->
+-- a Page.blocks block or nil) or nil while the weather is off}.
 function Page.new(o)
     local log,theme=o.log,o.theme
     local wanted={}
@@ -568,6 +582,8 @@ function Page.new(o)
     local block_rows={}
     local function categories()
         local list=Page.with_blocks(model.categories(ctx),Page.blocks(o.blocks and o.blocks(o.words()),block_rows))
+        local forecast=o.forecast and o.forecast()
+        if forecast then list=Page.with_forecast(list,Page.blocks({forecast(o.words())},block_rows)) end
         local sub=cur.sub
         if not sub then return list end
         cur.sub=nil

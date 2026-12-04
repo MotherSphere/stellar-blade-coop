@@ -143,7 +143,12 @@ return {
         cache='In UE4SS-settings.ini ist bUseUObjectArrayCache an: Das kann Ruckler und Abstürze beim Start '
             ..'verursachen. Setz es auf false (der Wert von Stellar Blade UE4SS 1.3).'},
     weather={lock='Wetter und Tag/Nacht bleiben in einer Online-Sitzung an.',
-        toxic='Giftsturm. Geh unter ein Dach.'},
+        toxic='Giftsturm. Geh unter ein Dach.',
+        forecast='Wettervorhersage',
+        kinds={rain='Regen',storm='Gewitter',snow='Schnee',sand='Sandsturm',toxic='Giftsturm',wind='Wind'},
+        regions={wasteland='Ödland',desert='Große Wüste',eidos7='Eidos 7',eidos9='Eidos 9',xion='Xion',matrix11='Matrix 11',spire4='Spire 4',nikke='NIKKE',matrix13='Matrix XIII',halls='SBO-Lobby'},
+        spell='%s %s bis %s',now='%s bis %s',calm='Die nächsten 2 Stunden klar',
+        arrive='Wetter in Xion: %s.',soon='%s in Xion um %s.'},
     module_off='%s: Laden fehlgeschlagen, aus bis zum Neuladen des Mods. UE4SS.log nennt den Grund.',
     modules={['online.partner']='Der Geist',['online.modes.nightop']='Nächtlicher Einsatz',
         ['fight.bosses']='Entfernte Gegner',['online.group']='Gruppenspiel',['online.modes.race']='Doro-Rennen',

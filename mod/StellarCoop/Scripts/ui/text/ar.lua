@@ -130,7 +130,12 @@ return {
         cache='bUseUObjectArrayCache مفعّل في UE4SS-settings.ini: قد يسبب تقطعًا وأعطالًا عند البدء. اضبطه على false '
             ..'(قيمة Stellar Blade UE4SS 1.3).'},
     weather={lock='يبقى الطقس ودورة النهار والليل مفعّلين في الجلسة عبر الإنترنت.',
-        toxic='عاصفة سامة. احتمِ تحت سقف.'},
+        toxic='عاصفة سامة. احتمِ تحت سقف.',
+        forecast='توقعات الطقس',
+        kinds={rain='مطر',storm='عاصفة رعدية',snow='ثلج',sand='عاصفة رملية',toxic='عاصفة سامة',wind='رياح'},
+        regions={wasteland='الأرض القاحلة',desert='الصحراء الكبرى',eidos7='Eidos 7',eidos9='Eidos 9',xion='زيون',matrix11='Matrix 11',spire4='Spire 4',nikke='NIKKE',matrix13='Matrix XIII',halls='ردهة SBO'},
+        spell='%s من %s إلى %s',now='%s حتى %s',calm='صحو لمدة ساعتين',
+        arrive='الطقس في زيون: %s.',soon='%s في زيون عند %s.'},
     module_off='تعذر تحميل وحدة %s، فهي متوقفة حتى إعادة تحميل التعديل. يذكر UE4SS.log السبب.',
     modules={['online.partner']='الشبح',['online.modes.nightop']='التشغيل الليلي',['fight.bosses']='الأعداء المحذوفين',
         ['online.group']='اللعب الجماعي',['online.modes.race']='سباقات دورو',['eve']='حركات EVE المحذوفة',

@@ -1,6 +1,6 @@
 {
   "character": "lily_yorha",
-  "about": "Lily, YoRHa No.9 Type S (DLC_1 CH_NPC_Lily_Nier_01) without its proxy section 6 (the glb is cut to sections 0-5 by night-kara/cutslots.py). Sections 2 and 5 (the NvCloth skirt, 2309 vertices) share MI_CH_NPC_Lily_Nier_01_01 and become one slot. Her cloth simulation does not survive the export: the skirt keeps its skin weights. lily_base.json's map plus: the necklace AB_Fr_Necklace_01/02 -> Bip001-Neck; the blindfold ribbons Ab-X-BendRibbon-01..03 (from her head, down the back of her neck) -> Bip001-Head, rigid. Her skirt (4 bones a chain, 16.5-17.9 cm, from her pelvis; forward is +X, night-lily/skirtplace.txt) is laid on the three pelvis-rooted skirt chains of SB's suit CH_P_EVE_50 (5 bones each), as Mother Sphere's: front A -> Ab_X_SkirtD_00, side B -> Ab_X_SkirtG_00, back C -> Ab_X_SkirtE_00. The mesh names CH_P_EVE_50_AnimBP (Kawaii on those chains from _02; its Skirt ControlRig turns _00/_01). Laid on the thigh-rooted Ab-X-SkirtD-01 (front) and Venter2-rooted Ab-X-SkirtE-01 (side) instead, posetest gave 15 fails against 12. Shipped build: her own weights at every joint (--joints kaya); no joint zone build met the night ship rule (night-lily: knee, knee + ankle, wrist, shoulder, elbow, all).",
+  "about": "Lily, YoRHa No.9 Type S (DLC_1 CH_NPC_Lily_Nier_01) without its proxy section 6 (the glb is cut to sections 0-5 by night-kara/cutslots.py). Sections 2 and 5 (the NvCloth skirt, 2309 vertices) share MI_CH_NPC_Lily_Nier_01_01 and become one slot. Her cloth simulation does not survive the export: the skirt keeps its skin weights. lily_base.json's map plus: the necklace AB_Fr_Necklace_01/02 -> Bip001-Neck; the blindfold ribbons Ab-X-BendRibbon-01..03 (from her head, down the back of her neck) -> Bip001-Head, rigid. Her skirt (4 bones a chain, 16.5-17.9 cm, from her pelvis; forward is +X, night-lily/skirtplace.txt) is laid on the three pelvis-rooted skirt chains of SB's suit CH_P_EVE_50 (5 bones each), as Mother Sphere's: front A -> Ab_X_SkirtD_00, side B -> Ab_X_SkirtG_00, back C -> Ab_X_SkirtE_00. The back chains' bones after _00 move at rest by offset_cm (-2.25, +-0.25, 0) so that the moved _03 and _04 rest less than 2.5 cm inside the hip and leg capsules of CH_P_EVE_50_AnimBP (motion.py; without the offset they rested 4.0 to 4.5 cm inside). The mesh names CH_P_EVE_50_AnimBP (Kawaii on those chains from _02; its Skirt ControlRig turns _00/_01). Laid on the thigh-rooted Ab-X-SkirtD-01 (front) and Venter2-rooted Ab-X-SkirtE-01 (side) instead, posetest gave 15 fails against 12. Shipped build: her own weights at every joint (--joints kaya); no joint zone build met the night ship rule (night-lily: knee, knee + ankle, wrist, shoulder, elbow, all).",
   "base": "lily_base.json",
   "dest": "/Game/Art/Character/SBO/Lily",
   "body": {
@@ -96,10 +96,15 @@
       "Ab_L_SkirtG_00",
       5
     ],
-    "Ab-L-SkirtC-01": [
-      "Ab_L_SkirtE_00",
-      5
-    ],
+    "Ab-L-SkirtC-01": {
+      "to": "Ab_L_SkirtE_00",
+      "bones": 5,
+      "offset_cm": [
+        -2.25,
+        0.25,
+        0.0
+      ]
+    },
     "Ab-R-SkirtA-01": [
       "Ab_R_SkirtD_00",
       5
@@ -108,10 +113,15 @@
       "Ab_R_SkirtG_00",
       5
     ],
-    "Ab-R-SkirtC-01": [
-      "Ab_R_SkirtE_00",
-      5
-    ]
+    "Ab-R-SkirtC-01": {
+      "to": "Ab_R_SkirtE_00",
+      "bones": 5,
+      "offset_cm": [
+        -2.25,
+        -0.25,
+        0.0
+      ]
+    }
   },
   "joints": {
     "skip_slots": [

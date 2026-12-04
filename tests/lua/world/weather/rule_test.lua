@@ -7,16 +7,18 @@ local Rule=require('world.weather.rule')
 
 -- 1. The native lines; an older DLL has none.
 local text='engine=on\nsky=cycle h=12.0000\nwx=on r=xion k=storm a=0.750 w=0.525 m=0.000 au=1 '
-    ..'bolt=170000123,2500,1029 src=steam cal=1 tox=12\nwxf=desert:sand:1763380920:1763381370;halls:rain:1:2\n'
+    ..'bolt=170000123,2500,1029 src=steam cal=1 tox=12\nwxf=now=1763380000;desert:sand:1763380920:1763381370;halls:rain:1:2\n'
 local n=Rule.native(text)
 assert(n.state=='on' and n.r=='xion' and n.k=='storm' and n.a==0.75 and n.w==0.525 and n.m==0 and n.au==true)
 assert(n.bolt.n==170000123 and n.bolt.age==2500 and n.bolt.m==1029 and n.src=='steam' and n.cal==1 and n.tox==12)
 assert(Rule.native('engine=on\nsky=off\n')==nil and Rule.native(nil)==nil)
 assert(Rule.native('wx=none r=none k=clear a=0.000 w=0.000 m=0.000 au=0 bolt=0,0,0 src=pc cal=1').state=='none')
 local f=Rule.forecast(text)
-assert(#f==2 and f[1].r=='desert' and f[1].k=='sand' and f[1].from==1763380920 and f[1].to==1763381370)
+assert(#f==2 and f.now==1763380000 and f[1].r=='desert' and f[1].k=='sand' and f[1].from==1763380920 and f[1].to==1763381370)
 assert(f[2].r=='halls' and f[2].k=='rain' and f[2].from==1 and f[2].to==2)
-assert(#Rule.forecast('wxf=\n')==0 and Rule.forecast('engine=on\n')==nil and Rule.forecast(nil)==nil)
+assert(#Rule.forecast('wxf=now=5\n')==0 and Rule.forecast('wxf=now=5\n').now==5)
+assert(Rule.forecast('engine=on\n')==nil and Rule.forecast(nil)==nil)
+assert(Rule.forecast('wxf=xion:rain:1:2\n')==nil,'No shared clock in the line: no forecast')
 
 -- 2. Solo: no linked member, no match, no realm. Hosting with nobody linked is still solo.
 assert(Rule.solo({mode='none',members={}}))

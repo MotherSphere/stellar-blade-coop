@@ -974,4 +974,39 @@ assert(#back==2 and back[1].slot==2 and back[1].path=='/Game/A/MI_X.MI_X' and ba
     and back[2].dyn.textures[2][1]=='Mask' and back[2].dyn.textures[2][2]==nil,Wear.mats_text(mats))
 assert(#Wear.mats_of('')==0 and #Wear.mats_of(nil)==0 and #Wear.mats_of('x|y=z')==0)
 StaticFindObject=plain_find
+
+-- coop character probe: the AnimationScaled slots of the worn body's skeleton and the bone lengths the game gives.
+real_timing=false
+w=sized_world()
+ok,line=w.c.put('kaya')
+assert(ok,line)
+local spots={Root={0,0,0},['Bip001-Pelvis']={0,0,85.4},['Bip001-L-Thigh']={8,0,85},['Bip001-L-Calf']={8,0,45},
+    ['Bip001-L-Foot']={8,0,8},['Bip001-R-Thigh']={-8,0,85},['Bip001-R-Calf']={-8,0,45},['Bip001-R-Foot']={-8,0,8},
+    ['Bip001-L-UpperArm']={20,0,130},['Bip001-L-Forearm']={20,0,105}}
+function w.eve.Mesh:GetSocketLocation(name) local v=spots[name]; return v and {X=v[1],Y=v[2],Z=v[3]} end
+ok,line=w.c.probe()
+assert(ok and line:find('4 of 13 slots AnimationScaled',1,true) and line:find('thigh L 40.0 R 40.0, calf L 37.0 R 37.0',1,true)
+    and line:find('upper arm L 25.0 cm; pelvis 85.4 cm over Root',1,true),line)
+assert(count(w,'probe SBO_Kaya_Body: 4 of 13 slots')==1,'The probe line goes to the log')
+-- No post-process instance, the flag unset, SBHair without an instance.
+assert(line:find('post-process none (disabled nil), hair AnimBP none',1,true),line)
+-- The classes of the body's post-process instance and of SBHair's anim instance, the flag the body holds.
+local function instance(class_path)
+    local i=obj('/Game/Maps/World.World:PersistentLevel.EVE.Mesh.Inst')
+    function i:GetClass() return obj(class_path) end
+    return i
+end
+w.eve.Mesh.PostProcessAnimInstance=instance('/Game/Art/Character/PC/CH_P_EVE_50/CH_P_EVE_50_AnimBP.CH_P_EVE_50_AnimBP_C')
+w.eve.Mesh.bDisablePostProcessBlueprint=false
+w.eve.SBHair.AnimScriptInstance=instance('/Game/DLC_1/Art/Character/PC/00_HR/EVE_HR_Nier_03/EVE_HR_Nier_03_AnimBP.EVE_HR_Nier_03_AnimBP_C')
+ok,line=w.c.probe()
+assert(ok and line:find('post-process CH_P_EVE_50_AnimBP_C (disabled false), hair AnimBP EVE_HR_Nier_03_AnimBP_C',1,true),line)
+-- A read that fails gives '?'.
+w.eve.Mesh.PostProcessAnimInstance=obj('/Game/Maps/World.World:PersistentLevel.EVE.Mesh.Gone')
+function w.eve.Mesh.PostProcessAnimInstance:GetClass() error('gone') end
+ok,line=w.c.probe()
+assert(ok and line:find('post-process ? (disabled false)',1,true),line)
+w.eve=nil
+ok,line=w.c.probe()
+assert(not ok and line=='no EVE in the world',line)
 print('characters_wear_test ok')

@@ -138,7 +138,12 @@ return {
         cache='UE4SS-settings.ini içinde bUseUObjectArrayCache açık: takılmalara ve açılışta çökmelere yol açabilir. '
             ..'false yapın (Stellar Blade UE4SS 1.3 değeri).'},
     weather={lock='Çevrim içi oturumda hava durumu ve gündüz/gece açık kalır.',
-        toxic='Zehirli fırtına. Bir çatının altına geç.'},
+        toxic='Zehirli fırtına. Bir çatının altına geç.',
+        forecast='Hava tahmini',
+        kinds={rain='Yağmur',storm='Fırtına',snow='Kar',sand='Kum fırtınası',toxic='Zehirli fırtına',wind='Rüzgâr'},
+        regions={wasteland='Çorak Topraklar',desert='Büyük Çöl',eidos7='Eidos 7',eidos9='Eidos 9',xion='Xion',matrix11='Matrix 11',spire4='Spire 4',nikke='NIKKE',matrix13='Matrix XIII',halls='SBO lobisi'},
+        spell='%s %s ile %s arası',now='%s, bitiş saati %s',calm='2 saat boyunca açık',
+        arrive='Xion\'da hava: %s.',soon='%s, Xion\'da saat %s itibarıyla.'},
     module_off='%s yüklenemedi: mod yeniden yüklenene kadar kapalı. Nedeni UE4SS.log içinde.',
     modules={['online.partner']='Hayalet',['online.modes.nightop']='Gece Operasyonu',
         ['fight.bosses']='Kesilmiş düşmanlar',['online.group']='Grup oyunu',['online.modes.race']='Doro yarışları',

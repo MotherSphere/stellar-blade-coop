@@ -34,7 +34,8 @@
 -- the swatches within its value column, the Body tab's shape value (closet/shape.lua) at 100 within its value column,
 -- the presets rows' titles (closet/presets.lua) within the title column and the filter's values within the value one;
 -- the SBO sign-in's notices within 200 bytes, banned with a 60-byte reason and with no_reason; the shared world's
--- notices, each of T.en's keys in every table, within 200 bytes with channel 65535 and a ban's end date.
+-- notices, each of T.en's keys in every table, within 200 bytes with channel 65535 and a ban's end date; the weather
+-- forecast's header, regions and spells within the Online page's columns.
 package.path='mod/StellarCoop/Scripts/?.lua;'..package.path
 local T=require('ui.text')
 local CULTURES=require('ui.text.culture').CULTURES -- The game's text cultures.
@@ -636,6 +637,20 @@ for name in pairs(CULTURES) do
     local p=T.pick(name).online_page
     for k,text in pairs(p.cat) do fits(name..'.online_page.cat.'..k,text,16) end
     for k,text in pairs(p.sec) do fits(name..'.online_page.sec.'..k,text,40) end
+end
+-- The weather forecast's section (world/weather/ui/forecast.lua) in every language: T.en's kinds and regions, its
+-- header within a section's 40 columns, a region within the page's title column (580 units: 25), a spell and a
+-- running one with the longest kind within its value column (960 units: 41), calm too.
+for name in pairs(CULTURES) do
+    local x=T.pick(name).weather
+    fits(name..'.weather.forecast',x.forecast,40)
+    for k in pairs(T.en.weather.regions) do fits(name..'.weather.regions.'..k,assert(x.regions[k],k),25) end
+    for k in pairs(T.en.weather.kinds) do
+        local kind=assert(x.kinds[k],name..'.weather.kinds.'..k)
+        fits(name..'.weather.spell '..k,x.spell:format(kind,'23:59','23:59'),41)
+        fits(name..'.weather.now '..k,x.now:format(kind,'23:59'),41)
+    end
+    fits(name..'.weather.calm',x.calm,41)
 end
 
 -- The SBO sign-in's notices (online/auth/wiring.lua) within the feed's 200 bytes in every language: banned with a

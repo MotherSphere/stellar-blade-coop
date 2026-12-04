@@ -129,7 +129,12 @@ return {
         cache='UE4SS-settings.iniのbUseUObjectArrayCacheがオンです。カクつきや起動時のクラッシュの原因になります。falseにしてください（Stellar Blade UE4SS '
             ..'1.3の値）。'},
     weather={lock='オンラインセッション中は天候と昼夜がオンのままです。',
-        toxic='有毒な嵐です。屋根の下に入ってください。'},
+        toxic='有毒な嵐です。屋根の下に入ってください。',
+        forecast='天気予報',
+        kinds={rain='雨',storm='雷雨',snow='雪',sand='砂嵐',toxic='有毒な嵐',wind='強風'},
+        regions={wasteland='荒野',desert='大砂漠',eidos7='Eidos 7',eidos9='Eidos 9',xion='ザイオン',matrix11='Matrix 11',spire4='Spire 4',nikke='NIKKE',matrix13='Matrix XIII',halls='SBOロビー'},
+        spell='%s %s～%s',now='%s（%sまで）',calm='2時間は晴れ',
+        arrive='ザイオンの天気：%s。',soon='ザイオンで%sが%sに始まります。'},
     module_off='%sは読み込みに失敗したため、MODの再読み込みまでオフです。理由はUE4SS.logにあります。',
     modules={['online.partner']='ゴースト',['online.modes.nightop']='夜間オペレーション',['fight.bosses']='カットされた敵',
         ['online.group']='グループプレイ',['online.modes.race']='ドロレース',['eve']='EVEのカットされた動き',['story.scenes']='カットされたシーン',

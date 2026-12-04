@@ -13,14 +13,16 @@
 -- pass(s) each pass with s={amount (rain's, a storm's off a dry map), snow, sand, toxic (each its amount), wind,
 -- clouds (the amount of rain, a storm, snow or sand), covered, photo, held, bolt (the wx= line's), hurts (a toxic
 -- storm can hurt her), aurora (the wx= line's au, or coop weather aurora's test),
--- stopped, engine (the map's core/regions.lua flag), world (EVE's address), region (the region's name)},
--- off() at coop off), sb_sand() (SB's story sandstorm is on: it stands a sandstorm down; optional), now() (seconds,
--- os.time by default). coop weather bench, solo only: each kind of BENCH set
+-- stopped, engine (the map's core/regions.lua flag), world (EVE's address), region (the region's name), map (EVE's
+-- map or nil), forecast (Rule.forecast's list with its now, or nil)}, off() at coop off), members() (the region names
+-- of the session's members, optional), sb_sand() (SB's story sandstorm is on: it stands a sandstorm down; optional),
+-- now() (seconds, os.time by default). coop weather bench, solo only: each kind of BENCH set
 -- for 2 game hours, BENCH_S of ramp, then weather bench starts the measured window (the native frame times start
 -- again) and BENCH_S later one log line gives its wxt= numbers; the next kind follows. It stops with solo or coop off.
 local Rule=require('world.weather.rule')
 local Regions=require('core.regions')
 local Toxic=require('world.weather.toxic.toxic')
+local Forecast=require('world.weather.ui.forecast')
 local Weather={}
 local USE='Use: coop weather [status | forecast | set <kind> [game hours] | clear | aurora | bench]'
 local BENCH,BENCH_S={'clear','rain','storm','snow','sand','toxic'},60
@@ -36,7 +38,7 @@ function Weather.new(o)
     -- The passes since the last want: while a toxic storm can hurt her the want goes again every second pass. The link
     -- writes one queued request a pass, so a want every pass would keep every other module's request waiting.
     local since=0
-    local eve_at,region=false,nil -- EVE's address (false before the first pass) and her map's region.
+    local eve_at,region,map=false,nil,nil -- EVE's address (false before the first pass), her map and its region.
     local state,stopped=nil,false
     local was_solo,locked=nil,false -- Solo at the last pass; the lock on a setting that is off, outside solo.
     local bench=nil -- The running bench: i (its kind), at (when its step began), measuring.
@@ -90,7 +92,8 @@ function Weather.new(o)
         local at=her and o.address(her)
         if at~=eve_at then
             eve_at=at
-            region=her and Regions.of(o.map_of(her)) or nil
+            map=her and o.map_of(her) or nil
+            region=Regions.of(map)
         end
         local solo=o.solo()
         if was_solo and not solo then -- A test spell never outlives solo.
@@ -126,7 +129,7 @@ function Weather.new(o)
                 wind=n and tonumber(n.w) or 0,clouds=n and CLOUDY[n.k] and tonumber(n.a) or 0,covered=covered,photo=o.why()=='photo mode',
                 held=state=='held',bolt=n and n.bolt,stopped=not DRAWN[state],hurts=hurts,
                 aurora=(n~=nil and n.au==true) or tested(),
-                engine=region~=nil and region.engine,world=eve_at}
+                engine=region~=nil and region.engine,world=eve_at,map=map,forecast=Rule.forecast(o.status())}
             for _,p in ipairs(o.parts) do p.pass(s) end
         end
         if bench and not solo then
@@ -150,14 +153,28 @@ function Weather.new(o)
             n.au and 'yes' or tested() and 'yes (test)' or 'no',tostring(n.src))
     end
 
-    -- coop weather forecast: every coming spell inside 120 real minutes, local time.
+    -- The forecast's regions: hers first, then the members'; a name may come twice (Forecast.rows keeps it once).
+    function self.regions()
+        local list={region and region.name}
+        for _,r in ipairs(o.members and o.members() or {}) do list[#list+1]=r end
+        return list
+    end
+
+    -- coop weather forecast: the Online page's rows (world/weather/ui/forecast.lua), English words, local time; running
+    -- or not by the line's shared clock.
     function self.forecast()
         local list=Rule.forecast(o.status())
         if not list then return 'weather: the native part gives no forecast line' end
-        if #list==0 then return 'weather: no spell in the next 120 minutes' end
+        local rows=Forecast.rows(list,self.regions())
+        if #rows==0 then return 'weather: no weather region here or with the members' end
         local parts={}
-        for _,c in ipairs(list) do
-            parts[#parts+1]=string.format('%s %s %s to %s',c.r,c.k,os.date('%H:%M',c.from),os.date('%H:%M',c.to))
+        for i,row in ipairs(rows) do
+            local spells={}
+            for j,c in ipairs(row.spells) do
+                spells[j]=c.from<=list.now and string.format('%s until %s',c.k,os.date('%H:%M',c.to))
+                    or string.format('%s %s to %s',c.k,os.date('%H:%M',c.from),os.date('%H:%M',c.to))
+            end
+            parts[i]=row.r..' '..(#spells>0 and table.concat(spells,', ') or 'clear')
         end
         return 'weather: '..table.concat(parts,'; ')
     end

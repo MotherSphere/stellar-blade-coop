@@ -3,7 +3,7 @@
 -- SBO License 1.0 or later, in LICENSE and at github.com/MotherSphere/stellar-blade-coop; NOTICE adds a permission.
 -- The day/night cycle's map table and rules (world/daynight/rule.lua): the rows, the order of the rules, the native
 -- status line, the command's hour, the sky dressing for an elevation, SkyCreator's time and the third-party plugin's
--- path.
+-- path; Xion's night twins from E04_ENV_VOL's volumes (e04_volumes.lua).
 package.path='mod/StellarCoop/Scripts/?.lua;'..package.path
 local Rule=require('world.daynight.rule')
 
@@ -157,4 +157,38 @@ assert(Rule.cps('C:\\SB\\Binaries\\Win64\\ue4ss\\Mods\\StellarCoop\\')==
     'C:\\SB\\Binaries\\Win64\\ue4ss\\Mods\\StellarCoop\\..\\..\\..\\CPS\\Plugins\\activate_day_night_cycle.cps')
 assert(Rule.cps('C:\\Mods\\StellarCoop')==
     'C:\\Mods\\StellarCoop\\..\\..\\..\\CPS\\Plugins\\activate_day_night_cycle.cps')
+-- Xion's night twins (DESIGN-A 6.6): each night volume pointing at a night preset with its same-named day volume, in
+-- the dump's order. Left out: the three night volumes with no same-named day volume (Area_02_Sub_ENV_01's day is
+-- named with ****, Area_02_Sub_ENV_03's with _3, Area_05_Global_ENV_01's with **) and Area_05_Global_ENV_04_NIGHT,
+-- whose preset is the day one (weather/ghidra/env.md #61). Both Xion rows search them.
+local E04_VOLUMES=dofile('tests/lua/world/daynight/e04_volumes.lua')
+assert(#E04_VOLUMES==65)
+local function pairs_of(list)
+    local t={}
+    for i,p in ipairs(list) do t[i]=p.day..' '..p.night end
+    return table.concat(t,'\n')
+end
+assert(pairs_of(Rule.twins(E04_VOLUMES))==table.concat({
+    'E04_Area_01_Global_ENV_01 E04_Area_01_Global_ENV_01_Night',
+    'E04_Area_01_Global_ENV_03 E04_Area_01_Global_ENV_03_NIGHT',
+    'E04_Area_02_Global_ENV_01 E04_Area_02_Global_ENV_01_NIGHT',
+    'E04_Area_02_Sub_ENV_04 E04_Area_02_Sub_ENV_04_NIGHT',
+    'E04_Area_02_Sub_ENV_05 E04_Area_02_Sub_ENV_05_NIGHT',
+    'E04_Area_02_Sub_ENV_06 E04_Area_02_Sub_ENV_06_NIGHT',
+    'E04_Area_02_Sub_ENV_07 E04_Area_02_Sub_ENV_07_NIGHT',
+    'E04_Area_02_Sub_ENV_08 E04_Area_02_Sub_ENV_08_NIGHT',
+    'E04_Area_04_Global_ENV_01 E04_Area_04_Global_ENV_01_NIGHT',
+    'E04_Area_05_Entrance_ENV E04_Area_05_Entrance_ENV_NIGHT',
+    'E04_Area_05_Global_ENV_02 E04_Area_05_Global_ENV_02_NIGHT',
+    'E04_Area_05_Global_ENV_03 E04_Area_05_Global_ENV_03_NIGHT'},'\n'),pairs_of(Rule.twins(E04_VOLUMES)))
+assert(Rule.row(E04).twins and Rule.row('/game/sbo_world/xion_p').twins and not Rule.row(W).twins)
+-- At most 16 pairs; a night volume with no preset name is left out.
+local many={}
+for i=1,20 do
+    many[#many+1]={name='V'..i,data='Day'}
+    many[#many+1]={name='V'..i..'_NIGHT',data='V_NIGHT_ENV'}
+end
+many[#many+1]={name='V1_Night'}
+assert(#Rule.twins(many)==16 and Rule.twins(many)[16].night=='V16_NIGHT')
+assert(#Rule.twins({})==0)
 print('rule_test ok')

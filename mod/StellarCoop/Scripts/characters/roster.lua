@@ -17,7 +17,7 @@ local Roster={}
 -- Lily's hair, worn by her seven rows: the MI_CH_HR_NPC_Lily slot of her bodies, cut once from CH_NPC_Lily_03.
 local LILY_HAIR={
     -- Rebound on the skeleton of SB's short hair EVE_HR_05 (EVE_HR_05_Skeleton, referenced and not shipped): her ten
-    -- strands on its ten chains (tools/characters/maps/lily_hair.json). SBO's pak zSBO_Characters_P.
+    -- strands on its ten chains (bonemaps/lily_hair.json). SBO's pak zSBO_Characters_P.
     mesh='/Game/Art/Character/SBO/Lily/SBO_Lily_Hair.SBO_Lily_Hair',
     -- EVE_HR_05's AnimBP, on its skeleton (its pak data): 10 KawaiiPhysics nodes, no RigidBody node. SB's own class.
     anim='/Game/Art/Character/PC/00_HR/EVE_HR_05/EVE_HR_05_AnimBP.EVE_HR_05_AnimBP_C',
@@ -62,7 +62,7 @@ local ROWS={
             physics=nil,
             -- The RelativeRotation and RelativePosition of all 14 Hair_*_Part1 rows of that table (socket
             -- Bip001-Head), not the Blueprint default rotation (90, 180, 90): her hair was built in that frame
-            -- (tools/characters/maps/kaya_hair.json). The location also clears an EveHair_*_Base row's offset.
+            -- (bonemaps/kaya_hair.json). The location also clears an EveHair_*_Base row's offset.
             rotation={Pitch=-90,Yaw=0,Roll=-90},location={X=0,Y=0,Z=0}},
         resize=true,hide_hair=true},
     {id='scarlet',name='Scarlet',look=4,
@@ -92,15 +92,15 @@ local ROWS={
         resize=false,hide_hair=true},
     {id='hazel',name='Hazel',look=5,
         -- Hazel's NPC body, the masked female scavenger CH_NPC_ScavengerFemale_A (one slot, her helmet included), rebuilt
-        -- on EVE's skeleton with her bone lengths along EVE's rest directions (tools/characters/maps/hazel.json on
-        -- maps/scavenger.json). SBO's pak zSBO_Characters_P, not the game's paks.
+        -- on EVE's skeleton with her bone lengths along EVE's rest directions (bonemaps/hazel.json on
+        -- bonemaps/scavenger.json). SBO's pak zSBO_Characters_P, not the game's paks.
         body='/Game/Art/Character/SBO/Hazel/SBO_Hazel_Body.SBO_Hazel_Body',
         -- No face: her head is the helmet of her body. EVE's face stays on Mesh_Face, hidden, as her hair components.
         hide_face=true,
         resize=true,hide_hair=true},
     {id='kara',name='Kara',look=6,
         -- Kara's NPC body (CH_NPC_Kara slots 6 and 7, MI_ScavengerFemale_CV2) rebuilt on EVE's skeleton with her bone
-        -- lengths along EVE's rest directions (tools/characters/maps/kara.json on maps/scavenger.json), her head slots
+        -- lengths along EVE's rest directions (bonemaps/kara.json on bonemaps/scavenger.json), her head slots
         -- left out. SBO's pak zSBO_Characters_P, not the game's paks.
         body='/Game/Art/Character/SBO/Kara/SBO_Kara_Body.SBO_Kara_Body',
         -- Her own head has no JALI morphs. This is her sister Kaya's face (CH_NPC_Kaya_Facial, 180 morphs, Kaya's head
@@ -109,7 +109,7 @@ local ROWS={
         hair={
             -- Her own hair (CH_NPC_Kara slot Hair_02, MI_CH_NPC_Kara_Hair) on the skeleton of EVE's short hair
             -- EVE_HR_01 (EVE_HR_01_Skeleton, referenced and not shipped), with the weights of the EVE_HR_01 mesh
-            -- (tools/characters/maps/kara_hair.json). Same pak.
+            -- (bonemaps/kara_hair.json). Same pak.
             mesh='/Game/Art/Character/SBO/Kara/SBO_Kara_Hair.SBO_Kara_Hair',
             -- EVE_HR_01's AnimBP, on its skeleton (its pak data): KawaiiPhysics on the four front VF chains and the
             -- two side ex chains. SB's own class, no AnimBP shipped.
@@ -124,14 +124,14 @@ local ROWS={
     {id='enya',name='Enya',look=7,
         -- Enya's NPC body of her third look (CH_NPC_Enya_C_Body, worn by CH_NPC_Enya_Blueprint; CH_NPC_Enya_Blueprint_C
         -- wears her first body) rebuilt on EVE's skeleton with her bone lengths along EVE's rest directions
-        -- (tools/characters/maps/enya.json), her hair slot cut out. SBO's pak zSBO_Characters_P, not the game's paks.
+        -- (bonemaps/enya.json), her hair slot cut out. SBO's pak zSBO_Characters_P, not the game's paks.
         body='/Game/Art/Character/SBO/Enya/SBO_Enya_Body.SBO_Enya_Body',
         -- Her own face (CH_NPC_Enya_Facial, 180 JALI morphs) rebuilt on EVE's skeleton. Same pak.
         face='/Game/Art/Character/SBO/Enya/SBO_Enya_Face.SBO_Enya_Face',
         hair={
             -- Her own hair (CH_NPC_Enya_C_Body's Hair slot, MI_NPC_EnyaHair) rebound on the skeleton of SB's hair
             -- EVE_HR_Nikke_02 (DLC_2, EVE_HR_Nikke_02_Skeleton, referenced and not shipped): her nine strands on its long
-            -- and side chains (tools/characters/maps/enya_hair.json). Same pak.
+            -- and side chains (bonemaps/enya_hair.json). Same pak.
             mesh='/Game/Art/Character/SBO/Enya/SBO_Enya_Hair.SBO_Enya_Hair',
             -- EVE_HR_Nikke_02's AnimBP, on its skeleton (its pak data): 35 KawaiiPhysics nodes, no RigidBody node.
             -- SB's own class, no AnimBP shipped.
@@ -145,7 +145,7 @@ local ROWS={
         resize=true,hide_hair=true},
     {id='mothersphere',name='Mother Sphere',look=8,
         -- Mother Sphere's NPC body (CH_NPC_Motherspier_Body, worn by CH_NPC_Motherspier_Blueprint) rebuilt on EVE's
-        -- skeleton with her bone lengths along EVE's rest directions (tools/characters/maps/mothersphere.json), her hair
+        -- skeleton with her bone lengths along EVE's rest directions (bonemaps/mothersphere.json), her hair
         -- slot cut out. Its six skirt chains are laid on the skirt chains of SB's suit CH_P_EVE_50. The mesh names that
         -- suit's post-process AnimBP (/Game/Art/Character/PC/CH_P_EVE_50/Blueprints/CH_P_EVE_50_AnimBP, SB's own class,
         -- not shipped), which moves them. SBO's pak zSBO_Characters_P, not the game's paks.
@@ -155,7 +155,7 @@ local ROWS={
         hair={
             -- Her own hair (CH_NPC_Motherspier_Body's MI_CH_NPC_Motherspier_Hair01 slot) rebound on the skeleton of
             -- SB's NieR hair EVE_HR_Nier_03 (DLC_1, EVE_HR_Nier_03_Skeleton, referenced and not shipped): her five
-            -- strands on its long chains (tools/characters/maps/mothersphere_hair.json). Same pak.
+            -- strands on its long chains (bonemaps/mothersphere_hair.json). Same pak.
             mesh='/Game/Art/Character/SBO/MotherSphere/SBO_MotherSphere_Hair.SBO_MotherSphere_Hair',
             -- EVE_HR_Nier_03's AnimBP, as for Kaya (its pak data): 20 KawaiiPhysics nodes. SB's own class.
             anim='/Game/DLC_1/Art/Character/PC/00_HR/EVE_HR_Nier_03/EVE_HR_Nier_03_AnimBP.EVE_HR_Nier_03_AnimBP_C',
@@ -167,7 +167,7 @@ local ROWS={
         resize=true,hide_hair=true},
     {id='rael',name='Rael',look=9,
         -- Rael's NPC body (CH_NPC_Rael_Body, worn by CH_NPC_Rael_Blueprint_NPC) rebuilt on EVE's skeleton with her bone
-        -- lengths along EVE's rest directions (tools/characters/maps/rael.json), without its FX slot (Hide), her hair
+        -- lengths along EVE's rest directions (bonemaps/rael.json), without its FX slot (Hide), her hair
         -- slot cut out, her mask rigid on the head. Her cape is laid on the cape chains Ab-CapeA-BKL01/BKR01 of SB's suit
         -- CH_P_EVE_20. The mesh names that suit's post-process AnimBP
         -- (/Game/Art/Character/PC/CH_P_EVE_20/Blueprints/CH_P_EVE_20_AnimBP, SB's own class, not shipped), which moves
@@ -179,7 +179,7 @@ local ROWS={
         hair={
             -- Her ponytail (CH_NPC_Rael_Body's CH_NPC_Guard_Female_01_08_hair slot) rebound on the skeleton of SB's
             -- NieR hair EVE_HR_Nier_03 (DLC_1, EVE_HR_Nier_03_Skeleton, referenced and not shipped): Hair1-7 on its
-            -- chain Ab-Long-Bk-B (tools/characters/maps/rael_hair.json). Same pak.
+            -- chain Ab-Long-Bk-B (bonemaps/rael_hair.json). Same pak.
             mesh='/Game/Art/Character/SBO/Rael/SBO_Rael_Hair.SBO_Rael_Hair',
             -- EVE_HR_Nier_03's AnimBP, as for Kaya (its pak data): 20 KawaiiPhysics nodes. SB's own class.
             anim='/Game/DLC_1/Art/Character/PC/00_HR/EVE_HR_Nier_03/EVE_HR_Nier_03_AnimBP.EVE_HR_Nier_03_AnimBP_C',
@@ -191,7 +191,7 @@ local ROWS={
         resize=true,hide_hair=true},
     {id='roxanne',name='Roxanne',look=10,
         -- Roxanne's NPC body (CH_NPC_Roxane_Body, worn by CH_NPC_Roxane_Blueprint) rebuilt on EVE's skeleton with her
-        -- bone lengths along EVE's rest directions (tools/characters/maps/roxanne.json), her hair slot and the two hoses
+        -- bone lengths along EVE's rest directions (bonemaps/roxanne.json), her hair slot and the two hoses
         -- of her Metal slot cut out. Her skirt is laid on the skirt chains Ab-X-SkirtD/E/Q of SB's suit CH_P_EVE_20. The
         -- mesh names that suit's post-process AnimBP
         -- (/Game/Art/Character/PC/CH_P_EVE_20/Blueprints/CH_P_EVE_20_AnimBP, SB's own class, not shipped), which moves
@@ -203,7 +203,7 @@ local ROWS={
         hair={
             -- Her hair (CH_NPC_Roxane_Body's MI_CH_NPC_Xion_Female_01_Hair slot) and her hoses HairHoseA/B rebound on
             -- the skeleton of SB's NieR hair EVE_HR_Nier_03 (DLC_1, EVE_HR_Nier_03_Skeleton, referenced and not
-            -- shipped): the hoses on its chains Ab-Long-Bk-A and Ab-Long-Bk-B (tools/characters/maps/roxanne_hair.json).
+            -- shipped): the hoses on its chains Ab-Long-Bk-A and Ab-Long-Bk-B (bonemaps/roxanne_hair.json).
             -- Same pak.
             mesh='/Game/Art/Character/SBO/Roxanne/SBO_Roxanne_Hair.SBO_Roxanne_Hair',
             -- EVE_HR_Nier_03's AnimBP, as for Kaya (its pak data): 20 KawaiiPhysics nodes. SB's own class.
@@ -216,7 +216,7 @@ local ROWS={
         resize=true,hide_hair=true},
     {id='lily',name='Lily',of='lily',look=11,
         -- Lily's Artemis body (CH_NPC_01/CH_NPC_01_Body, worn by CH_NPC_01_Blueprint) rebuilt on EVE's skeleton with
-        -- her bone lengths along EVE's rest directions (tools/characters/maps/lily.json), her hair slot cut out. SBO's
+        -- her bone lengths along EVE's rest directions (bonemaps/lily.json), her hair slot cut out. SBO's
         -- pak zSBO_Characters_P, not the game's paks.
         body='/Game/Art/Character/SBO/Lily/SBO_Lily_Artemis_Body.SBO_Lily_Artemis_Body',
         -- Her own face (CH_NPC_01_Face_JALI2, 166 JALI morphs) rebuilt on EVE's skeleton with this body. Same pak.
@@ -224,7 +224,7 @@ local ROWS={
         hair=LILY_HAIR,resize=true,hide_hair=true},
     {id='lily_stargazer',name='Lily (Stargazer Coat)',of='lily',look=12,
         -- Lily's Stargazer Coat body (CH_NPC_01_DX/CH_NPC_Lilly_DX) rebuilt on EVE's skeleton with her bone lengths
-        -- along EVE's rest directions (tools/characters/maps/lily_stargazer.json), her hair slot cut out. Her skirt is
+        -- along EVE's rest directions (bonemaps/lily_stargazer.json), her hair slot cut out. Her skirt is
         -- laid on skirt chains of SB's suit CH_P_EVE_50. The mesh names that suit's post-process AnimBP
         -- (/Game/Art/Character/PC/CH_P_EVE_50/Blueprints/CH_P_EVE_50_AnimBP, SB's own class, not shipped), which moves
         -- them. SBO's pak zSBO_Characters_P, not the game's paks.
@@ -234,7 +234,7 @@ local ROWS={
         hair=LILY_HAIR,resize=true,hide_hair=true},
     {id='lily_rainy',name='Lily (Rainy Day)',of='lily',look=13,
         -- Lily's Rainy Day body (CH_NPC_Lily_02/CH_NPC_Lily_02_TypeB) rebuilt on EVE's skeleton with her bone lengths
-        -- along EVE's rest directions (tools/characters/maps/lily_rainy.json), her hair slot cut out. SBO's pak
+        -- along EVE's rest directions (bonemaps/lily_rainy.json), her hair slot cut out. SBO's pak
         -- zSBO_Characters_P, not the game's paks.
         body='/Game/Art/Character/SBO/Lily/SBO_Lily_Rainy_Body.SBO_Lily_Rainy_Body',
         -- Her own face (CH_NPC_01_Face_JALI2, 166 JALI morphs) rebuilt on EVE's skeleton with this body. Same pak.
@@ -242,7 +242,7 @@ local ROWS={
         hair=LILY_HAIR,resize=true,hide_hair=true},
     {id='lily_shower',name='Lily (Shower Day)',of='lily',look=14,
         -- Lily's Shower Day body (CH_NPC_Lily_02/CH_NPC_Lily_TypeC) rebuilt on EVE's skeleton with her bone lengths
-        -- along EVE's rest directions (tools/characters/maps/lily_shower.json), her hair slot cut out. SBO's pak
+        -- along EVE's rest directions (bonemaps/lily_shower.json), her hair slot cut out. SBO's pak
         -- zSBO_Characters_P, not the game's paks.
         body='/Game/Art/Character/SBO/Lily/SBO_Lily_Shower_Body.SBO_Lily_Shower_Body',
         -- Her own face (CH_NPC_01_Face_JALI2, 166 JALI morphs) rebuilt on EVE's skeleton with this body. Same pak.
@@ -250,7 +250,7 @@ local ROWS={
         hair=LILY_HAIR,resize=true,hide_hair=true},
     {id='lily_offduty',name='Lily (Off-duty)',of='lily',look=15,
         -- Lily's Off-duty body (CH_NPC_Lily_03/CH_NPC_Lily_03) rebuilt on EVE's skeleton with her bone lengths along
-        -- EVE's rest directions (tools/characters/maps/lily_offduty.json), her hair slot cut out. SBO's pak
+        -- EVE's rest directions (bonemaps/lily_offduty.json), her hair slot cut out. SBO's pak
         -- zSBO_Characters_P, not the game's paks.
         body='/Game/Art/Character/SBO/Lily/SBO_Lily_OffDuty_Body.SBO_Lily_OffDuty_Body',
         -- Her own face (CH_NPC_01_Face_JALI2, 166 JALI morphs) rebuilt on EVE's skeleton with this body. Same pak.
@@ -258,7 +258,7 @@ local ROWS={
         hair=LILY_HAIR,resize=true,hide_hair=true},
     {id='lily_dayoff',name='Lily (Day Off)',of='lily',look=16,
         -- Lily's Day Off body (CH_NPC_Lily_03/CH_NPC_Lily_03_TypeB) rebuilt on EVE's skeleton with her bone lengths
-        -- along EVE's rest directions (tools/characters/maps/lily_dayoff.json), her hair slot cut out. SBO's pak
+        -- along EVE's rest directions (bonemaps/lily_dayoff.json), her hair slot cut out. SBO's pak
         -- zSBO_Characters_P, not the game's paks.
         body='/Game/Art/Character/SBO/Lily/SBO_Lily_DayOff_Body.SBO_Lily_DayOff_Body',
         -- Her own face (CH_NPC_01_Face_JALI2, 166 JALI morphs) rebuilt on EVE's skeleton with this body. Same pak.
@@ -266,7 +266,7 @@ local ROWS={
         hair=LILY_HAIR,resize=true,hide_hair=true},
     {id='lily_yorha',name='Lily (YoRHa No.9 Type S)',of='lily',look=17,
         -- Lily's YoRHa No.9 Type S body (DLC_1 CH_NPC_Lily_Nier_01) without its proxy section, rebuilt on EVE's
-        -- skeleton with her bone lengths along EVE's rest directions (tools/characters/maps/lily_yorha.json), her hair
+        -- skeleton with her bone lengths along EVE's rest directions (bonemaps/lily_yorha.json), her hair
         -- slot cut out. Her skirt (its cloth simulation lost) is laid on skirt chains of SB's suit CH_P_EVE_50. The
         -- mesh names that suit's post-process AnimBP (/Game/Art/Character/PC/CH_P_EVE_50/Blueprints/CH_P_EVE_50_AnimBP,
         -- SB's own class, not shipped), which moves them. SBO's pak zSBO_Characters_P, not the game's paks.
@@ -276,7 +276,7 @@ local ROWS={
         hair=LILY_HAIR,resize=true,hide_hair=true},
     {id='iberis',name='Iberis',look=18,
         -- Iberis's NPC mesh (CH_NPC_Iberis, worn by CH_NPC_Iberis_Blueprint) without its head slots, rebuilt on EVE's
-        -- skeleton with her bone lengths along EVE's rest directions (tools/characters/maps/iberis.json), her hair slot
+        -- skeleton with her bone lengths along EVE's rest directions (bonemaps/iberis.json), her hair slot
         -- cut out. Her six skirt chains are laid on the skirt chains of SB's suit CH_P_EVE_50. The mesh names that
         -- suit's post-process AnimBP (/Game/Art/Character/PC/CH_P_EVE_50/Blueprints/CH_P_EVE_50_AnimBP, SB's own class,
         -- not shipped), which moves them. SBO's pak zSBO_Characters_P, not the game's paks.
@@ -287,7 +287,7 @@ local ROWS={
         hair={
             -- Her own hair (CH_NPC_Iberis's MI_CH_NPC_Iberis_Hair slot) rebound on the skeleton of SB's hair
             -- CH_P_EVE_Hair25 (CH_P_EVE_Hair25_Skeleton, referenced and not shipped): her six strands on six of its
-            -- chains (tools/characters/maps/iberis_hair.json). Same pak.
+            -- chains (bonemaps/iberis_hair.json). Same pak.
             mesh='/Game/Art/Character/SBO/Iberis/SBO_Iberis_Hair.SBO_Iberis_Hair',
             -- CH_P_EVE_Hair25's AnimBP, on its skeleton (its pak data): 11 KawaiiPhysics nodes, no RigidBody node.
             -- SB's own class.

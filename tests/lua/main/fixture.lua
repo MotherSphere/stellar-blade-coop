@@ -756,7 +756,7 @@ wx={}
 package.loaded['world.weather.weather']={new=function(o)
     wx.o=o
     return {slow=function(off) wx.slows[#wx.slows+1]=off end,status=function() return 'weather: test' end,
-        forecast=function() return 'weather: forecast' end,sky_bits=function() return false,127 end,
+        forecast=function() return 'weather: forecast' end,regions=function() return {} end,sky_bits=function() return false,127 end,
         command=function(word,a,b) wx.words[#wx.words+1]={word,a,b}; return true,'wx '..word end}
 end}
 -- The Doro race (online/modes/race/run.lua; race_test tests it): what race.new got, coop race's words, her race lines,

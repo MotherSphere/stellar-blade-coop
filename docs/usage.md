@@ -561,7 +561,7 @@ line the mod writes to its logs. `coop-status.txt` in the mod folder holds the s
 - Day and night: `sky=<state> h=<hour> el=<sun's elevation> ...`, the [day and night cycle](world/daynight-internals.md#the-request-and-the-status-line)'s
   state, hour, sun and moon, light factors and env volumes. Its changes are not logged as `link:` lines: its hour moves
   each second.
-- Weather: `wx=<state> r=<region> k=<kind> a=<amount> ...` and `wxf=<region>:<kind>:<from>:<to>;...`, the
+- Weather: `wx=<state> r=<region> k=<kind> a=<amount> ...` and `wxf=now=<s>;<region>:<kind>:<from>:<to>;...`, the
   [weather](world/weather-internals.md#the-status-lines) here and the coming spells. Their changes are not logged as
   `link:` lines: the amount moves every 250 ms.
 - Photo mode: `photo=<0|1|s|c> peer_photo=<0|1|s|c> frozen=<0|1> sync=<both|notice|off>`: yours and your friend's (`s`

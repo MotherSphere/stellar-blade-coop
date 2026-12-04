@@ -1055,8 +1055,11 @@ inline std::string masked(std::string_view text) {
 // on|off" (doro.lua: her mesh's tick option); for the day/night cycle
 // (world/daynight/sky.h, world/daynight/daynight.lua) "sky off|hold", "sky cycle <hz> <heading> [<dark> <wx> <region>]"
 // and "sky hour <minute> <hz> <heading> [<dark> <wx> <region>]" (whole numbers: hz 0 to 30, heading 0 to 359, minute 0
-// to 1439, dark 0 to 100, wx 0 or 1, region 0 to 127); for the weather (world/weather/weather.lua) "weather want
-// <on|off|held|still|none|down> <region 0 to 127> <exposed 0 or 1>", "weather set <kind> <game hours 1 to 24>",
+// to 1439, dark 0 to 100, wx 0 or 1, region 0 to 127) and "sky twin 0x<world> 0x<day volume> 0x<night preset> ..."
+// (Xion's night twins of that world, 1 to kSkyTwins pairs that replace the last ones) and "sky twin clear" (none);
+// for the weather
+// (world/weather/weather.lua) "weather want <on|off|held|still|none|down> <region 0 to 127> <exposed 0 or 1>",
+// "weather set <kind> <game hours 1 to 24>",
 // "weather clear" and "weather bench"; for the SBO lobby arrival's black
 // (online/lobby/arrival.lua, online/lobby/loading_game.inc) "loading lift"; for the co-op saves (game/slot.h,
 // game/twins.h) "saves probe" (read-only lines in the log), "saves convert" (make the co-op copies),
@@ -1203,8 +1206,9 @@ enum class Quests { none, on, off, status, probe, record, replay, force };
 enum class WorldAsk : uint8_t { on, off, status };
 enum class BikeAsk : uint8_t { load, free, gate_on, gate_off };
 // sky: SB's light back, the minute shown kept (photo mode), the shared clock, or a pinned minute
-// (world/daynight/sky.h's Mode).
-enum class SkyAsk : uint8_t { off, cycle, hour, hold };
+// (world/daynight/sky.h's Mode); twin: Xion's night twins (sky.h's Twin), which leave the mode as it is.
+enum class SkyAsk : uint8_t { off, cycle, hour, hold, twin };
+constexpr int kSkyTwins = 16; // sky twin's pairs at most (world/daynight/sky.h's kMaxTwins).
 // weather (world/weather/weather.lua, world/weather/weather_worker.inc): the module's state with the map's region and
 // whether EVE stands exposed, a test spell for the current region, the test spells cleared, the frame time bench.
 enum class WeatherAsk : uint8_t { want, set, clear, bench };
@@ -1319,6 +1323,9 @@ struct Request {
   worldclock::Kind kind = worldclock::Kind::clear; // weather set: the kind.
   uint8_t hours = 0;            // weather set: game hours, 1 to 24.
   bool exposed = false;         // weather want: EVE stands under the open sky.
+  uint64_t twin_world = 0;      // sky twin: the world, its pairs' day volumes and their night presets.
+  uint8_t twins = 0;
+  uint64_t twin_volume[kSkyTwins] = {}, twin_night[kSkyTwins] = {};
 };
 // What follows "fight ": its words split on single spaces. Command::none when anything is off.
 inline Request parse_fight(const std::string &text) {
@@ -1785,6 +1792,33 @@ inline Request parse_request(std::string text) {
   } else if (text == "sky off" || text == "sky hold") {
     r.command = Command::sky;
     r.sky = text[4] == 'o' ? SkyAsk::off : SkyAsk::hold;
+  } else if (text == "sky twin clear") {
+    r.command = Command::sky, r.sky = SkyAsk::twin; // twins 0: the writer drops its pairs.
+  } else if (text.rfind("sky twin ", 0) == 0) {
+    // Words of 0x and 1 to 16 hex digits, each plausible: the world, then pairs.
+    const auto address = [](std::string_view w, uint64_t &out) {
+      if (w.size() < 3 || w.size() > 18 || w.substr(0, 2) != "0x" ||
+          w.find_first_not_of("0123456789abcdefABCDEF", 2) != std::string_view::npos)
+        return false;
+      out = 0;
+      for (char c : w.substr(2))
+        out = out << 4 | uint64_t(c <= '9' ? c - '0' : (c | 0x20) - 'a' + 10);
+      return game::plausible(out);
+    };
+    std::vector<uint64_t> v;
+    for (size_t at = 9, end = 0; at <= text.size(); at = end + 1) {
+      end = text.find(' ', at);
+      end = end == std::string::npos ? text.size() : end;
+      uint64_t a = 0;
+      if (!address(std::string_view(text).substr(at, end - at), a))
+        return Request();
+      v.push_back(a);
+    }
+    if (v.size() < 3 || v.size() % 2 == 0 || v.size() > 1 + 2 * size_t(kSkyTwins))
+      return Request();
+    r.command = Command::sky, r.sky = SkyAsk::twin, r.twin_world = v[0], r.twins = uint8_t(v.size() / 2);
+    for (size_t i = 0; i < r.twins; ++i)
+      r.twin_volume[i] = v[1 + 2 * i], r.twin_night[i] = v[2 + 2 * i];
   } else if (text.rfind("sky ", 0) == 0) {
     std::string w[8];
     // Without or with the tail <dark> <wx> <region>: 5 or 8 fields for hour, 4 or 7 for cycle.

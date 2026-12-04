@@ -136,7 +136,12 @@ return {
         cache='W UE4SS-settings.ini bUseUObjectArrayCache jest włączone: może powodować przycięcia i awarie przy '
             ..'starcie. Ustaw false (wartość z Stellar Blade UE4SS 1.3).'},
     weather={lock='Pogoda oraz dzień i noc pozostają włączone w sesji online.',
-        toxic='Toksyczna burza. Schowaj się pod dachem.'},
+        toxic='Toksyczna burza. Schowaj się pod dachem.',
+        forecast='Prognoza pogody',
+        kinds={rain='Deszcz',storm='Burza',snow='Śnieg',sand='Burza piaskowa',toxic='Toksyczna burza',wind='Wiatr'},
+        regions={wasteland='Pustkowie',desert='Wielka Pustynia',eidos7='Eidos 7',eidos9='Eidos 9',xion='Xion',matrix11='Matrix 11',spire4='Spire 4',nikke='NIKKE',matrix13='Matrix XIII',halls='Lobby SBO'},
+        spell='%s od %s do %s',now='%s do %s',calm='Bezchmurnie przez 2 godziny',
+        arrive='Pogoda w Xionie: %s.',soon='%s w Xionie o %s.'},
     module_off='%s: nie udało się załadować, wyłączono do przeładowania moda. Powód podaje UE4SS.log.',
     modules={['online.partner']='Duch',['online.modes.nightop']='Nocna operacja',['fight.bosses']='Wycięci wrogowie',
         ['online.group']='Gra w grupie',['online.modes.race']='Wyścigi Doro',['eve']='Wycięte ruchy EVE',

@@ -137,7 +137,12 @@ return {
         cache='No UE4SS-settings.ini, bUseUObjectArrayCache está ativado: pode causar travadas e erros ao iniciar. '
             ..'Mude para false (o valor do Stellar Blade UE4SS 1.3).'},
     weather={lock='O clima e o ciclo de dia e noite ficam ativos em uma sessão online.',
-        toxic='Tempestade tóxica. Fique embaixo de um teto.'},
+        toxic='Tempestade tóxica. Fique embaixo de um teto.',
+        forecast='Previsão do tempo',
+        kinds={rain='Chuva',storm='Tempestade',snow='Neve',sand='Tempestade de areia',toxic='Tempestade tóxica',wind='Vento'},
+        regions={wasteland='Ermo',desert='Grande Deserto',eidos7='Eidos 7',eidos9='Eidos 9',xion='Xion',matrix11='Matrix 11',spire4='Spire 4',nikke='NIKKE',matrix13='Matrix XIII',halls='Lobby SBO'},
+        spell='%s das %s às %s',now='%s até %s',calm='Céu limpo pelas próximas 2 horas',
+        arrive='Clima em Xion: %s.',soon='%s em Xion às %s.'},
     module_off='%s: não foi possível carregar. Fora de serviço até a próxima recarga do mod. O UE4SS.log diz o motivo.',
     modules={['online.partner']='O fantasma',['online.modes.nightop']='Operação Noturna',
         ['fight.bosses']='Inimigos cortados',['online.group']='Jogo em grupo',['online.modes.race']='Corridas de Doro',

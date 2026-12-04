@@ -134,7 +134,12 @@ return {
         cache='I UE4SS-settings.ini är bUseUObjectArrayCache på: det kan ge hack och krascher vid start. Sätt den till '
             ..'false (värdet i Stellar Blade UE4SS 1.3).'},
     weather={lock='Väder och dag/natt förblir på i en onlinesession.',
-        toxic='Giftig storm. Ta skydd under ett tak.'},
+        toxic='Giftig storm. Ta skydd under ett tak.',
+        forecast='Väderprognos',
+        kinds={rain='Regn',storm='Åska',snow='Snö',sand='Sandstorm',toxic='Giftig storm',wind='Blåst'},
+        regions={wasteland='Ödemarken',desert='Stora öknen',eidos7='Eidos 7',eidos9='Eidos 9',xion='Xion',matrix11='Matrix 11',spire4='Spire 4',nikke='NIKKE',matrix13='Matrix XIII',halls='SBO-lobbyn'},
+        spell='%s %s till %s',now='%s till %s',calm='Klart de närmaste 2 timmarna',
+        arrive='Vädret i Xion: %s.',soon='%s i Xion kl. %s.'},
     module_off='%s: laddningen misslyckades, av tills modden laddas om. UE4SS.log säger varför.',
     modules={['online.partner']='Spöket',['online.modes.nightop']='Nattinsats',['fight.bosses']='Borttagna fiender',
         ['online.group']='Gruppspel',['online.modes.race']='Dorolopp',['eve']='EVEs borttagna rörelser',
