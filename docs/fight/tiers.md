@@ -39,7 +39,7 @@ yet, the first kills and the cap's lines of the last hour.
 
 | Command | What it does |
 | --- | --- |
-| `coop tiers` / `coop tiers status` | The state, this save's setting, the kills and the respawn seeds paid this hour |
+| `coop tiers` / `coop tiers status` | The state, this save's setting, the kills and the respawn seeds paid this hour. Then the nearest raised enemies (up to 4): tier, metres, clock hour from EVE's facing (12 ahead, 3 right) and height |
 | `coop tiers on` / `coop tiers off` | This save's setting |
 | `coop tiers pay` | Pays the open kills now |
 | `coop tiers force <1-3\|boss>` | The next spawn that can roll gets that tier (a test word) |

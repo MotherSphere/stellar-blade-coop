@@ -312,14 +312,14 @@ int main() {
   }
   { // The status line: the state, why, the run, the counts and the ring as tiers.lua parses them.
     Tiers t = armed();
-    assert(status_line("off", "none", 5, t.view()) == "tiers=off why=none run=5 seen=0 raised=0 kept=0 full=0 tk=-");
+    assert(status_line("off", "none", 5, t.view()) == "tiers=off why=none run=5 seen=0 raised=0 kept=0 full=0 tk=- tw=-");
     t.force(2);
     t.census({monster(1)}, true, hp100);
     Map m;
     m.at[1] = {true, 3, kEve};
     t.watch(kEve, m);
     assert(status_line("held", hold_word(Hold::zone), 9, t.view()) ==
-           "tiers=held why=zone run=9 seen=1 raised=1 kept=0 full=0 tk=1.2.0.1001.2");
+           "tiers=held why=zone run=9 seen=1 raised=1 kept=0 full=0 tk=1.2.0.1001.2 tw=-");
     assert(std::string(hold_word(Hold::none)) == "none" && std::string(hold_word(Hold::photo)) == "photo");
   }
   { // line_of: millionths to rates, the ids as given; a line of 10 passes set(), above it does not.
@@ -327,6 +327,53 @@ int main() {
     assert(l.hp == 1.5f && l.atk == 1e-6f && l.effects[0] == 7 && l.effects[2] == 9);
     Tiers t;
     assert(t.set(1, line_of({10'000'000, 0}, {})) && !t.set(1, line_of({10'000'001, 0}, {})));
+  }
+  { // way_to: metres in 3D, metres up and the clock hour from EVE's yaw (12 ahead, 3 right, 6 behind, 9 left).
+    const float eve[3] = {0, 0, 0};
+    const float ahead[3] = {4000, 0, 0}, right[3] = {0, 3000, 500}, behind[3] = {-1000, 0, -300};
+    Way w = way_to(eve, 0, ahead);
+    assert(w.metres == 40 && w.up == 0 && w.hour == 12);
+    w = way_to(eve, 0, right);
+    assert(w.metres == 30 && w.up == 5 && w.hour == 3);
+    assert(way_to(eve, 0, behind).hour == 6 && way_to(eve, 90, ahead).hour == 9);
+    assert(way_to(eve, -90, ahead).hour == 3 && way_to(eve, 450, ahead).hour == 9);
+  }
+  { // tw=: watch() keeps the place of a live kept actor; the nearest kSpots, nearest first; none without EVE's place,
+    // a dead actor leaves, a non-finite place is left out.
+    Tiers t = armed();
+    t.force(1);
+    t.census({monster(1)}, true, hp100);
+    t.force(2);
+    t.census({monster(1), monster(2)}, true, hp100);
+    Map m;
+    m.at[1] = {true, 1, 0, true, {5000, 0, 0}};
+    m.at[2] = {true, 1, 0, true, {0, -2000, 0}};
+    t.watch(kEve, m);
+    View v = t.view();
+    assert(v.spots.size() == 2 && way_words(v) == " tw=-");
+    v.eve_ok = true;
+    assert(way_words(v) == " tw=2.0.20.0.9;1.0.50.0.12");
+    m.at[2] = {true, 3, kEve};
+    t.watch(kEve, m);
+    v = t.view();
+    v.eve_ok = true;
+    assert(way_words(v) == " tw=1.0.50.0.12");
+    v.spots[0].at[0] = std::numeric_limits<float>::quiet_NaN();
+    assert(way_words(v) == " tw=-");
+    Tiers many = armed();
+    std::vector<Actor> six;
+    for (uint32_t g = 1; g <= 6; ++g) {
+      many.force(1);
+      six.push_back(monster(g));
+      many.census(six, true, hp100);
+    }
+    Map far;
+    for (uint32_t g = 1; g <= 6; ++g)
+      far.at[g] = {true, 1, 0, true, {float(g) * 1000, 0, 0}};
+    many.watch(kEve, far);
+    v = many.view();
+    v.eve_ok = true;
+    assert(way_words(v) == " tw=1.0.10.0.12;1.0.20.0.12;1.0.30.0.12;1.0.40.0.12");
   }
   std::puts("tiers_test ok");
   return 0;

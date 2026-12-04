@@ -27,7 +27,9 @@
 // - ApplyEffect 0x141ad1af0 returns null at once for effect id 0: id 0 means no call.
 #pragma once
 
+#include <algorithm>
 #include <array>
+#include <cmath>
 #include <cstddef>
 #include <cstdint>
 #include <string>
@@ -44,7 +46,7 @@ constexpr size_t kRowCounts[] = {0x78, 0x88, 0x98, 0x140}; // EventOnDead, Event
 constexpr uint8_t kTypeMonster = 3, kTypeBoss = 4;
 constexpr uint8_t kZonePublic = 1; // ZoneTable row +0x25, ESBZoneType Zone_Public (enumerators 0x145e29730).
 constexpr int kStatHp = 1, kStatMaxHpRate = 4, kStatAttackRate = 28;
-constexpr size_t kMaxKept = 128, kRingSize = 16;
+constexpr size_t kMaxKept = 128, kRingSize = 16, kSpots = 4; // kSpots: the nearest kept actors on the status line
 constexpr uint32_t kChancePerMille = 50;          // 5 % of the eligible Monsters roll a tier
 constexpr uint32_t kWeights[3] = {600, 300, 100}; // tiers 1, 2, 3 out of 1000
 constexpr uint8_t kForceNone = 0, kForceBoss = 4; // tiers force <0-4>: 1-3 a tier, 4 the boss line
@@ -156,12 +158,60 @@ inline const char *hold_word(Hold h) {
   return w[size_t(h)];
 }
 
-// The counts and the ring, copied on the logic thread for coop-status.txt.
+// A kept actor's place for the status line's tw= (coop tiers' way to it): its tier and its FSBActor +0x4cc location
+// (cm) at the last kill watch that found it alive.
+struct Spot {
+  uint8_t tier = 0;
+  bool boss = false;
+  float at[3] = {};
+};
+
+// The counts and the ring, copied on the logic thread for coop-status.txt. spots: the kept actors with a place, at most
+// kMaxKept. eve: our EVE's FSBActor +0x4cc location and +0x4e4 rotation (pitch, yaw, roll, degrees), when eve_ok.
 struct View {
   size_t seen = 0, kept = 0;
   uint32_t raised = 0, full = 0, kills = 0;
   std::array<Kill, kRingSize> ring{};
+  std::vector<Spot> spots;
+  bool eve_ok = false;
+  float eve_at[3] = {}, eve_rot[3] = {};
 };
+
+// One spot as EVE sees it: metres away (3D), metres above her (negative below) and the clock hour from her facing
+// (12 ahead, 3 right, 6 behind, 9 left). UE's yaw turns clockwise seen from above, as atan2(dy, dx) does here.
+struct Way {
+  uint32_t metres = 0;
+  int32_t up = 0;
+  uint32_t hour = 12;
+};
+inline Way way_to(const float eve[3], float yaw, const float at[3]) {
+  const float dx = at[0] - eve[0], dy = at[1] - eve[1], dz = at[2] - eve[2];
+  Way w;
+  w.metres = uint32_t(std::lround(std::sqrt(dx * dx + dy * dy + dz * dz) / 100.f));
+  w.up = int32_t(std::lround(dz / 100.f));
+  float rel = std::atan2(dy, dx) * 57.29578f - yaw;
+  rel = std::fmod(std::fmod(rel, 360.f) + 360.f, 360.f);
+  const uint32_t h = uint32_t(std::lround(rel / 30.f)) % 12;
+  w.hour = h == 0 ? 12 : h;
+  return w;
+}
+
+// The nearest kSpots kept actors, nearest first: " tw=<tier>.<boss>.<metres>.<up>.<hour>;..." (" tw=-" with none or
+// with EVE unread). A non-finite place is left out.
+inline std::string way_words(const View &v) {
+  std::vector<std::pair<Way, const Spot *>> ways;
+  if (v.eve_ok && std::isfinite(v.eve_rot[1]))
+    for (const Spot &s : v.spots)
+      if (std::isfinite(s.at[0]) && std::isfinite(s.at[1]) && std::isfinite(s.at[2]))
+        ways.push_back({way_to(v.eve_at, v.eve_rot[1], s.at), &s});
+  std::sort(ways.begin(), ways.end(), [](const auto &a, const auto &b) { return a.first.metres < b.first.metres; });
+  std::string s = " tw=";
+  for (size_t i = 0; i < ways.size() && i < kSpots; ++i)
+    s += (i ? ";" : "") + std::to_string(ways[i].second->tier) + '.' + (ways[i].second->boss ? '1' : '0') + '.' +
+         std::to_string(ways[i].first.metres) + '.' + std::to_string(ways[i].first.up) + '.' +
+         std::to_string(ways[i].first.hour);
+  return ways.empty() ? s + '-' : s;
+}
 
 // The newest kills, oldest first: " tk=<seq>.<tier>.<boss>.<id>.<index>;..." (" tk=-" with none).
 inline std::string ring_words(const View &v) {
@@ -178,11 +228,11 @@ inline std::string ring_words(const View &v) {
 }
 
 // coop-status.txt's tiers line (fight/tiers/tiers.lua reads it): tiers=<on|off|held|faulted> why=<word> run=<this
-// DLL's run> seen=<n> raised=<n> kept=<n> full=<n> tk=<ring>.
+// DLL's run> seen=<n> raised=<n> kept=<n> full=<n> tk=<ring> tw=<ways>.
 inline std::string status_line(const char *state, const char *why, uint64_t run, const View &v) {
   return std::string("tiers=") + state + " why=" + why + " run=" + std::to_string(run) +
          " seen=" + std::to_string(v.seen) + " raised=" + std::to_string(v.raised) + " kept=" + std::to_string(v.kept) +
-         " full=" + std::to_string(v.full) + ring_words(v);
+         " full=" + std::to_string(v.full) + ring_words(v) + way_words(v);
 }
 
 // A `tiers set` line as link/protocol.h parsed it: rates in millionths, effect ids.
@@ -197,6 +247,8 @@ struct Seen {
   bool present = false; // still in the logic actor map
   int32_t life = 0;
   uint32_t last_player = 0; // la +0x638
+  bool placed = false;      // at read (FSBActor +0x4cc)
+  float at[3] = {};
 };
 
 class Tiers {
@@ -268,7 +320,7 @@ public:
       }
       Raise r = raise_of(l, hp_value(a.guid), !boss || boss_hp);
       r.guid = a.guid, r.tier = tier, r.boss = boss;
-      kept_.push_back({a.guid, tier, boss, a.spawn_id, a.spawn_index});
+      kept_.push_back({a.guid, tier, boss, a.spawn_id, a.spawn_index, false, {}});
       ++raised_;
       out.push_back(std::move(r));
     }
@@ -281,6 +333,8 @@ public:
     for (size_t i = 0; i < kept_.size();) {
       const Seen s = look(kept_[i].guid);
       if (s.present && !gone(s.life)) {
+        if (s.placed)
+          std::copy(s.at, s.at + 3, kept_[i].at), kept_[i].placed = true;
         ++i;
         continue;
       }
@@ -299,7 +353,17 @@ public:
     const auto s = seen_.find(guid);
     return type == kTypeBoss || s == seen_.end() || s->second;
   }
-  View view() const { return {seen_.size(), kept_.size(), raised_, full_, seq_, ring_}; }
+  View view() const {
+    View v{seen_.size(), kept_.size(), raised_, full_, seq_, ring_, {}, false, {}, {}};
+    for (const Kept &k : kept_)
+      if (k.placed) {
+        Spot s;
+        s.tier = k.tier, s.boss = k.boss;
+        std::copy(k.at, k.at + 3, s.at);
+        v.spots.push_back(s);
+      }
+    return v;
+  }
 
   size_t seen() const { return seen_.size(); }
   uint32_t raised() const { return raised_; }
@@ -315,6 +379,8 @@ private:
     uint8_t tier;
     bool boss;
     uint32_t spawn_id, spawn_index;
+    bool placed;
+    float at[3];
   };
   static bool in(const std::vector<uint64_t> &v, uint64_t x) {
     for (const uint64_t y : v)

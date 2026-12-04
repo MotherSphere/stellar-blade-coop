@@ -184,6 +184,18 @@ assert(s.tiers.state().native=='held' and s.tiers.state().held=='zone' and s.tie
 assert(s.tiers.line():match('^tiers: held zone save on, seen 3 raised 1 kills 0, respawn seeds 0/50 this hour$'),
     s.tiers.line())
 
+-- tw=: the way to the nearest raised enemies, nearest first, as the native part orders them
+s.status=SLOT..'tiers=on why=none run=6 seen=3 raised=2 kept=2 full=0 tk=- tw=1.0.12.0.3;3.1.40.-5.12\n'
+tick(s)
+assert(s.tiers.line():match("; nearest raised: tier 1 12 m at 3 o'clock; boss tier 3 40 m at 12 o'clock, 5 m down$"),
+    s.tiers.line())
+s.status=SLOT..'tiers=on why=none run=6 seen=3 raised=2 kept=2 full=0 tk=- tw=2.0.7.4.9\n'
+tick(s)
+assert(s.tiers.line():match("; nearest raised: tier 2 7 m at 9 o'clock, 4 m up$"),s.tiers.line())
+s.status=SLOT..'tiers=on why=none run=6 seen=3 raised=2 kept=2 full=0 tk=- tw=-\n'
+tick(s)
+assert(not s.tiers.line():find('nearest',1,true),s.tiers.line())
+
 -- a refused ask is sent again at the next tick
 s=world()
 assert(s.tiers.set(true))

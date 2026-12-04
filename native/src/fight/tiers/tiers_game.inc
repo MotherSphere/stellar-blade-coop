@@ -132,10 +132,31 @@ void tiers_watch(uint64_t logic) {
         game_function<FindActor>(kFindActor)(reinterpret_cast<void *>(logic), int32_t(guid)));
     fight::tiers::Actor a;
     uint64_t fsb = 0;
-    if (la && tiers_read(la, guid, a, fsb))
+    if (la && tiers_read(la, guid, a, fsb)) {
       s.present = true, s.life = a.life, s.last_player = at<uint32_t>(la + fight::kLastPlayer);
+      // FSBActor +0x4cc: its location, which FUN_14227d070 (from 0x141a52120) passes on as the game actor's place.
+      for (int k = 0; k < 3; ++k)
+        s.at[k] = at<float>(fsb + fight::kLocation + 4 * size_t(k));
+      s.placed = true;
+    }
     return s;
   });
+}
+// Our EVE's place and facing for the status line's tw= (the way to each kept actor): FSBActor +0x4cc and +0x4e4.
+void tiers_eve_place(uint64_t logic, fight::tiers::View &v) {
+  const uint32_t eve = tiers_eve.load();
+  const uint64_t la = eve ? reinterpret_cast<uintptr_t>(
+                                game_function<FindActor>(kFindActor)(reinterpret_cast<void *>(logic), int32_t(eve)))
+                          : 0;
+  fight::tiers::Actor a;
+  uint64_t fsb = 0;
+  if (!la || !tiers_read(la, eve, a, fsb))
+    return;
+  for (int k = 0; k < 3; ++k) {
+    v.eve_at[k] = at<float>(fsb + fight::kLocation + 4 * size_t(k));
+    v.eve_rot[k] = at<float>(fsb + fight::kFsbRotation + 4 * size_t(k));
+  }
+  v.eve_ok = true;
 }
 // One run of the job on SB's logic thread.
 __declspec(noinline) void tiers_simulate_body(fight::Job &job) {
@@ -177,8 +198,10 @@ __declspec(noinline) void tiers_simulate_body(fight::Job &job) {
     tiers_census(logic, tiers_hold == uint8_t(fight::tiers::Hold::none));
   }
   tiers_watch(logic);
+  fight::tiers::View v = tiers_core.view();
+  tiers_eve_place(logic, v);
   if (tiers_view_m.try_lock()) {
-    tiers_view = tiers_core.view();
+    tiers_view = std::move(v);
     tiers_view_m.unlock();
   }
   if (!tiers_beat.latched())

@@ -13,7 +13,8 @@
 local Pay=require('fight.tiers.pay')
 local Tiers={BATCH=30} -- Seconds between two batches.
 
--- The status line's tiers field: {state, why, run, seen, raised, kept, full, events}, or nil with none.
+-- The status line's tiers field: {state, why, run, seen, raised, kept, full, events, ways}, or nil with none. ways: the
+-- nearest raised enemies from tw=, nearest first, {tier, boss, metres, up, hour} (hour 12 ahead of EVE, 3 right).
 local function parse(status)
     local line=('\n'..(status or '')):match('\ntiers=([^\r\n]*)')
     if not line then return nil end
@@ -23,6 +24,10 @@ local function parse(status)
         s.events[#s.events+1]={seq=tonumber(q),tier=tonumber(t),boss=tonumber(b),id=tonumber(id),index=tonumber(i)}
     end
     s.kills=tonumber((s.tk or ''):match('(%d+)%.[^;]*$')) or 0
+    s.ways={}
+    for t,b,m,u,h in (s.tw or ''):gmatch('(%d+)%.(%d+)%.(%d+)%.(%-?%d+)%.(%d+)') do
+        s.ways[#s.ways+1]={tier=tonumber(t),boss=b=='1',metres=tonumber(m),up=tonumber(u),hour=tonumber(h)}
+    end
     return s
 end
 
@@ -222,14 +227,20 @@ function Tiers.new(o)
             held=native and native.state=='held' and native.why or nil,save=p and p.on() or false,
             open=p and p.open() or 0}
     end
-    -- coop tiers' line.
+    -- coop tiers' line, then the way to the nearest raised enemies: "tier 1 40 m at 12 o'clock, 5 m up".
     function self.line()
         local n=native or {}
         local p=journal()
         local word=n.state or 'off'
         if word=='held' then word=word..' '..tostring(n.why) end
-        return string.format('tiers: %s save %s, seen %s raised %s kills %d, respawn seeds %d/%d this hour',word,
+        local text=string.format('tiers: %s save %s, seen %s raised %s kills %d, respawn seeds %d/%d this hour',word,
             p and p.on() and 'on' or 'off',n.seen or 0,n.raised or 0,n.kills or 0,p and p.used() or 0,Pay.CAP)
+        for i,w in ipairs(n.ways or {}) do
+            local up=w.up>0 and ', '..w.up..' m up' or w.up<0 and ', '..-w.up..' m down' or ''
+            text=text..(i==1 and '; nearest raised: ' or '; ')..(w.boss and 'boss ' or '')..'tier '..w.tier..' '..
+                w.metres..' m at '..w.hour.." o'clock"..up
+        end
+        return text
     end
     return self
 end
