@@ -262,6 +262,7 @@ public:
   // that world draws them: a pair of an older world never meets a new world's array.
   void twins(uintptr_t world, const Twin *list, int n) {
     twin_world_ = world;
+    twin_settings_ = 0;
     twin_count_ = n < 0 ? 0 : n > kMaxTwins ? kMaxTwins : n;
     for (int i = 0; i < twin_count_; ++i)
       twins_[i] = list[i];
@@ -314,6 +315,15 @@ public:
       drop();
       world_ = world;
       settings_ = settings;
+    }
+    // Lua's pairs hold for the first WorldSettings a pass in their world finds. A pass with a world that finds none,
+    // other ones or another world drops them: a load in place at the old addresses never draws an old night preset.
+    // A pass with no world (an off) keeps them, as Lua sends a world's pairs once.
+    if (world && twin_count_) {
+      if (!twin_settings_)
+        twin_settings_ = world == twin_world_ ? settings : 0;
+      else if (world != twin_world_ || settings != twin_settings_)
+        twin_count_ = 0;
     }
     if (gliding_ && (utc_ms < glide_ms_ || utc_ms - glide_ms_ >= kGlideMs))
       gliding_ = false; // Its time is up, or the PC clock went back: the target is written below.
@@ -597,6 +607,7 @@ private:
   Twin twins_[kMaxTwins] = {}; // Lua's pairs for twin_world_.
   int twin_count_ = 0;
   uintptr_t twin_world_ = 0;
+  uintptr_t twin_settings_ = 0; // The WorldSettings the pairs hold for, 0 before a pass in twin_world_ found one.
   uintptr_t world_ = 0, settings_ = 0, array_ = 0;
   int32_t num_ = 0, overlay_ = 0;
   Light light_{}, start_{}, drawn_{}; // start_: the light drawn when the running glide started.

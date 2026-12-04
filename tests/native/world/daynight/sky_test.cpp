@@ -692,6 +692,24 @@ int main() {
     twin.pass(0xF100, ws, Want{Mode::cycle, 0, 8, 0, 50, true, 0}, midnight, &ov);
     assert(twin.twinned() == 2 && near(get<float>(a, kFogDensity), 0.06) && get<float>(b, kFogDensity) == 0.02f);
     assert(get<float>(b, kSun) == 1);
+    // A load in place: the same world address with no WorldSettings for a pass, then the same addresses again. The
+    // pairs died with their world: no twin is drawn, even before Lua's "sky twin clear".
+    twin.pass(0xF100, 0, Want{Mode::cycle, 0, 8, 0}, midnight);
+    twin.pass(0xF100, ws, Want{Mode::cycle, 0, 8, 0}, midnight);
+    assert(twin.twinned() == 0);
+    // An off (passes with no world) keeps them: the cycle back on in the same world draws them again.
+    twin.twins(0xF100, pairs, 2);
+    twin.pass(0xF100, ws, Want{Mode::cycle, 0, 8, 0}, midnight);
+    twin.pass(0xF100, ws, Want{}, midnight);
+    twin.pass(0, 0, Want{}, 0);
+    twin.pass(0xF100, ws, Want{Mode::cycle, 0, 8, 0}, midnight);
+    assert(twin.twinned() == 2);
+    // Pairs that come while the world has no WorldSettings yet hold for the WorldSettings it gets.
+    twin.pass(0xF300, 0, Want{Mode::cycle, 0, 8, 0}, midnight);
+    twin.twins(0xF300, pairs, 2);
+    twin.pass(0xF300, 0, Want{Mode::cycle, 0, 8, 0}, midnight);
+    twin.pass(0xF300, ws, Want{Mode::cycle, 0, 8, 0}, midnight);
+    assert(twin.twinned() == 2);
   }
   return 0;
 }
