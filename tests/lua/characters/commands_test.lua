@@ -133,7 +133,8 @@ assert(Roster.get('nobody')==nil,'An unknown id has no row')
 local calls={}
 local Cmd=Commands.new({wear={put=function(id,mix) calls[#calls+1]='put '..id..(mix and ' mix' or ''); return true,'put '..id end,
     off=function() calls[#calls+1]='off'; return true,'off' end,
-    status=function() calls[#calls+1]='status'; return true,'status' end}})
+    status=function() calls[#calls+1]='status'; return true,'status' end,
+    probe=function() calls[#calls+1]='probe'; return true,'probe' end}})
 for i,w in ipairs({{'tachy','put tachy'},{'raven','put raven'},{'off','off'},{'status','status'},{nil,'status'}}) do
     local ok,line=Cmd.character(w[1])
     assert(ok and line==w[2] and calls[i]==w[2],tostring(line))
@@ -146,8 +147,10 @@ local ok,line=Cmd.character('list')
 assert(ok and line=='coop character: tachy (Tachy), raven (Raven), kaya (Kaya), scarlet (Scarlet), hazel (Hazel), kara (Kara), enya (Enya), mothersphere (Mother Sphere), rael (Rael), roxanne (Roxanne), lily (Lily), lily_stargazer (Lily (Stargazer Coat)), lily_rainy (Lily (Rainy Day)), lily_shower (Lily (Shower Day)), lily_offduty (Lily (Off-duty)), lily_dayoff (Lily (Day Off)), lily_yorha (Lily (YoRHa No.9 Type S)), iberis (Iberis)' and #calls==5,line)
 ok,line=Cmd.character('tachy','mix')
 assert(ok and calls[6]=='put tachy mix','mix reaches the wear')
+ok,line=Cmd.character('probe')
+assert(ok and line=='probe' and calls[#calls]=='probe','probe reaches the wear')
 ok,line=Cmd.character('off','mix')
-assert(not ok and line==USE and #calls==6,'mix only follows a name')
+assert(not ok and line==USE and #calls==7,'mix only follows a name')
 local bare=Commands.new({})
 ok,line=bare.character('list')
 assert(ok and line=='coop character: tachy (Tachy), raven (Raven), kaya (Kaya), scarlet (Scarlet), hazel (Hazel), kara (Kara), enya (Enya), mothersphere (Mother Sphere), rael (Rael), roxanne (Roxanne), lily (Lily), lily_stargazer (Lily (Stargazer Coat)), lily_rainy (Lily (Rainy Day)), lily_shower (Lily (Shower Day)), lily_offduty (Lily (Off-duty)), lily_dayoff (Lily (Day Off)), lily_yorha (Lily (YoRHa No.9 Type S)), iberis (Iberis)',line)

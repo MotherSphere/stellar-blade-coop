@@ -1,6 +1,6 @@
 {
   "character": "rael",
-  "about": "Rael (CH_NPC_Rael_Body, CH_NPC_Rael_Skeleton: Root, SC_LinkTarget, Bip001; pelvis 107.90, head 168.25, the tallest body) has Kaya's helper families with Kaya's roles (audit night-rael/audit-rael.txt, weighted mean t on the main segment, 0 = upper joint): UpperArm Twist t 0.29 -> UpperArm-Tw0; Twist1 t 0.49 -> UpperArm-Tw1; Sub t 0.74 -> Bip001-UpperArm; Forearm Sub t 0.17 -> Bip001-Forearm; ForeArm Twist t 0.46 -> Forearm-Tw1; Twist1 t 0.82 -> Forearm-Tw0; Thigh Twist t 0.16 -> Thigh-Tw0; Twist1 t 0.36 -> Thigh-Tw1; Sub t 0.79 -> Bip001-Thigh; Calf Sub t 0.15 -> Bip001-Calf; Calf Twist t 0.29 -> Calf-Tw1; Twist1 t 0.88 -> Calf-Tw0. Ab-X-Toe0 -> Bip001-X-Toe0. Breast_X (child of Spine2) -> EVE's breast spring Ab-X-Breast. The body glb is CH_NPC_Rael_Body without slot 5 (Hide: the FX rings Mark, Head_Ring, Body_Ring). The mask slot is rigid on Bip001-Head (HeadMask1-3 have no EVE chain). The hair slot leaves the body for SBHair (rael_hair.json). Cape (forward is +X, left is -Y): CH_P_EVE_20_AnimBP simulates Ab-CapeA-BKL01 and BKR01 (11 bones each on EVE's skeleton, from the clavicles, Kawaii). Her back panels CapeC_L/R (7 bones, 95.3 cm, from the clavicles, roots 0.2 cm off EVE's in Y) lie on those chains. Her side panels CapeB_L/R (101.2 cm) follow the same chain bones by the share of their own arc length. Her middle BackCape (7 bones, 91.4 cm, from Spine2) goes half to BKL, half to BKR, each bone to the chain bone nearest by arc length (a split by span gave 12 influences on a vertex). Her front panels CapeA_L/R get no driven chain: they stay on the clavicle they hang from, as the belt bones LeftCapeBelt2/RightCapeBelt2 (children of CapeA_X_1). LeftCapeBelt1/RightCapeBelt1 follow the breast they hang from, MidCapeBelt Spine2. The cape bones keep their own weights through the joint zones and get no spring weights. Shipped build: EVE's own weights at the knees only (zones_off). Night 2026-12-04 posetest (night-rael): her own weights 22 fails, knee 16 with no region worse by more than 2 points; all zones 16 fails with 26 regions worse; knee + ankle and knee + elbow 16 fails with regions worse; a wider knee zone (10/18 cm) and the knee from CH_P_EVE_08 gave the same 16 fails. Her NvCloth (CH_NPC_Rael_Body_Clothing_0, CH_NPC_Rael_Clothing_1) does not survive the glb export.",
+  "about": "Rael (CH_NPC_Rael_Body, CH_NPC_Rael_Skeleton: Root, SC_LinkTarget, Bip001; pelvis 107.90, head 168.25, the tallest body) has Kaya's helper families with Kaya's roles (audit night-rael/audit-rael.txt, weighted mean t on the main segment, 0 = upper joint): UpperArm Twist t 0.29 -> UpperArm-Tw0; Twist1 t 0.49 -> UpperArm-Tw1; Sub t 0.74 -> Bip001-UpperArm; Forearm Sub t 0.17 -> Bip001-Forearm; ForeArm Twist t 0.46 -> Forearm-Tw1; Twist1 t 0.82 -> Forearm-Tw0; Thigh Twist t 0.16 -> Thigh-Tw0; Twist1 t 0.36 -> Thigh-Tw1; Sub t 0.79 -> Bip001-Thigh; Calf Sub t 0.15 -> Bip001-Calf; Calf Twist t 0.29 -> Calf-Tw1; Twist1 t 0.88 -> Calf-Tw0. Ab-X-Toe0 -> Bip001-X-Toe0. Breast_X (child of Spine2) -> EVE's breast spring Ab-X-Breast. The body glb is CH_NPC_Rael_Body without slot 5 (Hide: the FX rings Mark, Head_Ring, Body_Ring). The mask slot is rigid on Bip001-Head (HeadMask1-3 have no EVE chain). The hair slot leaves the body for SBHair (rael_hair.json). Cape (forward is +X, left is -Y): CH_P_EVE_20_AnimBP simulates Ab-CapeA-BKL01 and BKR01 (11 bones each on EVE's skeleton, from the clavicles, Kawaii). Her back panels CapeC_L/R (7 bones, 95.3 cm, from the clavicles, roots 0.2 cm off EVE's in Y) lie on those chains. Her side panels CapeB_L/R (101.2 cm) follow the same chain bones by the share of their own arc length. Her middle BackCape (7 bones, 91.4 cm, from Spine2) goes half to BKL, half to BKR, each bone to the chain bone nearest by arc length (a split by span gave 12 influences on a vertex). Her front panels CapeA_L/R get no driven chain: they stay on the clavicle they hang from, as the belt bones LeftCapeBelt2/RightCapeBelt2 (children of CapeA_X_1). LeftCapeBelt1/RightCapeBelt1 follow the breast they hang from, MidCapeBelt Spine2. The cape bones keep their own weights through the joint zones and get no spring weights. Shipped build: EVE's own weights at the knees only (zones_off). Night 2026-12-04 posetest (night-rael): her own weights 22 fails, knee 16 with no region worse by more than 2 points; all zones 16 fails with 26 regions worse; knee + ankle and knee + elbow 16 fails with regions worse; a wider knee zone (10/18 cm) and the knee from CH_P_EVE_08 gave the same 16 fails. Her NvCloth (CH_NPC_Rael_Body_Clothing_0, CH_NPC_Rael_Clothing_1) does not survive the glb export. Motion check 2026-12-04 (motion.py): CH_P_EVE_20_AnimBP's own capsules on Bip001-Spine2 (radius 20.1, set for EVE's narrow cape) held Ab-CapeA-BKL03-06 and BKR03-06 2.2 to 7.5 cm inside at rest. The chain offset (-1.5, +-5.0, -0.75) cm moves those bones toward the spine: every moved bone now rests at most 2.3 cm inside a limit (SB's EVE_20 cape: 1.5). The skin stays in place.",
   "dest": "/Game/Art/Character/SBO/Rael",
   "body": {
     "asset": "SBO_Rael_Body",
@@ -214,14 +214,24 @@
     }
   },
   "chains": {
-    "CapeC_L_1": [
-      "Ab-CapeA-BKL01",
-      11
-    ],
-    "CapeC_R_1": [
-      "Ab-CapeA-BKR01",
-      11
-    ]
+    "CapeC_L_1": {
+      "to": "Ab-CapeA-BKL01",
+      "bones": 11,
+      "offset_cm": [
+        -1.5,
+        5.0,
+        -0.75
+      ]
+    },
+    "CapeC_R_1": {
+      "to": "Ab-CapeA-BKR01",
+      "bones": 11,
+      "offset_cm": [
+        -1.5,
+        -5.0,
+        -0.75
+      ]
+    }
   },
   "joints": {
     "skip_slots": [

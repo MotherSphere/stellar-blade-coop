@@ -1,6 +1,6 @@
 {
   "character": "mothersphere",
-  "about": "Mother Sphere (CH_NPC_Motherspier_Body, CH_NPC_Motherspier_Skeleton: Root, Base, Bip001; pelvis 83.01, head 127.56, the smallest body) has Kaya's helper families. Each target is the EVE body bone at the place of the skin it carries (bind pose, weighted mean t on its main segment, 0 = upper joint; audit night-ms/audit-ms.txt): UpperArm Twist upper arm 61 % t 0.30 / clavicle 39 % -> UpperArm-Tw0; Twist1 t 0.60 -> UpperArm-Tw1; Sub t 0.80 -> Bip001-UpperArm; Forearm Sub t 0.24 -> Bip001-Forearm; ForeArm Twist t 0.65 -> Forearm-Tw1; Twist1 t 0.89 -> Forearm-Tw0; Thigh Twist t 0.22 -> Thigh-Tw0; Twist1 t 0.56 -> Thigh-Tw1; Sub t 0.79 -> Bip001-Thigh; Calf Sub t 0.19 -> Bip001-Calf; Calf Twist t 0.32 -> Calf-Tw1; Twist1 t 0.87 -> Calf-Tw0. Elbow (child of her upper arm, t 0.98) -> Bip001-UpperArm; Knee half thigh, half calf (as Enya). Sleeve01-04 (single bones under the hand, hand 91-98 %) -> Bip001-Hand. Ab-NeckSub (face only) -> Bip001-Neck. Skirt (forward is +X): her six chains hang from the pelvis as in her own rig: front A L/R (4 bones, 31 cm) on CH_P_EVE_50's Ab_X_SkirtD_00, side B (31.5 cm) on Ab_X_SkirtG_00, back C (33.6 cm) on Ab_X_SkirtE_00 (5 bones each, from the pelvis; the thigh-rooted front chains Ab-X-SkirtD-01 of EVE_50 would drag her waist band with the leg): CH_P_EVE_50_AnimBP simulates them from _02, its Skirt ControlRig turns _00/_01 by the thigh. Bone counts are those of the CH_P_EVE_50 mesh. The ribbon bow and its two straps at her back follow the nearest of those skirt bones. CH_P_EVE_Nier_01_AnimBP is not used: it also has Kawaii on Ab-X-Forearm-Tw1, which this body weights. Shipped build: --joints kaya (her own weights at every joint). No joint zone build met the night ship rule (night-ms: knee, knee+ankle, elbow, wrist, elbow+wrist, shoulder, all): her own knees bend better than EVE's knee zone on her.",
+  "about": "Mother Sphere (CH_NPC_Motherspier_Body, CH_NPC_Motherspier_Skeleton: Root, Base, Bip001; pelvis 83.01, head 127.56, the smallest body) has Kaya's helper families. Each target is the EVE body bone at the place of the skin it carries (bind pose, weighted mean t on its main segment, 0 = upper joint; audit night-ms/audit-ms.txt): UpperArm Twist upper arm 61 % t 0.30 / clavicle 39 % -> UpperArm-Tw0; Twist1 t 0.60 -> UpperArm-Tw1; Sub t 0.80 -> Bip001-UpperArm; Forearm Sub t 0.24 -> Bip001-Forearm; ForeArm Twist t 0.65 -> Forearm-Tw1; Twist1 t 0.89 -> Forearm-Tw0; Thigh Twist t 0.22 -> Thigh-Tw0; Twist1 t 0.56 -> Thigh-Tw1; Sub t 0.79 -> Bip001-Thigh; Calf Sub t 0.19 -> Bip001-Calf; Calf Twist t 0.32 -> Calf-Tw1; Twist1 t 0.87 -> Calf-Tw0. Elbow (child of her upper arm, t 0.98) -> Bip001-UpperArm; Knee half thigh, half calf (as Enya). Sleeve01-04 (single bones under the hand, hand 91-98 %) -> Bip001-Hand. Ab-NeckSub (face only) -> Bip001-Neck. Skirt (forward is +X), for CH_P_EVE_50_AnimBP (motion.py): front A L/R (4 bones, 31 cm) on the thigh-hung Ab-X-SkirtD-01..03, its share of the weight going from 0 at the waist band to 0.35 at the hem, the rest on Bip001-Pelvis (a full share dragged the waist band with the leg; 0.5 at the hem put the leg regions 4 to 5 points over the shipped build). Side B (31.5 cm) on Ab_X_SkirtG_00 and back C (33.6 cm) on Ab_X_SkirtE_00, 5 bones each from the pelvis; their bones after _00 move at rest by offset_cm so that the moved _03 and _04 rest between 2.3 cm inside and 0.3 cm outside the leg capsules (EVE_50's own skirt: 0 to 3.2 cm; without the offset her back bones rested 4.0 to 6.0 cm inside). EVE_50 simulates _02 onward, its Skirt ControlRig turns _00/_01 by the thigh. Bone counts are those of the CH_P_EVE_50 mesh. The ribbon bow and its two straps at her back follow the nearest of those skirt bones. CH_P_EVE_Nier_01_AnimBP is not used: it also has Kawaii on Ab-X-Forearm-Tw1, which this body weights. Shipped build: --joints kaya (her own weights at every joint). No joint zone build met the night ship rule (night-ms: knee, knee+ankle, elbow, wrist, elbow+wrist, shoulder, all): her own knees bend better than EVE's knee zone on her.",
   "dest": "/Game/Art/Character/SBO/MotherSphere",
   "body": {
     "asset": "SBO_MotherSphere_Body",
@@ -126,30 +126,60 @@
     "Ab-R-Sleeve04": "Bip001-R-Hand"
   },
   "chains": {
-    "Ab-L-SkirtA01": [
-      "Ab_L_SkirtD_00",
-      5
-    ],
-    "Ab-L-SkirtB01": [
-      "Ab_L_SkirtG_00",
-      5
-    ],
-    "Ab-L-SkirtC01": [
-      "Ab_L_SkirtE_00",
-      5
-    ],
-    "Ab-R-SkirtA01": [
-      "Ab_R_SkirtD_00",
-      5
-    ],
-    "Ab-R-SkirtB01": [
-      "Ab_R_SkirtG_00",
-      5
-    ],
-    "Ab-R-SkirtC01": [
-      "Ab_R_SkirtE_00",
-      5
-    ]
+    "Ab-L-SkirtA01": {
+      "to": "Ab-L-SkirtD-01",
+      "bones": 3,
+      "share": [
+        0.0,
+        0.35
+      ],
+      "rest": "Bip001-Pelvis"
+    },
+    "Ab-L-SkirtB01": {
+      "to": "Ab_L_SkirtG_00",
+      "bones": 5,
+      "offset_cm": [
+        -1.5,
+        2.25,
+        1.75
+      ]
+    },
+    "Ab-L-SkirtC01": {
+      "to": "Ab_L_SkirtE_00",
+      "bones": 5,
+      "offset_cm": [
+        -3.5,
+        1.25,
+        -0.5
+      ]
+    },
+    "Ab-R-SkirtA01": {
+      "to": "Ab-R-SkirtD-01",
+      "bones": 3,
+      "share": [
+        0.0,
+        0.35
+      ],
+      "rest": "Bip001-Pelvis"
+    },
+    "Ab-R-SkirtB01": {
+      "to": "Ab_R_SkirtG_00",
+      "bones": 5,
+      "offset_cm": [
+        -1.5,
+        -2.25,
+        1.75
+      ]
+    },
+    "Ab-R-SkirtC01": {
+      "to": "Ab_R_SkirtE_00",
+      "bones": 5,
+      "offset_cm": [
+        -3.5,
+        -1.25,
+        -0.5
+      ]
+    }
   },
   "to_nearest_chain": [
     "Ab-L-Ribbon01",
