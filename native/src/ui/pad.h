@@ -87,7 +87,7 @@ public:
   // D-pad Right (kBike, after its kRight) once each was held kPadMenuHoldMs, D-pad Left (kWheel, after its kLeft) once
   // it was held kPadWheelHoldMs, once a hold. With closet (Lua's closet on), D-pad Left let go before that, with no
   // other D-pad direction held since its press, is kCloset at the release. Without it, D-pad Left makes only its own
-  // events. D-pad Left pressed while LB was held at the last step is kChat (after its kLeft and any kTabLeft): that
+  // events. D-pad Left pressed while LB was held at the last step is kChat (after its kLeft): that
   // hold makes no kWheel and no kCloset until its release. LB pressed in the same step or later is no kChat. One step's
   // events go in event order. No pad connected forgets what was held, so the next press is a new
   // one; the events already made stay.
