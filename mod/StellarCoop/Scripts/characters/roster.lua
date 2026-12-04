@@ -174,6 +174,31 @@ local ROWS={
             -- RelativeRotation and RelativePosition of all 14 Hair_*_Part1 rows of
             -- SB/Content/Local/Data/EquipmentTable.uasset, as for Kaya.
             rotation={Pitch=-90,Yaw=0,Roll=-90},location={X=0,Y=0,Z=0}},
+        resize=true,hide_hair=true},
+    {id='roxanne',name='Roxanne',
+        -- Roxanne's NPC body (CH_NPC_Roxane_Body, worn by CH_NPC_Roxane_Blueprint) rebuilt on EVE's skeleton with her
+        -- bone lengths along EVE's rest directions (tools/characters/maps/roxanne.json), her hair slot and the two hoses
+        -- of her Metal slot cut out. Her skirt is laid on the skirt chains Ab-X-SkirtD/E/Q of SB's suit CH_P_EVE_20. The
+        -- mesh names that suit's post-process AnimBP
+        -- (/Game/Art/Character/PC/CH_P_EVE_20/Blueprints/CH_P_EVE_20_AnimBP, SB's own class, not shipped), which moves
+        -- them. SBO's pak zSBO_Characters_P, not the game's paks.
+        body='/Game/Art/Character/SBO/Roxanne/SBO_Roxanne_Body.SBO_Roxanne_Body',
+        -- Her own face (CH_NPC_Roxane_Facial, 134 morphs) with its respirator and collar, rebuilt on EVE's skeleton.
+        -- Same pak.
+        face='/Game/Art/Character/SBO/Roxanne/SBO_Roxanne_Face.SBO_Roxanne_Face',
+        hair={
+            -- Her hair (CH_NPC_Roxane_Body's MI_CH_NPC_Xion_Female_01_Hair slot) and her hoses HairHoseA/B rebound on
+            -- the skeleton of SB's NieR hair EVE_HR_Nier_03 (DLC_1, EVE_HR_Nier_03_Skeleton, referenced and not
+            -- shipped): the hoses on its chains Ab-Long-Bk-A and Ab-Long-Bk-B (tools/characters/maps/roxanne_hair.json).
+            -- Same pak.
+            mesh='/Game/Art/Character/SBO/Roxanne/SBO_Roxanne_Hair.SBO_Roxanne_Hair',
+            -- EVE_HR_Nier_03's AnimBP, as for Kaya (its pak data): 20 KawaiiPhysics nodes. SB's own class.
+            anim='/Game/DLC_1/Art/Character/PC/00_HR/EVE_HR_Nier_03/EVE_HR_Nier_03_AnimBP.EVE_HR_Nier_03_AnimBP_C',
+            -- No physics asset, as for Kaya: the AnimBP has no RigidBody node.
+            physics=nil,
+            -- RelativeRotation and RelativePosition of all 14 Hair_*_Part1 rows of
+            -- SB/Content/Local/Data/EquipmentTable.uasset, as for Kaya.
+            rotation={Pitch=-90,Yaw=0,Roll=-90},location={X=0,Y=0,Z=0}},
         resize=true,hide_hair=true}}
 local BY_ID={}
 Roster.list={}

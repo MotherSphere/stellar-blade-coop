@@ -34,7 +34,7 @@
 # A map's 'chains' lays her skirt chains on the skirt chains of an EVE suit the same way (EVE's bone names), its
 # 'to_nearest_chain' bones follow the nearest of those bones, its body 'post_process_anim' goes into the manifest.
 # The script ends with a self-check and exits 1 when it fails.
-import bpy, bmesh, sys, os, json, struct, importlib.util, collections
+import bpy, bmesh, sys, os, re, json, struct, importlib.util, collections
 import numpy as np
 from mathutils import Matrix, Vector
 from mathutils.kdtree import KDTree
@@ -198,6 +198,8 @@ for kr, (er, cnt) in MAP.get('chains', {}).items():
     kp, npth = her_chain(kr, 'chains'), [er]
     while len(npth) < cnt:
         nx = [n for n in EN if EP[EI[n]] == EI[npth[-1]]]
+        if len(nx) > 1:   # a spring or accessory bone beside the next link (Ab-L-SkirtE-02, Ab-R-SkirtQ-01): the link keeps the root's name
+            nx = [n for n in nx if re.fullmatch(re.escape(er.rstrip('0123456789')) + r'\d+', n)]
         if len(nx) != 1: FAIL.append(f'chains: {npth[-1]} has {len(nx)} children'); break
         npth.append(nx[0])
     if len(kp) < 2 or len(npth) < 2: FAIL.append(f'chains: {kr} or {er} is a single bone'); continue
@@ -707,18 +709,21 @@ def ue_rotator(pitch, yaw, roll):
                                          [-(CR * SP * CY + SR * SY), CY * SR - CR * SP * SY, CR * CP]]).T
     return M
 if HAIR:
-    bslot = [s for s, _ in MAP['body']['slots']]; hs = bslot.index(HAIR['from']); hm = BVS == hs
+    # 'from' is one body slot or a list of them (Roxanne: her hair and the hoses cut out of her armour slot)
+    froms = [HAIR['from']] if isinstance(HAIR['from'], str) else list(HAIR['from'])
+    bslot = [s for s, _ in MAP['body']['slots']]; hs = sorted(bslot.index(s) for s in froms); hm = np.isin(BVS, hs)
+    if [s for s, _ in HAIR['slots']] != [bslot[i] for i in hs]: FAIL.append(f'hair: slots {HAIR["slots"]} are not {froms} in body order')
     hair = body.copy(); hair.data = body.data.copy(); bpy.context.scene.collection.objects.link(hair)
     ROWS['body'], ROWS['hair'] = np.nonzero(~hm)[0], np.nonzero(hm)[0]
     before = np.zeros(len(body.data.vertices) * 3); body.data.vertices.foreach_get('co', before); before = before.reshape(-1, 3)
     keep_only(body, ~hm, ROWS['body'], 'body', before); keep_only(hair, hm, ROWS['hair'], 'hair', before)
     BW = [BW[i] for i in ROWS['body']]
-    body.data.materials.pop(index=hs)   # faces of later slots move down one slot
+    for i in reversed(hs): body.data.materials.pop(index=i)   # faces of later slots move down one slot
     for i in reversed(range(len(bslot))):
-        if i != hs: hair.data.materials.pop(index=i)
-    SPEC['body']['slots'] = [s for s in MAP['body']['slots'] if s[0] != HAIR['from']]
+        if i not in hs: hair.data.materials.pop(index=i)
+    SPEC['body']['slots'] = [s for s in MAP['body']['slots'] if s[0] not in froms]
     SPEC['hair'] = {'asset': HAIR['asset'], 'slots': HAIR['slots'], 'uv_sets': HAIR['uv_sets']}
-    log(f'hair: slot {HAIR["from"]} cut out of the body, {len(ROWS["hair"])} vertices')
+    log(f'hair: slots {froms} cut out of the body, {len(ROWS["hair"])} vertices')
 
     hj = [e for e in json.load(open(arg('--hair-skeleton'))) if e.get('Type') == 'Skeleton'][0]['ReferenceSkeleton']
     HN = [b['Name'] for b in hj['FinalRefBoneInfo']]; HPI = [b['ParentIndex'] for b in hj['FinalRefBoneInfo']]; HI = {n: i for i, n in enumerate(HN)}
@@ -810,8 +815,9 @@ if HAIR:
     bpy.ops.object.mode_set(mode='OBJECT')
 
 # ---- weight smoothing (map 'smooth'): each vertex moves toward its neighbours' mean, which spreads sharp weight steps ----
-def smooth(ob, ws, it, lam, part):
+def smooth(ob, ws, it, lam, part, keep=None):
     """Vertices at one spot (UV and normal splits) are smoothed as one, so they keep equal weights and the skin stays shut.
+keep: a mask of vertices that keep their own weights.
 """
     me = ob.data; nv = len(me.vertices); co = np.zeros(nv * 3); me.vertices.foreach_get('co', co); co = co.reshape(-1, 3)
     kd = KDTree(nv)
@@ -832,6 +838,7 @@ def smooth(ob, ws, it, lam, part):
     la = np.full((len(r), 1), lam)
     held = np.array([sum(x for b_, x in w.items() if b_ in CHW) > 0.5 for w in ws], bool)   # a skirt panel keeps its own chain
     if held.any(): la[np.searchsorted(r, rep[held])] = 0.0; log(f'  smooth {part}: {int(held.sum())} vertices on the chains keep their weights')
+    if keep is not None and keep.any(): la[np.searchsorted(r, rep[keep])] = 0.0; log(f'  smooth {part}: {int(keep.sum())} vertices near the face keep their weights')
     for _ in range(it):
         nb = np.zeros_like(W); np.add.at(nb, ed[:, 0], W[ed[:, 1]]); np.add.at(nb, ed[:, 1], W[ed[:, 0]])
         W[has] = (1 - la[has]) * W[has] + la[has] * nb[has] / deg[has]
@@ -839,7 +846,12 @@ def smooth(ob, ws, it, lam, part):
     return [{names[c]: float(W[vi, c]) for c in np.nonzero(W[vi] > 1e-4)[0]} for vi in range(nv)]
 SM = MAP.get('smooth')
 if SM:
-    BW = smooth(body, BW, SM['iterations'], SM['factor'], 'body')
+    near = None
+    if FACE and SM.get('keep_near_face_cm'):   # the body skin under the face border keeps its own weights (neck seam pairs)
+        kdf = KDTree(len(face.data.vertices))
+        for v in face.data.vertices: kdf.insert(v.co, v.index)
+        kdf.balance(); near = np.array([kdf.find(v.co)[2] * 100.0 <= SM['keep_near_face_cm'] for v in body.data.vertices], bool)
+    BW = smooth(body, BW, SM['iterations'], SM['factor'], 'body', near)
     if FACE: FW = smooth(face, FW, SM['iterations'], SM['factor'], 'face')
     log(f'weights smoothed: {SM["iterations"]} passes at {SM["factor"]}')
 

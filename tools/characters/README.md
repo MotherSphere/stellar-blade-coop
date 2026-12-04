@@ -68,6 +68,9 @@ work folder you name.
 - Smoothing (map `smooth`): each body and face vertex moves its weights toward its neighbours' mean, for the given
   number of passes. A vertex with more than half its weight on `chains` bones keeps its weights. It spreads sharp weight steps that tear the skin in deep bends. Vertices at one spot (the UV and
   normal splits of the mesh) are smoothed as one vertex, so they keep equal weights and no hole opens between them.
+  With `keep_near_face_cm`, body vertices within that distance of a face vertex keep their own weights. Smoothing
+  mixes her neck bones further there; a face border on those blended weights then drifts from the body in a head turn
+  (Roxanne's collar rim: 0.0509 cm with 10 passes, 0.0492 cm with this rule at 2 cm).
 - Neck seam (map `neck_seam`): a face vertex within `full_cm` of the body takes the weights of its nearest body vertex,
   blended back to its own weights at `fade_cm`. The face border and the body's neck then move as one.
 - At most 8 influences per vertex, each vertex summing to 1. Unreal 4.26 draws up to 8 with the default GPU skin
@@ -78,7 +81,9 @@ work folder you name.
 
 - Skirt chains (map `chains`, `{her first bone: [EVE chain root, bone count]}`): her chain from that bone down is laid
   on the first bones of an EVE chain the way a hair chain is laid on a rig chain (below): the EVE bones sit at equal arc
-  lengths on her posed joints, her bone's weight goes to them by the share of her span each covers. Her chain is posed
+  lengths on her posed joints, her bone's weight goes to them by the share of her span each covers. Where an EVE chain
+  bone has a spring or accessory child beside the next link (`Ab-X-SkirtE-02`, `Ab-R-SkirtQ-01`), the link is the
+  child with the root's name and another number. Her chain is posed
   with the bone it hangs from. Bones of `to_nearest_chain` (ribbons) follow the chain bone nearest to their joint. The
   body's `post_process_anim` names the suit AnimBP of the game that moves those chains: `CH_P_EVE_50` is worn that way,
   its mesh names `CH_P_EVE_50_AnimBP`. EVE's clips have no track on those bones (Walk, proto_sprint_L and
@@ -87,7 +92,8 @@ work folder you name.
 
 ## How the hair is rebuilt (`--hair`)
 
-- The hair map's slot leaves the body. The body keeps its other slots in order.
+- The hair map's slot leaves the body. The body keeps its other slots in order. `from` may list several body slots
+  (Roxanne: her hair and her hoses); the hair map's `slots` then name them in body order.
 - The hair goes into the hair component's space: the rebuilt `Bip001-Head` frame turned by the rotation of the
   `Hair_*_Part1` equipment rows (`RelativeRotation` on `SBHair`). The mod sets that rotation and a zero
   `RelativeLocation` on `SBHair`.

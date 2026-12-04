@@ -11,7 +11,8 @@ local Roster=require('characters.roster')
 local USE='Use: coop character [<name> [mix]|off|list]'
 assert(Roster.list[1]=='tachy' and Roster.list[2]=='raven' and Roster.list[3]=='kaya' and Roster.list[4]=='scarlet'
     and Roster.list[5]=='hazel' and Roster.list[6]=='kara' and Roster.list[7]=='enya' and Roster.list[8]=='mothersphere'
-    and Roster.list[9]=='rael' and #Roster.list==9,'The roster: tachy, raven, kaya, scarlet, hazel, kara, enya, mothersphere, rael')
+    and Roster.list[9]=='rael' and Roster.list[10]=='roxanne' and #Roster.list==10,
+    'The roster: tachy, raven, kaya, scarlet, hazel, kara, enya, mothersphere, rael, roxanne')
 -- Hazel: her body rebuilt in SBO's pak, her own size, no face of her own (Mesh_Face hidden), EVE's hair hidden.
 local hazel=Roster.get('hazel')
 assert(hazel.name=='Hazel' and hazel.body=='/Game/Art/Character/SBO/Hazel/SBO_Hazel_Body.SBO_Hazel_Body'
@@ -59,6 +60,17 @@ assert(rael.hair.mesh=='/Game/Art/Character/SBO/Rael/SBO_Rael_Hair.SBO_Rael_Hair
     and rael.hair.physics==nil and rael.hair.rotation.Pitch==-90 and rael.hair.rotation.Yaw==0
     and rael.hair.rotation.Roll==-90 and rael.hair.location.X==0 and rael.hair.location.Y==0
     and rael.hair.location.Z==0,'Rael hair: her mesh on the EVE_HR_Nier_03 rig, its AnimBP, the Hair_*_Part1 frame')
+-- Roxanne: her body (skirt on CH_P_EVE_20's chains, named in the mesh) and her own face with its respirator rebuilt in
+-- SBO's pak, her hair and hoses on EVE_HR_Nier_03's rig as Kaya's hair, her own size.
+local rox=Roster.get('roxanne')
+assert(rox.name=='Roxanne' and rox.body=='/Game/Art/Character/SBO/Roxanne/SBO_Roxanne_Body.SBO_Roxanne_Body'
+    and rox.face=='/Game/Art/Character/SBO/Roxanne/SBO_Roxanne_Face.SBO_Roxanne_Face' and rox.hide_face==nil
+    and rox.resize==true and rox.hide_hair==true and rox.physics==nil and rox.materials==nil,'Roxanne row')
+assert(rox.hair.mesh=='/Game/Art/Character/SBO/Roxanne/SBO_Roxanne_Hair.SBO_Roxanne_Hair'
+    and rox.hair.anim=='/Game/DLC_1/Art/Character/PC/00_HR/EVE_HR_Nier_03/EVE_HR_Nier_03_AnimBP.EVE_HR_Nier_03_AnimBP_C'
+    and rox.hair.physics==nil and rox.hair.rotation.Pitch==-90 and rox.hair.rotation.Yaw==0
+    and rox.hair.rotation.Roll==-90 and rox.hair.location.X==0 and rox.hair.location.Y==0
+    and rox.hair.location.Z==0,'Roxanne hair: her mesh on the EVE_HR_Nier_03 rig, its AnimBP, the Hair_*_Part1 frame')
 -- Kaya is rebuilt on EVE's skeleton in SBO's pak, keeps her own size and hides EVE's hair (hers is in her body).
 local kaya=Roster.get('kaya')
 assert(kaya.name=='Kaya' and kaya.resize==true and kaya.hide_hair==true and kaya.physics==nil,'Kaya row')
@@ -101,14 +113,14 @@ for _,words in ipairs({{'nobody'},{'tachy','now'},{'off','now'},{'list','now'}})
     assert(not ok and line==USE and #calls==5,tostring(line))
 end
 local ok,line=Cmd.character('list')
-assert(ok and line=='coop character: tachy (Tachy), raven (Raven), kaya (Kaya), scarlet (Scarlet), hazel (Hazel), kara (Kara), enya (Enya), mothersphere (Mother Sphere), rael (Rael)' and #calls==5,line)
+assert(ok and line=='coop character: tachy (Tachy), raven (Raven), kaya (Kaya), scarlet (Scarlet), hazel (Hazel), kara (Kara), enya (Enya), mothersphere (Mother Sphere), rael (Rael), roxanne (Roxanne)' and #calls==5,line)
 ok,line=Cmd.character('tachy','mix')
 assert(ok and calls[6]=='put tachy mix','mix reaches the wear')
 ok,line=Cmd.character('off','mix')
 assert(not ok and line==USE and #calls==6,'mix only follows a name')
 local bare=Commands.new({})
 ok,line=bare.character('list')
-assert(ok and line=='coop character: tachy (Tachy), raven (Raven), kaya (Kaya), scarlet (Scarlet), hazel (Hazel), kara (Kara), enya (Enya), mothersphere (Mother Sphere), rael (Rael)',line)
+assert(ok and line=='coop character: tachy (Tachy), raven (Raven), kaya (Kaya), scarlet (Scarlet), hazel (Hazel), kara (Kara), enya (Enya), mothersphere (Mother Sphere), rael (Rael), roxanne (Roxanne)',line)
 for _,word in ipairs({'tachy','off','status'}) do
     ok,line=bare.character(word)
     assert(not ok and line=='coop character needs the Steam link and the native part',line)

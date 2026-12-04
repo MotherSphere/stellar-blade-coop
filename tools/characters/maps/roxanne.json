@@ -1,0 +1,193 @@
+{
+  "character": "roxanne",
+  "about": "Roxanne (CH_NPC_Roxane_Body + CH_NPC_Roxane_Facial, CH_NPC_Roxane_Skeleton: Root, SC_LinkTarget, Bip001, no Base; pelvis 106.95, head 164.76) has Kaya's helper families with Kaya's roles (audit night-rox/audit-rox.txt, weighted mean t on the main segment, 0 = upper joint): UpperArm Twist t 0.34/0.31 -> UpperArm-Tw0; Twist1 t 0.61/0.54 -> UpperArm-Tw1; Sub t 0.78/0.77 -> Bip001-UpperArm; Forearm Sub t 0.25/0.27 -> Bip001-Forearm; ForeArm Twist t 0.49 -> Forearm-Tw1; Twist1 t 0.78/0.74 -> Forearm-Tw0; Thigh Twist t 0.17/0.18 -> Thigh-Tw0; Twist1 t 0.50/0.57 -> Thigh-Tw1; Sub t 0.76/0.81 -> Bip001-Thigh; Calf Sub t 0.30/0.22 -> Bip001-Calf; Calf Twist t 0.66/0.39 -> Calf-Tw1; Twist1 t 0.87/0.88 -> Calf-Tw0. Ab-L-Knee (thigh 46 %, calf 54 %) half thigh, half calf. Right thigh brace by the place of its skin: Ab_R_Thigh_Bridge1 (thigh 53 % t 0.93, calf 47 % t 0.15) -> thigh 0.53 / calf 0.47; Bridge2 (calf 93 % t 0.25) -> Bip001-R-Calf. Ab-NeckSub -> Bip001-Neck. No breast bones of her own (EVE's breast springs come from the spring weights). Face: her own CH_NPC_Roxane_Facial with its Metal slot (respirator and collar: Bip001-Head, OxygenTank_L/R under the head, neck, Spine2, clavicles), bound to the same armature; OxygenTank_L/R -> Bip001-Head. Hair: the hair slot and the two hoses HairHoseA/B leave the body for SBHair (roxanne_hair.json). The hoses are four islands of the Metal slot (1360 vertices, weights only on HairHose and Bip001-Head); night-rox/splitprim.py moves them into the primitive MI_CH_NPC_Xion_Female_01_Metal_Hose of the body glb (same Metal material). Skirt (forward is +X): her six chains hang from the thighs (3 bones, 18-32 cm). CH_P_EVE_20_AnimBP simulates Ab-X-SkirtD (from Thigh-Tw0, front, Kawaii from -01), Ab-X-SkirtE (from Venter2, side, from -02) and Ab-X-SkirtQ (from the pelvis, back, from -02), 5 bones each on EVE's skeleton: front A -> D, side B -> E, back C -> Q. CH_P_EVE_21_AnimBP has no back chain (its SkirtJ is one bone). Neck seam band 2.0/4.0 cm (1.5/3.0 left the respirator rim at 1.75-1.92 cm on blended head weights: 0.57 cm in the head turn) and body vertices within 2 cm of the face keep their own weights through the smoothing (smoothed, the collar rim's pairs drift 0.0509 cm in the head turn; kept, 0.0492). Shipped build: --joints kaya (her own weights at every joint). No joint zone build met the night ship rule (night-rox: all zones failed the 8-influence cap; knee, knee+ankle, elbow, elbow+wrist, shoulder had regions worse by more than 2 points; wrist alone 23 fails against 24 but L arm 89.3 -> 92.4 in the arm forward pose).",
+  "dest": "/Game/Art/Character/SBO/Roxanne",
+  "body": {
+    "asset": "SBO_Roxanne_Body",
+    "uv_sets": 1,
+    "slots": [
+      [
+        "MI_CH_NPC_Xion_Female_01_Fabric",
+        "/Game/Art/Character/NPC/CH_NPC_Roxane/Materials/MI_CH_NPC_Xion_Female_01_Fabric"
+      ],
+      [
+        "MI_CH_NPC_Xion_Female_01_Metal",
+        "/Game/Art/Character/NPC/CH_NPC_Roxane/Materials/MI_CH_NPC_Xion_Female_01_Metal"
+      ],
+      [
+        "MI_CH_NPC_Xion_Female_01_Glass",
+        "/Game/Art/Character/NPC/CH_NPC_Roxane/Materials/MI_CH_NPC_Xion_Female_01_Glass"
+      ],
+      [
+        "MI_CH_NPC_Xion_Female_01_Body",
+        "/Game/Art/Character/NPC/CH_NPC_Roxane/Materials/MI_CH_NPC_Xion_Female_01_Body"
+      ],
+      [
+        "MI_CH_NPC_Xion_Female_01_Hair",
+        "/Game/Art/Character/NPC/CH_NPC_Roxane/Materials/MI_CH_NPC_Xion_Female_01_Hair"
+      ],
+      [
+        "MI_CH_NPC_Xion_Female_01_Metal_Hose",
+        "/Game/Art/Character/NPC/CH_NPC_Roxane/Materials/MI_CH_NPC_Xion_Female_01_Metal"
+      ]
+    ],
+    "slot_on_bone": {
+      "MI_CH_NPC_Xion_Female_01_Hair": "Bip001-Head",
+      "MI_CH_NPC_Xion_Female_01_Metal_Hose": "Bip001-Head"
+    },
+    "post_process_anim": "/Game/Art/Character/PC/CH_P_EVE_20/Blueprints/CH_P_EVE_20_AnimBP"
+  },
+  "face": {
+    "asset": "SBO_Roxanne_Face",
+    "uv_sets": 4,
+    "slots": [
+      [
+        "MI_CH_NPC_Xion_Female_01_Head",
+        "/Game/Art/Character/NPC/CH_NPC_Roxane/Materials/MI_CH_NPC_Xion_Female_01_Head"
+      ],
+      [
+        "MI_CH_NPC_Xion_Female_01_Eyeshadow",
+        "/Game/Art/Character/NPC/CH_NPC_Roxane/Materials/MI_CH_NPC_Xion_Female_01_Eyeshadow"
+      ],
+      [
+        "MI_CH_NPC_Xion_Female_01_Tearline",
+        "/Game/Art/Character/NPC/CH_NPC_Roxane/Materials/MI_CH_NPC_Xion_Female_01_Tearline"
+      ],
+      [
+        "MI_CH_NPC_Xion_Female_01_Eyes",
+        "/Game/Art/Character/NPC/CH_NPC_Roxane/Materials/MI_CH_NPC_Xion_Female_01_Eyes"
+      ],
+      [
+        "MI_CH_NPC_Xion_Female_01_Eyelashes",
+        "/Game/Art/Character/NPC/CH_NPC_Roxane/Materials/MI_CH_NPC_Xion_Female_01_Eyelashes"
+      ],
+      [
+        "MI_CH_NPC_Xion_Female_01_Metal",
+        "/Game/Art/Character/NPC/CH_NPC_Roxane/Materials/MI_CH_NPC_Xion_Female_01_Metal"
+      ]
+    ],
+    "slot_on_bone": {}
+  },
+  "drop": [
+    "SC_LinkTarget"
+  ],
+  "bones": {
+    "Ab-L-UpperArm-Twist": "Ab-L-UpperArm-Tw0",
+    "Ab-L-UpperArm-Twist1": "Ab-L-UpperArm-Tw1",
+    "Ab-L-UpperArm-Sub": "Bip001-L-UpperArm",
+    "Ab-L-Forearm-Sub": "Bip001-L-Forearm",
+    "Ab-L-ForeArm-Twist": "Ab-L-Forearm-Tw1",
+    "Ab-L-ForeArm-Twist1": "Ab-L-Forearm-Tw0",
+    "Ab-L-Thigh-Twist": "Ab-L-Thigh-Tw0",
+    "Ab-L-Thigh-Twist1": "Ab-L-Thigh-Tw1",
+    "Ab-L-Thigh-Sub": "Bip001-L-Thigh",
+    "Ab-L-Calf-Sub": "Bip001-L-Calf",
+    "Ab-L-Calf-Twist": "Ab-L-Calf-Tw1",
+    "Ab-L-Calf-Twist1": "Ab-L-Calf-Tw0",
+    "Ab-R-UpperArm-Twist": "Ab-R-UpperArm-Tw0",
+    "Ab-R-UpperArm-Twist1": "Ab-R-UpperArm-Tw1",
+    "Ab-R-UpperArm-Sub": "Bip001-R-UpperArm",
+    "Ab-R-Forearm-Sub": "Bip001-R-Forearm",
+    "Ab-R-ForeArm-Twist": "Ab-R-Forearm-Tw1",
+    "Ab-R-ForeArm-Twist1": "Ab-R-Forearm-Tw0",
+    "Ab-R-Thigh-Twist": "Ab-R-Thigh-Tw0",
+    "Ab-R-Thigh-Twist1": "Ab-R-Thigh-Tw1",
+    "Ab-R-Thigh-Sub": "Bip001-R-Thigh",
+    "Ab-R-Calf-Sub": "Bip001-R-Calf",
+    "Ab-R-Calf-Twist": "Ab-R-Calf-Tw1",
+    "Ab-R-Calf-Twist1": "Ab-R-Calf-Tw0",
+    "Ab-L-Knee": {
+      "Bip001-L-Thigh": 0.5,
+      "Bip001-L-Calf": 0.5
+    },
+    "Ab_R_Thigh_Bridge1": {
+      "Bip001-R-Thigh": 0.53,
+      "Bip001-R-Calf": 0.47
+    },
+    "Ab_R_Thigh_Bridge2": "Bip001-R-Calf",
+    "Ab-NeckSub": "Bip001-Neck",
+    "OxygenTank_L": "Bip001-Head",
+    "OxygenTank_R": "Bip001-Head"
+  },
+  "chains": {
+    "Ab_SkirtA_L_1": [
+      "Ab-L-SkirtD-01",
+      5
+    ],
+    "Ab_SkirtB_L_1": [
+      "Ab-L-SkirtE-01",
+      5
+    ],
+    "Ab_SkirtC_L_1": [
+      "Ab-L-SkirtQ-01",
+      5
+    ],
+    "Ab_SkirtA_R_1": [
+      "Ab-R-SkirtD-01",
+      5
+    ],
+    "Ab_SkirtB_R_1": [
+      "Ab-R-SkirtE-01",
+      5
+    ],
+    "Ab_SkirtC_R_1": [
+      "Ab-R-SkirtQ-01",
+      5
+    ]
+  },
+  "joints": {
+    "skip_slots": [
+      "MI_CH_NPC_Xion_Female_01_Hair",
+      "MI_CH_NPC_Xion_Female_01_Metal_Hose"
+    ],
+    "keep_vertices_on": [
+      "Ab_Skirt",
+      "Ab_R_Thigh_Bridge"
+    ],
+    "zones_off": [
+      "hips",
+      "X hip",
+      "X knee",
+      "X ankle",
+      "X shoulder",
+      "X elbow",
+      "X wrist"
+    ]
+  },
+  "smooth": {
+    "iterations": 10,
+    "factor": 0.5,
+    "keep_near_face_cm": 2.0
+  },
+  "neck_seam": {
+    "full_cm": 2.0,
+    "fade_cm": 4.0
+  },
+  "spring": {
+    "groups": [
+      "Ab-L-Breast",
+      "Ab-R-Breast",
+      "Ab-L-Hip-Reg",
+      "Ab-R-Hip-Reg"
+    ],
+    "only_on": [
+      "Bip001-Spine",
+      "Bip001-Spine1",
+      "Bip001-Spine2",
+      "Bip001-Pelvis",
+      "Bip001-L-Thigh",
+      "Bip001-R-Thigh",
+      "Ab-L-Thigh-Tw0",
+      "Ab-R-Thigh-Tw0"
+    ],
+    "skip_slots": [
+      "MI_CH_NPC_Xion_Female_01_Hair",
+      "MI_CH_NPC_Xion_Female_01_Metal_Hose"
+    ],
+    "neighbours": 8,
+    "fade_cm": [
+      5.0,
+      10.0
+    ]
+  }
+}
