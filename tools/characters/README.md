@@ -18,7 +18,7 @@ work folder you name.
 | `unreal/refpatch.py` | Called by `import_cook.py` after the cook. Writes the manifest's local bone transforms into each cooked mesh's RefSkeleton. Unreal's import turns some spine and head bones by up to 1.6 degrees and drops the scale of 16 EVE helper bones |
 | `pack.py` | Packs the cooked `/Game/Art/Character/SBO/` folder into `zSBO_Characters_P` with retoc. Nothing outside that folder goes in. With `--install`, copies its three files into `SB/Content/Paks/~mods` (refused while the game runs) |
 | `bonetree.py` | Writes `mod/StellarCoop/Scripts/characters/eve_bones.lua`, the BoneTree slots `characters/size.lua` sets to AnimationScaled, from the eve-extract json of EVE's skeleton |
-| `posetest.py` | Blender 5.x, background. Drives a rebuilt body and face and EVE's worn body and face with the same poses (arms overhead, arm forward with the elbow bent, wrist bent, deep crouch, running stride, knee raised 90 degrees with the knee at 90, walking stride, torso twist, head turn), the way Unreal 4.26 applies AnimationScaled. Prints per body region the edge stretch of both (max and p99), the volume loss at each knee and elbow, the joint errors, the neck seam gap and the gap between vertices that share a spot in the bind. Exits 1 when the character's p99 stretch is more than EVE's plus 10 points in a region, its joint volume loss more than EVE's plus 5 points, a joint is off by 0.1 cm or more, or the seam or a split vertex opens by 0.05 cm or more. The max column is printed for the record |
+| `posetest.py` | Blender 5.x, background. Drives a rebuilt body and face and EVE's worn body and face with the same poses (arms overhead, arm forward with the elbow bent, wrist bent, deep crouch, running stride, sprint stride with both knees bent 120 degrees, knee raised 90 degrees with the knee at 90, walking stride, torso twist, head turn), the way Unreal 4.26 applies AnimationScaled. Prints per body region the edge stretch of both (max and p99), the stretch of the skin ring around each knee and elbow (p99 and max) and its volume loss, the joint errors, the neck seam gap and the gap between vertices that share a spot in the bind. Exits 1 when the character's p99 stretch is more than EVE's plus 10 points in a region or in a knee or elbow ring, its joint volume loss more than EVE's plus 5 points, a joint is off by 0.1 cm or more, or the seam or a split vertex opens by 0.05 cm or more. The max column is printed for the record |
 | `verify.py` | Reads the meshes back from the pak with eve-extract and checks them against the manifest and against the game's own skeleton each mesh is on |
 
 ## How a mesh is rebuilt
@@ -55,7 +55,11 @@ work folder you name.
   distance to the joint, measured along the limb: full EVE weights up to `full_cm`, her own weights again at
   `fade_cm`. The EVE weights and the blend are then spread over her skin by heat diffusion (`diffuse_cm2`, a blur of
   about the square root of 2 t cm whatever her mesh density). Nothing spreads between a left node and a right node.
-  Her breast and hip spring weights stay. EVE's spring and Kawaii bones of the zone table carry no weight. The map's
+  A zone's `exclude` bones keep her own weights on skin that holds more than 0.05 of them (the shoulder zone stops at
+  the neck). Each zone vertex and the vertex at its mirror place (within 0.05 cm, all vertices of its spot) then both
+  take the mean of the two, bone sides swapped, so both sides bend alike. Her breast and hip spring weights (the map's
+  spring groups) get back the exact weight they had before the zones. EVE's spring and Kawaii bones of the zone table
+  carry no weight. The map's
   `joints` lists the slots the zones skip and the bones whose vertices keep their own weights (the belt straps). The
   log gives each zone's vertex count, the distance from her skin to EVE's and the left/right weight difference.
   `--joints kaya` keeps her own weights everywhere.
@@ -64,7 +68,10 @@ work folder you name.
   normal splits of the mesh) are smoothed as one vertex, so they keep equal weights and no hole opens between them.
 - Neck seam (map `neck_seam`): a face vertex within `full_cm` of the body takes the weights of its nearest body vertex,
   blended back to its own weights at `fade_cm`. The face border and the body's neck then move as one.
-- At most 4 influences per vertex, each vertex summing to 1. The FBX is written by the patched exporter `sbfbx_5`,
+- At most 8 influences per vertex, each vertex summing to 1. Unreal 4.26 draws up to 8 with the default GPU skin
+  shader (`GpuSkinVertexFactory.ush`). `CH_P_EVE_01_Body` and `CH_P_EVE_08` use 8 in the game. A weight beyond the
+  8 largest goes to the nearest of the 8 bones above it in EVE's skeleton. The log gives the weight lost by the cap,
+  and the self-check fails above 5 % on a vertex. The FBX is written by the patched exporter `sbfbx_5`,
   which restores the mirror of EVE's right breast chain in the bind pose.
 
 ## How the hair is rebuilt (`--hair`)

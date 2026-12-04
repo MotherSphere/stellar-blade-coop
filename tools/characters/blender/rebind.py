@@ -49,6 +49,7 @@ def log(*a):
 MAP = json.load(open(arg('--map')))
 HAIR = json.load(open(arg('--hair'))) if '--hair' in A else None
 FAIL = []
+MAXINF = 8   # influences per vertex: UE 4.26's GPU skin draws up to 8 with one shader (GpuSkinVertexFactory.ush); CH_P_EVE_01_Body and CH_P_EVE_08 use 8
 
 # ---- glb and UE helpers (UE: cm, Z up; glb: m, Y up, (X, Z, Y); Blender: m, (X, -Y, Z)) ----
 def read_glb(path):
@@ -476,6 +477,7 @@ if JOINTMODE == 'eve':
     from mathutils.bvhtree import BVHTree
     JZ = json.load(open(os.path.join(os.path.dirname(os.path.abspath(arg('--map'))), 'joint_zones.json')))
     JC = MAP.get('joints', {}); jskip = set(JZ['skip_bones']); jkeep = set(MAP['spring']['groups'])   # her breast and hip spring weights stay
+    BW0 = [dict(w) for w in BW]
     jslots = {bslots.index(s) for s in JC.get('skip_slots', [])}
     me = body.data; nv = len(me.vertices); kco = np.zeros(nv * 3); me.vertices.foreach_get('co', kco); kco = kco.reshape(-1, 3)
     kue = kco @ C3 * 100.0
@@ -515,6 +517,8 @@ if JOINTMODE == 'eve':
             for u in ax: d = np.maximum(d, (kue - J) @ u)
             share = np.array([sum(w for b_, w in ws.items() if group(b_) in groups) for ws in BW])
             f = smoothstep((share - 0.3) / 0.4) * (1 - smoothstep((d - z['full_cm']) / (z['fade_cm'] - z['full_cm']))) * (1 - hold)
+            if z.get('exclude'):   # skin mostly on these main bones stays hers (the shoulder zone stops at the neck)
+                ex = np.array([sum(w for b_, w in ws.items() if group(b_) in z['exclude']) for ws in BW]); f *= 1 - smoothstep((ex - 0.05) / 0.25)
             f[np.isin(BVS, list(jslots))] = 0.0
             tg = np.array([sum(w for b_, w in wd[v].items() if group(b_) in groups) for v in range(len(wd))])
             tside = np.array([side(wd[v]) for v in range(len(wd))])
@@ -576,11 +580,30 @@ if JOINTMODE == 'eve':
         for k in np.nonzero(tw > 1e-5)[0]: new[bn[k]] += f_ * tw[k]
         for b_, w in BW[vi].items(): new[b_] += (1 - f_) * w
         BW[vi] = dict(new); F[vi] = f_
-    # left against right: each zone vertex against the vertex at its mirror place, bone sides swapped
+    # left against right: each zone vertex takes the mean of its weights and those of the vertex at its mirror place
+    # (bone sides swapped), so both legs and both arms bend alike
     LAT = NW['Bip001-L-UpperArm'][:3, 3] - NW['Bip001-R-UpperArm'][:3, 3]; LAT /= np.linalg.norm(LAT); c0 = NW['Bip001-Pelvis'][:3, 3]
     mir = kue - 2 * ((kue - c0) @ LAT)[:, None] * LAT; kdm = KDTree(nv)
     for i, p in enumerate(kue): kdm.insert(p, i)
     kdm.balance(); sw = lambda b_: b_.replace('-L-', '-#-').replace('-R-', '-L-').replace('-#-', '-R-'); dif = []
+    snap = [dict(w) for w in BW]; touched = set(zv.tolist())
+    for vi in np.nonzero(F > 0)[0]:
+        _, vj, dd = kdm.find(mir[vi])
+        if dd > 0.05: continue
+        for a_, b2 in ((vi, vj), (vj, vi)):   # both sides, also when only one of them lies in a zone
+            new = collections.defaultdict(float)
+            for b_, w in snap[a_].items(): new[b_] += w / 2
+            for b_, w in snap[b2].items(): new[sw(b_)] += w / 2
+            for m_ in members[rep[a_]]: BW[m_] = dict(new); touched.add(int(m_))   # every vertex of the spot
+    paired = len(touched) - len(zv)
+    # her kept bones get back the weight they had before the zones; the zone weights share the rest
+    for vi in touched:
+        k0 = {b_: w for b_, w in BW0[vi].items() if b_ in jkeep}; rest_ = {b_: w for b_, w in BW[vi].items() if b_ not in jkeep}
+        r = sum(rest_.values()); s_ = 1 - sum(k0.values())
+        if r <= 1e-9: BW[vi] = dict(BW0[vi]); continue
+        BW[vi] = {**{b_: w * s_ / r for b_, w in rest_.items()}, **k0}
+    log(f'joints: zone vertices took the mean with their mirror vertex ({paired} mirror vertices outside the zones too); '
+        f'kept bones {sorted(jkeep)} restored')
     for vi in np.nonzero(F > 0.5)[0]:
         _, vj, dd = kdm.find(mir[vi])
         if dd > 0.05: continue
@@ -750,10 +773,16 @@ def finish(ob, ws, part, g, armature):
     for mo in list(ob.modifiers): ob.modifiers.remove(mo)
     ob.parent = armature; ob.matrix_world = Matrix.Identity(4)
     mo = ob.modifiers.new('Armature', 'ARMATURE'); mo.object = armature
-    ob.vertex_groups.clear(); vg = {}
+    ob.vertex_groups.clear(); vg = {}; lost = []
     for vi, w in enumerate(ws):
-        top = sorted(w.items(), key=lambda x: -x[1])[:4]; tot = sum(x for _, x in top)
-        for b, x in top:
+        top = dict(sorted(w.items(), key=lambda x: -x[1])[:MAXINF])
+        for b, x in w.items():   # a dropped bone's weight goes to the nearest kept bone above it, which carries it closest
+            if b in top: continue
+            a = b
+            while a in EI and EP[EI[a]] >= 0 and a not in top: a = EN[EP[EI[a]]]
+            if a in top: top[a] += x
+        tot = sum(top.values()); lost.append(1 - tot / (sum(w.values()) or 1.0))
+        for b, x in top.items():
             if b not in vg: vg[b] = ob.vertex_groups.new(name=b)
             vg[b].add([vi], x / tot, 'REPLACE')
     # vertex colours straight from the glb bytes: UE stores uint8(255 * value), so value = (byte + 0.5) / 255
@@ -762,6 +791,9 @@ def finish(ob, ws, part, g, armature):
     for c in list(me.color_attributes): me.color_attributes.remove(c)
     ca = me.color_attributes.new('Col', 'FLOAT_COLOR', 'POINT')
     ca.data.foreach_set('color', ((cols + 0.5) / 255.0).ravel())
+    lost = np.array(lost or [0.0])
+    log(f'{part}: {MAXINF}-influence cap: {int((lost > 0.01).sum())} vertices lose over 1 % of their weight, max {lost.max() * 100:.2f} %')
+    if lost.max() > 0.05: FAIL.append(f'{part}: the {MAXINF}-influence cap drops {lost.max() * 100:.1f} % of a vertex weight')
     while len(me.uv_layers) > SPEC[part]['uv_sets']: me.uv_layers.remove(me.uv_layers[-1])
     for m in list(me.materials):
         if m: m.name = '_glb_' + m.name
@@ -783,7 +815,7 @@ for part, (ob, am, skel_names) in OBJ.items():
         if n not in skel_names or n not in am.data.bones: FAIL.append(f'{part}: group {n} is not a bone of its skeleton and armature')
     for v in me.vertices:
         s = sum(g.weight for g in v.groups)
-        if abs(s - 1) > 1e-4 or len(v.groups) > 4: FAIL.append(f'{part}: vertex {v.index} sum {s:.5f} with {len(v.groups)} influences'); break
+        if abs(s - 1) > 1e-4 or len(v.groups) > MAXINF: FAIL.append(f'{part}: vertex {v.index} sum {s:.5f} with {len(v.groups)} influences'); break
     if [m.name for m in me.materials] != [s for s, _ in SPEC[part]['slots']]: FAIL.append(f'{part}: material slots {[m.name for m in me.materials]}')
     if len(me.uv_layers) != SPEC[part]['uv_sets']: FAIL.append(f'{part}: {len(me.uv_layers)} UV sets')
     if not me.color_attributes: FAIL.append(f'{part}: no vertex colours')

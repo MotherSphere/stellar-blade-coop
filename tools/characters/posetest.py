@@ -20,10 +20,12 @@
 # its nearest body vertex at rest; that vertex gave the face vertex its weights, so this mostly checks the copy) and
 # the split-vertex gap (vertices at one spot in the bind, as UV and normal splits leave them, drawn apart by the pose)
 # and the joint volume at each knee and elbow: the mean distance from the limb's skin around the joint (within 6 cm of
-# it along the bones at rest) to the posed bones, squared as an area and compared with rest. EVE's ring leaves out her
+# it along the bones at rest) to the posed bones, squared as an area and compared with rest. The stretch of that ring's
+# edges is judged on its own, since a region's p99 hides the knee. EVE's ring leaves out her
 # accessory pieces (pads and straps, rigid on one bone), so skin is compared with skin; the line also prints her loss
 # with them.
-# Pass: the character's p99 stretch within EVE's p99 plus 10 points in every region both have, the character's joint
+# Pass: the character's p99 stretch within EVE's p99 plus 10 points in every region both have and in every knee and
+# elbow ring, the character's joint
 # volume loss within EVE's plus 5 points, joint errors below 0.1 cm, neck seam and split-vertex gap below 0.05 cm.
 # The max column is printed for the record only. Exit 1 on a fail.
 import bpy, sys, os, json, struct, collections
@@ -36,6 +38,7 @@ def arg(k):
     if k not in A: sys.exit('missing ' + k)
     return A[A.index(k) + 1]
 LIMIT_PTS, VOLUME_PTS, JOINT_CM, SEAM_CM = 10.0, 5.0, 0.1, 0.05
+MAXINF = 8   # rebind.py writes up to 8 influences per vertex
 
 def read_glb(path):
     b = open(path, 'rb').read(); n = struct.unpack_from('<I', b, 12)[0]
@@ -107,9 +110,9 @@ kloc = {b['name']: (b['parent'], (np.array(b['t']), tuple(b['q']), np.array(b['s
 def blend_mesh(part):
     ob = bpy.data.objects[man['parts'][part]['asset']]; me = ob.data; nv = len(me.vertices)
     co = np.zeros(nv * 3); me.vertices.foreach_get('co', co); co = co.reshape(-1, 3) @ C3 * 100.0
-    gn = [g.name for g in ob.vertex_groups]; idx = np.zeros((nv, 4), int); w = np.zeros((nv, 4))
+    gn = [g.name for g in ob.vertex_groups]; idx = np.zeros((nv, MAXINF), int); w = np.zeros((nv, MAXINF))
     for v in me.vertices:
-        for s, g in enumerate(sorted(v.groups, key=lambda g: -g.weight)[:4]): idx[v.index, s] = g.group; w[v.index, s] = g.weight
+        for s, g in enumerate(sorted(v.groups, key=lambda g: -g.weight)[:MAXINF]): idx[v.index, s] = g.group; w[v.index, s] = g.weight
     ed = np.zeros(len(me.edges) * 2, int); me.edges.foreach_get('vertices', ed); ed = ed.reshape(-1, 2)
     le = np.zeros(len(me.loops), int); me.loops.foreach_get('edge_index', le); uses = np.bincount(le, minlength=len(me.edges))
     border = np.unique(ed[uses == 1].ravel())
@@ -161,6 +164,8 @@ POSES = {
                                                 ('aim', S(x, 'Foot'), lambda x=x: REFDIR(S(x, 'Foot'))))],
     'running stride': [('aim', S('L', 'Thigh'), lambda: tilt(DOWN, FWD, 60)), ('aim', S('L', 'Calf'), lambda: tilt(DOWN, -FWD, 40)),
                        ('aim', S('R', 'Thigh'), lambda: tilt(DOWN, -FWD, 30)), ('aim', S('R', 'Calf'), lambda: tilt(DOWN, -FWD, 130))],
+    'sprint knee 120': [('aim', S('L', 'Thigh'), lambda: tilt(DOWN, FWD, 70)), ('aim', S('L', 'Calf'), lambda: tilt(DOWN, -FWD, 50)),
+                        ('aim', S('R', 'Thigh'), lambda: tilt(DOWN, -FWD, 30)), ('aim', S('R', 'Calf'), lambda: tilt(DOWN, -FWD, 150))],
     'knee raise 90/90': [('aim', S('L', 'Thigh'), lambda: FWD), ('aim', S('L', 'Calf'), lambda: DOWN)],
     'walking stride': [('aim', S('L', 'Thigh'), lambda: tilt(DOWN, FWD, 25)), ('aim', S('L', 'Calf'), lambda: tilt(DOWN, -FWD, 10)),
                        ('aim', S('R', 'Thigh'), lambda: tilt(DOWN, -FWD, 15)), ('aim', S('R', 'Calf'), lambda: tilt(DOWN, -FWD, 40))],
@@ -186,7 +191,7 @@ def skin(m, D):
     Sk = np.array([(Wp[n] @ np.linalg.inv(Wr[n]))[:3] for n in m['bones']])
     v = np.concatenate([m['co'], np.ones((len(m['co']), 1))], 1)
     out = np.zeros_like(m['co'])
-    for s in range(4): out += m['w'][:, s, None] * np.einsum('vij,vj->vi', Sk[m['idx'][:, s]], v)
+    for s in range(m['w'].shape[1]): out += m['w'][:, s, None] * np.einsum('vij,vj->vi', Sk[m['idx'][:, s]], v)
     return out, Wp, Wr
 ROOTS = {'Bip001-Neck': 'neck', 'Ab-NeckSub': 'neck', 'Bip001-Head': 'head', 'Bip001-Spine': 'torso', 'Bip001-Pelvis': 'hips'}
 for x in 'LR': ROOTS.update({S(x, 'Clavicle'): x + ' arm', S(x, 'Hand'): x + ' hand', S(x, 'Thigh'): x + ' leg', S(x, 'Foot'): x + ' foot'})
@@ -232,6 +237,12 @@ def joint_ring(m, W, reg, joint):
     EVE's accessory pieces (materials named _Acc: pads and straps) are left out, so skin is compared with skin."""
     r, arc = to_bones(m['co'], W, joint); keep = ~m['acc'] if 'acc' in m else True
     return np.nonzero((reg == joint[3]) & (arc < 6.0) & (r < 15.0) & keep)[0]
+def joint_stretch(m, posed, ring):
+    """Stretch (%) of the skin edges with both ends in the joint's ring (the one the volume uses). A region's p99 hides
+    the knee: the knee holds a few percent of the leg's edges."""
+    e = m['edges']; rest = m['co']; inr = np.zeros(len(rest), bool); inr[ring] = True; sel = inr[e[:, 0]] & inr[e[:, 1]]
+    l0 = np.linalg.norm(rest[e[sel, 0]] - rest[e[sel, 1]], axis=1); l1 = np.linalg.norm(posed[e[sel, 0]] - posed[e[sel, 1]], axis=1)
+    ok = l0 > 1e-3; return np.abs(l1[ok] / l0[ok] - 1) * 100 if ok.any() else np.zeros(1)
 def volume_loss(m, co, W, ring, r0, joint):
     """% of the limb's cross-section area lost at the joint: 1 - (mean distance of the ring to the posed bones over the
     same at rest) squared. Flesh that the bend pushes into the bone pulls the mean down."""
@@ -275,6 +286,11 @@ for pose, ops in POSES.items():
             for key, m, W in (('B', KBODY, bWr), ('E', E08, eWr)):
                 ring = joint_ring(m, W, REG[key], jt); REST_SEC[jn, key] = (ring, to_bones(m['co'][ring], W, jt)[0].mean())
             continue
+        sk_, se_ = joint_stretch(KBODY, bp, REST_SEC[jn, 'B'][0]), joint_stretch(E08, ep, REST_SEC[jn, 'E'][0])
+        bad = np.percentile(sk_, 99) > np.percentile(se_, 99) + LIMIT_PTS
+        out(f'  stretch {jn:8s}: {man["character"]} p99 {np.percentile(sk_, 99):7.2f} max {sk_.max():8.2f} ({len(sk_)} edges), '
+            f'EVE p99 {np.percentile(se_, 99):7.2f} max {se_.max():8.2f} ({len(se_)} edges)  {"FAIL" if bad else "ok"}')
+        if bad: fails.append(f'{pose}: {jn} stretch')
         lk = volume_loss(KBODY, bp, bWp, *REST_SEC[jn, 'B'], jt); le = volume_loss(E08, ep, eWp, *REST_SEC[jn, 'E'], jt)
         ra = joint_ring(dict(E08, acc=np.zeros(len(E08['co']), bool)), eWr, REG['E'], jt)
         la = volume_loss(E08, ep, eWp, ra, to_bones(E08['co'][ra], eWr, jt)[0].mean(), jt)
