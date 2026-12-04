@@ -3,9 +3,9 @@
 -- SBO License 1.0 or later, in LICENSE and at github.com/MotherSphere/stellar-blade-coop; NOTICE adds a permission.
 -- The function wheel: one page of SLOTS slots on the kit's wheel (ui/kit/wheel.lua, the runtime's M.wheel), held open
 -- by D-pad Right (main/input.lua) or closet_key (main/keys.lua). Each slot is a module's entry (M.gunmode_wheel,
--- M.bike_wheel, M.sboxion_wheel, M.camp_wheel, M.chat_wheel: {title=function(words) -> its name or nil, run=function()
--- -> ok, message, shown}). An entry that is absent, off (its stub gives no title) or whose title raises is a blank
--- slot. The release runs the entry pointed at, resolved again then: one off since the open runs nothing. A fight or a
+-- M.bike_wheel, M.sboxion_wheel, M.camp_wheel, M.chat_wheel: {title=function(words) -> its name or nil,
+-- run=function(device) -> ok, message, shown}; device: 'pad' or 'key', the wheel's opener; shown false: a refusal that
+-- says nothing). An entry that is absent, off (its stub gives no title) or whose title raises is a blank slot. The release runs the entry pointed at, resolved again then: one off since the open runs nothing. A fight or a
 -- cutscene (guard) refuses the open and closes the open wheel. Refusals and the entries' shown words go on screen. Logs
 -- functions: lines.
 local T=require('ui.text')
@@ -43,15 +43,15 @@ end
 -- say=function(text, en)}.
 function F.new(o)
     local self={}
-    local function closed(why,id)
+    local function closed(why,id,device)
         if not id then return o.log('functions: closed ('..tostring(why)..')') end
         local e=o.entry(id)
         if not title(e,o.words()) then return o.log('functions: '..id..' is off') end
-        local ran,ok,message,shown=pcall(e.run)
+        local ran,ok,message,shown=pcall(e.run,device)
         if not ran then ok,message,shown=false,ok,nil end
         o.log('functions: '..id..' ('..tostring(why)..'): '..tostring(message))
-        if shown~=nil then o.say(shown,message)
-        elseif not ok then o.say(tostring(message),message) end
+        if shown then o.say(shown,message)
+        elseif shown==nil and not ok then o.say(tostring(message),message) end
     end
     -- device: 'pad' (D-pad Right held) or 'key' (key: the F-key's number, 1 to 12, whose release plays).
     function self.press(device,key)
@@ -64,7 +64,7 @@ function F.new(o)
             return o.say(w.functions.busy,T.en.functions.busy)
         end
         local ok,word,en=wheel.open({pages={F.page(o.entry,w)},title=w.functions.title,device=device,key=key,
-            dpad='right',guard=o.guard,closed=closed})
+            dpad='right',guard=o.guard,closed=function(why,id) return closed(why,id,device) end})
         if ok then return end
         o.log('functions: not opened: '..tostring(en))
         o.say(w.functions[word] or tostring(en),T.en.functions[word] or en)

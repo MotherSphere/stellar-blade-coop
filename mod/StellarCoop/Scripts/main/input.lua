@@ -105,11 +105,11 @@ end
 -- button and main/pass.lua asks closet off, so it should not come. One that still comes is logged only. With the chat
 -- box open its left went to the box.
 -- chat (D-pad Left pressed with LB already held, the native part's event 15, after its left) opens the chat box on its
--- pad keyboard through the chat module's export (M.chat_wheel, the function wheel's Chat), in a world with our HUD
+-- pad keyboard through the chat module's export (M.chat_wheel.run('pad'), the function wheel's Chat), with our HUD
 -- shown, none of our screens open, the game neither paused nor showing one of its own screens and no fight or cutscene
 -- (the function wheel's guard, M.functions.guard: one read of EVE a second for both). Otherwise it logs why and does
--- nothing. The box's refusal (outside a session, chat off) is said, as the function wheel's Chat says it. SB still gets
--- LB and D-pad Left.
+-- nothing. The box's refusal (outside a session, chat off) is said, as the function wheel's Chat says it. A quiet one
+-- (again within 10 s) is logged only. SB still gets LB and D-pad Left.
 -- function wheel (D-pad Right held 1 s, the native part's event bike) opens the function wheel (main/functions.lua),
 -- in a world with our HUD shown, none of our screens open (the host's question, the Sessions screen and the Create a
 -- session screen included) and the game neither paused nor showing one of its own screens, such as its inventory or
@@ -193,11 +193,11 @@ function M.pad_event(what)
         if why then log('pad: chat ignored: '..why); return end
         log('pad: chat')
         if M.off then return M.report(false,M.OFF) end
-        local ran,ok,message,shown=pcall(function() return M.chat_wheel.run() end)
+        local ran,ok,message,shown=pcall(function() return M.chat_wheel.run('pad') end)
         if not ran then ok,message,shown=false,ok,nil end
         if message==nil then return log('pad: chat: the online sessions are off') end -- Their stub answers nothing.
         log(tostring(message))
-        if shown~=nil then M.say(shown,message) elseif not ok then M.say(tostring(message),message) end
+        if shown then M.say(shown,message) elseif shown==nil and not ok then M.say(tostring(message),message) end
         return
     end
     if what=='closet' then return log('pad: D-pad Left tap ignored') end

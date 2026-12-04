@@ -953,11 +953,27 @@ end)()
     answer={false,'Chat needs a session.','no session'}
     pad(15)
     assert(#opened==3 and said[#said]=='Chat needs a session.|chat: no session','the refusal said: '..tostring(said[#said]))
+    -- A quiet refusal (again within 10 s, the root not up): logged, nothing said.
+    local n=#said
+    answer={false}
+    pad(15)
+    assert(#opened==4 and #said==n and logged('chat: not opened'),'a quiet refusal: not said: '..tostring(said[#said]))
     answer={true}
+    -- Event 15 is a pad's: the pad keyboard even while SB's device still reads a keyboard (it lags up to 1 s).
+    link_uidev=1
+    pad(15)
+    assert(#opened==5 and opened[5]=='keys','SB still on the keyboard: the pad keyboard')
+    link_uidev=nil
+    -- The chat module off (its stub's run answers nothing): logged.
+    local cw=M.chat_wheel
+    M.chat_wheel={run=function() end}
+    pad(15)
+    assert(logged('pad: chat: the online sessions are off'))
+    M.chat_wheel=cw
     -- coop off (the frame then takes no pad event: pad_event called as a late frame would).
     M.off=true
     M.pad_event('chat')
-    assert(#opened==3 and last()=='[StellarCoop] STOP: '..M.OFF..'\n','coop off: '..tostring(last()))
+    assert(#opened==5 and last()=='[StellarCoop] STOP: '..M.OFF..'\n','coop off: '..tostring(last()))
     M.off=false
     M.box.open_pad,M.say=real.open_pad,real.say
 end)()

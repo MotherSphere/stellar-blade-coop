@@ -31,6 +31,14 @@ M.gunmode_wheel=STUB; spec.closed('release','gunmode_wheel',1)
 assert(#runs==1 and #said==2 and logs[#logs]:find('off'),'Off since the open: nothing run, nothing said')
 spec.closed('cancelled',nil,1); assert(#runs==1)
 f.press('key',1); assert(spec.device=='key' and spec.key==1)
+-- The entry hears the device that opened the wheel (the chat's: the pad keyboard only for a pad); shown false: a quiet
+-- refusal, nothing said.
+local heard
+M.chat_wheel={title=function() return 'Chat' end,run=function(d) heard=d; return false,'chat: not opened',false end}
+local n=#said
+spec.closed('release','chat_wheel',1); assert(heard=='key' and #said==n,'key: heard, a quiet refusal not said')
+f.press('pad'); spec.closed('release','chat_wheel',1); assert(heard=='pad' and #said==n)
+M.chat_wheel=nil
 why='a fight'; spec=nil; f.press('pad'); assert(spec==nil and said[#said]==T.en.functions.busy)
 why=nil; wheel.open=function() return false,'world','our UI is not up' end
 f.press('pad'); assert(said[#said]==T.en.functions.world)
