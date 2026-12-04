@@ -1376,8 +1376,9 @@ The headers of `native/src/online/mmo/` ([SBO shared world](../online/mmo.md)), 
   lines with no full SteamID, the clock sample of the lowest rtt, 15 s of silence, the relay's bye and our leave; the
   newest aseq per slot with its wrap, its resets (another SteamID, `roster_remove`, a mid re-entry) and none for the
   same SteamID, the elapsed math, entries the range rules drop, a malformed outfit kept as version 1 and zeros, look
-  and outfit per slot, the aseq gap count, one profile a second, her presence from the latest state with Lua's bits,
-  the stance and gun shots under one aseq (`Mine`), a mid to far to mid flip that keeps who (`session.h`);
+  and outfit per slot, the aseq gap count, one profile a second counted from the last one's ack, her presence from the
+  latest state with Lua's bits, the stance and gun shots under one aseq (`Mine`), a mid to far to mid flip that keeps
+  who (`session.h`);
 - `online_mmo_join_test`: the join body, every answer of `docs/relay.md`, a 200 whose seat breaks a rule, the action
   and notice of each answer, the backoff, at most 8 joins in 60 s, each end of a session, the 60 s grace, a map change
   and the status line (`join.h`);

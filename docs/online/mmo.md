@@ -125,8 +125,9 @@ it at Confirm.
 - The look and the outfit: `hello` and `presence` carry the worn character's look number (`characters/roster.lua`'s
   `look`, 0 for EVE). Lua gives it with `realm look <n>` at each change of the worn character. `hello` and `profile`
   carry her 24-byte outfit record (`realm outfit`) while she plays EVE, else version 1 and zeros. A change of either
-  after the first `hello` sends one `profile` (0x43) with an empty name, inside `rel`, after the `welcome`. At most one
-  goes out a second: a later change waits and the one sent then holds the newest values. The same value sends nothing.
+  after the first `hello` sends one `profile` (0x43) with an empty name, inside `rel`, after the `welcome`. The relay
+  takes one a second, counted from the last one it took: the next one goes 1 s after the relay's ack of the last one.
+  A later change waits. The one sent then holds the newest values. The same value sends nothing.
 - Other players: `roster_add` gives each slot's SteamID, look, outfit record and name. `mid` entries (31 bytes, 10 a
   second, at most 38 a batch) and `far` entries (10 bytes, 2 a second, at most 119 a batch) give each slot's place and
   state. A slot is a full body while it is in one of the last three mid sets, a simple body while it is in the far set

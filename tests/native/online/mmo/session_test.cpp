@@ -395,11 +395,29 @@ int main() {
     w.take(parse(std::string{char(kAck), 1, 0}), 150, 0);
     w.look(2);
     w.outfit(kNoOutfit);
-    assert(!has(w.due(400, nullptr), kRel) && !has(w.due(1099, nullptr), kRel));
-    out = w.due(1100, nullptr);
+    assert(!has(w.due(400, nullptr), kRel) && !has(w.due(1149, nullptr), kRel));
+    out = w.due(1150, nullptr); // 1 s after the relay's ack of the first.
     assert(out.size() == 1 && out[0] == rel_msg(1, profile_msg(2, kNoOutfit, "")));
-    w.take(parse(std::string{char(kAck), 2, 0}), 1150, 0);
+    w.take(parse(std::string{char(kAck), 2, 0}), 1200, 0);
     assert(!has(w.due(3000, nullptr), kRel));
+  }
+  // profile_waits_for_ack: the relay counts its second from when it took the last profile, so a resend or a slower
+  // datagram would get the next one dropped. The next profile goes 1 s after the last one's ack.
+  {
+    Session w = seated();
+    w.due(10, nullptr);
+    w.look(3);
+    out = w.due(100, nullptr);
+    assert(out.size() == 1 && out[0] == rel_msg(0, profile_msg(3, kNoOutfit, "")));
+    w.look(4);
+    const std::string second = profile_msg(4, kNoOutfit, "");
+    for (uint64_t t : {1100u, 1600u, 2000u}) // No ack yet: only the first one's resends go out.
+      for (const std::string &d : w.due(t, nullptr))
+        assert(d.find(second) == std::string::npos);
+    w.take(parse(std::string{char(kAck), 1, 0}), 2100, 0);
+    assert(!has(w.due(3099, nullptr), kRel));
+    out = w.due(3100, nullptr);
+    assert(out.size() == 1 && out[0] == rel_msg(1, second));
   }
   // presence_from_latest: the game thread's latest state while it is fresh, else realm at's place; Lua's state bits
   // and the gun stance merged in; one aseq over the game thread's records and realm at's shots.

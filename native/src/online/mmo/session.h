@@ -37,8 +37,10 @@ constexpr uint64_t kRelWaitMs = 500;     // The first wait for an ack; doubled a
 constexpr int kRelResends = 4;           // Sends at 0, 0.5, 1.5, 3.5 and 7.5 s; no ack 8 s later: bye lost.
 constexpr size_t kRelInFlight = 64;      // Sent and not acked; the rest waits in the queue.
 constexpr uint64_t kProfileMs = 1000;    // relay.md: one profile a second, a faster one is dropped.
-// A slot stays in the mid set while it was in one of the last 3 mid ticks (a lost batch keeps it), in the far set
-// while it was in the far set of the last 5 ticks (far comes every 5 ticks: a lost one keeps it).
+// The relay counts that second from when it took the last profile: the next one waits kProfileMs after its ack.
+// A slot stays in the mid set while it was in one of the last 3 mid ticks, in the far set while it was in the far set
+// of the last 5 ticks (one far batch). A whole lost batch moves no tick; these keep a slot whose part of a batch split
+// over several datagrams was lost. A slot that left shows it 2 mid ticks or one far batch late.
 constexpr uint16_t kMidKeepTicks = 2, kFarKeepTicks = 5;
 
 // What ended a session: none yet, no welcome after kHellos hellos, kSilenceMs with no datagram, the relay's bye
@@ -62,7 +64,7 @@ public:
   }
   // The worn character's look and her outfit record: the next hellos and presences carry them. A change after the
   // first hello queues one profile with the session's name (empty since wire 3: sbo-api names her); it goes after the
-  // welcome, at most one a kProfileMs, with the values of its send.
+  // welcome, kProfileMs after the last profile's ack at the soonest, with the values of its send.
   void look(uint32_t look) {
     if (look == look_)
       return;
@@ -124,9 +126,10 @@ public:
     }
     if (ack_due_)
       add(ack_msg(expect_)), ack_due_ = false;
-    if (profile_due_ && (!profile_sent_ || now_ms >= profile_ms_ + kProfileMs)) {
-      rels_.push_back(rel_msg(uint16_t(rel_base_ + rels_.size()), profile_msg(look_, outfit_, name_)));
-      profile_due_ = false, profile_sent_ = true, profile_ms_ = now_ms;
+    if (profile_due_ && !profile_flying_ && (!profile_sent_ || now_ms >= profile_ms_ + kProfileMs)) {
+      profile_rel_ = uint16_t(rel_base_ + rels_.size());
+      rels_.push_back(rel_msg(profile_rel_, profile_msg(look_, outfit_, name_)));
+      profile_due_ = false, profile_sent_ = true, profile_flying_ = true;
     }
     for (; flying_ < rels_.size() && flying_ < kRelInFlight; ++flying_) {
       if (!flying_)
@@ -198,6 +201,8 @@ public:
         const size_t freed = uint16_t(m.rel - rel_base_);
         if (freed == 0 || freed > flying_)
           break; // Covers no message in flight: ignored.
+        if (profile_flying_ && uint16_t(profile_rel_ - rel_base_) < freed)
+          profile_flying_ = false, profile_ms_ = now_ms; // The relay took it by now.
         rels_.erase(rels_.begin(), rels_.begin() + freed);
         flying_ -= freed, rel_base_ = m.rel;
         rel_ms_ = now_ms, rel_wait_ms_ = kRelWaitMs, resends_ = 0;
@@ -388,8 +393,9 @@ private:
   uint32_t look_ = 0;
   Outfit outfit_ = kNoOutfit;
   std::string name_;
-  bool profile_due_ = false, profile_sent_ = false;
-  uint64_t profile_ms_ = 0;
+  bool profile_due_ = false, profile_sent_ = false, profile_flying_ = false;
+  uint16_t profile_rel_ = 0;  // The last profile's rel number while profile_flying_.
+  uint64_t profile_ms_ = 0;   // When its ack came.
   std::array<Seen, bodies::kSlots> seen_{};
   uint32_t gaps_ = 0, bad_ = 0;
   uint64_t hello_ms_ = 0, presence_ms_ = 0, ping_ms_ = 0, last_in_ms_ = 0;
