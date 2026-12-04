@@ -10,8 +10,8 @@
 -- (choices, off, wear; characters/aside.lua, kept in coop-character-closet.txt) and worn again at coop character off.
 -- An off module's stub reads nil: it holds nothing. The stage's DLL calls (coop character stage on|off) go through
 -- M.characters too: its tick runs wear's tick, then the stage's (the leave asked again, the menu show), then the
--- character creator's; its stop closes the creator, gives EVE's look back on the stage and leaves it, then runs wear's
--- stop.
+-- character creator's, then the arrival's, each in its own M.guarded (an error in one stops none of the others); its
+-- stop closes the creator, gives EVE's look back on the stage and leaves it, then runs wear's stop.
 -- The character creator (M.character_creator, characters/ui/creator_view.lua over characters/ui/creator.lua) is built
 -- at main/ui.lua's step creator with the Steam link only; coop character pick and the Online page's row
 -- (M.character_block) open it on the Character tab. Its
@@ -21,8 +21,12 @@
 -- (online.mmo's realm) when signed in, then on EVE through coop character.
 -- characters/arrival.lua opens the creator at the first Online arrival with no character stored, fills or follows the
 -- server's row, all from the tick. M.character_look() is the worn row's look (0 for EVE): the tick gives it to the
--- realm (online.mmo's realm.look) at each change.
+-- realm (online.mmo's realm.look) at its first tick, then at each change.
+-- A refused open says one of ui/text's characters.creator notices (notice): no_stage when the map has no menu stage,
+-- busy when the stage is taken, later for every other reason. The arrival says only no_stage. The English reason
+-- stays in the log.
 local Roster=require('characters.roster')
+local Stage=require('characters.stage')
 local made={} -- new's stage and front, for the build step.
 local NEAR=3000 -- cm: an engaged enemy that near is a fight (closet/ui/menu.lua's Menu.NEAR).
 -- characters' copy of closet/wiring.lua's busy_of.
@@ -40,6 +44,13 @@ local function signed(status)
     local line=('\n'..(status or '')):match('\nauth=([^\r\n]*)')
     return line~=nil and (line:match('^local (.*)$') or line):match('^ok ')~=nil
 end
+-- A refused open's notice in ui/text's characters.creator words.
+local function notice(why)
+    if why==Stage.MISSING or why==Stage.NONE then return 'no_stage' end
+    if why==Stage.BUSY or why==Stage.TWO then return 'busy' end
+    return 'later'
+end
+local function tell(M,key) M.tell(function(w) return w.characters.creator[key] end) end
 -- The creator's guards over M, in the order they are checked: each answers true, or false and why.
 local function guards(M)
     local U,UE,Player=require('core.unreal'),require('UEHelpers'),require('core.player')
@@ -95,28 +106,30 @@ if M.link then
 end
 -- coop character stage: a row on SB's menu stage (characters/stage.lua). Its post-hook on the stage's
 -- NotifyBP_SetupTarget is registered the first time the stage is found and stays while the module is off.
-local stage=require('characters.stage').new({log=function(m) M.print('[StellarCoop][CH] '..tostring(m)..'\n') end,
+local stage=Stage.new({log=function(m) M.print('[StellarCoop][CH] '..tostring(m)..'\n') end,
     hook=function(path,cb)
-        RegisterHook(path,function()
+        RegisterHook(path,function(ctx)
             if M.off_modules['characters'] then return end
-            cb()
+            cb(ctx)
         end)
     end,
+    stuck=function() tell(M,'stuck') end,
     native=M.link and M.folder and function(name) return package.loadlib(M.folder..'\\StellarCoop.dll',name) end})
 -- The worn row's look for the realm wire, 0 for EVE.
 function M.character_look()
     local row=M.characters and Roster.get(M.characters.worn() or '')
     return row and row.look or 0
 end
--- The first Online arrival (made after front); the look the realm was last given, from the native part's own 0.
-local arrival,look=nil,0
+-- The first Online arrival (made after front); the look the realm was last given (nil: none yet in this Lua load,
+-- whatever the native part still holds from an earlier one).
+local arrival,look=nil,nil
 if M.characters then
     local tick,stop=M.characters.tick,M.characters.stop
     function M.characters.tick()
-        tick()
-        stage.tick()
-        if M.character_creator then M.character_creator.tick() end
-        if arrival then arrival.tick() end
+        M.guarded('characters wear',tick)
+        M.guarded('characters stage',stage.tick)
+        if M.character_creator then M.guarded('characters creator',M.character_creator.tick) end
+        if arrival then M.guarded('characters arrival',arrival.tick) end
         local realm=require('main.loader').get(M,'online.mmo','realm')()
         local n=M.character_look()
         if realm and n~=look and realm.look(n)==true then look=n end
@@ -144,8 +157,10 @@ if M.link and M.characters then
         creator=function() return M.character_creator end,mode=function() return M.link.mode() end,
         lobby=loader.get(M,'online.lobby','sbo'),realm=loader.get(M,'online.mmo','realm'),
         status=function() return M.link.status() end,signed=function() return signed(M.link.status()) end,
-        store=M.link.store('coop-creator.txt'),put=function(id) return front.character(id) end,
+        store=M.link.store('coop-creator.txt'),unsent=M.link.store('coop-creator-unsent.txt'),
+        put=function(id) return front.character(id) end,
         off=function() if M.characters.worn() then return front.character('off') end end,
+        waits=function(why) if notice(why)=='no_stage' then tell(M,'no_stage') end end,
         log=function(m) M.print('[StellarCoop][CH] '..tostring(m)..'\n') end})
 end
 return front
@@ -162,7 +177,7 @@ creator=function(M,Ui)
         name_check=function(text) return M.realm.name_check(text) end,
         set_name=function(text) return M.realm.name(text) end,
         put_character=function(id) return M.realm.character(id) end,
-        store=store,
+        store=store,unsent=M.link.store('coop-creator-unsent.txt'),
         put=function(id) return front.character(id) end,
         -- EVE: the worn character off; nothing when none is worn (its notice would say so).
         off=function() if M.characters and M.characters.worn() then return front.character('off') end end,
@@ -175,7 +190,7 @@ creator=function(M,Ui)
         stored=function() return store.load() end})
     -- The Online page's Characters block (main/input.lua lists it): the stored pick's name, EVE when none is stored.
     -- Its press answers a function that ui/kit/online_page.lua runs once SB's menu closed: the creator on its
-    -- Character tab. A refused open says its why on screen, as coop character pick does.
+    -- Character tab. A refused open says its notice on screen.
     function M.character_block(w)
         local t=w.characters.creator
         local row=Roster.get(store.load() or '')
@@ -185,7 +200,7 @@ creator=function(M,Ui)
                     local ok,why=M.character_creator.open(2)
                     if ok then return end
                     log('creator: not opened from the Online page: '..tostring(why))
-                    M.tell(function(words) return words.characters.said:format(tostring(why)) end)
+                    tell(M,notice(why))
                 end
             end}}}
     end

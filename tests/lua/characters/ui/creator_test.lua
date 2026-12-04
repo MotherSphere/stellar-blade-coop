@@ -5,7 +5,8 @@
 -- the count n / 13, the outfit row k / 7 for Lily only with its labels, left and right, up and down, a click on the
 -- list, the list scroll, Retour on each tab, Keep this choice?, the order Valider runs at Confirm, the Identity tab's
 -- name rules (no check and no name call for the current name, too_soon lets the player go on and Confirm then sends
--- no name call, each answer in the sboname words), the build without the sign-in and the guards.
+-- no name call, each answer in the sboname words), the build without the sign-in and the guards. Confirm marks the
+-- pick unsent. An open whose show raises gives the stage EVE back and stays closed: the next open works.
 package.path='mod/StellarCoop/Scripts/?.lua;'..package.path
 local Creator=require('characters.ui.creator')
 
@@ -21,6 +22,7 @@ local function new(extra)
         set_name=function(t) rec('name '..t); return true end,
         put_character=function(id) rec('server '..id) end,
         store={save=function(id) rec('file '..id); return true end},
+        unsent={save=function(id) rec('unsent '..id) end},
         put=function(id) rec('put '..id) end,
         off=function() rec('off') end,
         show=function(id) rec('show '..id) end,
@@ -127,7 +129,7 @@ c.press('back'); c.press('no')
 assert(not c.is_open() and joined()=='restore, leave',joined())
 c=new(); c.open(2); c.press('right'); c.press('back'); c.press('back')
 clear(); c.press('select')
-assert(not c.is_open() and joined()=='file tachy, server tachy, put tachy, restore, leave',joined())
+assert(not c.is_open() and joined()=='file tachy, unsent tachy, server tachy, put tachy, restore, leave',joined())
 -- Back to the entry it opened on: nothing changed, no question.
 c=new(); c.open(2,'kaya'); c.press('right'); c.press('left'); c.press('back')
 clear(); c.press('back'); assert(not c.is_open() and joined()=='restore, leave')
@@ -144,18 +146,18 @@ assert(c.state().tab==2 and not c.state().checking)
 c.press('right'); c.press('right'); c.press('right') -- Kaya
 c.press('select'); assert(c.state().tab==3)
 clear(); c.press('select')
-assert(joined()=='name Iris, file kaya, server kaya, put kaya, restore, leave',joined())
+assert(joined()=='name Iris, file kaya, unsent kaya, server kaya, put kaya, restore, leave',joined())
 assert(not c.is_open())
 -- EVE at Confirm goes through off.
 c=new(); c.open(3); clear(); c.press('select')
-assert(joined()=='file eve, server eve, off, restore, leave',joined())
+assert(joined()=='file eve, unsent eve, server eve, off, restore, leave',joined())
 
 -- The current name: no check, no name call.
 c=new(); named={state='set',name='MotherSphere',note=2,word='-',busy=false}
 c.open(1); c.type('MotherSphere'); clear(); c.press('select')
 assert(c.state().tab==2 and joined()=='',joined())
 c.press('select'); c.press('select')
-assert(joined()=='file eve, server eve, off, restore, leave',joined())
+assert(joined()=='file eve, unsent eve, server eve, off, restore, leave',joined())
 -- The current name read when the creator opens fills the box.
 c=new(); named={state='set',name='MotherSphere',note=2,word='-',busy=false}
 c.open(1); assert(c.state().text=='MotherSphere'); clear(); c.press('select')
@@ -169,14 +171,14 @@ assert(c.answer_text({too_soon='Again on %s.'})=='Again on 1970-01-04.',c.answer
 clear(); c.press('select')
 assert(c.state().tab==2 and joined()=='','too_soon moves on without a new check')
 c.press('select'); c.press('select')
-assert(joined()=='file eve, server eve, off, restore, leave',joined())
+assert(joined()=='file eve, unsent eve, server eve, off, restore, leave',joined())
 
 -- A free name, then back to Identity where a second check answers too_soon: Confirm sends no name call.
 c=new(); named={state='set',name='MotherSphere',note=1,word='-',busy=false}
 c.open(1); c.type('Iris'); c.press('select'); answer('free'); c.tick(); assert(c.state().tab==2)
 c.press('back'); c.press('select'); answer('too_soon',{['until']=86400}); c.tick()
 c.press('select'); c.press('select'); clear(); c.press('select')
-assert(joined()=='file eve, server eve, off, restore, leave',joined())
+assert(joined()=='file eve, unsent eve, server eve, off, restore, leave',joined())
 
 -- Refusals stay on Identity with their word; a new text clears the answer.
 local W={chars='Chars.',digits='Digits.',taken='Taken.',reserved='Reserved.',blocked='Blocked.',sanction='Sanction.',
@@ -202,7 +204,7 @@ assert(c.state().tab==1 and c.answer_text(W)=='Unreachable.')
 c=new(); signed=false; c.open(1); c.type('Iris'); c.press('select')
 assert(c.state().tab==2 and joined()=='show eve',joined())
 c.press('right'); c.press('select'); clear(); c.press('select')
-assert(joined()=='file tachy, put tachy, restore, leave',joined())
+assert(joined()=='file tachy, unsent tachy, put tachy, restore, leave',joined())
 
 -- Guards: a failed guard refuses the open; one failing while open closes with nothing saved.
 c=new(); guard_why='combat'
@@ -211,9 +213,21 @@ guard_why=nil; assert(c.open(2)); assert(not c.open(2),'open once')
 c.press('right'); clear(); c.tick(); assert(c.is_open() and joined()=='')
 guard_why='map'; assert(c.tick()=='map')
 assert(not c.is_open() and joined()=='restore, leave',joined())
--- close() from the wiring (coop off): the same, and nothing when closed.
+-- close() from the wiring (coop off): the same. Nothing happens when closed.
 c=new(); c.open(2); clear(); c.close('stop'); c.close('stop')
 assert(joined()=='restore, leave',joined())
 -- Keys on a closed creator do nothing.
 clear(); c.press('right'); c.press('select'); c.tick(); assert(joined()=='')
+-- The stage's show raises at the open: refused, the stage EVE given back, closed; the next open works.
+local raise=true
+c=new({show=function(id)
+    if raise then error('FindAllOf failed') end
+    calls[#calls+1]='show '..id
+end})
+ok,why=c.open(2)
+assert(not ok and why:find('the menu stage could not show eve: ',1,true) and not c.is_open(),tostring(why))
+assert(joined()=='restore',joined())
+raise=false
+clear()
+assert(c.open(2) and c.is_open() and joined()=='show eve',joined())
 print('characters_ui_creator_test ok')

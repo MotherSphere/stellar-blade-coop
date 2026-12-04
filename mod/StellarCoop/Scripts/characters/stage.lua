@@ -21,11 +21,17 @@
 -- coop_stage_leave and coop_stage_state, each loaded once through o.native. on enters it, close gives EVE's look back
 -- on it then leaves it. A leave answered wait is asked again at each tick until the DLL answers otherwise. While our
 -- entry is on, each tick plays the menu show (pose). At its first tick, with the DLL still holding the stage from an
--- earlier Lua load, it leaves: no creator is open in a new Lua load.
+-- earlier Lua load, it leaves: no creator is open in a new Lua load. A leave answered off while our entry was on
+-- (the DLL's fault latch) calls o.stuck: SB's own menu, opened and closed, leaves the stage.
+-- The stage is kept as data, never as an object: the address and the full name of the last one found. Each call
+-- finds it again by name (StaticFindObject, a hash find while it is in memory) and uses it only at that address. A
+-- name that misses walks the objects (FindAllOf) for the stage in the player's world. Two there refuse: the DLL enters
+-- the one SB's tag finds, which Lua cannot tell apart.
 local U=require('core.unreal')
 local Roster=require('characters.roster')
 local Wear=require('characters.wear')
 local valid,text=U.valid,U.text
+local UE=require('UEHelpers')
 local Stage={}
 Stage.CLASS='BP_Studio_GameMenu_C'
 -- FUN_141cab890 fires it on the studio its tag finds: the FName at 0x146f7e050 (read at 0x141cac3e9; FUN_1408ff0e0
@@ -52,6 +58,9 @@ Stage.SHOWS={'Menu_Start','Menu_Loop'}
 -- The DLL's answers (native/src/characters/stage.h Answer): how many of eight arguments it hands back.
 Stage.ANSWERS={'on','entering','busy','missing','off','leaving','wait','idle'}
 Stage.MISSING='no menu stage in this map: it waits for the next map'
+Stage.BUSY='the menu stage is busy: SB is entering or leaving it, try again'
+Stage.NONE='no stage in this map'
+Stage.TWO='two menu stages in this map: it waits for one'
 local REFUSED='the native part refused the menu stage (not the pinned game build, coop off, or after its fault)'
 local function name_of(path) return tostring(path):match('[^.]+$') end
 local function need(x,path) return assert(x,name_of(path)..' cannot be loaded') end
@@ -125,13 +134,34 @@ end
 function Stage.new(o)
     local log=o.log
     local self={}
-    local studio,at -- The stage actor the kept values belong to, its address.
+    local at -- The address of the stage the kept values belong to.
     local kept,put,shown -- EVE's values before the first row, the values the last swap left, the id shown.
     local hooked,tried=false,nil
     local posed,started,refused -- The stage pose works on (its address), Menu_Start played on it, PlayShow refused.
+    local last,last_at -- The full name (class left out) and address of the stage the last walk found.
+    -- The player's world's address, or nil (no player: no filter).
+    local function here()
+        local ok,a=pcall(function() return U.address(UE.GetPlayer():GetWorld()) end)
+        return ok and a or nil
+    end
+    -- The last stage found, while that name still holds an object at that address.
+    local function again()
+        local s=last and valid(StaticFindObject(last))
+        if s and U.address(s)==last_at then return s end
+    end
+    -- The stage, or nil and why.
     local function find()
-        local s
-        U.each(FindAllOf and FindAllOf(Stage.CLASS) or {},function(_,a) s=s or valid(a) end)
+        local s=again()
+        if s then return s end
+        local world,list=here(),{}
+        U.each(FindAllOf and FindAllOf(Stage.CLASS) or {},function(_,a)
+            a=valid(a)
+            if a and (not world or U.address(a:GetWorld())==world) then list[#list+1]=a end
+        end)
+        if #list>1 then return nil,Stage.TWO end
+        s=list[1]
+        if not s then return nil,Stage.NONE end
+        last,last_at=text(s:GetFullName()):match('^%S+ (.+)$'),U.address(s)
         return s
     end
     -- Once a Lua load. A failed try is logged once and not tried again on the same stage (its full name holds its
@@ -145,7 +175,7 @@ function Stage.new(o)
         hooked=ok
         if not ok then log('stage: no rebuild hook in this map: '..tostring(e)) end
     end
-    local function forget() studio,at,kept,put,shown=nil,nil,nil,nil,nil end
+    local function forget() at,kept,put,shown=nil,nil,nil,nil end
     -- row on p over kept. Every asset is checked first. A failing call writes kept back on what the swap writes.
     local function swap(p,row)
         local t=target(row,kept)
@@ -182,7 +212,8 @@ function Stage.new(o)
     -- EVE's entry and off: her kept look back on the stage.
     function self.off()
         if not kept then return true,'EVE is on the menu stage.' end
-        local p=valid(studio) and U.address(studio)==at and parts(studio)
+        local s=again()
+        local p=s and U.address(s)==at and parts(s)
         local ok,why=true,nil
         if p then ok,why=pcall(give_back,p) end
         forget()
@@ -199,8 +230,8 @@ function Stage.new(o)
         if id=='eve' then return self.off() end
         local row=Roster.get(id)
         if not row then return false,'no character '..tostring(id) end
-        local s=find()
-        if not s then return false,'no stage in this map' end
+        local s,none=find()
+        if not s then return false,none end
         hook(s)
         local p,lack=parts(s)
         if not p then return false,'the menu stage has no '..lack end
@@ -210,7 +241,7 @@ function Stage.new(o)
             log('stage: a new stage; the kept look went with the old one')
         end
         local first=not kept
-        if first then studio,at,kept=s,addr,read_all(p) end
+        if first then at,kept=addr,read_all(p) end
         local ok,why=swap(p,row)
         if not ok then
             if first then forget() end
@@ -224,8 +255,8 @@ function Stage.new(o)
     -- After our entry, which runs no SB menu page: Menu_Start, then Menu_Loop each time no show of the two plays.
     -- Called again while the stage is entered. A refused PlayShow is logged once and not tried again on that stage.
     function self.pose()
-        local s=find()
-        if not s then return false,'no stage in this map' end
+        local s,none=find()
+        if not s then return false,none end
         local addr=U.address(s)
         if posed~=addr then posed,started,refused=addr,false,nil end
         if refused then return false,refused end
@@ -244,9 +275,11 @@ function Stage.new(o)
     end
     -- NotifyBP_SetupTarget's post-hook: SB has just rebuilt the stage EVE. A field that no longer holds what the swap
     -- put is SB's new value: it is kept in place of the old one, so a later off writes the rebuilt look back.
-    function self.rebuilt()
+    -- studio: the hook's context (the stage SB rebuilt).
+    function self.rebuilt(studio)
         if not shown then return end
-        local p=valid(studio) and U.address(studio)==at and parts(studio)
+        local s=valid(studio)
+        local p=s and U.address(s)==at and parts(s)
         if not p then return end
         local now=read_all(p)
         for _,k in ipairs(ORDER) do
@@ -263,7 +296,7 @@ function Stage.new(o)
         end
     end
     local exports,said={},{}
-    local entered,retry,started=false,false,false -- Our entry is on, a leave waits, the first tick ran.
+    local entered,retry,ticked=false,false,false -- Our entry is on, a leave waits, the first tick ran.
     -- The DLL's answer word, or nil and why. A missing export is logged once.
     local function ask(which)
         local name='coop_stage_'..which
@@ -289,13 +322,19 @@ function Stage.new(o)
             log('stage: entered ('..a..')')
             return true,'The menu stage is on. coop character stage off closes it.'
         end
-        if a=='busy' then return false,'the menu stage is busy: SB is entering or leaving it, try again' end
+        if a=='busy' then return false,Stage.BUSY end
         if a=='missing' then return false,Stage.MISSING end
         return false,a=='off' and REFUSED or why or ('coop_stage_enter answered '..tostring(a))
+    end
+    -- Our entry ended on the DLL's fault: the stage stays until SB's own menu leaves it.
+    local function stuck()
+        log('stage: the native part stopped while the stage was entered: open and close the game menu to leave it')
+        if o.stuck then o.stuck() end
     end
     -- The DLL's leave. wait: asked again at each tick.
     function self.leave()
         local a,why=ask('leave')
+        if a=='off' and entered then stuck() end
         retry=a=='wait'
         if a=='wait' then return true,'The menu stage closes once its view switch is done.' end
         entered=false
@@ -313,8 +352,8 @@ function Stage.new(o)
     end
     -- The characters tick (characters/wiring.lua wraps wear's).
     function self.tick()
-        if not started then
-            started=true
+        if not ticked then
+            ticked=true
             local a=ask('state')
             if a=='on' or a=='entering' then
                 log('stage: still entered from an earlier Lua load ('..a..'): leaving it')
@@ -326,7 +365,10 @@ function Stage.new(o)
         if entered then
             local a=ask('state')
             if a=='on' then self.pose()
-            elseif a~='entering' then entered=false end
+            elseif a~='entering' then
+                if a=='off' then stuck() end
+                entered=false
+            end
         end
     end
     return self

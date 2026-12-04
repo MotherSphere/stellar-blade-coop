@@ -5,6 +5,8 @@
 -- stage's; M.characters.stop gives EVE's look back on the menu stage, then leaves it, then runs wear's stop; the stage's
 -- DLL calls go through package.loadlib on the mod folder's StellarCoop.dll; a new Lua load whose first tick finds the
 -- stage still entered leaves it. The character creator's export, uses, guards and its place in the tick and the stop.
+-- Each part of the tick runs in its own M.guarded: an error in the stage's still runs the creator's. A refused open
+-- from the Online page says its ui/text notice.
 package.path='mod/StellarCoop/Scripts/?.lua;'..package.path
 package.loaded.UEHelpers={GetPlayer=function() return nil end}
 local order={}
@@ -25,7 +27,7 @@ Stage.new=function(o)
     return st
 end
 local answer={state=1,leave=6}
-local dlls={}
+local dlls,raise,errors={},nil,{}
 package.loadlib=function(dll,name)
     dlls[#dlls+1]=dll
     local which=name:match('^coop_stage_(%a+)$')
@@ -33,13 +35,20 @@ package.loadlib=function(dll,name)
     return function(...)
         assert(select('#',...)==8,name..': 8 arguments')
         order[#order+1]=which
+        if raise==which then error(name..' raised') end
         return table.unpack({...},1,answer[which])
     end
 end
 local function store() return {save=function() return true end,load=function() end,clear=function() end} end
 local function wired()
     order={}
+    -- main/frame.lua's M.guarded: the error's name in errors, nothing given back.
     local M={off_modules={},folder='C:\\SB\\Mods\\StellarCoop',print=function() end,tell=function() end,
+        guarded=function(name,f,...)
+            local ok,a,b=pcall(f,...)
+            if ok then return a,b end
+            errors[#errors+1]=name
+        end,
         link={store=store,status=function() end,mode=function() return 'none' end},closet={worn=function() end},wear={worn=function() end}}
     require('characters.wiring').new(M)
     return M
@@ -140,11 +149,21 @@ M.character_creator={tick=function() order[#order+1]='creator tick' end,
 order={}
 M.characters.tick()
 assert(table.concat(order,',')=='wear tick,state,creator tick',table.concat(order,','))
+-- The stage's tick raises (its first tick's state call, in a new Lua load): the creator's tick still runs.
+local creator=M.character_creator
+raise,errors='state',{}
+M=wired()
+M.character_creator=creator
+M.characters.tick()
+assert(table.concat(order,',')=='wear tick,state,creator tick' and table.concat(errors,',')=='characters stage',
+    table.concat(order,',')..' / '..table.concat(errors,','))
+raise=nil
 order={}
 M.characters.stop()
 assert(table.concat(order,',')=='creator stop,restore,leave,wear stop',table.concat(order,','))
--- The look hand-over: character_look() is the worn row's look (0 for EVE); the tick gives it to the realm at each
--- change only, again after a refused ask; none while online.mmo is off.
+-- The look hand-over: character_look() is the worn row's look (0 for EVE); the tick gives it to the realm at its first
+-- tick (the native part may hold an earlier Lua load's look), then at each change only, again after a refused ask;
+-- none while online.mmo is off.
 answer.state=8
 M=wired()
 M.link.status=function() return '' end
@@ -156,19 +175,19 @@ worn='kaya'
 assert(M.character_look()==3)
 worn=nil
 M.characters.tick(); M.characters.tick()
-assert(#looks==0,'EVE: the native part already holds 0')
+assert(table.concat(looks,',')=='0','EVE: 0 once, at the first tick')
 worn='lily_yorha'
 ask_ok=false
 M.characters.tick()
 ask_ok=true
 M.characters.tick(); M.characters.tick()
-assert(table.concat(looks,',')=='17,17',table.concat(looks,','))
+assert(table.concat(looks,',')=='0,17,17',table.concat(looks,','))
 worn=nil
 M.off_modules['online.mmo']=true
 M.characters.tick()
 M.off_modules['online.mmo']=nil
 M.characters.tick(); M.characters.tick()
-assert(table.concat(looks,',')=='17,17,0',table.concat(looks,','))
+assert(table.concat(looks,',')=='0,17,17,0',table.concat(looks,','))
 M.character_creator=C
 C.stop()
 assert(not C.is_open() and holder==nil,'coop off: closed, the input given back')
@@ -195,7 +214,14 @@ assert(tabs[1]==2 and C.is_open() and holder=='character_creator' and #told==0,t
 C.stop()
 Mc.hud_shown=false
 run()
-assert(not C.is_open() and told[1]=='the character creator opens in the game world only',tostring(told[1]))
+assert(not C.is_open() and told[1]==t.later,tostring(told[1]))
 Mc.hud_shown=true
+answer.enter=4 -- No menu stage in this map (Ending_P).
+run()
+assert(not C.is_open() and told[2]==t.no_stage,tostring(told[2]))
+answer.enter=3
+run()
+assert(not C.is_open() and told[3]==t.busy,tostring(told[3]))
+answer.enter=1
 U.her,Player.engaged,package.loaded.UEHelpers.GetPlayer=her,engaged_of,player_of
 print('characters_wiring_test ok')

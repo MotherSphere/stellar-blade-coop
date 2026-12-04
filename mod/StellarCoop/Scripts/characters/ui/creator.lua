@@ -9,12 +9,14 @@
 -- Valider: on Identity a new name is checked alone (o.name_check). A free answer moves on to Character. The current
 -- SBO name moves on with no check. A too_soon answer shows its date: the next Valider moves on and Confirm sends no
 -- name. Every other answer keeps the player on Identity. Without the sign-in (o.signed false) Valider moves on. On
--- Confirm it sets the checked name, writes coop-creator.txt, sends the character to the server (signed in only),
--- wears it (o.put, or o.off for EVE), restores the stage EVE, leaves the stage and closes.
+-- Confirm it sets the checked name, writes coop-creator.txt and its id in o.unsent (the mark of a pick the server has
+-- not taken yet; characters/arrival.lua clears it), sends the character to the server (signed in only), wears it
+-- (o.put, or o.off for EVE), restores the stage EVE, leaves the stage and closes.
 -- Retour goes one tab back. On Identity it closes with nothing saved, after "Keep this choice?" when the pick or the
 -- name changed since the open: Yes (select) confirms, No closes with nothing saved, Back stays.
 -- The guards are functions (o.guards, each answering ok, why): the open refuses on the first that fails, a tick
--- closes on it. The model holds no stage code: o.show, o.restore and o.leave are the wiring's.
+-- closes on it. The model holds no stage code: o.show, o.restore and o.leave are the wiring's. An open whose o.show
+-- raises gives the stage EVE back and stays closed.
 local Roster=require('characters.roster')
 local Creator={}
 Creator.ORDER={'eve','tachy','raven','kaya','scarlet','enya','mothersphere','rael','roxanne','lily','iberis','kara',
@@ -61,6 +63,7 @@ function Creator.new(o)
         local pick=id()
         if o.signed() and free then o.set_name(free) end
         o.store.save(pick)
+        o.unsent.save(pick)
         if o.signed() then o.put_character(pick) end
         if pick=='eve' then o.off() else o.put(pick) end
         closed()
@@ -83,10 +86,15 @@ function Creator.new(o)
         if open then return false,'open' end
         local why=guard()
         if why then return false,why end
-        open,tab,i,k,focus,top=true,at_tab or 1,1,1,'character',0
+        tab,i,k,focus,top=at_tab or 1,1,1,'character',0
         for n,e in ipairs(entries) do for m,r in ipairs(e.rows) do if r==at then i,k=n,m end end end
         start,text,answer,checking,free,too_soon,asking=id(),current() or '',nil,nil,nil,false,false
-        show()
+        local ok,e=pcall(show)
+        if not ok then
+            pcall(o.restore)
+            return false,'the menu stage could not show '..start..': '..tostring(e)
+        end
+        open=true
         return true
     end
     function self.is_open() return open end

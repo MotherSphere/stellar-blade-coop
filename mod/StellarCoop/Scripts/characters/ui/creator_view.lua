@@ -186,7 +186,8 @@ function View.new(o)
         if kit.off() or not kit.ready() then return false,'the character creator needs the co-op UI' end
         local ok,why=model.open(tab,at or o.stored())
         if not ok then return false,why end
-        local entered,refused=o.enter()
+        local ran,entered,refused=pcall(o.enter)
+        if not ran then entered,refused=false,'the menu stage could not be entered: '..tostring(entered) end
         if not entered then
             model.close()
             return false,refused

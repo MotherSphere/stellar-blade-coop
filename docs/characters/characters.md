@@ -70,14 +70,16 @@ menu stage, the studio where SB's Esc menu shows EVE (`BP_Studio_GameMenu_C`).
 - At the first Online arrival while no character is stored. An Online arrival is the first of these to turn on: an
   online session as host or guest, an arrival in the SBO lobby once its black hold is over, a join of the
   [shared world](../online/mmo.md), a shared world join refused with 428 `name_required`, or the SBO sign-in. The
-  creator opens on the Identity tab.
+  creator opens on the Identity tab. A renewal of the sign-in proof (`auth=` signing, expired or unreachable, then
+  `ok` again) is no new arrival. The sign-in counts again only after a sign-out.
 - `coop character pick` opens it on the Character tab.
 - The Online page of the pause menu has a Characters block with one row, Character. The row shows the stored pick, or
   EVE when none is stored. Select closes the pause menu, then opens the creator on the Character tab. A refusal shows
-  its reason on screen.
+  a notice on screen: the map has no menu stage, the menu stage is busy, or the creator cannot open now.
 
 The arrival is checked once a second. The creator opens at the first check where every guard below passes. Once it
 opened, Back on the Identity tab or a failed guard closes it with nothing saved. The next Online arrival asks again.
+An arrival while the creator is already open (opened from the Online page) is spent.
 
 The creator opens in the game world only. It needs EVE in the world and no cutscene, photo mode or pause. It stays
 shut during a fight: EVE in battle, or an engaged enemy within 30 m. It also stays shut while EVE rides the bike,
@@ -87,7 +89,9 @@ same guards run each second. A failed guard closes it with nothing saved. `coop 
 the same way.
 
 `Ending_P`, `Epilogue_P` and SB's title map have no menu stage. There the creator does not open. It waits for the next
-map. The wait reason goes to `UE4SS.log`: `creator: waits: no menu stage in this map: it waits for the next map`.
+map. A notice on screen says so. The wait reason goes to `UE4SS.log`: `creator: waits: no menu stage in this map: it
+waits for the next map`. Two menu stages in the player's world refuse too (`two menu stages in this map: it waits for
+one`), since the native part enters the one SB's tag finds.
 
 ### The viewer
 
@@ -125,7 +129,8 @@ EVE's), the animated face, the hair (physics or part of the body) and the number
 Select on Confirm does these steps in order:
 
 1. Sets the checked name on the SBO server, when signed in and a new name was checked free.
-2. Writes the pick to `coop-creator.txt`.
+2. Writes the pick to `coop-creator.txt` and to `coop-creator-unsent.txt`, the mark of a pick the server has not
+   taken yet.
 3. Sends the pick to the SBO server, when signed in.
 4. Puts the pick on EVE through `coop character <id>`, or `coop character off` for EVE.
 5. Gives the stage EVE her own look back, leaves the stage and closes.
@@ -158,7 +163,11 @@ waits up to 10 checks for the answer before it trusts the file alone.
 - The server holds none and the file holds a pick: the game sends the file's pick (`PUT /v1/me/character`).
 - The server holds another id: the server wins. The file takes the server's id. EVE wears it once, at the next check
   where every guard passes, unless a new pick changed the file in between.
+- The server holds another id while `coop-creator-unsent.txt` holds the file's pick: the pick wins. The game sends it
+  again. This covers a pick whose `PUT` failed: the server unreachable, a 429, or a character request still running.
 - No answer, an older server without the route, or any refusal: the file decides.
+
+The server's `set` answer, or a row that holds the marked pick, clears the mark.
 
 The pick reaches other players in two ways:
 
@@ -187,15 +196,18 @@ The pick reaches other players in two ways:
 | `native/src/characters/stage_game.inc` | The game calls behind the stage's fault guard |
 | `native/src/characters/stage_worker.inc` | The stage's log lines |
 
-The characters tick runs every 250 ms: the wear first, then the stage, then the creator, then the arrival. It gives
-the shared world the worn row's look at each change (`realm look <n>`). `coop off` closes the creator, gives the
+The characters tick runs every 250 ms: the wear first, then the stage, then the creator, then the arrival. Each part
+runs in its own guard, so an error in one stops none of the others. It gives the shared world the worn row's look at
+its first tick, then at each change (`realm look <n>`). `coop off` closes the creator, gives the
 stage EVE her look back, leaves the stage, then stops the wear.
 
 The native part exports `coop_stage_enter`, `coop_stage_leave` and `coop_stage_state`. Lua loads them from
 `StellarCoop.dll`. Each answers one word: `on`, `entering`, `busy`, `missing`, `off`, `leaving`, `wait` or `idle`. The
 enter runs only while SB's studio is idle. A leave answered `wait` is asked again at each tick. The native part
 finishes it itself after `coop off`. After a map change with the stage still entered, the native part calls SB's leave,
-then sets `SB.HLOD` back to 1. A fault in the game calls turns the stage off for the run. At the first tick of a new
+sets `SB.HLOD` back to 1, then counts the stage's scan effect out as SB's own finalizer does. While the map loads it
+waits for the new world. A fault in the game calls turns the stage off for the run. When that happens while the stage
+is entered, a notice asks the player to open and close the game menu: SB's own leave then gives the game view back. At the first tick of a new
 Lua load, a stage still entered from the old load is left.
 
 Log lines in `UE4SS.log` start with `[StellarCoop][CH]`:
@@ -205,8 +217,10 @@ Log lines in `UE4SS.log` start with `[StellarCoop][CH]`:
 - `creator: open on tab <n> with <id>`
 - `creator: the server holds no character: filled with <id>`
 - `creator: the server holds <id>: coop-creator.txt takes it`
+- `creator: the server holds <id>: <pick> was not sent yet, sent again`
 - `creator: not opened from the Online page: <reason>`
 - `stage: entered (<answer>)`, `stage: left`
+- `stage: the native part stopped while the stage was entered: open and close the game menu to leave it`
 
 `coop-link.log` gets `menu stage: left with SB's leave and SB.HLOD back to 1 after a map change (<n> this run)` for
 each repair. A fault writes one `menu stage fault` line.

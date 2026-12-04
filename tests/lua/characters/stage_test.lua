@@ -9,7 +9,10 @@
 -- menu show: Menu_Start then Menu_Loop, each only while none of the two plays. The DLL's answers: each mapped to its
 -- line, missing to the notice, a leave answered wait asked again at each tick, close gives EVE back before the leave,
 -- the show played each tick while our entry is on, a first tick with the stage still entered leaves it, a missing
--- export logged once. Then the wiring: coop character stage, the hook's M.off_modules check.
+-- export logged once. The stage is found again by its name, not by a walk, while it holds that address; a gone stage
+-- is walked for anew; two stages in the player's world refuse; one in another world is passed over. The hook works on
+-- its context's stage only. A leave answered off while entered calls o.stuck once. Then the wiring: coop character
+-- stage, the hook's M.off_modules check.
 package.path='mod/StellarCoop/Scripts/?.lua;'..package.path
 package.loaded.UEHelpers={GetPlayer=function() return nil end}
 FName=function(x) return x end
@@ -94,6 +97,8 @@ local function world()
         addresses=addresses+1
         s.addr=addresses
         function s:GetAddress() return self.addr end
+        function s:GetWorld() return self.world end
+        w.memory[s.path]=s -- StaticFindObject finds it by its name while it lives.
         for _,n in ipairs(PARTS) do s[n]=component(map,n) end
         s.MeshBody.SkeletalMesh,s.MeshBody.PhysicsAssetOverride=LoadAsset(EVE_BODY),LoadAsset(EVE_PHYSICS)
         LoadAsset(STUDIO_ANIM:sub(1,-3))
@@ -112,7 +117,12 @@ local function world()
         return s
     end
     w.studio=w.make('/Game/Maps/A/A_P.A_P')
-    FindAllOf=function(name) assert(name=='BP_Studio_GameMenu_C'); return w.studios or {w.studio} end
+    w.walks=0
+    FindAllOf=function(name)
+        assert(name=='BP_Studio_GameMenu_C')
+        w.walks=w.walks+1
+        return w.studios or {w.studio}
+    end
     package.loaded['core.unreal']=nil
     package.loaded['characters.wear']=nil
     package.loaded['characters.stage']=nil
@@ -121,7 +131,8 @@ local function world()
         w.hooks[#w.hooks+1]=path
         if w.hook_fails then error(w.hook_fails) end
         w.cb=cb
-    end,native=function(name) if w.native then return w.native(name) end return nil,'no dll' end})
+    end,native=function(name) if w.native then return w.native(name) end return nil,'no dll' end,
+    stuck=function() w.stuck=(w.stuck or 0)+1 end})
     return w
 end
 -- What a component shows, read field by field (dynamic instances by parent and values).
@@ -258,7 +269,7 @@ assert(#w.calls==0,'Nothing shown: the hook does nothing')
 assert(w.st.show('kaya'))
 assert(w.st.off())
 w.calls={}
-w.cb()
+w.cb(w.studio)
 assert(#w.calls==0,'Shown then off: the hook does nothing')
 
 -- SB rebuilds the stage EVE while Lily shows (a new suit from the menu): its body, its overrides and a new fringe
@@ -274,7 +285,10 @@ s.MeshBody.SkeletalMesh=LoadAsset(NEW_BODY)
 s.MeshBody.OverrideMaterials={LoadAsset(NEW_MAT)}
 s.MeshBody.PhysicsAssetOverride=LoadAsset(EVE_PHYSICS)
 s.Mesh_Frindge.SkeletalMesh=LoadAsset(NEW_HAIR)
-w.cb()
+w.cb(w.make('/Game/Maps/B/B_P.B_P'))
+assert(path(s.MeshBody)==NEW_BODY,"Another stage's rebuild: nothing on this one")
+w.calls={}
+w.cb(s)
 assert(path(s.MeshBody)==Roster.get('lily').body and held(s.MeshBody)==0
     and s.MeshBody.PhysicsAssetOverride==nil,'Lily on again over the rebuild')
 assert(path(s.Mesh_Frindge)==Roster.get('lily').hair.mesh,"Lily's hair on again")
@@ -290,6 +304,7 @@ assert(s.Mesh_Ponytail.bHiddenInGame==false,'The ponytail shown again')
 w=world()
 assert(w.st.show('tachy'))
 local second=w.make('/Game/Maps/B/B_P.B_P')
+w.studio.alive=false -- The old map's stage went with its map.
 w.studios={second}
 before=looks(second)
 assert(w.st.show('raven'))
@@ -306,6 +321,7 @@ assert(#w.hooks==1,'No retry in the same map')
 local said=0
 for _,l in ipairs(w.log) do if l:find('no rebuild hook',1,true) then said=said+1 end end
 assert(said==1,'One log line')
+w.studio.alive=false
 w.studios={w.make('/Game/Maps/B/B_P.B_P')}
 assert(w.st.show('kaya'))
 assert(#w.hooks==2,'Another map: one more try')
@@ -358,9 +374,11 @@ for _,l in ipairs(w.log) do if l:find('did not play',1,true) then said=said+1 en
 assert(said==1,'One log line')
 -- A new stage (another map) starts again with Menu_Start; no stage, no call.
 local other=shows(w.make('/Game/Maps/B/B_P.B_P'))
+w.studio.alive=false
 w.studios={other}
 assert(w.st.pose())
 assert(#other.played==1 and other.played[1]=='Menu_Start blend=false same=true','A new stage: Menu_Start')
+other.alive=false
 w.studios={}
 ok,line=w.st.pose()
 assert(not ok and line=='no stage in this map',tostring(line))
@@ -457,6 +475,61 @@ assert(not ok and line=='the native part has no coop_stage_enter',line)
 said=0
 for _,l in ipairs(w.log) do if l:find('has no coop_stage_enter',1,true) then said=said+1 end end
 assert(said==1,'One log line')
+
+-- The lookup: one walk, then the stage by its name while it holds that address. Our entry's show at each tick walks no
+-- more. A gone stage is walked for anew.
+w=world()
+s=shows(w.studio)
+assert(w.st.show('kaya'))
+assert(w.st.pose() and w.st.pose() and w.st.show('tachy'))
+assert(w.walks==1,w.walks..' walks')
+assert(w.st.off() and path(s.MeshBody)==EVE_BODY and w.walks==1,'off finds the stage by its name')
+s.alive=false
+local fresh=shows(w.make('/Game/Maps/B/B_P.B_P'))
+w.studios={fresh}
+assert(w.st.pose() and w.walks==2 and #fresh.played==1,'The stage gone: one new walk')
+-- Off once the kept stage went: nothing is written on another.
+assert(w.st.show('raven'))
+fresh.alive=false
+w.studios={shows(w.make('/Game/Maps/C/C_P.C_P'))}
+w.calls={}
+assert(w.st.off() and #w.calls==0,'The kept stage gone: nothing given back elsewhere')
+-- Two stages in the player's world: refused, nothing written. A stage in another world is passed over.
+w=world()
+local here_world,old_world={},{}
+local player={GetWorld=function() return here_world end}
+local GetPlayer=package.loaded.UEHelpers.GetPlayer
+package.loaded.UEHelpers.GetPlayer=function() return player end
+function here_world:GetAddress() return 100 end
+function old_world:GetAddress() return 200 end
+local one,two=w.studio,w.make('/Game/Maps/A/A_P.A_P_2')
+one.world,two.world=here_world,here_world
+w.studios={one,two}
+before=looks(one)
+ok,line=w.st.show('kaya')
+assert(not ok and line==w.Stage.TWO,tostring(line))
+same_looks(before,looks(one))
+ok,line=w.st.pose()
+assert(not ok and line=='two menu stages in this map: it waits for one',tostring(line))
+two.world=old_world -- The old map's stage, not collected yet.
+assert(w.st.show('kaya') and path(one.MeshBody)==Roster.get('kaya').body and path(two.MeshBody)==EVE_BODY)
+package.loaded.UEHelpers.GetPlayer=GetPlayer
+-- A leave answered off while our entry is on (the DLL's fault latch): o.stuck once. Off while not entered: nothing.
+w=world()
+d=dll(w)
+d.answer.enter,d.answer.leave=1,5
+assert(w.st.enter())
+assert(not w.st.leave() and w.stuck==1)
+assert(not w.st.leave() and w.stuck==1,'Not entered any more: said once')
+w=world()
+d=dll(w)
+d.answer.enter,d.answer.state=1,5
+w.st.tick()
+assert(w.st.enter())
+w.st.tick()
+assert(w.stuck==1,'The tick finds the stage off while entered')
+w.st.tick()
+assert(w.stuck==1,'Once')
 
 -- The wiring: coop character stage <id>|eve|off reaches the stage; the hook checks M.off_modules first.
 w=world()

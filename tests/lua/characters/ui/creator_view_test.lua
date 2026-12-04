@@ -3,7 +3,7 @@
 -- SBO License 1.0 or later, in LICENSE and at github.com/MotherSphere/stellar-blade-coop; NOTICE adds a permission.
 -- The character creator's screen (characters/ui/creator_view.lua) over a fake kit and the real model
 -- (characters/ui/creator.lua) with fakes: its two kit groups; the open (the guards, then the stage entered; a refused
--- entry closes the model again); the input held as the screen's group, or the name box's on the Identity tab with the
+-- entry, or one that raises, closes the model again); the input held as the screen's group, or the name box's on the Identity tab with the
 -- sign-in (typing); Select ignored for ARM s after the open; the list, the count, Lily's outfit row and the right pane
 -- drawn in ui/text's words; the Identity tab's text read at Select; clicks on a list row and an arrow; Retour on the
 -- first tab closing it, the input back BACK s later; a failed guard closing it at the next check; coop off's stop.
@@ -71,12 +71,17 @@ local model=Creator.new({
     name_check=function(t) rec('check '..t); return true end,
     set_name=function(t) rec('name '..t) end,
     put_character=function(id) rec('server '..id) end,
-    store={save=function(id) rec('file '..id) end},
+    store={save=function(id) rec('file '..id) end},unsent={save=function(id) rec('unsent '..id) end},
     put=function(id) rec('put '..id) end,off=function() rec('off') end,
     show=function(id) rec('show '..id) end,restore=function() rec('restore') end,leave=function() rec('leave') end})
 local logs={}
 local view=View.new({kit=kit,model=model,words=function() return T.en end,log=function(m) logs[#logs+1]=m end,
-    enter=function() rec('enter'); if enter_ok then return true end return false,'no stage' end,
+    enter=function()
+        rec('enter')
+        if enter_ok=='raise' then error('loadlib failed') end
+        if enter_ok then return true end
+        return false,'no stage'
+    end,
     signed=function() return signed end,steam=function() return 'Nine' end,stored=function() return stored end,
     now=function() return clock end})
 local function joined() return table.concat(calls,', ') end
@@ -96,6 +101,12 @@ guard_why=nil
 enter_ok=false
 ok,why=view.open(2)
 assert(ok==false and why=='no stage' and not model.is_open())
+assert(joined()=='show eve, enter, restore, leave',joined())
+-- An entry that raises: the same, the model closed, so the next open is not refused as open.
+enter_ok='raise'
+clear()
+ok,why=view.open(2)
+assert(ok==false and why:find('the menu stage could not be entered: ',1,true) and not model.is_open(),tostring(why))
 assert(joined()=='show eve, enter, restore, leave',joined())
 enter_ok=true
 clear()
@@ -187,7 +198,7 @@ clock=10
 clear(); assert(view.open(2))
 clock=11; view.nav('select'); assert(model.state().tab==3 and v.pane[2][2].s=='Kaya' and v.pane[1][2].s=='Nine')
 view.nav('select')
-assert(not view.is_open() and joined()=='show kaya, enter, file kaya, put kaya, restore, leave',joined())
+assert(not view.is_open() and joined()=='show kaya, enter, file kaya, unsent kaya, put kaya, restore, leave',joined())
 
 -- coop off's stop: closed, the input back at once.
 clear(); assert(view.open(2))
