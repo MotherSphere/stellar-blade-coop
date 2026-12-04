@@ -390,7 +390,7 @@ The Xion notices are a part of the pass (`ui/notice.lua`). A new map of the `xio
 `xion_p`) is an arrival: a loading screen in between and the same map again are not. The arrival's notice names the
 next spell of the region (running or coming) or calm. It waits while the state draws nothing (`off`, `none`, `down`)
 or the `wxf=` line is missing, as long as she stays on that map. While she stays, a spell that starts within 10 real
-minutes gets one notice, once per start time. A spell named by the arrival inside its 10 minutes gets no second one.
+minutes gets one notice, once per start time. This holds for a spell that starts while another one runs. A spell named by the arrival inside its 10 minutes gets no second one.
 Each notice writes one line, `weather: xion notice at arrival: rain at 14:05` or `weather: xion notice: rain at
 14:05`. `coop off` forgets the map: the next pass in Xion is an arrival.
 

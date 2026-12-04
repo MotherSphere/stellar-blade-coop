@@ -30,19 +30,25 @@ function Notice.new(o)
         for _,c in ipairs(s.forecast) do
             if c.r=='xion' and c.to>now then next=c; break end
         end
-        local soon=next~=nil and next.from>now and next.from-now<=SOON
+        local function soon(c) return c.from>now and c.from-now<=SOON end
         if pending then
             pending=false
-            if soon then told[next.from]=true end
+            if next and soon(next) then told[next.from]=true end
             o.log('weather: xion notice at arrival: '..(next and next.k..' at '..os.date('%H:%M',next.from) or 'calm'))
             o.tell(function(w)
                 return w.weather.arrive:format(next and Forecast.spell(w,next,now) or w.weather.calm)
             end)
-        elseif soon and not told[next.from] then
-            told[next.from]=true
-            local at=os.date('%H:%M',next.from)
-            o.log('weather: xion notice: '..next.k..' at '..at)
-            o.tell(function(w) return w.weather.soon:format(w.weather.kinds[next.k] or next.k,at) end)
+            return
+        end
+        -- Every coming spell, not only the next one: a spell can start while another runs (worldclock.h's spells last
+        -- up to 8 game hours).
+        for _,c in ipairs(s.forecast) do
+            if c.r=='xion' and soon(c) and not told[c.from] then
+                told[c.from]=true
+                local at=os.date('%H:%M',c.from)
+                o.log('weather: xion notice: '..c.k..' at '..at)
+                o.tell(function(w) return w.weather.soon:format(w.weather.kinds[c.k] or c.k,at) end)
+            end
         end
     end
     function self.off() map,pending=nil,false end

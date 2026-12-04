@@ -51,7 +51,16 @@ pass(DESERT,10030,{stopped=true}); pass(XION,10040,{stopped=true}); pass(DESERT,
 assert(#told==6,'Left before it could be told')
 -- 6. off(): nothing pending, the next pass on Xion is a new arrival.
 N.off(); pass(XION,10100); assert(#told==7)
--- 7. Every language: both notices within the feed's 200 bytes with the longest kind and region words.
+-- 7. A spell that starts while another runs gets its own 10-minute notice, once: rain named at the arrival, the storm
+-- told 600 s before its start while the rain still runs.
+F=Rule.forecast('wxf=now=0;xion:rain:1000:2000;xion:storm:1900:3000\n')
+N.off(); local before=#told
+for t=900,1290,10 do pass(XION,t) end
+assert(#told==before+1 and told[#told]=='Weather in Xion: Rain '..hm(1000)..' to '..hm(2000)..'.',told[#told])
+pass(XION,1300); assert(#told==before+2 and told[#told]=='Storm in Xion at '..hm(1900)..'.',told[#told])
+for t=1310,3000,10 do pass(XION,t) end
+assert(#told==before+2,'Once per spell')
+-- 8. Every language: both notices within the feed's 200 bytes with the longest kind and region words.
 for _,lang in ipairs({'ar','da','de','en','es','es-MX','fi','fr','it','ja','ko','nl','no','pl','pt','pt-BR','ru','sv',
     'th','tr','zh-Hans','zh-Hant'}) do
     local w=T.pick(lang)
