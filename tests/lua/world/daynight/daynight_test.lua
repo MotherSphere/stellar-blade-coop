@@ -676,8 +676,8 @@ do
 end
 -- 29. Xion's night twins: on a live pass of a row with twins, the world's env volumes looked at until Rule.twins pairs
 --     some, then one ask for the world (its address, each day volume's and its twin's preset's); none again in that
---     world; again in a new world. A world with none yet is logged once and looked at every 2 s (8 passes). Never on a
---     row without twins.
+--     world; again in a new world. A world with none yet is logged once and looked at every 2 s (8 passes), 15 times at
+--     most. Never on a row without twins.
 do
     local text0=st.text
     local function volume(name,at,preset,preset_at)
@@ -738,6 +738,13 @@ do
     for _=1,8 do T.slow(false) end
     eve=new_eve(0xE70,W,0x7ff60000d000); T.slow(false)
     assert(clears()==c0+1,'Nothing more to drop')
+    -- A world whose volumes never pair stops looking after 15 looks (30 s), with one log line.
+    volumes={}
+    eve=new_eve(0xE80,E04,0x7ff60000e000); T.slow(false)
+    local looks=calls.actors_of_volumes
+    for _=1,8*20 do T.slow(false) end
+    assert(calls.actors_of_volumes==looks+14,calls.actors_of_volumes-looks)
+    assert(count_logged('^daynight: no night twins in this world after 15 looks$')==1)
     volumes,st.text=nil,text0
     volumes={}
 end

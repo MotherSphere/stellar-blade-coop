@@ -33,9 +33,10 @@
 -- (o.store, link.store's), so a Lua reload that starts while the native part still holds a cycle reads them there, not
 -- the light it dimmed. o.world(eve) gives the world's address.
 -- Xion's night twins (DESIGN-A 6.6): on a row with twins, the live passes look at the world's SBEnvControlVolume
--- actors every 2 s until Rule.twins pairs some, then send them once for this world in one ask, "sky twin 0x<world>
--- 0x<day volume> 0x<night preset> ...": the native part then draws SB's own night presets into the day volumes. At the
--- next EVE after a sent ask, "sky twin clear" drops them, so a new world at the old world's address never meets them.
+-- actors every 2 s, TWIN_LOOKS looks at most, until Rule.twins pairs some, then send them once for this world in one
+-- ask, "sky twin 0x<world> 0x<day volume> 0x<night preset> ...": the native part then draws SB's own night presets
+-- into the day volumes. At the next EVE after a sent ask, "sky twin clear" drops them, so a new world at the old
+-- world's address never meets them.
 local Rule=require('world.daynight.rule')
 local Lamps=require('world.daynight.lamps')
 local U=require('core.unreal')
@@ -56,6 +57,8 @@ local FOG='/Script/Engine.ExponentialHeightFog'
 local LAMPS={'/Script/Engine.PointLight','/Script/Engine.SpotLight'} -- The Terrace's night* lamps are of these.
 local ENV_VOLUME='/Script/SB.SBEnvControlVolume'
 local NONE=-1 -- twins_wait once this world's twins are sent or their search failed: no more search.
+-- Looks for a world's twins at most (30 s): each look finds the class by its path (StaticFindObject).
+local TWIN_LOOKS=15
 -- An 8-bit sRGB channel (FColor's) as linear light, as FLinearColor(FColor) reads it.
 local function linear(c)
     c=c/255
@@ -70,6 +73,7 @@ function Daynight.new(o)
     local eve_at,map,where=nil,nil,nil -- EVE's address, her world's map and its key (the map and its address).
     local flag,flag_wait,story=nil,0,false -- Xion's story-night volume this world, passes to its next read, its state.
     local world_at,twins_wait,twins_told=nil,0,false -- This world's address; passes to the next twin search, or NONE.
+    local twins_looks=0 -- This world's twin searches.
     -- Whether the native part holds pairs this load sent; whether they are to be dropped (a new EVE since).
     -- shortcut: a Lua reload forgets an earlier load's pairs, which then hold only for their world's address.
     local twins_sent,twins_clear=false,false
@@ -600,7 +604,7 @@ function Daynight.new(o)
         if not row.twins or twins_wait==NONE or not world_at then return end
         twins_wait=twins_wait-1
         if twins_wait>=0 then return end
-        twins_wait=LOOK_EVERY-1
+        twins_wait,twins_looks=LOOK_EVERY-1,twins_looks+1
         local ok,e=pcall(function()
             local volumes,by={},{}
             for _,a in ipairs(o.actors_of(ENV_VOLUME)) do
@@ -625,6 +629,9 @@ function Daynight.new(o)
         if not ok then
             twins_wait=NONE
             o.log('daynight: the night twins search failed in this world: '..U.why(e))
+        elseif twins_wait~=NONE and twins_looks>=TWIN_LOOKS then
+            twins_wait=NONE
+            o.log('daynight: no night twins in this world after '..TWIN_LOOKS..' looks')
         end
     end
 
@@ -668,7 +675,7 @@ function Daynight.new(o)
             local found,place=pcall(function() return her and o.world(her) end)
             where=map and found and place and map..' '..tostring(place) or nil
             flag,flag_wait,story,w=nil,0,false,nil -- Looked up again: the old world's parts died with it.
-            world_at,twins_wait,twins_told=found and math.tointeger(place) or nil,0,false
+            world_at,twins_wait,twins_told,twins_looks=found and math.tointeger(place) or nil,0,false,0
             twins_clear=twins_sent
         end
         local row=Rule.row(map)
