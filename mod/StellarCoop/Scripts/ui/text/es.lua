@@ -635,7 +635,7 @@ return {
         bought='Comprado. Se verá tras reiniciar el juego.',restart='Los trajes se ven al reiniciar',
         cabinet='Survival Protocol',vending='Tienda Beta Seeds',no_tier='Survival Protocol no incluye niveles'},
     -- The waiting notice (online/modes/sp/ui/notice.lua): the players and the cap are its two numbers.
-    sp={notice={open='Host SP · abierto para unirse (%d/%d)'}},
+    sp={notice={open='Host SP · abierto para unirse (%d/%d)'},start={pair_only='Survival Protocol admite 2 jugadores por ahora'}},
     tiers={save='Esta partida',state='Estado',pay='Bajas por cobrar',on='Activado',off='Desactivado',
         active='Activo',held='En espera',seeds='%d Beta Seeds',
         now_on='Los niveles del mundo están activados en esta partida.',

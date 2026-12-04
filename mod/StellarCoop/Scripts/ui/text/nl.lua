@@ -627,7 +627,7 @@ return {
         bought='Gekocht. Zichtbaar na een herstart van het spel.',restart='Outfits na een herstart zichtbaar',
         cabinet='Survival Protocol',vending='Beta Seeds-winkel',no_tier='Survival Protocol noemt geen niveau'},
     -- The waiting notice (online/modes/sp/ui/notice.lua): the players and the cap are its two numbers.
-    sp={notice={open='SP-host · open voor deelname (%d/%d)'}},
+    sp={notice={open='SP-host · open voor deelname (%d/%d)'},start={pair_only='Survival Protocol is voorlopig voor 2 spelers'}},
     tiers={save='Deze save',state='Status',pay='Open kills',on='Aan',off='Uit',
         active='Actief',held='Wacht',seeds='%d Beta Seeds',
         now_on='Wereldniveaus staan aan voor deze save.',

@@ -73,7 +73,7 @@ end
 
 -- o: link (core/link.lua's, or a fake), files (core/link.lua's read, write, remove, rename), folder (the mod's) and
 -- sp_folder (SP's), run (run/run.lua's: start, state), off() true after coop off, settings (main.lua's, optional),
--- log(m), after() (optional: called at the end of each pass), after_off() (optional: called in the passes after coop off), installed() (optional: true while SP is installed; the
+-- log(m), tell(build) (optional: an on-screen line, main/base.lua's M.tell), after() (optional: called at the end of each pass), after_off() (optional: called in the passes after coop off), installed() (optional: true while SP is installed; the
 -- relay's files wait for it).
 function C.new(o)
     local link,files,log=o.link,o.files,o.log or function() end
@@ -88,6 +88,7 @@ function C.new(o)
     local alldown=false -- online.group's all-down on the host (all_down()): SP fails the run on fail=alldown.
     local pending=nil -- The host's tier, sent to the guest once SB's entry returned 1.
     local told={} -- The run's start line: run=its id, then each guest SteamID it went to.
+    local held={} -- The run's guests who joined while another guest was in it (stage 1 is pair-only): logged once.
 
     -- A file's text, or its .tmp's while the file is missing; nil when neither is there.
     local function read(p)
@@ -164,22 +165,35 @@ function C.new(o)
         end
         return t
     end
-    -- The host's start goes to the guest once SB's entry returned 1, the run's phase run. Later in the same run each
-    -- guest newly linked gets it once (told: the run's guests already sent it; the line goes to every member, so a
-    -- guest already in the run ignores a second one only because none is sent).
+    -- The host's start goes to the guest once SB's entry returned 1, the run's phase run. Later in the same run a guest
+    -- newly linked gets it once (told: the run's guests already sent it; the line goes to every member, so a guest
+    -- already in the run ignores a second one only because none is sent). Stage 1 is pair-only: a guest who joins while
+    -- another told guest is linked gets none. She stays in the open world. It is logged once.
     local function announce(s)
         if not (link and o.run) then return end
         local st=o.run.state()
-        if st.phase=='idle' then pending=nil told={} return end
+        if st.phase=='idle' then pending=nil told={} held={} return end
         if st.phase~='run' then return end
-        if told.run~=st.run then told={run=st.run} end
+        if told.run~=st.run then told,held={run=st.run},{} end
         local tier=pending or st.tier
         if not s.linked or s.mode~='host' then
             if pending then log('the run started with no one linked: it runs alone') pending=nil end
             return
         end
-        local new={}
-        for _,id in ipairs(guests()) do if not told[id] then new[#new+1]=id end end
+        local new,inrun={},false
+        for _,id in ipairs(guests()) do
+            if told[id] then inrun=true else new[#new+1]=id end
+        end
+        if inrun then
+            for _,id in ipairs(new) do
+                if not held[id] then
+                    held[id]=true
+                    log('guest '..id..' joined while another guest is in the run: no start (Survival Protocol takes 2 '
+                        ..'players for now)')
+                end
+            end
+            return
+        end
         if #new==0 and not pending then return end
         if not tier then return end
         if link.mode_line(C.START_WORD,tier..' '..tostring(st.run))~=false then
@@ -234,6 +248,11 @@ function C.new(o)
         if mode=='guest' then return false,'coop sp start: in an online session the host starts the run' end
         if link and link.match and link.match() then
             return false,'coop sp start: a match lobby does not carry Survival Protocol: host a normal session'
+        end
+        -- Stage 1 is pair-only: the host with 2 or more guests linked starts no run.
+        if mode=='host' and #guests()>=2 then
+            if o.tell then o.tell(function(w) return w.sp.start.pair_only end) end
+            return false,'Survival Protocol takes 2 players for now'
         end
         local role=mode=='host' and 'host' or 'solo'
         local ok,why=o.run.start(tier,role)

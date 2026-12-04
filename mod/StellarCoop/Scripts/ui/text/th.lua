@@ -583,7 +583,7 @@ return {
         restart='ชุดจะแสดงหลังรีสตาร์ตเกม',cabinet='Survival Protocol',vending='ร้าน Beta Seeds',
         no_tier='Survival Protocol ไม่มีระดับ'},
     -- The waiting notice (online/modes/sp/ui/notice.lua): the players and the cap are its two numbers.
-    sp={notice={open='โฮสต์ SP · เปิดให้เข้าร่วม (%d/%d)'}},
+    sp={notice={open='โฮสต์ SP · เปิดให้เข้าร่วม (%d/%d)'},start={pair_only='Survival Protocol รองรับผู้เล่น 2 คนในตอนนี้'}},
     tiers={save='เซฟนี้',state='สถานะ',pay='การฆ่าที่ยังไม่จ่าย',on='เปิด',off='ปิด',
         active='ทำงาน',held='พักไว้',seeds='%d Beta Seeds',
         now_on='เปิดระดับโลกสำหรับเซฟนี้แล้ว',

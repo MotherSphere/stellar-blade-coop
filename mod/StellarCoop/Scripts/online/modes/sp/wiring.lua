@@ -79,6 +79,7 @@ M.sp=require('online.modes.sp.coop').new({
     off=function() return M.off end,
     settings=M.settings,
     log=log,
+    tell=M.tell, -- coop sp start's pair-only refusal on screen.
     after=function() run.tick(); notice.tick() end,
     after_off=notice.tick, -- The pass after coop off skips after(): the line must still go.
     installed=economy.installed, -- Without SP its two files are neither read nor written.

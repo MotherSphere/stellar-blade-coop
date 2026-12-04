@@ -554,7 +554,7 @@ return {
         needs='別の報酬が必要',confirm='3秒以内に再選択で%d Beta Seedsで購入します。',bought='購入済み。ゲーム再起動後に表示。',restart='衣装は再起動後に表示',
         cabinet='Survival Protocol',vending='Beta Seedsショップ',no_tier='Survival Protocolにティアがない'},
     -- The waiting notice (online/modes/sp/ui/notice.lua): the players and the cap are its two numbers.
-    sp={notice={open='SPホスト · 参加受付中 (%d/%d)'}},
+    sp={notice={open='SPホスト · 参加受付中 (%d/%d)'},start={pair_only='Survival Protocolは現在2人プレイのみです'}},
     tiers={save='このセーブ',state='状態',pay='未払いの撃破',on='オン',off='オフ',
         active='有効',held='保留中',seeds='%d Beta Seeds',
         now_on='このセーブのワールドティアをオンにしました。',

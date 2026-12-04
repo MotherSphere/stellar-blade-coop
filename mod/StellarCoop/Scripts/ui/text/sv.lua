@@ -613,7 +613,7 @@ return {
         restart='Utstyrslar syns efter en omstart',cabinet='Survival Protocol',vending='Beta Seeds-butik',
         no_tier='Survival Protocol listar ingen nivå'},
     -- The waiting notice (online/modes/sp/ui/notice.lua): the players and the cap are its two numbers.
-    sp={notice={open='SP-värd · öppen för att gå med (%d/%d)'}},
+    sp={notice={open='SP-värd · öppen för att gå med (%d/%d)'},start={pair_only='Survival Protocol är för 2 spelare tills vidare'}},
     tiers={save='Den här sparningen',state='Läge',pay='Obetalda dödanden',on='På',off='Av',
         active='Aktiv',held='Pausad',seeds='%d Beta Seeds',
         now_on='Världsnivåer är på för den här sparningen.',

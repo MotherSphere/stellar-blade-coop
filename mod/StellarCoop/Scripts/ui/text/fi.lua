@@ -632,7 +632,7 @@ return {
         restart='Asut näkyvät käynnistyksen jälkeen',cabinet='Survival Protocol',
         vending='Beta Seeds -kauppa',no_tier='Survival Protocol ei listaa tasoja'},
     -- The waiting notice (online/modes/sp/ui/notice.lua): the players and the cap are its two numbers.
-    sp={notice={open='SP-isäntä · avoin liittyville (%d/%d)'}},
+    sp={notice={open='SP-isäntä · avoin liittyville (%d/%d)'},start={pair_only='Survival Protocol on toistaiseksi 2 pelaajalle'}},
     tiers={save='Tämä tallennus',state='Tila',pay='Maksamattomat kaadot',on='Päällä',off='Pois',
         active='Käynnissä',held='Pidossa',seeds='%d Beta Seeds',
         now_on='Maailman tasot ovat päällä tässä tallennuksessa.',

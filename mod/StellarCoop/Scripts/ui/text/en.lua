@@ -769,8 +769,9 @@ return {
     -- World tiers (fight/tiers/tiers.lua): the page's rows (fight/tiers/ui/page.lua): this save's setting and its
     -- notes, the state, the open kills' seeds; the name of the module and of its page; paid, a batch of kills paid
     -- (the seeds, the new total, SP's name of the best kill); cap, the hourly cap of respawned enemies' seeds reached.
-    -- The waiting notice (online/modes/sp/ui/notice.lua): the players and the cap are its two numbers.
-    sp={notice={open='SP host · open to join (%d/%d)'}},
+    -- The waiting notice (online/modes/sp/ui/notice.lua): the players and the cap are its two numbers. start.pair_only:
+    -- coop sp start's refusal while the host has 2 or more guests linked (online/modes/sp/coop.lua).
+    sp={notice={open='SP host · open to join (%d/%d)'},start={pair_only='Survival Protocol takes 2 players for now'}},
     tiers={save='This save',state='State',pay='Open kills',on='On',off='Off',
         active='Active',held='Held',seeds='%d Beta Seeds',
         now_on='World tiers are on for this save.',

@@ -139,6 +139,9 @@ menu's Host a session or `coop sp host`). A match lobby does not carry SP's line
 
 - The host's `coop sp start <tier>` (or the page) starts the host's run. Once SB's entry has started it, SBO sends
   `spstart <tier> <run id>` on the mode line.
+- Stage 1 is pair-only. With 2 or more guests linked the host's start is refused with the on-screen line
+  `Survival Protocol takes 2 players for now` (`sp.start.pair_only` in every `ui/text/` file). A guest who joins
+  while another guest is in the run gets no `spstart`: she stays in the open world. The host's `UE4SS.log` says so.
 - The guest's SBO then starts its own run of that tier with role `guest`. SP decides whether the tier is open for the
   guest. A refused guest start shows only in the guest's `UE4SS.log`.
 - SP's own lines go through SBO as they are. SBO never reads them.

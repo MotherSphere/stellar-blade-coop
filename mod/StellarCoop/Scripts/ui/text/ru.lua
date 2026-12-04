@@ -621,7 +621,7 @@ return {
         bought='Куплено. Появится после перезапуска игры.',restart='Наряды появятся после перезапуска',
         cabinet='Survival Protocol',vending='Магазин Beta Seeds',no_tier='В Survival Protocol нет уровней'},
     -- The waiting notice (online/modes/sp/ui/notice.lua): the players and the cap are its two numbers.
-    sp={notice={open='Хост SP · открыто для входа (%d/%d)'}},
+    sp={notice={open='Хост SP · открыто для входа (%d/%d)'},start={pair_only='Survival Protocol пока рассчитан на 2 игроков'}},
     tiers={save='Это сохранение',state='Состояние',pay='Неоплаченные убийства',on='Вкл.',off='Выкл.',
         active='Активны',held='Ожидание',seeds='%d Beta Seeds',
         now_on='Уровни мира включены для этого сохранения.',

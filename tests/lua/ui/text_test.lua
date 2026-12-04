@@ -718,6 +718,10 @@ for name in pairs(CULTURES) do
         assert(select(2,t:gsub('%%d',''))==2,name..'.sp.notice.'..k..': two %d')
         fits(name..'.sp.notice.'..k,t:format(1,2),40)
     end
+    -- The pair-only refusal of coop sp start (online/modes/sp/coop.lua), a notice within 200 bytes.
+    local pair=w.sp and w.sp.start and w.sp.start.pair_only
+    assert(type(pair)=='string' and #pair<=200,name..'.sp.start.pair_only is missing or too long')
+    assert(name~='en' or pair=='Survival Protocol takes 2 players for now',pair)
     -- Its two spots' hint in SBO Xion (online/modes/sp/xion/spots.lua), in the booth hint's place.
     for _,k in ipairs({'cabinet','vending'}) do fits(name..'.spmenu.'..k,'Shift+F12  '..sp[k],700//UNIT) end
     -- The world tiers' and the raid bosses' pages on the SBO menu's Modes tab; the raid page (world/raids/ui/page.lua): its

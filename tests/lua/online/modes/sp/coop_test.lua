@@ -75,8 +75,10 @@ end
 -- The old session's in file: linked as host, seq up to 7. A crash left it.
 disk[IN]='link=up role=host\n5|h sp old 5\n6|h sp old 6\n7|h sp old 7\n'
 out(1,3) -- SP's lines from before this Lua load.
+local said={} -- The on-screen lines (o.tell), built over made-up words.
 local R=C.new({link=L,files=files,folder='SBO',sp_folder='SP',run=run,off=function() return off end,
-    log=function(m) logs[#logs+1]=m end,after=function() afters=afters+1 end})
+    log=function(m) logs[#logs+1]=m end,after=function() afters=afters+1 end,
+    tell=function(build) said[#said+1]=build({sp={start={pair_only='PAIR'}}}) end})
 
 -- First pass: link=down, the old lines kept, nothing of SP's old lines sent.
 R.tick()
@@ -202,7 +204,22 @@ assert(not ok and why:find('match lobby') and #starts==n,why)
 L.match=nil
 L._members=nil
 
--- announce_to_late_guest: a guest linked while the run is in its phase run gets spstart once for that run.
+-- start_pair_only: stage 1 is pair-only. With 2 guests linked the host's start is refused with an on-screen line.
+L._mode,L._linked,L._members='host',true,{{id='11',linked=true},{id='22',linked=true}}
+trip={phase='idle'}
+R.tick()
+n=#starts
+ok,why=R.start(3)
+assert(not ok and why=='Survival Protocol takes 2 players for now' and #starts==n,why)
+assert(said[#said]=='PAIR',tostring(said[#said]))
+-- A lost member does not count.
+L._members={{id='11',linked=true},{id='22',linked=true,lost=true}}
+assert(R.start(3))
+trip={phase='idle'}
+R.tick()
+
+-- announce_to_late_guest: a guest linked while the run is in its phase run gets spstart once for that run when no other
+-- guest is in it. One who joins while another guest is in the run gets none (pair-only): it is logged once.
 L._mode,L._linked,L._members='host',true,{{id='11',linked=true}}
 trip={phase='idle'}
 R.tick()
@@ -212,6 +229,11 @@ R.tick()
 assert(L._sent[#L._sent]=='spstart 3 R3')
 sent=#L._sent
 L._members={{id='11',linked=true},{id='22',linked=true}}
+R.tick(); R.tick()
+assert(#L._sent==sent,'22 joined while 11 is in the run: no start')
+assert(has('guest 22 joined while another guest is in the run')==1,table.concat(logs,' / '))
+-- 11 leaves: 22 is the pair's guest now and gets the start.
+L._members={{id='11',linked=false},{id='22',linked=true}}
 R.tick()
 assert(#L._sent==sent+1 and L._sent[#L._sent]=='spstart 3 R3','late guest 22 got the start')
 -- announce_once_per_guest_per_run: neither guest is told again; a guest who relinks is not told twice; a new run tells all.
