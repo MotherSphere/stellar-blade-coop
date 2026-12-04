@@ -24,9 +24,10 @@ as in Eidos 7's flooded quarter. Her rain sound plays with it. Rain rings show o
 after the rain stops. If the volume does not set her rain flag within 2 s, `UE4SS.log` says so once. SBO then puts SB's
 splash effect on her instead.
 
-The falling rain needs a change to the asset keep that is not in this build: until then `UE4SS.log` says
-`weather: /SkyCreatorPlugin/Effects/SC_WeatherFX_System.SC_WeatherFX_System not kept: no falling rain` and only the
-light, the fog and the drops on the screen show.
+The falling rain comes from SB's SkyCreator weather plugin. The asset keep now takes its `/SkyCreatorPlugin/` paths.
+That SB's loader finds and holds an asset under that mount has not been checked in the game code yet. If it does not,
+`UE4SS.log` says `weather: /SkyCreatorPlugin/Effects/SC_WeatherFX_System.SC_WeatherFX_System not kept: no falling rain`
+once. Then only the light, the fog and the drops on the screen show.
 
 ## Storms
 
