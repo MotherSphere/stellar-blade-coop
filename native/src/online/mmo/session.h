@@ -6,9 +6,12 @@
 // reliable layer's receiving half, delivering numbers in order only; the roster of the channel; mid and far sets
 // counted, never drawn (milestone 1); chat and notices as log lines; the world lines of wire 2 for the weather; the
 // clock sample of the lowest rtt of the last 8 pongs; bye three times on leave; its end on 10 hellos with no
-// welcome, 15 s of silence or a bye from the relay. The game sends no rel in milestone 1, so it has no sending half. It
-// gets opened plaintexts and gives plaintexts: the glue seals and opens (glue/realm.h). Pure:
-// tests/native/online/mmo/session_test.cpp checks it.
+// welcome, 15 s of silence or a bye from the relay. The look (DESIGN 6.2 of the character creator): hello and presence
+// carry the kept one; a change after the first hello queues a profile. The reliable layer's sending half (relay.md
+// "Reliable layer"): numbers from 0, at most 64 in flight, every one resent after 500 ms with the wait doubled, the
+// wait back to 500 ms at an ack that frees one, bye lost after the fifth send waited 8 s. It gets opened plaintexts
+// and gives plaintexts: the glue seals and opens (glue/realm.h). Pure: tests/native/online/mmo/session_test.cpp checks
+// it.
 #pragma once
 
 #include "link/protocol.h" // clean
@@ -16,6 +19,7 @@
 
 #include <array>
 #include <cstdint>
+#include <deque>
 #include <map>
 #include <string>
 #include <vector>
@@ -24,6 +28,9 @@ namespace coop::mmo {
 
 constexpr uint64_t kHelloMs = 500, kPresenceMs = 100, kPingMs = 2000, kSilenceMs = 15000;
 constexpr int kHellos = 10, kByes = 3, kClockSamples = 8;
+constexpr uint64_t kRelWaitMs = 500;     // The first wait for an ack; doubled at each resend.
+constexpr int kRelResends = 4;           // Sends at 0, 0.5, 1.5, 3.5 and 7.5 s; no ack 8 s later: bye lost.
+constexpr size_t kRelInFlight = 64;      // Sent and not acked; the rest waits in the queue.
 
 // What ended a session: none yet, no welcome after kHellos hellos, kSilenceMs with no datagram, the relay's bye
 // (Session::bye() says why) or our own leave.
@@ -41,6 +48,15 @@ public:
   void open(uint8_t caps, uint32_t look, const std::string &name) {
     *this = Session();
     caps_ = caps, look_ = look, name_ = name;
+  }
+  // The worn character's look: the next hellos and presences carry it. A change after the first hello queues one
+  // profile with the session's name (empty since wire 3: sbo-api names her); it goes after the welcome.
+  void look(uint32_t look) {
+    if (look == look_)
+      return;
+    look_ = look;
+    if (hellos_)
+      rels_.push_back(rel_msg(uint16_t(rel_base_ + rels_.size()), profile_msg(look, name_)));
   }
   bool welcomed() const { return welcomed_; }
   End end() const { return end_; }
@@ -73,15 +89,38 @@ public:
       end_ = End::silent;
       return out;
     }
+    const auto add = [&](const std::string &m) { // A datagram's plaintext holds at most kMaxPlain bytes.
+      if (one.size() + m.size() > kMaxPlain)
+        out.push_back(std::move(one)), one.clear();
+      one += m;
+    };
+    if (flying_ && now_ms >= rel_ms_ + rel_wait_ms_) {
+      if (resends_ == kRelResends) { // relay.md: the game gives up, sends bye lost and joins again.
+        for (int i = 0; i < kByes; ++i)
+          out.push_back(bye_msg(Bye::lost));
+        end_ = End::bye, bye_ = Bye::lost;
+        return out;
+      }
+      ++resends_, rel_wait_ms_ *= 2, rel_ms_ = now_ms;
+      for (size_t i = 0; i < flying_; ++i)
+        add(rels_[i]);
+    }
     if (ack_due_)
-      one += ack_msg(expect_), ack_due_ = false;
+      add(ack_msg(expect_)), ack_due_ = false;
+    for (; flying_ < rels_.size() && flying_ < kRelInFlight; ++flying_) {
+      if (!flying_)
+        rel_ms_ = now_ms, rel_wait_ms_ = kRelWaitMs, resends_ = 0;
+      add(rels_[flying_]);
+    }
     if (place && now_ms >= presence_ms_ + kPresenceMs) {
       presence_ms_ = now_ms;
-      one += presence_msg(++pseq_, *place);
+      Presence p = *place;
+      p.look = look_;
+      add(presence_msg(++pseq_, p));
     }
     if (now_ms >= ping_ms_ + kPingMs) {
       ping_ms_ = now_ms;
-      one += ping_msg(static_cast<uint32_t>(now_ms));
+      add(ping_msg(static_cast<uint32_t>(now_ms)));
     }
     if (!one.empty())
       out.push_back(one);
@@ -126,7 +165,16 @@ public:
       case kBye:
         end_ = End::bye, bye_ = m.bye;
         return;
-      default: // ack: the game sends no rel, so no ack frees anything.
+      case kAck: { // The next number the relay expects: every one before it is delivered.
+        const size_t freed = uint16_t(m.rel - rel_base_);
+        if (freed == 0 || freed > flying_)
+          break; // Covers no message in flight: ignored.
+        rels_.erase(rels_.begin(), rels_.begin() + freed);
+        flying_ -= freed, rel_base_ = m.rel;
+        rel_ms_ = now_ms, rel_wait_ms_ = kRelWaitMs, resends_ = 0;
+        break;
+      }
+      default:
         break;
       }
     }
@@ -237,6 +285,11 @@ private:
   Bye bye_ = Bye::leave;
   uint16_t expect_ = 0, pseq_ = 0, channel_ = 0;
   uint32_t region_ = 0, rtt_ = 0;
+  std::deque<std::string> rels_; // Our rels not acked, oldest first: flying_ sent, then the queue.
+  size_t flying_ = 0;
+  uint16_t rel_base_ = 0; // The number of rels_.front().
+  uint64_t rel_ms_ = 0, rel_wait_ms_ = kRelWaitMs;
+  int resends_ = 0;
   std::map<uint8_t, Member> roster_;
   Set mid_set_, far_set_;
   std::array<uint32_t, kClockSamples> rtts_{};

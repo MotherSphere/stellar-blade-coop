@@ -1306,6 +1306,13 @@ int main() {
     r = parse_request("realm character lily_stargazer");
     assert(r.command == Command::realm && r.realm == RealmAsk::character && r.text == "lily_stargazer");
     assert(parse_request("realm character " + std::string(32, 'a')).text.size() == 32);
+    // realm look <n>: the worn character's look, a u32 (0 for EVE).
+    r = parse_request("realm look 13");
+    assert(r.command == Command::realm && r.realm == RealmAsk::look && r.map_hash == 13);
+    assert(parse_request("realm look 0").realm == RealmAsk::look && parse_request("realm look 0").map_hash == 0);
+    assert(parse_request("realm look 4294967295").map_hash == UINT32_MAX);
+    for (const char *bad : {"realm look", "realm look 4294967296", "realm look -1", "realm look 1 2", "realm look x"})
+      assert(parse_request(bad).command == Command::none);
     for (const std::string &bad : std::vector<std::string>{
              "realm name check", "realm name check ", "realm name check 4", "realm name check 4G",
              "realm name check " + std::string(98, 'a'), "realm name check 41 42", "realm characters",

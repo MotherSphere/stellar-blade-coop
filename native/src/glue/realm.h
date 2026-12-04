@@ -206,6 +206,11 @@ public:
       if (!(r.text.empty() ? chooser_.show() : chooser_.set(r.text)))
         return "realm character refused: a character request runs";
       return r.text.empty() ? "realm character asked" : "realm character " + r.text + " asked";
+    case coop::RealmAsk::look: // The worn character's look (characters calls it at each change): kept, the session
+                               // carries it (online/mmo/session.h).
+      look_ = r.map_hash;
+      session_.look(look_);
+      return "realm look " + std::to_string(look_);
     case coop::RealmAsk::watch: // A staff member's hidden watch: her next joins carry "watch":true.
       if (r.on && role_.empty())
         return "realm watch refused: not staff";
@@ -495,7 +500,7 @@ private:
       return;
     }
     sid_ = seat.session, seq_ = 0, replay_ = coop::mmo::Replay();
-    session_.open(0, 0, std::string()); // Wire 3: sbo-api names her (n=); the hello's name is ignored.
+    session_.open(0, look_, std::string()); // Wire 3: sbo-api names her (n=); the hello's name is ignored.
     world_fresh_ = true, world_.clear();
     event("realm session open: channel " + std::to_string(seat.channel));
   }
@@ -550,7 +555,7 @@ private:
   bool signed_once_ = false;
   RealmCipher cipher_;
   RealmSocket socket_;
-  uint32_t sid_ = 0;
+  uint32_t sid_ = 0, look_ = 0; // look_: the worn character's, 0 for EVE, kept across sessions.
   uint64_t seq_ = 0, place_ms_ = 0, dropped_ = 0, note_ = 0;
   uint64_t with_ = 0;       // realm with's SteamID, 0 for none.
   coop::mmo::Group group_; // The group her joins name.

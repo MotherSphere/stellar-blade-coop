@@ -4,7 +4,8 @@
 // online/mmo/session.h on a fake clock: hello every 500 ms and the end after 10, the welcome, presence at 10 a second
 // and never before a place, ping every 2 s, the ack of a rel at the next datagram, rel numbers delivered in order only,
 // the roster, mid and far sets by tick, chat and notice lines with no full SteamID, the clock sample of the lowest rtt,
-// 15 s of silence, the relay's bye and our leave sent three times.
+// 15 s of silence, the relay's bye and our leave sent three times; the look in hello and presence, a profile on the
+// reliable queue at a change, its resends and the give-up with bye lost.
 #include "online/mmo/session.h"
 
 #include <cassert>
@@ -169,6 +170,70 @@ int main() {
     l.leave();
     out = l.due(5, nullptr);
     assert(out.size() == 3 && out[0] == bye_msg(Bye::leave) && out[2] == bye_msg(Bye::leave) && l.end() == End::left);
+  }
+
+  // The look (DESIGN 6.2): hello and presence carry the kept one. A change while seated queues one profile on the
+  // reliable queue with the session's name; the same value sends none.
+  {
+    Session k;
+    k.open(0, 9, "");
+    k.look(4); // Before the first hello: the hello carries it and no profile follows.
+    assert(k.due(0, nullptr)[0] == hello_msg(0, 4, ""));
+    k.take(parse(welcome(1)), 10, 0);
+    Presence at;
+    at.look = 77; // The glue's place holds no look: the session's own goes out.
+    Presence sent = at;
+    sent.look = 4;
+    out = k.due(200, &at);
+    assert(out.size() == 1 && out[0] == presence_msg(1, sent));
+    k.look(4);
+    assert(k.due(250, nullptr).empty());
+    k.look(13);
+    out = k.due(330, &at);
+    sent.look = 13;
+    assert(out.size() == 1 && out[0] == rel_msg(0, profile_msg(13, "")) + presence_msg(2, sent));
+    k.look(13);
+    assert(k.due(340, nullptr).empty()); // Nothing new, nothing resent before 500 ms.
+    // No ack: resent at 500 ms, then 1 s later. The relay's ack of 1 frees it: nothing after.
+    out = k.due(830, nullptr);
+    assert(out.size() == 1 && out[0] == rel_msg(0, profile_msg(13, "")));
+    assert(k.due(1829, nullptr).empty() && k.due(1830, nullptr) == out);
+    k.take(parse(ack_msg(1)), 1900, 0);
+    assert(!has(k.due(5000, nullptr), kRel));
+    k.take(parse(ack_msg(1)), 5100, 0); // An ack that covers nothing in flight is ignored.
+    k.look(0); // Back to EVE: profile number 1.
+    out = k.due(5200, nullptr);
+    assert(out.size() == 1 && out[0] == rel_msg(1, profile_msg(0, "")));
+    k.take(parse(ack_msg(2)), 5300, 0);
+    assert(k.due(6000, nullptr).empty());
+  }
+  // A change after the first hello and before the welcome: the relay keeps the first hello's look, so a profile goes
+  // after the welcome.
+  {
+    Session w;
+    w.open(0, 0, "");
+    assert(w.due(0, nullptr)[0] == hello_msg(0, 0, ""));
+    w.look(6);
+    assert(w.due(500, nullptr)[0] == hello_msg(0, 6, ""));
+    w.take(parse(welcome(1)), 600, 0);
+    out = w.due(610, nullptr);
+    assert(out.size() == 1 && out[0] == rel_msg(0, profile_msg(6, "")));
+  }
+  // No ack at all: sends at 0, 0.5, 1.5, 3.5 and 7.5 s, then at 15.5 s bye lost three times.
+  {
+    Session g;
+    g.open(0, 0, "");
+    g.due(0, nullptr);
+    g.take(parse(welcome(1)), 0, 0);
+    g.look(2);
+    int sends = 0;
+    for (uint64_t t = 0; t < 15500; t += 50) {
+      g.take(parse(pong(0, 0)), t, 0); // The relay is not silent.
+      sends += has(g.due(t, nullptr), kRel);
+    }
+    assert(sends == 5 && g.end() == End::none);
+    out = g.due(15500, nullptr);
+    assert(out.size() == 3 && out[0] == bye_msg(Bye::lost) && g.end() == End::bye && g.bye() == Bye::lost);
   }
   std::puts("mmo_session_test ok");
 }

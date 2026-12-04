@@ -7,7 +7,8 @@
 -- <pseudo> sets it (the native part checks it first, online/mmo/name.h); each answer of its name= line is said in the
 -- player's language; name_block() is the Online page's SBO name block. name_check() checks a name alone and
 -- name_state() reads the answer; character() reads or sets her stored character and character_state() reads its chr=
--- line (online/mmo/character.h): the character creator's calls. The join, the UDP session and the clock are
+-- line (online/mmo/character.h): the character creator's calls. look(n) gives the native part the worn character's
+-- look for the realm wire (0 for EVE; online/mmo/session.h). The join, the UDP session and the clock are
 -- native (online/mmo/, glue/realm.h). o: ask(line) -> ok, why; status() -> the native status text; her() -> EVE or
 -- nil; map_of(eve); place(eve) -> x, y, z (cm), yaw (degrees); tell(fn(words) -> text); log(line).
 local Rule=require('online.mmo.rule')
@@ -18,6 +19,7 @@ Mmo.NAME_REFUSED='coop name: SBO names need the SBO sign-in of the local test bu
 Mmo.NAME_BYTES=48 -- api.md: at most 48 bytes of UTF-8.
 Mmo.CHARACTER_REFUSED='character: the stored character needs the SBO sign-in of the local test build'
 Mmo.CHARACTER_BAD='character: an id is 1 to 32 bytes of a-z, 0-9 and _'
+Mmo.LOOK_BAD='look: a whole number from 0 to 4294967295'
 function Mmo.new(o)
     local self={}
     local sent_map,seen_note,seen_name=nil,nil,nil
@@ -105,6 +107,13 @@ function Mmo.new(o)
         if type(id)~='string' or #id>32 or not id:match('^[a-z0-9_]+$') then return false,Mmo.CHARACTER_BAD end
         local ok,why=o.ask('realm character '..id)
         return ok,ok and 'character '..id..' asked' or why
+    end
+    -- The worn character's look (the roster row's look, 0 for EVE): hello and presence carry it; a change while
+    -- seated sends a profile. The caller asks it at each change of the worn entry.
+    function self.look(n)
+        if math.type(n)~='integer' or n<0 or n>0xffffffff then return false,Mmo.LOOK_BAD end
+        local ok,why=o.ask('realm look '..n)
+        return ok,ok and 'look '..n or why
     end
     -- The chr= line now (Rule.read_character's), nil before the native part wrote one.
     function self.character_state() return Rule.read_character(o.status()) end

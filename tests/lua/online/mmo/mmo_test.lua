@@ -164,4 +164,14 @@ assert(select(2,m.character('kaya'))==Mmo.CHARACTER_REFUSED and select(2,m.chara
 assert(#asks==2)
 status=''
 assert(m.character_state()==nil)
+
+-- The worn character's look on the realm wire: a whole number from 0 (EVE) to 2^32-1, no sign-in needed.
+asks={}
+assert(m.look(0)==true and asks[1]=='realm look 0')
+assert(m.look(13)==true and asks[2]=='realm look 13' and m.look(4294967295)==true)
+for _,bad in ipairs({-1,4294967296,1.5,'3',nil}) do
+    local ok,why_look=m.look(bad)
+    assert(not ok and why_look==Mmo.LOOK_BAD)
+end
+assert(#asks==3)
 print('online.mmo mmo_test ok')

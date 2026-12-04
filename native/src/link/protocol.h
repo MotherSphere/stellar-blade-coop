@@ -1215,10 +1215,11 @@ enum class WeatherAsk : uint8_t { want, set, clear, bench };
 // join's members or drop it: the one-PC test of a host with a member bot (SBO-Server's sbo-world-bots --host). "realm
 // name" asks her SBO name, "realm name <hex>" sets it (its UTF-8 bytes as 2 to 96 lowercase hex digits, in text;
 // online/mmo/name.h); "realm name check <hex>" checks it alone. "realm character" asks her stored character, "realm
-// character <id>" sets it (1 to 32 bytes of a-z, 0-9 and _, in text; online/mmo/character.h). "realm watch on|off": a
+// character <id>" sets it (1 to 32 bytes of a-z, 0-9 and _, in text; online/mmo/character.h). "realm look <n>" keeps
+// the worn character's look for the realm wire (a u32 in map_hash; online/mmo/session.h). "realm watch on|off": a
 // staff member's hidden watch at her next joins (realm wire 3). "gm <words>" is the staff module's
 // (online/staff/staff.h reads text): printable ASCII.
-enum class RealmAsk : uint8_t { on, off, map, at, with, name, watch, name_check, character };
+enum class RealmAsk : uint8_t { on, off, map, at, with, name, watch, name_check, character, look };
 enum class Spectate : uint8_t { none, on, off, status, test }; // spectate: what.
 constexpr uint64_t kMaxLoopbackMs = 1000, kMaxJitterMs = 500, kMaxFreezeS = 3600;
 constexpr size_t kMaxFightChars = 16;
@@ -1285,7 +1286,7 @@ struct Request {
                                 // degrees.
   uint32_t ask = 0;             // items, fishbook, photohunt: Lua's number for its answer.
   RealmAsk realm = RealmAsk::off; // realm: what.
-  uint32_t map_hash = 0;          // realm map: the hash. realm at uses at.
+  uint32_t map_hash = 0;          // realm map: the hash. realm look: the look. realm at uses at.
   uint64_t realm_with = 0;        // realm with: the SteamID, 0 for off.
   std::array<uint64_t, 3> names{}; // photohunt: the rows' FNames (number << 32 | index), name_count of them.
   uint8_t name_count = 0;
@@ -1825,6 +1826,9 @@ inline Request parse_request(std::string text) {
   } else if (uint64_t hash = 0; split(text, f, 3, nullptr) && f[0] == "realm" && f[1] == "map" && number(f[2], hash) &&
                                 hash <= UINT32_MAX) {
     r.command = Command::realm, r.realm = RealmAsk::map, r.map_hash = static_cast<uint32_t>(hash);
+  } else if (uint64_t look = 0; split(text, f, 3, nullptr) && f[0] == "realm" && f[1] == "look" && number(f[2], look) &&
+                                look <= UINT32_MAX) {
+    r.command = Command::realm, r.realm = RealmAsk::look, r.map_hash = static_cast<uint32_t>(look);
   } else if (uint64_t id = 0; split(text, f, 3, nullptr) && f[0] == "realm" && f[1] == "with" &&
                               (f[2] == "off" || (f[2].size() == 17 && number(f[2], id) && id))) {
     r.command = Command::realm, r.realm = RealmAsk::with, r.realm_with = id;
