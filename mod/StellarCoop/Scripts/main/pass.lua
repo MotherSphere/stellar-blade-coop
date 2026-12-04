@@ -48,6 +48,8 @@ if M.link then
         -- Asks closet off, once a load: a tap of D-pad Left opens nothing in the world (SB binds CrossKey_Left to it).
         -- The pad opens the chat with LB + D-pad Left (main/input.lua) or the function wheel's Chat.
         if not M.off then M.guarded('menu tap',switch_pass,'closet','closet',false) end
+        -- coop character's watchdog (characters/wear.lua): a new EVE, a cutscene, a body the game puts on.
+        if not M.off and M.characters then M.guarded('characters',M.characters.tick) end
         if not M.off then M.guarded('nightop',M.night.tick) end -- Night Operation's run, if any: it logs its own lines.
         -- Roxanne's Night Operation choices: likewise; after coop off, only her two choices and the rows back.
         M.guarded('roxanne',M.roxanne.tick,M.off)

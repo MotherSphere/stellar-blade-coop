@@ -366,6 +366,8 @@ function Puppet.new(link,capture,say,name_tag,look,words,sentinel,solo,slot)
     -- mod: a mod's asset mod_assets() names (fetch()). LoadAsset finds an asset through the cooked asset registry,
     -- which a mod's added assets are not in, so one it misses is loaded by AssetRegistryHelpers:GetAsset (an asset
     -- data with only its path: FAssetData::GetAsset loads it by that path), as UE4SS's BPModLoaderMod loads mod actors;
+    -- a game folder path too: SBO's own pak zSBO_Characters_P is not in the cooked registry either (LoadAsset refused
+    -- SBO_Kaya_Body in game on 2026-12-03), the GetAsset fallback of characters/wear.lua's load;
     -- how each was found or that it was not goes into counts.mods for the build line, as does any mesh with no
     -- Skeleton. Never one the sentinel set aside (a shared mod can hold a game path: the base suit, a listed effect).
     -- peek: only a cached one still itself, else nil and 'not loaded' (start(), never a load in place()).
@@ -386,7 +388,7 @@ function Puppet.new(link,capture,say,name_tag,look,words,sentinel,solo,slot)
                 local ok,loaded=pcall(LoadAsset,path)
                 asset=ok and valid(loaded) or nil
             end
-            if not asset and mod then
+            if not asset then
                 by='by GetAsset'
                 local ok,loaded=pcall(function()
                     return find('/Script/AssetRegistry.Default__AssetRegistryHelpers'):GetAsset({ObjectPath=FName(path)})

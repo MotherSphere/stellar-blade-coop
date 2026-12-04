@@ -118,8 +118,9 @@ collision asset goes too (the `cloth` look uses it), so a CNS outfit's `PonyPhys
 
 A mod's added assets are usually missing from the game's cooked asset registry, and UE4SS's `LoadAsset` finds an
 asset through that registry. When `LoadAsset` finds nothing for a path your packs name, the ghost tries
-`AssetRegistryHelpers:GetAsset`, which loads by path (the way UE4SS's BPModLoaderMod loads mod actors). This step has
-not been tested in game yet. The `Ghost ... built` log line says how each mod asset came:
+`AssetRegistryHelpers:GetAsset`, which loads by path (the way UE4SS's BPModLoaderMod loads mod actors). A path in
+the game's folders that `LoadAsset` misses takes the same step. This covers a friend's `coop character` from SBO's pak
+`zSBO_Characters_P`. Such a path is not named in the build line. This step has not been tested in game yet. The `Ghost ... built` log line says how each mod asset came:
 `mod assets: <path> by GetAsset` (or `by LoadAsset`, `in memory`, `missing`), and which outfits were not shown:
 `mod parts not shown: <names>`. A path your packs do not name shows as `<path> not declared by your CNS packs or a mod you both have`.
 

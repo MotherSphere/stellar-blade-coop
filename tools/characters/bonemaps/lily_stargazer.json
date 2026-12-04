@@ -1,0 +1,159 @@
+{
+  "character": "lily_stargazer",
+  "about": "Lily, Stargazer Coat (CH_NPC_01_DX/CH_NPC_Lilly_DX). lily_base.json's map plus: Ab-PT-AXX (between her thighs, t 0.62) -> half each Bip001-Thigh. Her skirt (forward is +X; pelvis-relative roots, night-lily/skirtplace.txt) is laid on the skirt chains of SB's suit CH_P_EVE_50 by place: front A (3 bones, 19.1 cm, x +8.4, y -+8.3) -> Ab-X-SkirtD-01 (from Thigh-Tw0, x +8.4, y -+6.1); side B (24.5 cm, x -1.3, y -+18) -> Ab-X-SkirtE-01 (from Venter2, x -0.9, y -+14.6); back C (19.1 cm, x -12.7, y -+7) -> Ab_X_SkirtD_00 (from the pelvis, 5 bones, x -6.6, y -+7.8). The mesh names CH_P_EVE_50_AnimBP, whose Kawaii nodes simulate those chains from their second bone. EVE's own Ab-X-SkirtA/B/C bones (her names) are other suits' chains: not used. Her ControlRig CH_NPC_Lilly_DX_Skirt_CtlRig is not read. All three on the pelvis-rooted chains (as Mother Sphere's) gave 17 fails against 21, its right leg region worse by up to 32 points: not used. Shipped build: EVE's own weights at the wrists only (zones_off): 21 fails as her own weights, no region worse by more than 2 points; knee, knee + ankle, shoulder, elbow and all zones each made a region worse.",
+  "base": "lily_base.json",
+  "dest": "/Game/Art/Character/SBO/Lily",
+  "body": {
+    "asset": "SBO_Lily_Stargazer_Body",
+    "uv_sets": 2,
+    "slots": [
+      [
+        "MI_CH_NPC_01_DX_SKIn",
+        "/Game/Art/Character/NPC/CH_NPC_01_DX/Materials/MI_CH_NPC_01_DX_SKIn"
+      ],
+      [
+        "MI_CH_NPC_01_DX_Upper",
+        "/Game/Art/Character/NPC/CH_NPC_01_DX/Materials/MI_CH_NPC_01_DX_Upper"
+      ],
+      [
+        "MI_CH_NPC_01_DX_Lower",
+        "/Game/Art/Character/NPC/CH_NPC_01_DX/Materials/MI_CH_NPC_01_DX_Lower"
+      ],
+      [
+        "MI_CH_HR_NPC_Lily",
+        "/Game/Art/Character/NPC/CH_NPC_01/Materials/MI_CH_HR_NPC_Lily"
+      ]
+    ],
+    "slot_on_bone": {
+      "MI_CH_HR_NPC_Lily": "Bip001-Head"
+    },
+    "post_process_anim": "/Game/Art/Character/PC/CH_P_EVE_50/Blueprints/CH_P_EVE_50_AnimBP"
+  },
+  "face": {
+    "asset": "SBO_Lily_Stargazer_Face",
+    "uv_sets": 1,
+    "slot_on_bone": {},
+    "slots": [
+      [
+        "MI_Teeth",
+        "/Game/Art/Character/NPC/CH_NPC_01/Materials/MI_Teeth"
+      ],
+      [
+        "MI_CH_NPC_Lilly_Eyeshadow",
+        "/Game/Art/Character/NPC/CH_NPC_01/Materials/MI_CH_NPC_Lilly_Eyeshadow"
+      ],
+      [
+        "MI_CH_NPC_Lilly_Eyebrow",
+        "/Game/Art/Character/NPC/CH_NPC_01/Materials/MI_CH_NPC_Lilly_Eyebrow"
+      ],
+      [
+        "MI_Tearline_Lily",
+        "/Game/Art/Character/NPC/CH_NPC_01/Materials/MI_Tearline_Lily"
+      ],
+      [
+        "MI_CH_NPC_Lilly_Eyeshadow2",
+        "/Game/Art/Character/NPC/CH_NPC_01/Materials/MI_CH_NPC_Lilly_Eyeshadow2"
+      ],
+      [
+        "MI_NPC_Lilly_Head",
+        "/Game/Art/Character/NPC/CH_NPC_01/Materials/MI_NPC_Lilly_Head"
+      ],
+      [
+        "NewMaterial",
+        "/Game/Art/Character/PC/CH_P_EVE_Head/Materials/NewMaterial"
+      ],
+      [
+        "MI_CH_NPC_Lilly_Eyes",
+        "/Game/Art/Character/NPC/CH_NPC_01/Materials/MI_CH_NPC_Lilly_Eyes"
+      ],
+      [
+        "MA_TeethOcculusion_Inst1",
+        "/Game/Art/Character/NPC/CH_NPC_01/Materials/MA_TeethOcculusion_Inst1"
+      ]
+    ]
+  },
+  "drop": [],
+  "bones": {
+    "Ab-PT-AXX": {
+      "Bip001-L-Thigh": 0.5,
+      "Bip001-R-Thigh": 0.5
+    }
+  },
+  "chains": {
+    "Ab-L-SkirtA-01": [
+      "Ab-L-SkirtD-01",
+      3
+    ],
+    "Ab-L-SkirtB-01": [
+      "Ab-L-SkirtE-01",
+      3
+    ],
+    "Ab-L-SkirtC-01": [
+      "Ab_L_SkirtD_00",
+      5
+    ],
+    "Ab-R-SkirtA-01": [
+      "Ab-R-SkirtD-01",
+      3
+    ],
+    "Ab-R-SkirtB-01": [
+      "Ab-R-SkirtE-01",
+      3
+    ],
+    "Ab-R-SkirtC-01": [
+      "Ab_R_SkirtD_00",
+      5
+    ]
+  },
+  "joints": {
+    "skip_slots": [
+      "MI_CH_HR_NPC_Lily"
+    ],
+    "keep_vertices_on": [
+      "Ab-L-Skirt",
+      "Ab-R-Skirt"
+    ],
+    "zones_off": [
+      "hips",
+      "X hip",
+      "X knee",
+      "X ankle",
+      "X shoulder",
+      "X elbow"
+    ]
+  },
+  "smooth": {
+    "iterations": 10,
+    "factor": 0.5
+  },
+  "neck_seam": {
+    "full_cm": 1.5,
+    "fade_cm": 3.0
+  },
+  "spring": {
+    "groups": [
+      "Ab-L-Breast",
+      "Ab-R-Breast",
+      "Ab-L-Hip-Reg",
+      "Ab-R-Hip-Reg"
+    ],
+    "only_on": [
+      "Bip001-Spine",
+      "Bip001-Spine1",
+      "Bip001-Spine2",
+      "Bip001-Pelvis",
+      "Bip001-L-Thigh",
+      "Bip001-R-Thigh",
+      "Ab-L-Thigh-Tw0",
+      "Ab-R-Thigh-Tw0"
+    ],
+    "skip_slots": [
+      "MI_CH_HR_NPC_Lily"
+    ],
+    "neighbours": 8,
+    "fade_cm": [
+      5.0,
+      10.0
+    ]
+  }
+}

@@ -277,11 +277,15 @@ with tempfile.TemporaryDirectory() as tmp:
                               'online/session/join',
                               'online/saves/saves', 'online/lobby/sbo', 'online/auth/auth',
                               'online/mmo/commands', 'online/mmo/hash', 'online/mmo/mmo', 'online/mmo/rule',
+                              'online/mmo/bodies/spike',
+                              'online/mmo/bodies/clips', 'online/mmo/bodies/shows', 'online/mmo/bodies/paths',
+                              'online/mmo/acts/items',
                               'online/lobby/arrival', 'online/lobby/sbo_maps', 'online/group/travel',
-                              'world/daynight/daynight', 'world/daynight/rule',
+                              'world/daynight/daynight', 'world/daynight/lamps', 'world/daynight/rule',
                               'world/weather/weather', 'world/weather/rule', 'world/weather/rain/rain', 'world/weather/air/engine_fog',
                               'world/weather/storm/storm', 'world/weather/rain/wet', 'world/weather/air/wind',
                               'world/weather/air/clouds', 'world/weather/air/sand', 'world/weather/air/toxic_look', 'world/weather/toxic/toxic', 'world/weather/ui/notice',
+                              'world/weather/ui/forecast',
                               'world/weather/aurora/aurora',
                               'story/together/snapshot',
                               'world/maps/matrix13/quest/subtitles', 'online/session/ui/create',
@@ -341,6 +345,10 @@ with tempfile.TemporaryDirectory() as tmp:
                               'closet/equip/widget', 'closet/native',
                               'closet/cache/index', 'closet/debug', 'closet/pace', 'closet/reads', 'closet/timer',
                               'world/maps/sboxion/npcs/npcs',
+                              'core/eve_bones', 'core/skeleton_size',
+                              'characters/aside', 'characters/arrival', 'characters/commands',
+                              'characters/front', 'characters/roster', 'characters/stage', 'characters/ui/creator',
+                              'characters/ui/creator_view', 'characters/size', 'characters/wear',
                               'world/xionlift/commands', 'world/xionlift/data', 'world/xionlift/engine',
                               'world/xionlift/lift', 'world/xionlift/spot',
                               'online/staff/commands', 'online/staff/hash', 'online/staff/staff',
@@ -355,8 +363,9 @@ with tempfile.TemporaryDirectory() as tmp:
                                                                    'online/saves', 'world/teamshop',
                                                                    'fight/gunmode', 'online/modes/scoreattack',
                                                                    'online/modes/fishing', 'online/modes/photohunt',
-                                                                   'world/maps/sboxion', 'closet', 'world/xionlift',
-                                                                   'online/auth', 'online/mmo', 'online/staff')),
+                                                                   'world/maps/sboxion', 'closet', 'characters',
+                                                                   'world/xionlift', 'online/auth', 'online/mmo',
+                                                                   'online/staff')),
                               'version'))}
     assert set(files) == shipped - docs, sorted(files)
     assert not [rel for rel in files
@@ -432,7 +441,7 @@ with tempfile.TemporaryDirectory() as tmp:
     try:
         code, out = run(install.install_pak, install.pak_sources(src), lobby, False)
     finally: install.shutil = shutil_
-    assert code == f'{lobby / "zSBO_Lobby.pak"} does not hash like {src / "zSBO_Lobby.pak"}: run --pak again', code
+    assert code == f'{lobby / "zSBO_Lobby.pak"} does not hash like {src / "zSBO_Lobby.pak"}: install it again', code
     assert run(install.install_pak, install.pak_sources(src), lobby, False)[0] is None
     assert files_of(paks) == {**others, **{f'~mods/{n}': d for n, d in pak2.items()}}
     (src / 'zSBO_Lobby.ucas').rename(tmp / 'aside.ucas')
@@ -512,6 +521,49 @@ with tempfile.TemporaryDirectory() as tmp:
                                   f'Installed 3 pak files into {lobby2}\n')
     finally: install.subprocess, install.sanitizers, install.version, install.package = saved
     assert files_of(lobby2) == pak2
+
+    # 19b. --realm-pak: the realm pak's three files go into ~mods/SBORealm, alone (no lobby pak in its folder) or
+    # beside --pak, backed up when replaced. A folder without one of them stops it before the tests and names the
+    # file. --pak copies the lobby set only, even from a folder that holds the realm set too. --uninstall backs up and
+    # removes the realm set as well. Never with --zip or --uninstall.
+    realm1, realm2 = ({name: f'{name} {n}'.encode() for name in install.REALM_PAK} for n in (1, 2))
+    rsrc, realm_dir = tmp / 'realm', lobby2 / install.REALM_DIR
+    put(rsrc, realm1)
+
+    def main2(*args):
+        return run(install.main, [*args, '--game', str(game2)])
+
+    saved = install.subprocess, install.sanitizers, install.version, install.package
+    install.subprocess = types.SimpleNamespace(run=tests_ran)
+    try:
+        (rsrc / 'zSBO_Realm_P.utoc').rename(tmp / 'aside.utoc')
+        assert main2('--realm-pak', str(rsrc)) == (f'No zSBO_Realm_P.utoc in {rsrc}', '')
+        (tmp / 'aside.utoc').rename(rsrc / 'zSBO_Realm_P.utoc')
+        assert main2('--realm-pak', str(rsrc), '--uninstall')[0] == 2
+        assert main2('--realm-pak', str(rsrc), '--zip')[0] == 2
+        assert not realm_dir.exists()
+        install.subprocess = types.SimpleNamespace(run=lambda *args, **kwargs: None, DEVNULL=None)
+        install.sanitizers, install.version = (lambda: []), (lambda: 'v')
+        install.package = lambda ver, dll, local: {'enabled.txt': b''}
+        code, out = main2('--realm-pak', str(rsrc))
+        assert code is None and out.endswith(f'Installed 3 pak files into {realm_dir}\n'), out
+        assert files_of(lobby2) == {**pak2, **{f'{install.REALM_DIR}/{n}': d for n, d in realm1.items()}}
+        put(src, realm2)  # The lobby folder now holds both sets.
+        old = set(backups())
+        code, out = main2('--pak', str(src), '--realm-pak', str(src))
+        new = sorted(set(backups()) - old)
+        assert code is None and f'Installed 3 pak files into {lobby2}\n' in out and out.endswith(
+            f'Installed 3 pak files into {realm_dir}\n'), out
+        assert files_of(lobby2) == {**pak2, **{f'{install.REALM_DIR}/{n}': d for n, d in realm2.items()}}
+        assert any(files_of(b / 'Paks') == realm1 for b in new)
+        code, out = main2('--pak', str(src))
+        assert code is None and f'{realm_dir}' not in out
+        assert files_of(lobby2) == {**pak2, **{f'{install.REALM_DIR}/{n}': d for n, d in realm2.items()}}
+    finally: install.subprocess, install.sanitizers, install.version, install.package = saved
+    old = set(backups())
+    code, out = main2('--uninstall')
+    assert code is None and ''.join(f'Removed {realm_dir / name}\n' for name in install.REALM_PAK) in out, out
+    assert files_of(lobby2) == {} and any(files_of(b / 'Paks') == realm2 for b in set(backups()) - old)
 
     # 20. --ue4ss writes SBO's UE4SS package (tools/ue4ss.py) into SB/Binaries/Win64 over a 1.3 install. It first
     # backs up each file it replaces or removes. The signature scripts the package lacks (FText_Constructor.lua,

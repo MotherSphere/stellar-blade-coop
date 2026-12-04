@@ -16,6 +16,13 @@ code is written from those pages.
 - `coop realm with <steamid>` adds that SteamID to the members her join lists. `coop realm with off` drops it. It is
   for the one-PC group test with a member bot (`sbo-world-bots --host <her steamid>`). A build without the sign-in
   refuses it.
+- `coop realm spike [speed|off]` spawns one test body 3 m to her right. It wears her body mesh and runs the realm
+  AnimBP of the pak `zSBO_Realm_P` (`tools/realm/README.md`), which plays SB's `IdleRun_BS_Peaceful2D` at `speed`
+  cm/s (0 to 800, 0 when not given). A second `spike` frees the first body. `off` frees it alone. Without the pak it
+  answers `SBO_Realm_AnimBP not loaded`. It is a test of the pak and needs no sign-in.
+- `coop realm probe on` logs what the realm sender reads of her EVE into `coop-link.log`: each action record, each
+  clip or show name missing from the tables and one counter line a second (`realm act:` and `realm probe:` lines).
+  The status gets a `realm_acts` counter line. `coop realm probe off` stops the log. It is refused after `coop off`.
 
 - `coop name` asks her SBO name from the server. `coop name <pseudo>` checks the name first (`PUT /v1/me/name` with
   `"check":true`, nothing stored), then sets it. The answer comes as a notice in the player's language. A name over 48
@@ -36,11 +43,47 @@ too soon (with the day of her next change), too many requests. The game shows th
 which list matched.
 
 A first join without a name answers 428 `name_required`. The realm closes with the notice "Choose an SBO name to join
-the shared world". Once `coop name <pseudo>` sets a name, the game joins once more on its own.
+the shared world". Once `coop name <pseudo>` sets a name, the game joins once more on its own. While no character is
+stored, this answer also counts as an Online arrival: the character creator opens on its Identity tab.
+
+## Her character
+
+The SBO server keeps the character she picked in the [character creator](../characters/characters.md): `eve` or a
+roster id, never an asset path. The game reads it with `GET /v1/me/character` and sets it with
+`PUT /v1/me/character`, with the API token of the sign-in. A build without the sign-in refuses both. The creator asks
+the stored character once per sign-in and sends the pick at Confirm.
+
+Lua asks the native part through `online.mmo`'s `realm` export:
+
+| Lua | Request line | Does |
+| --- | --- | --- |
+| `realm.name_check(text)` | `realm name check <hex>` | Checks a name alone (`PUT /v1/me/name` with `"check":true`). The `name=` line's word is `free` when no one holds it. Nothing is set |
+| `realm.character()` | `realm character` | Asks her stored character |
+| `realm.character(id)` | `realm character <id>` | Sets it. An id is 1 to 32 bytes of a-z, 0-9 and `_`. Lua refuses any other id before the request |
+| `realm.character_state()` | none | The `chr=` line read: state, id, note, word, busy |
+| `realm.name_state()` | none | The `name=` line read |
+| `realm.look(n)` | `realm look <n>` | Keeps the look for `hello` and `presence`, sends `profile` on a change while seated. A whole number from 0 to 4294967295. It needs no sign-in |
+
+One character call runs at a time. A second one is refused while the first runs.
+
+| Answer | Word on the `chr=` line |
+| --- | --- |
+| 200 to the GET | `shown`, with the state `none` (never picked) or `set` and the id |
+| 200 to the PUT | `set`, with the id |
+| 400 `character_unknown` | `character_unknown` (an id the server does not list) |
+| Any other 400 | `bad_request` |
+| 401 | none the first time: one new sign-in, then the same call once more. A second 401 gives `refused` |
+| 429 | `rate_limited` |
+| 404, a 5xx, no answer, a 200 the game cannot read | `unreachable`. The stored state and id stay as they were |
+
+`coop-link.log` gets one line for each answer, for example `realm character: http 404, the server has no character
+route: unreachable` from a server older than the route.
 
 The Online page shows her name in the SBO category, section SBO name. Select reads it again from the server. The page
 has no text box: she types the name with `coop name` in the console. Until she selects the row or types `coop name`,
-the row shows "Not read yet".
+the row shows "Not read yet". The character creator's Identity tab has a text box for the name
+([Characters](../characters/characters.md#identity)). It checks the name alone first (`realm name check`), then sets
+it at Confirm.
 
 ## What the game sends
 
@@ -53,6 +96,13 @@ the row shows "Not read yet".
   `ping` every 2 s and `ack` for each reliable message. `presence` carries the map's hash, EVE's place in centimetres,
   her yaw and a velocity from two places. The state flags and the animation class stay 0 until a read of the game in
   Ghidra backs each one.
+- The look: `hello` and `presence` carry the worn character's look number (`characters/roster.lua`'s `look`, 0 for
+  EVE). Lua gives it with `realm look <n>` at each change of the worn character. A change after the first `hello`
+  sends one `profile` (0x43) with the new look and an empty name, inside `rel`. It goes out after the `welcome`. The
+  same value sends nothing. Other players' looks are received and not read: nothing draws them yet.
+- The game's reliable messages (`rel`) are numbered from 0, with at most 64 in flight. Each one is sent again after
+  500 ms, with the wait doubled at each resend. An ack that frees one sets the wait back to 500 ms. With no ack 8 s
+  after the fifth send, the game sends `bye lost` three times and joins again after the backoff.
 
 EVE's place comes from Lua every 250 ms (`K2_GetActorLocation` and `K2_GetActorRotation`). The native part reads no game
 memory for the shared world.
@@ -129,11 +179,12 @@ the reason shown. `coop weather set` is refused. The flag holds 60 s past a lost
 | File | What it holds |
 | --- | --- |
 | `mod/StellarCoop/Scripts/online/mmo/hash.lua` | FNV-1a 32 of a map path |
-| `mod/StellarCoop/Scripts/online/mmo/rule.lua` | The `realm=` and `name=` lines read, a map's hash, its weather region, the words of a name answer |
-| `mod/StellarCoop/Scripts/online/mmo/mmo.lua` | The 250 ms tick: `realm map`, `realm at`, the notices; `state()` for other modules; `coop name`; the Online page's name block |
-| `native/src/online/mmo/wire.h` | Realm wire 3: header, nonce, the game's messages, the strict reader, the replay window |
-| `native/src/online/mmo/name.h` | `GET` and `PUT /v1/me/name`: the check then the change, every answer as one word, one fresh sign-in after a 401 |
-| `native/src/online/mmo/session.h` | One session's timers, the reliable receive, the roster, the mid and far counts, the clock sample |
+| `mod/StellarCoop/Scripts/online/mmo/rule.lua` | The `realm=`, `name=` and `chr=` lines read, a map's hash, its weather region, the words of a name answer |
+| `mod/StellarCoop/Scripts/online/mmo/mmo.lua` | The 250 ms tick: `realm map`, `realm at`, the notices; `state()`, the name check, the character calls and the look for other modules; `coop name`; the Online page's name block |
+| `native/src/online/mmo/wire.h` | Realm wire 3: header, nonce, the game's messages (`profile` and `rel` among them), the strict reader, the replay window |
+| `native/src/online/mmo/name.h` | `GET` and `PUT /v1/me/name`: the check then the change, or the check alone, every answer as one word, one fresh sign-in after a 401 |
+| `native/src/online/mmo/character.h` | `GET` and `PUT /v1/me/character`: every answer as one word, one fresh sign-in after a 401 |
+| `native/src/online/mmo/session.h` | One session's timers, the look, the reliable send and receive, the roster, the mid and far counts, the clock sample |
 | `native/src/online/mmo/join.h` | The group, the join body, every answer, the backoff, the 60 s grace, the status line |
 | `native/src/online/mmo/world.h` | The `wx` lines into the weather's override table |
 | `native/src/online/mmo/json.h` | online.mmo's copy of `online/auth/json.h` |
@@ -147,10 +198,14 @@ realm=<off|signing|joining|hello|on|lost|closed> joined=<0|1> map=<hex8> r=<hex8
       mid=<n> far=<n> err=<word or -> note=<count>:<notice> until=<unix s> signin=<0|1> watch=<0|1>
 name=<none|set|reset|sanctioned|-> shown=<hex of her name or -> next=<unix s> note=<count>:<word> why=<word or ->
      until=<unix s> busy=<0|1>
+chr=<none|set|-> id=<id or -> note=<count>:<word> busy=<0|1>
 ```
 
-`coop-link.log` gets a line for each join answer (`realm join: ok`, `realm join: region_closed`), the session's
-start and end, each roster change, each world line, each chat line, each relay notice and each notice Lua shows. It never holds the
+The `chr=` line comes between `name=` and `gm=`. `-` as its state means not asked yet. The note's count goes up at
+each answer, so Lua takes two equal answers in a row once each, as on the `name=` line.
+
+`coop-link.log` gets a line for each join answer (`realm join: ok`, `realm join: region_closed`), each look Lua gives
+(`realm look <n>`), the session's start and end, each roster change, each world line, each chat line, each relay notice and each notice Lua shows. It never holds the
 key, the token or a full SteamID.
 
 `tools/wine_realm.py` checks the CNG sealing under wine against `docs/relay.md`'s two test vectors. With `--live` it

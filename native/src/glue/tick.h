@@ -12,6 +12,7 @@
 
 #include "game/boss_rows.h" // Owner
 #include "link/protocol.h"   // Request, State, Vitals, Life
+#include "online/mmo/acts/latest.h" // The realm sender's latest state (realm_latest).
 #include "game/slot.h"     // Saves
 #include "game/twins.h"    // Stat
 
@@ -414,6 +415,9 @@ void set_map_hash(uint32_t hash);
 void ask_sky(const coop::Request &request);
 // Every pass: logs each state the game thread reached, a refusal once an ask and its fault once.
 void sky_pass();
+// SB's menu stage (characters/stage_game.inc), worker thread. Every pass: a line for each repair after a map change.
+// Its fault is said once.
+void stage_pass();
 // The keep (glue/tick/keep_game.inc, game/keep.h), worker thread. coop-keep.txt's lines (core/keep.lua writes the whole
 // list each time it grows) into the keep's list; the game thread asks SB for the new ones at its next look. Returns a
 // line for the log the first time a line is refused (not an object path, or the list full), else empty.
@@ -458,6 +462,17 @@ std::string uidev_status();
 // seven lines, written into his 12 texts at the game thread's next frame. Refused off the pinned build, after coop off
 // and after its fault. Returns the line for the log, which never holds his lines.
 std::string ask_guard(const coop::Request &request);
+// The realm sender (online/mmo/acts/acts_game.inc, DESIGN 6), worker thread. realm_latest: the game thread's latest
+// state of her EVE (position, velocity, state and anim bytes, newest action record), false while it writes or before
+// the first. ask_realm_game: glue/realm.h's realm on and off (the sender runs while the realm is on or its probe
+// runs) and realm probe on|off; returns the line for the log (empty for on and off). realm_game_status: the
+// realm_acts counters line while the probe runs and the realm_outfit line once her outfit was read (outfit.h), each
+// on its own line, no newline at the end; empty for none. realm_game_lines: the probe's log lines since the last call
+// and the sender's fault once.
+bool realm_latest(coop::mmo::acts::LatestValue &out);
+std::string ask_realm_game(const coop::Request &request);
+std::string realm_game_status();
+std::vector<std::string> realm_game_lines();
 // A complete file: written beside it, then renamed over it (glue/steam.cpp).
 bool write_text(const std::wstring &path, const std::string &bytes);
 // At most about max bytes of a file, shared for delete; exists says whether it opened (glue/tick.cpp). Shared with

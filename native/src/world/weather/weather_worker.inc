@@ -122,7 +122,7 @@ std::string weather_status() {
   for (uint8_t r = 0; r < worldclock::kRegions; ++r)
     n += worldclock::forecast(r, now, kForecastMs, all + n);
   weather_lines = weather::line(weather_state, weather_region, w, worldclock::Src(clock_src.load()), toxic_ticks) +
-                  "\n" + weather::forecast_line(all, n) + "\n";
+                  "\n" + weather::forecast_line(now, all, n) + "\n";
   if (weather_bench_on) {
     static FrameTimes window; // A copy taken under the lock, read outside it: the game thread never waits long.
     {

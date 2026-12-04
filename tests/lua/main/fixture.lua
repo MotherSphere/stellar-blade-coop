@@ -116,7 +116,7 @@ fades.library={type=function() return 'UObject' end,IsValid=function() return tr
 Link=dofile('mod/StellarCoop/Scripts/core/link.lua') -- The real parser behind the fake link.
 LoopInGameThreadWithDelay=function(ms,f) loops[#loops+1]={ms=ms,f=f} end
 asked,huds,pausetabs,sessions,ticks,withdrawn,states,photos={},{},{},{},0,{},{},{}
-popup_asks,closet_asks={},{}
+popup_asks,closet_asks,look_asks={},{},{}
 status_text='mod=v proto=3 steam=ready\nlink=none lobby=0\nlast=#1 ready\n'
 link_mode='none' -- What link.mode() says, as of the last changes().
 ping_ms,write_refusal=nil,nil -- link.ping(); why link.write_settings fails (nil: it writes).
@@ -141,20 +141,26 @@ fake_link={
     session=function(token) sessions[#sessions+1]=token; return true end,
     components=function(text) if text==nil then withdrawn[#withdrawn+1]='components' end; return true end,
     display=function(text) if text==nil then withdrawn[#withdrawn+1]='display' end; return true end,
-    store=function(name) return 'store '..name end,
+    -- coop-creator.txt holds a pick (eve): the character creator never opens by itself in these tests.
+    store=function(name)
+        if name=='coop-creator.txt' then return {load=function() return 'eve' end,save=function() return true end} end
+        return 'store '..name
+    end,
     remote=function(k) if (k or 0)==0 then return 3,1,'loopback' end end, -- No table in ghost slots 1 to 6.
     slot=function(k) return {} end, -- A ghost slot's files (online/partner/ghosts.lua): no member holds one in these
     -- tests.
     remote_table=function() return nil end,
     -- The hud requests of the lobby's screens go to huds (tests/lua/online/lobby/wiring_test), the pause menu's Online
     -- tab's to pausetabs, the popups ones (main/pass.lua's switch_pass for hide_popups) to popup_asks, the closet ones
-    -- (its switch_pass for the closet's pad tap) to closet_asks, the others to asked.
+    -- (its switch_pass for the closet's pad tap) to closet_asks, the worn character's look (characters/wiring.lua's
+    -- first tick sends it) to look_asks, the others to asked.
     -- hud_refuse: a hud request is refused with that why, as link.request answers when coop-request.txt cannot be
     -- written.
     request=function(line)
         if hud_refuse and line:find('^hud ') then return false,hud_refuse end
         local into=line:find('^hud ') and huds or line:find('^pausetab ') and pausetabs
-            or line:find('^popups ') and popup_asks or line:find('^closet ') and closet_asks or asked
+            or line:find('^popups ') and popup_asks or line:find('^closet ') and closet_asks
+            or line:find('^realm look ') and look_asks or asked
         into[#into+1]=line
         return true,'asked the native part: '..line
     end,
@@ -563,6 +569,15 @@ package.loaded['closet.dress']={USE='Use: coop closet wear',parse=function(w) re
         choices=function() return {} end,plan=function() end,parts=function() return {} end,
         revert=function() return true end}
 end}
+-- coop character's wear (characters/wear.lua; characters/wear_test tests it): what new got, its ticks and stops. No
+-- character is worn. It never runs: link.store here gives a name, not a file.
+ch={ticks=0,stops=0}
+package.loaded['characters.wear']={new=function(o)
+    ch.o=o
+    return {put=function(id) return true,'ch put '..id end,off=function() return true,'ch off' end,
+        status=function() return true,'ch status' end,worn=function() end,
+        tick=function() ch.ticks=ch.ticks+1 end,stop=function() ch.stops=ch.stops+1 end}
+end}
 -- coop closet thumbs (closet/thumbs.lua; closet/thumbs_test tests it): what new
 -- got, its ticks and stops. No picture is there. It never runs: link.store here gives a name, not a file.
 th={ticks=0,stops=0}
@@ -763,7 +778,7 @@ wx={}
 package.loaded['world.weather.weather']={new=function(o)
     wx.o=o
     return {slow=function(off) wx.slows[#wx.slows+1]=off end,status=function() return 'weather: test' end,
-        forecast=function() return 'weather: forecast' end,sky_bits=function() return false,127 end,
+        forecast=function() return 'weather: forecast' end,regions=function() return {} end,sky_bits=function() return false,127 end,
         command=function(word,a,b) wx.words[#wx.words+1]={word,a,b}; return true,'wx '..word end}
 end}
 -- The Doro race (online/modes/race/run.lua; race_test tests it): what race.new got, coop race's words, her race lines,
@@ -1329,7 +1344,7 @@ function load_main(with_native,no_folder,source)
     pr.bits,pr.levels,pr.calls=0,{1+32,1+65+32,1+130,1+195},0 -- At rest: the sticks centred, the triggers let go.
     kh.bits=0
     printed,handler,loops,asked,huds,sessions,ticks,active,withdrawn,captured,states={},nil,{},{},{},{},0,false,{},{},{}
-    pausetabs,popup_asks,closet_asks={},{},{}
+    pausetabs,popup_asks,closet_asks,look_asks={},{},{},{}
     state_names={} -- link.state's mod_names argument, each call.
     state_sounds={} -- link.state's sounds look, each call.
     state_collides={} -- link.state's collide (the solid partner on, outside an SBO session), each call.

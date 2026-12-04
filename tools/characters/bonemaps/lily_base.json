@@ -1,0 +1,74 @@
+{
+  "about": "Bone map of SB's CH_NPC_01_Skeleton (Lily: Root, Bip001; pelvis 89.26, head 141.17; 292 bones), shared by her seven outfit maps lily_<outfit>.json, which add the bones of their own outfit. Kaya's helper families with Kaya's roles by order along the limb (audits night-lily/audit-*.txt, weighted mean t on the main segment, 0 = upper joint): UpperArm Twist -> UpperArm-Tw0, Twist1 -> UpperArm-Tw1, Sub and biceps (t 0.57-0.86) -> Bip001-UpperArm, Forearm Sub (t 0.24-0.51) -> Bip001-Forearm, ForeArm Twist -> Forearm-Tw1, Twist1 (t 0.78-0.97) -> Forearm-Tw0, Thigh Twist -> Thigh-Tw0, Twist1 -> Thigh-Tw1, Sub (t 0.65-0.88) -> Bip001-Thigh, Calf Sub -> Bip001-Calf, Calf Twist -> Calf-Tw1, Twist1 (t 0.80-0.92) -> Calf-Tw0. Elbow (child of her upper arm, on both sides of the crease) -> half Bip001-UpperArm, half Bip001-Forearm: EVE's Ab-X-Elbow carries 14 of weight, hers up to 859. Knee and KneeBack (children of her thigh, at the crease) -> half thigh, half calf. Hip (thigh t 0.01-0.09) -> half Bip001-Pelvis, half Hip-Reg. Clavicle (clavicle t 0.38-0.51) -> Ab-X-Shoulder1 (CH_P_EVE_08: clavicle t 0.52); Trap (clavicle t 0.49-0.73, neck up to 23 %) -> Ab-X-Trape1 (t 0.51); Vente (thigh t 0.07-0.21) -> Ab-X-Venter2 (thigh t -0.02). Ab_ForeArmX_Spring (forearm t 0.43) -> Bip001-Forearm. Ab-UT-AXA01 (a single bone on her neck) -> Bip001-Neck; Ab-NeckSub -> Bip001-Neck. Deltoid and Breast keep EVE's names (same places). Her hair bones share EVE's names; the hair slot goes on SBHair (lily_hair.json).",
+  "drop": [],
+  "bones": {
+    "Ab-L-UpperArm-Twist": "Ab-L-UpperArm-Tw0",
+    "Ab-L-UpperArm-Twist1": "Ab-L-UpperArm-Tw1",
+    "Ab-L-UpperArm-Sub": "Bip001-L-UpperArm",
+    "Ab-L-biceps": "Bip001-L-UpperArm",
+    "Ab-L-Elbow": {
+      "Bip001-L-UpperArm": 0.5,
+      "Bip001-L-Forearm": 0.5
+    },
+    "Ab-L-Forearm-Sub": "Bip001-L-Forearm",
+    "Ab-L-ForeArm-Twist": "Ab-L-Forearm-Tw1",
+    "Ab-L-ForeArm-Twist1": "Ab-L-Forearm-Tw0",
+    "Ab_ForeArmL_Spring": "Bip001-L-Forearm",
+    "Ab-L-Thigh-Twist": "Ab-L-Thigh-Tw0",
+    "Ab-L-Thigh-Twist1": "Ab-L-Thigh-Tw1",
+    "Ab-L-Thigh-Sub": "Bip001-L-Thigh",
+    "Ab-L-Calf-Sub": "Bip001-L-Calf",
+    "Ab-L-Calf-Twist": "Ab-L-Calf-Tw1",
+    "Ab-L-Calf-Twist1": "Ab-L-Calf-Tw0",
+    "Ab-L-Hip": {
+      "Bip001-Pelvis": 0.5,
+      "Ab-L-Hip-Reg": 0.5
+    },
+    "Ab-L-KneeBack": {
+      "Bip001-L-Thigh": 0.5,
+      "Bip001-L-Calf": 0.5
+    },
+    "Ab-L-Knee": {
+      "Bip001-L-Thigh": 0.5,
+      "Bip001-L-Calf": 0.5
+    },
+    "Ab-L-Clavicle": "Ab-L-Shoulder1",
+    "Ab-L-Trap": "Ab-L-Trape1",
+    "Ab-L-Vente": "Ab-L-Venter2",
+    "Ab-R-UpperArm-Twist": "Ab-R-UpperArm-Tw0",
+    "Ab-R-UpperArm-Twist1": "Ab-R-UpperArm-Tw1",
+    "Ab-R-UpperArm-Sub": "Bip001-R-UpperArm",
+    "Ab-R-biceps": "Bip001-R-UpperArm",
+    "Ab-R-Elbow": {
+      "Bip001-R-UpperArm": 0.5,
+      "Bip001-R-Forearm": 0.5
+    },
+    "Ab-R-Forearm-Sub": "Bip001-R-Forearm",
+    "Ab-R-ForeArm-Twist": "Ab-R-Forearm-Tw1",
+    "Ab-R-ForeArm-Twist1": "Ab-R-Forearm-Tw0",
+    "Ab_ForeArmR_Spring": "Bip001-R-Forearm",
+    "Ab-R-Thigh-Twist": "Ab-R-Thigh-Tw0",
+    "Ab-R-Thigh-Twist1": "Ab-R-Thigh-Tw1",
+    "Ab-R-Thigh-Sub": "Bip001-R-Thigh",
+    "Ab-R-Calf-Sub": "Bip001-R-Calf",
+    "Ab-R-Calf-Twist": "Ab-R-Calf-Tw1",
+    "Ab-R-Calf-Twist1": "Ab-R-Calf-Tw0",
+    "Ab-R-Hip": {
+      "Bip001-Pelvis": 0.5,
+      "Ab-R-Hip-Reg": 0.5
+    },
+    "Ab-R-KneeBack": {
+      "Bip001-R-Thigh": 0.5,
+      "Bip001-R-Calf": 0.5
+    },
+    "Ab-R-Knee": {
+      "Bip001-R-Thigh": 0.5,
+      "Bip001-R-Calf": 0.5
+    },
+    "Ab-R-Clavicle": "Ab-R-Shoulder1",
+    "Ab-R-Trap": "Ab-R-Trape1",
+    "Ab-R-Vente": "Ab-R-Venter2",
+    "Ab-NeckSub": "Bip001-Neck",
+    "Ab-UT-AXA01": "Bip001-Neck"
+  }
+}

@@ -34,6 +34,9 @@
 -- Lobby menu answers 'away'. Version is an info row.
 -- The modules' blocks (o.blocks, main/input.lua: SBO's account, the staff tools) show in a category of their own, SBO,
 -- before Help: each block a section, its rows option or rolling rows with their own words and press (Page.blocks).
+-- A row's press may answer a function as its third value: it runs once the pause menu closed, as a row of AWAY.
+-- The weather forecast (o.forecast, main/input.lua: world/weather's block) shows as a section of Display after Sky, a
+-- row a region with its coming spells (Page.with_forecast); select on it does nothing but SB's refusal sound.
 -- Every engine call runs in pcall on the game thread. An engine error that is not a part's own turns the page off until
 -- the mod reloads with one line; the Online tab then opens the co-op menu as before. A look a part refuses is logged
 -- once a kind. Only UI: no save, no SetInputMode, no Slate focus taken. main/input.lua builds it behind its own guard.
@@ -152,6 +155,17 @@ function Page.with_blocks(cats,sections)
     local at=#cats+1
     if cats[#cats] and cats[#cats].id=='help' then at=#cats end
     table.insert(cats,at,{id=Online.BLOCKS,sections=sections})
+    return cats
+end
+-- The categories with the forecast's sections (Page.blocks's) in Display after Sky, when Display shows.
+function Page.with_forecast(cats,sections)
+    for _,cat in ipairs(cats) do
+        if cat.id=='display' then
+            local at=#cat.sections+1
+            for i,sec in ipairs(cat.sections) do if sec.id=='sky' then at=i+1 end end
+            for j,sec in ipairs(sections) do table.insert(cat.sections,at+j-1,sec) end
+        end
+    end
     return cats
 end
 -- The cursor (at: the layout its window scrolls in; nil is Page.AT): in the left list (list) or in the rows, its
@@ -425,7 +439,8 @@ Page.FILL=FILL -- ui/kit/rows.lua makes the same parts with the same fills.
 -- its chars and join) or nil while they are off, link=function() core/link.lua's link or nil (the friend picker's),
 -- model= the arrangement drawn (online_model's by default; ui/kit/shop_model.lua's for the Shop page), away_rows= a set
 -- of more answers that close the pause menu first (shop_model's AWAY), mouse_wheel=function() main/boot.lua's
--- M.mouse_wheel: the wheel's notches since the last call, up positive, or nil}.
+-- M.mouse_wheel: the wheel's notches since the last call, up positive, or nil, forecast=function() the weather's block
+-- maker (function(words) -> a Page.blocks block or nil) or nil while the weather is off}.
 function Page.new(o)
     local log,theme=o.log,o.theme
     local AT=o.at or Page.AT
@@ -725,6 +740,8 @@ function Page.new(o)
         local list=model.categories(ctx)
         if not AT.list then return Page.flat(list,o.words()) end -- No sub-pages with no list: one folded set.
         list=Page.with_blocks(list,Page.blocks(o.blocks and o.blocks(o.words()),block_rows))
+        local forecast=o.forecast and o.forecast()
+        if forecast then list=Page.with_forecast(list,Page.blocks({forecast(o.words())},block_rows)) end
         local sub=cur.sub
         if not sub then return list end
         cur.sub=nil
@@ -847,7 +864,8 @@ function Page.new(o)
     end
     -- A press (Page.press's words) on row at now, through the co-op menu's model for that row (online_model's owner:
     -- the same change, select, show rules and confirm window as the co-op menu) and its code (o.act). The ctx is read
-    -- again before and after. 'away' and the row's id for a row of AWAY (it still needs the game world), 'close' once
+    -- again before and after. 'away' and the row's id for a row of AWAY (it still needs the game world), 'away' and a
+    -- function for a block row whose press answers one (characters' Character row opens the creator), 'close' once
     -- the Online tab was written off (the pause menu closes as Back closes it), else nil. A row that opens a sub-page
     -- opens it (press then puts the cursor on its first row); a sub-page's row runs its sub-page's press.
     local function act(row,word,now,times)
@@ -855,10 +873,12 @@ function Page.new(o)
         if not how then return nil end
         if times and how=='change' then dir=dir*times end -- A slider's jump, drag or held repeat: many steps at once.
         if how=='sub' and row.block then -- A block's row: its module's press, its note in the pane.
-            local ok,n=false,nil
-            if row.press then ok,n=row.press(dir) end
+            local ok,n,run=false,nil,nil
+            if row.press then ok,n,run=row.press(dir) end
             cur.note=n
             sound(ok and 'confirm' or 'refuse')
+            -- A press that answers a function: it runs once SB closed the pause menu (it needs the game's keys).
+            if ok and type(run)=='function' then return 'away',run end
             return nil
         end
         if how=='sub' then

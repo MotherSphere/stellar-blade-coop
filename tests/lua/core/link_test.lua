@@ -1565,7 +1565,7 @@ files[STATUS]=HEAD..'friend=1 0 Kaanta\nsky=cycle h=12.00 el=65.0 le=65.0 ly=0.0
 for _,line in ipairs(fresh.changes()) do assert(not line:find('^sky='),'sky= stays out of the log') end
 -- The weather's lines: the amount and the bolt's age move each 250 ms; the native log has each change of its state.
 files[STATUS]=HEAD..'friend=1 0 Kaanta\nwx=on r=xion k=rain a=0.512 w=0.000 m=0.000 au=0 bolt=0,0,0 src=pc cal=1\n'
-    ..'wxf=xion:rain:1763380920:1763381370\n'
+    ..'wxf=now=1763380000;xion:rain:1763380920:1763381370\n'
 for _,line in ipairs(fresh.changes()) do assert(not line:find('^wx'),'wx= and wxf= stay out of the log') end
 -- coop lion's line, coop gardener fight's, coop tendril fight's, the Shock Bolt's and coop mxiii's too: their spawns=
 -- moves with every enemy that spawns or goes; fight/bosses/enemy.lua and core/enemy.lua log what they read.

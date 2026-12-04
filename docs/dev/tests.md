@@ -35,7 +35,7 @@ The Lua tests (`vehicles/bike/`: `drive`, `drive_model`, `fetch`, `model`, `off`
 `frame_guide`, `hints`, `icons`, `layout`, `list`, `page`, `page_model`, `region_list`, `rows`, `salon`, `sb_tile`,
 `studio`; `cutmenus/`: `devmenu`, `mailbox`, `off`; `cutmenus/ui/`: `devmenu`; `story/scenes/`:
 `lines`, `off`, `scene`; `fight/enemies/`: `off`, `spectate`, `wiring`, `wiring_notices`;
-`online/auth/`: `auth`, `off`; `online/mmo/`: `hash`, `mmo`, `off`;
+`online/auth/`: `auth`, `off`; `online/mmo/`: `hash`, `mmo`, `off`; `online/mmo/bodies/`: `spike`;
 `online/group/`: `group`, `off`, `region_tabs`, `travel`; `online/lobby/`: `arrival`, `commands`,
 `halls_rows`, `off`, `sbo`, `wiring`; `online/lobby/ui/`: `lobby`, `lobby_model`; `main/`: `bike`, `boot`, `collide`,
 `fishing`, `guide`, `gun`, `idle`, `input`, `keep`, `loader`, `match`, `menu`, `pass`, `photohunt`, `race_match`,
@@ -2137,7 +2137,10 @@ vectors, a flipped tag bit, another session and the other direction refused, the
   part: the copy of the three `zSBO_Lobby` files into `~mods` with a backup of the ones it replaces, a copy that does
   not hash like its source, a folder that lacks one of the files, the dry run, the refusal while the game runs, and an
   uninstall without and with the mod folder (the pak first, each into its own backup folder), all of them leaving the
-  rest of `~mods` and `LogicMods` alone. Its `--ue4ss` part: SBO's UE4SS package over a 1.3 install (the backup, the
+  rest of `~mods` and `LogicMods` alone. Its `--realm-pak` part: the three `zSBO_Realm_P` files into
+  `~mods/SBORealm` alone or beside `--pak`, the backup of the ones they replace, a folder without one of them refused
+  before the tests, `--pak` that leaves the realm set alone, `--zip` and `--uninstall` refused with it.
+  `--uninstall` backs up and removes the realm set too. Its `--ue4ss` part: SBO's UE4SS package over a 1.3 install (the backup, the
   signature scripts the package lacks and `Changelog.md` removed, the player's ConsoleEnablerMod replaced after its
   backup, the player's `mods.txt` and other mods kept), into
   a folder without UE4SS, the dry run, the refusal while the game runs. `install.py --help` runs under `python3 -I`,

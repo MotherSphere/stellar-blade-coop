@@ -15,9 +15,11 @@ for _,list in ipairs({{
         if (sub=='reset' or sub=='off') and arg==nil then
             if not M.kit then return false,'the co-op UI needs the Steam link' end
             if sub=='off' then -- The host's question waits for its 30 s: no answer from a UI that is gone.
-                -- The Equipment page's closet pages are forgotten as coop ui reset forgets them.
+                -- The Equipment page's closet pages are forgotten as coop ui reset forgets them. The character
+                -- creator closes with nothing saved.
                 M.closet_equip.forget()
-                M.menu.stop(); M.box.stop(); M.code_box.stop(); M.wheel.stop(); M.kit.stop()
+                M.menu.stop(); M.box.stop(); M.code_box.stop(); M.wheel.stop()
+                M.character_creator.close(); M.kit.stop()
                 return true,'co-op UI off until the mod reloads: notices on the line above EVE'
             end
             M.ui_reset()
@@ -71,6 +73,10 @@ for _,list in ipairs({{
         if not stopped then log('wear: '..tostring(e)) end
         stopped,e=pcall(M.closet.stop) -- Her own look back from a coop closet mix.
         if not stopped then log('closet: '..tostring(e)) end
+        if M.characters then -- Her own look back from a coop character.
+            stopped,e=pcall(M.characters.stop)
+            if not stopped then log('characters: '..tostring(e)) end
+        end
         if M.roxanne then -- Her two choices back before the native part stops taking requests.
             stopped,e=pcall(M.roxanne.stop)
             if not stopped then log('roxanne: '..tostring(e)) end

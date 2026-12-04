@@ -23,10 +23,14 @@
 -- USceneComponent.SetAbsolute (natives table entry 0x14664BC50, exec 0x14490AB00), K2_SetWorldLocationAndRotation
 -- (0x14664BBC0, exec 0x14490A790) and SetWorldScale3D (0x14664BCB0, exec 0x14490E000), read on build 26123051. A
 -- dome's sphere: USceneComponent.K2_GetComponentLocation (entry 0x14664BB30, exec 0x14490CF80) on its root with that
--- root's RelativeScale3D (property params 0x146649188, offset +0x154): the root has no parent.
+-- root's RelativeScale3D (property params 0x146649188, offset +0x154): the root has no parent. The forecast export
+-- (main/input.lua hands it to the Online page) and coop weather forecast list her region and the members' regions:
+-- a member's map is her ghost's (online/partner's puppet for slot 0, M.ghost_of for the others), read as
+-- world/maps/sboxion/wiring.lua reads it; partner off reads as no member's map. The Xion notices are a part of the pass
+-- (world/weather/ui/notice.lua).
 return {
-uses={'world.daynight','online.mmo'},
-exports={'weather'},
+uses={'world.daynight','online.mmo','online.partner'},
+exports={'weather','forecast'},
 new=function(M)
 local U=require('core.unreal')
 local Rule=require('world.weather.rule')
@@ -179,6 +183,20 @@ local look=Look.new({log=M.log,asset=kept,
     valid=function(c) return try(U.valid,c)~=nil end,
     destroy=function(c) pcall(function() c:Stop(); c:K2_DestroyComponent(c) end) end})
 local toxic=require('world.weather.toxic.toxic').new({log=M.log,tell=M.tell})
+local Notice=require('world.weather.ui.notice')
+local Forecast=require('world.weather.ui.forecast')
+local Regions=require('core.regions')
+local puppet=require('main.loader').view(M,'puppet')
+-- The region names of the members past the handshake, by their ghost's map.
+local function members()
+    local out={}
+    for _,m in ipairs(M.link and M.link.members() or {}) do
+        local ghost=m.linked and (m.slot==0 and puppet or M.ghost_of(m.slot))
+        local r=ghost and Regions.of(ghost.her_map())
+        if r then out[#out+1]=r.name end
+    end
+    return out
+end
 local daynight=require('main.loader').get(M,'world.daynight','daynight')
 local MESH_COMPONENT='/Script/Engine.StaticMeshComponent'
 local mid_of,mid=nil,nil -- The aurora component's address and its dynamic material instance.
@@ -259,7 +277,12 @@ M.weather=require('world.weather.weather').new({log=M.log,ask=function(line) ret
         local d=daynight()
         return d and d.reason and d.reason() or nil
     end,
-    sb_sand=sand.sb,tell=M.tell,parts={rain,fog,storm,wet,wind,clouds,sand,look,toxic,aurora}})
+    sb_sand=sand.sb,tell=M.tell,members=members,
+    parts={rain,fog,storm,wet,wind,clouds,sand,look,toxic,aurora,Notice.new({log=M.log,tell=M.tell})}})
+-- The Online page's forecast section in words w (ui/kit/online_page.lua's o.forecast): nil without the wxf= line.
+function M.forecast(w)
+    return Forecast.block(w,Rule.forecast(M.link and M.link.status()),M.weather.regions())
+end
 return require('world.weather.commands').new({weather=M.weather})
 end,
 }

@@ -329,6 +329,8 @@ local function code()
 end
 -- The modules' blocks (main/input.lua's o.blocks): fb.list is what it answers, nil for none.
 local fb={}
+-- The weather's forecast block maker (main/input.lua's o.forecast): ff.make, nil while the weather is off.
+local ff={}
 local function new(extra)
     events,logs,made,constructed,raising,no_canvas,mouse,sounds={},{},{},{},{},false,nil,{}
     acts,act_ok,act_note,act_raise={},true,nil,nil
@@ -352,7 +354,8 @@ local function new(extra)
             if bound[1] and bound[2] then ctx.values[k]=name end
             return bound[1],bound[2],bound[3]
         end,sessions=sessions,code=code,link=function() return flink end,
-        blocks=function(words) assert(words==w) return fb.list end}
+        blocks=function(words) assert(words==w) return fb.list end,
+        forecast=function() return ff.make end}
     for k,v in pairs(extra or {}) do o[k]=v end
     return Page.new(o)
 end
@@ -1134,6 +1137,76 @@ do
     page.nav('left',3)
     assert(pressed[2]==-1 and d.props.Text_Desc.props.text=='Not staff.' and sounds[#sounds]=='refuse')
     fb.list=nil
+end
+
+-- A block row whose press answers ok with a function: SB's confirm cue, then 'away' and that function (it runs once the
+-- pause tab closed the pause menu), nothing run on the page. Refused with a function: the refuse cue and nil. Without
+-- one: nil, as before.
+do
+    ctx={mode='none',values=Model.read(''),pages={PAGE}}
+    local ran,answer=0,{true,nil}
+    local step=function() ran=ran+1 end
+    fb.list={{id='character',label='Characters',rows={
+        {id='pick',text='Character',shown='Kaya',desc='d',press=function()
+            return answer[1],answer[2],answer[3]
+        end}}}}
+    page=new()
+    page.build(master())
+    page.show(true)
+    local d=first_made('detail')
+    local function pane() return d.props.Text_ItemName.props.text end
+    for _=1,20 do if pane()==w.online_page.cat.sbo then break end page.nav('down',0) end
+    page.nav('right',0)
+    assert(pane()=='Character',tostring(pane()))
+    local a,b=page.nav('select',1)
+    assert(a==nil and b==nil and sounds[#sounds]=='confirm','No function: nil as before')
+    answer={true,nil,step}
+    a,b=page.nav('select',2)
+    assert(a=='away' and b==step and ran==0 and sounds[#sounds]=='confirm',tostring(a))
+    answer={false,'Not now.',step}
+    a,b=page.nav('select',3)
+    assert(a==nil and b==nil and ran==0 and sounds[#sounds]=='refuse' and d.props.Text_Desc.props.text=='Not now.')
+    fb.list=nil
+end
+
+-- The weather forecast: its block a section of Display right after Sky (Display's last section when it has no Sky),
+-- its rows' own words, the pane the spells; none while the weather is off or gives no block.
+do
+    local cats=Page.with_forecast({{id='session',sections={}},{id='display',sections={{id='interface'},{id='sky'},
+        {id='names'}}}},{{id='forecast'}})
+    local d=cats[2].sections
+    assert(#d==4 and d[2].id=='sky' and d[3].id=='forecast' and d[4].id=='names' and #cats[1].sections==0)
+    d=Page.with_forecast({{id='display',sections={{id='interface'}}}},{{id='forecast'}})[1].sections
+    assert(#d==2 and d[2].id=='forecast')
+    ctx={mode='none',values=Model.read(''),pages={PAGE}}
+    ff.make=function(words)
+        assert(words==w)
+        return {id='forecast',label='Weather forecast',rows={{id='xion',text='Xion',shown='Rain 14:05 to 14:40',
+            desc='Rain 14:05 to 14:40\nStorm 15:10 to 15:30'}}}
+    end
+    page=new()
+    page.build(master())
+    page.show(true)
+    local d2=first_made('detail')
+    local function pane() return d2.props.Text_ItemName.props.text end
+    for _=1,20 do if pane()==w.online_page.cat.display then break end page.nav('down',0) end
+    assert(pane()==w.online_page.cat.display,'Display: '..tostring(pane()))
+    page.nav('right',0)
+    for _=1,40 do if pane()=='Xion' then break end page.nav('down',0) end
+    assert(pane()=='Xion' and d2.props.Text_Desc.props.text=='Rain 14:05 to 14:40\nStorm 15:10 to 15:30',pane())
+    page.nav('up',0)
+    assert(pane()==w.row.daynight_dark,'Right after Sky\'s last row: '..tostring(pane()))
+    page.nav('down',0); page.nav('select',1)
+    assert(sounds[#sounds]=='refuse' and pane()=='Xion','Select does nothing')
+    ff.make=function() return nil end
+    page=new()
+    page.build(master())
+    page.show(true)
+    d2=first_made('detail')
+    for _=1,20 do if pane()==w.online_page.cat.display then break end page.nav('down',0) end
+    page.nav('right',0)
+    for _=1,40 do assert(pane()~='Xion','No block, no section'); page.nav('down',0) end
+    ff.make=nil
 end
 
 -- A canvas that cannot be made: off for the Lua load with one line; nothing shows or is made later.

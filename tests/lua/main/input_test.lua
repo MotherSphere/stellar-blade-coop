@@ -698,6 +698,15 @@ end)()
     cr.o.kit.input(false); cr.open=false
     pt.o.away('report')
     assert(asked[#asked]=='report' and fed()=='The bug report goes to coop-report.txt in the mod folder.',fed())
+    -- A block row's function (its press's third value): called, nothing asked of the co-op menu; one that raises
+    -- gives one log line.
+    local n,ran=#asked,0
+    pt.o.away(function() ran=ran+1 end)
+    assert(ran==1 and #asked==n,'The function runs')
+    pt.o.away(function() error('no stage') end)
+    local line=table.concat(printed,'|'):match('%[StellarCoop%]%[PT%] online page: a block row failed after the close: '
+        ..'[^|]*')
+    assert(line and line:find('no stage',1,true),table.concat(printed,'|'))
     in_world,kit_ready=false,false
 end)()
 
@@ -724,6 +733,29 @@ end)()
     load_main(false)
     assert(type(page_o.ctx().words)=='table' and page_o.ctx().words.online_page,'No link: the words')
     package.loaded['ui.kit.online_page']=real_page
+end)()
+
+-- The Online page's SBO category: the blocks of name_block, staff_block, then character_block, each called with the
+-- player's words; one that answers nil, or an off module's stub, gives no block.
+;(function()
+    local Loader=require('main.loader')
+    local M,page_o
+    local run=Loader.run
+    Loader.run=function(state,list) M=state; return run(state,list) end
+    local real=package.loaded['ui.kit.online_page']
+    package.loaded['ui.kit.online_page']={new=function(o) if not o.model then page_o=o end; return real.new(o) end}
+    settings_text,status_text,link_mode,in_world,photo_mode='',plain,'none',true,false
+    load_main(true)
+    Loader.run,package.loaded['ui.kit.online_page']=run,real
+    local w={}
+    M.name_block=function(words) assert(words==w); return {id='sboname'} end
+    M.staff_block=function() return nil end
+    M.character_block=function(words) assert(words==w); return {id='character'} end
+    local list=page_o.blocks(w)
+    assert(#list==2 and list[1].id=='sboname' and list[2].id=='character',tostring(list[2] and list[2].id))
+    M.character_block=Loader.STUB
+    assert(#page_o.blocks(w)==1,'The stub: no block')
+    in_world=false
 end)()
 
 -- The pause tab's open (its 'open_menu' answer, a module page with it or not): the SBO menu opens on its Online tab,
@@ -860,6 +892,46 @@ end)()
     for _,k in ipairs({'E','Q','F','SPACE','ESCAPE','J','C','BACKSPACE'}) do key(k) end
     M.ui_reset()
     assert(not logged('error'),'the stub takes no key and raises nothing')
+end)()
+
+-- The character creator (characters/ui/creator_view.lua) is one of the screens open_screen hands the keys to, as the
+-- closet menu: E, Q and F reach its nav as tab_right, tab_left and refresh, Enter and Space select, Esc goes back. On
+-- its Identity tab with the sign-in its text box takes the letters: only the arrows, Enter and Esc reach it. coop ui
+-- reset and coop ui off close it. Off, its loader stub answers nothing.
+;(function()
+    local Loader=require('main.loader')
+    local M
+    local run=Loader.run
+    Loader.run=function(state,list) M=state; return run(state,list) end
+    settings_text,status_text,link_mode,in_world,photo_mode='',plain,'none',true,false
+    load_main(true)
+    Loader.run=run
+    kit_ready=true; quarter()
+    local c={words={},closes=0,up=true}
+    c.is_open=function() return c.up end
+    c.typing=function() return c.typing_now end
+    c.nav=function(word) c.words[#c.words+1]=word end
+    c.close=function() c.closes=c.closes+1; c.up=false end
+    M.character_creator=c
+    assert(M.open_screen()==c,'open_screen gives the character creator while it is open')
+    for _,k in ipairs({'E','Q','F','SPACE','UP_ARROW','D','RETURN'}) do key(k) end
+    key('ESCAPE')
+    assert(table.concat(c.words,' ')=='tab_right tab_left refresh select up right select back',table.concat(c.words,' '))
+    c.words,c.typing_now={},true
+    for _,k in ipairs({'E','Q','F','SPACE','W','A','LEFT_ARROW','DOWN_ARROW','RETURN','ESCAPE'}) do key(k) end
+    assert(table.concat(c.words,' ')=='left down select back',table.concat(c.words,' '))
+    c.typing_now=false
+    for _,k in ipairs({'J','P','V'}) do key(k) end
+    assert(table.concat(c.words,' ')=='left down select back','no closet camera key')
+    M.ui_reset()
+    assert(c.closes==1 and not c.up and M.open_screen()==nil,'coop ui reset closes it')
+    c.up=true
+    coop('ui','off')
+    assert(c.closes==2 and not c.up,'coop ui off closes it')
+    M.character_creator=Loader.STUB
+    assert(M.open_screen()==nil,'the stub is no screen')
+    M.ui_reset()
+    assert(not logged('error'),'the stub raises nothing')
 end)()
 
 -- the_closet_tap_does_nothing: the pad's closet event (D-pad Left tapped, the native part's 14) opens nothing in the

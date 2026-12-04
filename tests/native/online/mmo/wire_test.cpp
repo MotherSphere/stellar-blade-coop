@@ -68,6 +68,11 @@ int main() {
   assert(pres.substr(19, 2) == bytes({0, 0x40}) && pres.substr(21, 2) == bytes({0xff, 0xff}));
   assert(pres.substr(27, 2) == bytes({2, 0}) && pres[29] == 9); // Bits 8 to 15 never go out: the relay would drop it.
   assert(ack_msg(0x1234) == bytes({0x21, 0x34, 0x12}) && bye_msg(Bye::leave) == bytes({0x23, 0}));
+  // profile (0x43), inside a rel: look u32, name_len, name (6 + name_len bytes, the name cut at 48 as in hello).
+  assert(profile_msg(0x01020304, "") == bytes({0x43, 4, 3, 2, 1, 0}));
+  assert(profile_msg(13, "EVE") == bytes({0x43, 13, 0, 0, 0, 3, 'E', 'V', 'E'}));
+  assert(profile_msg(0, std::string(60, 'a')).size() == 6 + 48);
+  assert(rel_msg(0x0102, profile_msg(7, "")) == bytes({0x22, 2, 1, 0x43, 7, 0, 0, 0, 0}));
 
   // Everything the relay sends, in one plaintext: welcome, pong, mid (1 entry), far (0), ack, bye, then each inner kind.
   std::string all;

@@ -357,6 +357,9 @@
 #include "world/daynight/sky.h"
 #include "world/weather/weather.h"
 #include "online/mmo/world.h" // The SBO relay's weather lines (glue/tick/weather_worker_shared.inc).
+#include "online/mmo/acts/acts.h"   // The realm sender's Watch (online/mmo/acts/acts_game.inc).
+#include "online/mmo/acts/outfit.h" // Her outfit's walk and watch.
+#include "online/mmo/bodies/clips_table.h" // clip_id, show_id, show_row.
 #include "game/travel.h"
 #include "glue/tick.h"
 #include "link/protocol.h"
@@ -382,6 +385,7 @@
 #include "closet/equip_hold.h"
 #include "closet/pause_open.h"
 #include "closet/sb_equip.h"
+#include "characters/stage.h"
 #include "game/codec.h"
 #include "game/events.h"
 #include "game/partner/engine.h"
@@ -441,6 +445,7 @@ void set_map_hash(uint32_t hash) { map_hash_now.store(hash, std::memory_order_re
 #include "eve/debug_game.inc"
 #include "ui/pause_tab_game.inc" // After debug_game_shared.inc: its UI calls and ui_reads.
 #include "closet/pause_open_game.inc" // After the pause tab's part: pause_tab_menu, ui_reads.
+#include "characters/stage_game.inc"
 #include "online/modes/nightop/nightop_game.inc"
 #include "world/teamshop/teamshop_game.inc" // After debug_game_shared.inc and rows_game.inc: its UI calls and names.
 // After debug_game_shared.inc and fight_game_shared.inc: its UI finder and game_function.
@@ -478,6 +483,9 @@ void set_map_hash(uint32_t hash) { map_hash_now.store(hash, std::memory_order_re
 #include "glue/tick/saves_worker_shared.inc"
 #include "online/saves/saves_worker.inc"
 #include "glue/tick/fight_worker_shared.inc"
+// After theater_game.inc, freeze_game_shared.inc, anim_game_shared.inc and fight_worker_shared.inc: the theater's
+// last read, the controller reach, anim_live's way and swap_slot.
+#include "online/mmo/acts/acts_game.inc"
 #include "fight/enemies/fight_worker.inc"
 #include "fight/enemies/spectate_worker.inc" // After fight_worker_shared.inc: its swap_slot, slot_value and Filter.
 // After fight_worker_shared.inc and freeze_game_shared.inc: swap_slot, slot_value, Filter and story_scene.
@@ -510,6 +518,7 @@ void set_map_hash(uint32_t hash) { map_hash_now.store(hash, std::memory_order_re
 #include "online/lobby/hud_worker.inc" // After fight_worker_shared.inc: its fault_where.
 #include "online/lobby/loading_worker.inc" // Likewise.
 #include "world/daynight/sky_worker.inc" // Likewise.
+#include "characters/stage_worker.inc" // Likewise.
 #include "world/weather/weather_worker.inc" // After worker.inc and the shared clock: its say and now_ms.
 #include "world/weather/weather_game.inc" // After weather_worker.inc and theater_game.inc: their handover fields.
 #include "online/session/options_worker.inc" // After options_game.inc and world_worker_shared.inc: its flags and hex.
@@ -752,6 +761,27 @@ extern "C" __declspec(dllexport) int coop_closet_sb(void *) noexcept {
   return game_pinned && !blocked ? sb_equip_next() : 0;
 }
 
+// SB's Esc-menu stage for the character creator (characters/stage.h), each called by Lua on the game thread
+// (package.loadlib(dll, "coop_stage_enter") and so on) in lua_CFunction's shape, the Lua state ignored. Lua passes 8
+// arguments and gets back characters/stage.h's Answer as the result count. Off on another build and after the stage's
+// fault. Never throw, never wait.
+// coop_stage_enter: SB's enter wrapper once the DLL's own lookup found the studio at state 2; on, entering, busy,
+// missing, or off (also after coop off).
+extern "C" __declspec(dllexport) int coop_stage_enter(void *) noexcept {
+  using namespace coop::pose;
+  return int(game_pinned ? stage_call(StageOp::enter) : coop::stage::Answer::off);
+}
+// coop_stage_leave: SB's leave wrapper once the view switch is done; leaving, wait, idle, or off. After coop off too.
+extern "C" __declspec(dllexport) int coop_stage_leave(void *) noexcept {
+  using namespace coop::pose;
+  return int(game_pinned ? stage_call(StageOp::leave) : coop::stage::Answer::off);
+}
+// coop_stage_state: idle, entering, on, leaving, missing, or off.
+extern "C" __declspec(dllexport) int coop_stage_state(void *) noexcept {
+  using namespace coop::pose;
+  return int(game_pinned ? stage_call(StageOp::state) : coop::stage::Answer::off);
+}
+
 // Called by Lua once per frame (package.loadlib(dll, "coop_tick")), in lua_CFunction's shape: the Lua state is
 // ignored and nothing is returned to Lua. Never throws, never waits.
 extern "C" __declspec(dllexport) int coop_tick(void *) noexcept {
@@ -822,6 +852,10 @@ extern "C" __declspec(dllexport) int coop_tick(void *) noexcept {
   // the screen, to give it back once; after a fault one release, then nothing.
   if (game_pinned && (!blocked || spectate_holding()))
     spectate_tick(clock_us() / 1000);
+  // SB's menu stage, its own latch: a pass each 100 ms while the DLL holds it (the repair after a map change); after
+  // coop off only while it holds it, to send SB's leave once the view switch is done.
+  if (game_pinned && !stage_faulted && (!blocked || stage_holding()))
+    stage_tick();
   // Enemies we run out of a shown ghost, their own latch: a pass each frame while collide is on, none after coop off or
   // their first fault.
   if (game_pinned && !push_faulted && !blocked)
@@ -928,6 +962,10 @@ extern "C" __declspec(dllexport) int coop_tick(void *) noexcept {
   // selfie photo; none after coop off or its first fault.
   if (game_pinned && !photohunt_faulted && !blocked)
     photohunt_tick();
+  // The realm sender, its own latch: a pass each frame while the realm is on or its probe runs; after coop off and
+  // after its fault only to give the show slot back.
+  if (game_pinned && (realm_hooked || (!realm_faulted && !blocked && (realm_want || realm_probe))))
+    realm_tick();
   LARGE_INTEGER left;
   QueryPerformanceCounter(&left);
   coop_tick_us = micros_between(entry, left); // The next gap line's "that tick took".

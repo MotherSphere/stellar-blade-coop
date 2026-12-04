@@ -126,4 +126,91 @@ block=m.name_block(T.en)
 assert(block.rows[1].shown==W.unknown and select(2,block.rows[1].press())==W.busy)
 status='realm=off signin=0\nname=- shown=- next=0 note=8:set why=- until=0 busy=0'
 assert(m.name_block(T.en)==nil and select(2,m.name('Lyra'))==Mmo.NAME_REFUSED)
+
+-- A name checked alone (the creator's Identity tab): its bytes as hex; its answer read from the name= line.
+asks={}
+status='realm=off signin=1\nname=set shown=4c797261 next=0 note=9:free why=- until=0 busy=0'
+assert(m.name_check('Ana Lia')==true and asks[1]=='realm name check 416e61204c6961')
+local nc,why_nc=m.name_check(('a'):rep(49))
+assert(not nc and why_nc:find('48 bytes') and #asks==1)
+assert(not m.name_check('') and not m.name_check(nil) and #asks==1)
+local ns=m.name_state()
+assert(ns.word=='free' and ns.note==9 and ns.name=='Lyra' and not ns.busy)
+status='realm=off signin=0\nname=- shown=- next=0 note=9:free why=- until=0 busy=0'
+assert(select(2,m.name_check('Lyra'))==Mmo.NAME_REFUSED and #asks==1)
+status='auth=off 0 0 0'
+assert(m.name_state()==nil)
+
+-- Her stored character (online/mmo/character.h): the chr= line read; asked with no id, set with one.
+local cl=Rule.read_character('realm=off signin=1\nname=- shown=- next=0 note=0:- why=- until=0 busy=0\n'..
+    'chr=set id=lily_rainy note=3:set busy=1\ngm=-')
+assert(cl.state=='set' and cl.id=='lily_rainy' and cl.note==3 and cl.word=='set' and cl.busy)
+cl=Rule.read_character('chr=- id=- note=0:- busy=0')
+assert(cl.state=='-' and cl.id==nil and cl.note==0 and cl.word=='-' and not cl.busy)
+assert(Rule.read_character('realm=off signin=1')==nil and Rule.read_character(nil)==nil)
+asks={}
+status='realm=off signin=1\nchr=none id=- note=2:character_unknown busy=0'
+assert(m.character()==true and asks[1]=='realm character')
+assert(m.character('lily_stargazer')==true and asks[2]=='realm character lily_stargazer')
+for _,bad in ipairs({'Kaya','lily-yorha','',('a'):rep(33),'kaya eve'}) do
+    local ok,why_bad=m.character(bad)
+    assert(not ok and why_bad==Mmo.CHARACTER_BAD)
+end
+assert(#asks==2)
+local cs=m.character_state()
+assert(cs.state=='none' and cs.id==nil and cs.note==2 and cs.word=='character_unknown')
+status='realm=off signin=0\nchr=- id=- note=0:- busy=0'
+assert(select(2,m.character('kaya'))==Mmo.CHARACTER_REFUSED and select(2,m.character())==Mmo.CHARACTER_REFUSED)
+assert(#asks==2)
+status=''
+assert(m.character_state()==nil)
+
+-- The worn character's look on the realm wire: a whole number from 0 (EVE) to 2^32-1, no sign-in needed.
+asks={}
+assert(m.look(0)==true and asks[1]=='realm look 0')
+assert(m.look(13)==true and asks[2]=='realm look 13' and m.look(4294967295)==true)
+for _,bad in ipairs({-1,4294967296,1.5,'3',nil}) do
+    local ok,why_look=m.look(bad)
+    assert(not ok and why_look==Mmo.LOOK_BAD)
+end
+assert(#asks==3)
+-- coop realm spike [speed|off]: the word reaches online/mmo/bodies/spike.lua with its argument, nothing asked.
+local spiked={}
+local ms=Mmo.new({ask=function(l) asks[#asks+1]=l return true end,status=function() return '' end,
+    spike=function(arg) spiked[#spiked+1]=arg or '-' return true,'spiked' end})
+asks={}
+assert(select(2,ms.command('spike'))=='spiked' and ms.command('spike','300') and ms.command('spike','off'))
+assert(spiked[1]=='-' and spiked[2]=='300' and spiked[3]=='off' and #asks==0)
+
+-- The realm sender: coop realm probe on|off; each new realm_outfit gen sends one realm outfit <hex> (acts/items.lua's
+-- record, the ItemTable read through o.item_rows), the same gen none; realm at's three extra words from o.at_state.
+asks={}
+assert(select(2,m.command('probe','on'))=='realm probe on' and asks[1]=='realm probe on')
+assert(m.command('probe','off') and asks[2]=='realm probe off')
+assert(not m.command('probe') and not m.command('probe','maybe') and #asks==2)
+local fl=Rule.read_outfit('realm=off signin=1\nrealm_outfit gen=3 suit=A hair=B ear=- face=- colours=0,3,-1,300 '
+    ..'pony=1 player=1\n')
+assert(fl.gen==3 and fl.suit=='A' and fl.hair=='B' and fl.ear=='-' and fl.colours[3]==-1 and fl.colours[4]==300 and
+    fl.pony==1 and fl.player)
+assert(Rule.read_outfit('realm=off')==nil and Rule.read_outfit('realm_outfit gen=x colours=1,2,3,4')==nil)
+local rows=0
+local f=Mmo.new({ask=function(l) asks[#asks+1]=l return true end,status=function() return status end,
+    her=function() return map and eve or nil end,map_of=function() return map end,
+    place=function() return 100.4,-200.6,3000,-90 end,tell=function() end,log=function() end,
+    item_rows=function() rows=rows+1 return {A=101,B=202} end,at_state=function() return 36,1,'512,700' end})
+asks={}
+map=nil
+status='realm=off signin=1\nrealm_outfit gen=1 suit=A hair=B ear=- face=- colours=0,3,255,300 pony=1 player=1'
+f.tick()
+assert(#asks==1 and asks[1]=='realm outfit 010100000003ffff65000000ca0000000000000000000000' and rows==1)
+f.tick()
+assert(#asks==1) -- The same gen: nothing.
+status=status:gsub('gen=1 suit=A','gen=2 suit=B')
+f.tick()
+assert(#asks==2 and asks[2]=='realm outfit 010100000003ffffca000000ca0000000000000000000000' and rows==1)
+map='/game/sbo_world/xion_p'
+status='realm=on joined=1 map=77c240fe r=77c240fe ch=2 n=0 rtt=0 mid=0 far=0 err=- note=0:- until=0'
+asks={}
+f.tick()
+assert(#asks==1 and asks[1]=='realm at 100 -201 3000 270 36 1 512,700') -- The native part holds this map.
 print('online.mmo mmo_test ok')

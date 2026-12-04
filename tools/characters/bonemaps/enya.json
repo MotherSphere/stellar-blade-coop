@@ -1,0 +1,168 @@
+{
+  "character": "enya",
+  "about": "Enya state C (CH_NPC_Enya_C_Body, CH_NPC_Enya_Skeleton: Root, Base, Bip001) has Kaya's helper families. Each target is the EVE body bone at the place of the skin it carries (bind pose, weighted mean t on its main segment, 0 = upper joint): UpperArm Twist clavicle 60 % t 0.91 / upper arm 40 % t 0.14 -> UpperArm-Tw0; Twist1 t 0.40 -> UpperArm-Tw1; Sub t 0.85 -> Bip001-UpperArm; Forearm Sub t 0.16 -> Bip001-Forearm; ForeArm Twist t 0.49 -> Forearm-Tw1; Twist1 t 0.91 -> Forearm-Tw0; Thigh Twist t 0.12 -> Thigh-Tw0; Twist1 t 0.45 -> Thigh-Tw1; Sub t 0.87 -> Bip001-Thigh; Calf Sub t 0.19 -> Bip001-Calf; Calf Twist t 0.44 -> Calf-Tw1; Twist1 t 0.86 -> Calf-Tw0 (all as Kaya). Calf_Hinge (child of her calf, t 0.91) follows the calf it hangs from: Bip001-Calf. Elbow (child of her upper arm, t 0.98) follows the upper arm: Bip001-UpperArm (EVE's Ab-X-Elbow hangs from Dm-X-Elbow). Hip hangs from her pelvis (thigh 94 % t 0.05), EVE's Hip-Reg from the thigh: half Bip001-Pelvis, half Hip-Reg, as scavenger.json. Knee hangs from her thigh, EVE's from the calf on the left and the thigh on the right: half thigh, half calf, as scavenger.json. biceps carries no weight. Ab-NeckSub -> Bip001-Neck as Kaya. Breast (child of Spine2, spine2 73 % t 0.21) keeps its name: EVE's breast spring. Her face is her own CH_NPC_Enya_Facial. Her hair slot goes on SBHair (enya_hair.json). Neck seam band 2.0 to 4.0 cm (Kaya's 1.5 to 3.0 left face border vertices 1.9 cm from her neck with other weights: the seam opened 0.18 cm in the head turn). EVE's own weights at the knees and ankles only (zones_off): posetest 12 fails against 13 for her own weights, no region worse by more than 2 points.",
+  "dest": "/Game/Art/Character/SBO/Enya",
+  "body": {
+    "asset": "SBO_Enya_Body",
+    "uv_sets": 1,
+    "slots": [
+      [
+        "ARMLEG",
+        "/Game/Art/Character/NPC/CH_NPC_Enya/Material/MI_NPC_Enya_ArmLeg"
+      ],
+      [
+        "UPPER",
+        "/Game/Art/Character/NPC/CH_NPC_Enya/Material/MI_NPC_Enya_Upper"
+      ],
+      [
+        "Hair",
+        "/Game/Art/Character/NPC/CH_NPC_Enya/Material/MI_NPC_EnyaHair"
+      ]
+    ],
+    "slot_on_bone": {
+      "Hair": "Bip001-Head"
+    }
+  },
+  "face": {
+    "asset": "SBO_Enya_Face",
+    "uv_sets": 1,
+    "slots": [
+      [
+        "EyeBall",
+        "/Game/Art/Character/NPC/CH_NPC_Enya/Material/MI_NPC_EnyaEyeball"
+      ],
+      [
+        "EYE_Brow",
+        "/Game/Art/Character/NPC/CH_NPC_Enya/Material/MI_NPC_EnyaEyebrow"
+      ],
+      [
+        "EYE_Aocover",
+        "/Game/Art/Character/NPC/CH_NPC_Enya/Material/MI_NPC_EnyaEyeOcclusion"
+      ],
+      [
+        "EYEBlend",
+        "/Game/Art/Character/NPC/CH_NPC_Enya/Material/MI_NPC_EnyaEyeBlend"
+      ],
+      [
+        "eyelashes",
+        "/Game/Art/Character/NPC/CH_NPC_Enya/Material/MI_NPC_Enyalashes"
+      ],
+      [
+        "EyeTearLine1",
+        "/Game/Art/Character/NPC/CH_NPC_Enya/Material/MI_NPC_Enya_fluid"
+      ],
+      [
+        "defaultMat",
+        "/Game/Art/Character/NPC/CH_NPC_Enya/Material/MI_NPC_EnyaHead"
+      ],
+      [
+        "CH_Oral",
+        "/Game/Art/Character/NPC/CH_NPC_Enya/Material/MI_Teeth_Enya"
+      ],
+      [
+        "Handle",
+        "/Game/Art/Character/NPC/CH_NPC_01/Materials/MA_TeethOcculusion_Inst1"
+      ]
+    ],
+    "slot_on_bone": {}
+  },
+  "drop": [
+    "Base"
+  ],
+  "bones": {
+    "Ab-L-UpperArm-Twist": "Ab-L-UpperArm-Tw0",
+    "Ab-L-UpperArm-Twist1": "Ab-L-UpperArm-Tw1",
+    "Ab-L-UpperArm-Sub": "Bip001-L-UpperArm",
+    "Ab-L-biceps": "Bip001-L-UpperArm",
+    "Ab-L-Elbow": "Bip001-L-UpperArm",
+    "Ab-L-Forearm-Sub": "Bip001-L-Forearm",
+    "Ab-L-ForeArm-Twist": "Ab-L-Forearm-Tw1",
+    "Ab-L-ForeArm-Twist1": "Ab-L-Forearm-Tw0",
+    "Ab-L-Thigh-Twist": "Ab-L-Thigh-Tw0",
+    "Ab-L-Thigh-Twist1": "Ab-L-Thigh-Tw1",
+    "Ab-L-Thigh-Sub": "Bip001-L-Thigh",
+    "Ab-L-Calf-Sub": "Bip001-L-Calf",
+    "Ab-L-Calf-Twist": "Ab-L-Calf-Tw1",
+    "Ab-L-Calf-Twist1": "Ab-L-Calf-Tw0",
+    "Ab_L_Calf_Hinge": "Bip001-L-Calf",
+    "Ab-L-Hip": {
+      "Bip001-Pelvis": 0.5,
+      "Ab-L-Hip-Reg": 0.5
+    },
+    "Ab-L-Knee": {
+      "Bip001-L-Thigh": 0.5,
+      "Bip001-L-Calf": 0.5
+    },
+    "Ab-R-UpperArm-Twist": "Ab-R-UpperArm-Tw0",
+    "Ab-R-UpperArm-Twist1": "Ab-R-UpperArm-Tw1",
+    "Ab-R-UpperArm-Sub": "Bip001-R-UpperArm",
+    "Ab-R-biceps": "Bip001-R-UpperArm",
+    "Ab-R-Elbow": "Bip001-R-UpperArm",
+    "Ab-R-Forearm-Sub": "Bip001-R-Forearm",
+    "Ab-R-ForeArm-Twist": "Ab-R-Forearm-Tw1",
+    "Ab-R-ForeArm-Twist1": "Ab-R-Forearm-Tw0",
+    "Ab-R-Thigh-Twist": "Ab-R-Thigh-Tw0",
+    "Ab-R-Thigh-Twist1": "Ab-R-Thigh-Tw1",
+    "Ab-R-Thigh-Sub": "Bip001-R-Thigh",
+    "Ab-R-Calf-Sub": "Bip001-R-Calf",
+    "Ab-R-Calf-Twist": "Ab-R-Calf-Tw1",
+    "Ab-R-Calf-Twist1": "Ab-R-Calf-Tw0",
+    "Ab_R_Calf_Hinge": "Bip001-R-Calf",
+    "Ab-R-Hip": {
+      "Bip001-Pelvis": 0.5,
+      "Ab-R-Hip-Reg": 0.5
+    },
+    "Ab-R-Knee": {
+      "Bip001-R-Thigh": 0.5,
+      "Bip001-R-Calf": 0.5
+    },
+    "Ab-NeckSub": "Bip001-Neck"
+  },
+  "joints": {
+    "skip_slots": [
+      "Hair"
+    ],
+    "keep_vertices_on": [],
+    "zones_off": [
+      "hips",
+      "X hip",
+      "X shoulder",
+      "X elbow",
+      "X wrist"
+    ]
+  },
+  "smooth": {
+    "iterations": 10,
+    "factor": 0.5
+  },
+  "neck_seam": {
+    "full_cm": 2.0,
+    "fade_cm": 4.0
+  },
+  "spring": {
+    "groups": [
+      "Ab-L-Breast",
+      "Ab-R-Breast",
+      "Ab-L-Hip-Reg",
+      "Ab-R-Hip-Reg"
+    ],
+    "only_on": [
+      "Bip001-Spine",
+      "Bip001-Spine1",
+      "Bip001-Spine2",
+      "Bip001-Pelvis",
+      "Bip001-L-Thigh",
+      "Bip001-R-Thigh",
+      "Ab-L-Thigh-Tw0",
+      "Ab-R-Thigh-Tw0"
+    ],
+    "skip_slots": [
+      "Hair"
+    ],
+    "neighbours": 8,
+    "fade_cm": [
+      5.0,
+      10.0
+    ]
+  }
+}

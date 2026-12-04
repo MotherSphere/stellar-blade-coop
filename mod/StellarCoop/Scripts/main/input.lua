@@ -257,6 +257,7 @@ local function pt_log(m) print('[StellarCoop][PT] '..tostring(m)..'\n') end
 -- (online/session/ui/sessions.lua), Join with a code through the code box's own check and join
 -- (online/session/join.lua): each nil while the online sessions are off. Lobby menu and our version in its ctx. Invite
 -- a friend lists the online Steam friends through the link.
+-- The weather forecast's section comes from world/weather's forecast export, nil while the weather is off.
 local page_built,page=pcall(function()
     return require('ui.kit.online_page').new({log=pt_log,words=M.words,
         sound=function(name) if M.kit then M.kit.sound(name) end end,
@@ -276,7 +277,7 @@ local page_built,page=pcall(function()
         -- The modules' blocks of the SBO category: each export a function(words) -> its block or nil.
         blocks=function(words)
             local list={}
-            for _,name in ipairs({'name_block','staff_block'}) do
+            for _,name in ipairs({'name_block','staff_block','character_block'}) do
                 local b=type(M[name])=='function' and M[name](words) or nil
                 if type(b)=='table' then list[#list+1]=b end
             end
@@ -284,6 +285,7 @@ local page_built,page=pcall(function()
         end,
         sessions=require('main.loader').get(M,'online.session','sessions'),
         code=require('main.loader').get(M,'online.session','code_box'),
+        forecast=require('main.loader').get(M,'world.weather','forecast'),
         link=function() return M.link end}) -- Invite a friend's picker (ui/kit/friend_picker.lua).
 end)
 if not page_built then
@@ -328,7 +330,14 @@ M.pause_tab=require('ui.kit.pause_tab').new({log=pt_log,page=page,shop=shop_page
     -- A row of the Online page that needs the game world, once SB closed the pause menu: the co-op menu's own run of
     -- it. The bug report's words go on the notice line, where the co-op menu shows them under its rows. A shop of the
     -- Shop page: its open from M.shops, as the F5 Shop tab opens it; a refusal said on screen.
+    -- A block row's function (ui/kit/online_page.lua's act) is called here, in pcall: the pause tab's own log line
+    -- names a string.
     away=function(action)
+        if type(action)=='function' then
+            local ok,why=pcall(action)
+            if not ok then pt_log('online page: a block row failed after the close: '..tostring(why)) end
+            return
+        end
         if action=='lobby_menu' then -- As the F5 Online tab's Lobby menu row (main/ui.lua).
             local ok,why=M.lobby.open('menu')
             if ok then M.sbo.to_menu() else M.report(false,why) end

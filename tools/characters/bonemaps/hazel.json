@@ -1,0 +1,25 @@
+{
+  "character": "hazel",
+  "base": "scavenger.json",
+  "dest": "/Game/Art/Character/SBO/Hazel",
+  "body": {
+    "asset": "SBO_Hazel_Body",
+    "uv_sets": 1,
+    "slots": [
+      ["MI_ScavengerFemale_CV2", "/Game/Art/Character/NPC/CH_NPC_ScavengerFemale_A/Material/MI_ScavengerFemale_CV2"]
+    ],
+    "slot_on_bone": {}
+  },
+  "drop": [],
+  "bones": {},
+  "joints": {"skip_slots": [], "keep_vertices_on": ["Ab_BAcc", "Ab_Bag"]},
+  "smooth": {"iterations": 10, "factor": 0.5},
+  "spring": {
+    "groups": ["Ab-L-Breast", "Ab-R-Breast", "Ab-L-Hip-Reg", "Ab-R-Hip-Reg"],
+    "only_on": ["Bip001-Spine", "Bip001-Spine1", "Bip001-Spine2", "Bip001-Pelvis", "Bip001-L-Thigh", "Bip001-R-Thigh",
+                "Ab-L-Thigh-Tw0", "Ab-R-Thigh-Tw0"],
+    "skip_slots": [],
+    "neighbours": 8,
+    "fade_cm": [5.0, 10.0]
+  }
+}

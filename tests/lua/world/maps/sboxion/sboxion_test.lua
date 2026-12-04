@@ -8,7 +8,8 @@
 -- 2026, another word or one too many is refused with the use line; without the Steam link every word says so. The
 -- wiring (world/maps/sboxion/wiring.lua) builds SBO Xion with two of the Steam link's stores. coop-xion-rooms.txt is
 -- the file the rooms keep their hidden rows in. coop-xion-npcs.txt is the file of the NPC bodies' actor paths. It
--- asks for no store without the link. An NPC's line is said in the menu's words.
+-- asks for no store without the link. An NPC's line is said in the menu's words. The NPCs' shelter reads the weather
+-- late through the wiring: none while the weather module is off.
 package.path='mod/StellarCoop/Scripts/?.lua;'..package.path
 local Commands=require('world.maps.sboxion.commands')
 local calls={}
@@ -131,6 +132,16 @@ maps[0],maps[1]=XMAP,nil
 assert(built.together()==true,'Slot 0 (the puppet) in SBO Xion')
 members[1].linked=false
 assert(built.together()==false,'Not past the handshake')
+-- weather: the NPCs' shelter reads world/weather's now() late, at each call. The weather module off reads as no
+-- weather, so every NPC stays at its own spot.
+local wx={state='on',k='rain',a=0.5}
+M.off_modules={['world.weather']=true}
+M.weather={now=function() return wx end}
+assert(built.weather()==nil,'Weather off: no weather')
+M.off_modules['world.weather']=nil
+assert(built.weather()==wx,'Weather on: its wx= line as a table')
+M.weather={now=function() return nil end}
+assert(built.weather()==nil,'No wx= line yet: no weather')
 M.link=nil
 wired=Wiring.new(M)
 assert(not M.sboxion and #names==2,'No store is asked without the Steam link')

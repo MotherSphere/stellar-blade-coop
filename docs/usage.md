@@ -88,6 +88,9 @@ Every command starts with `coop`. Each answer goes to `UE4SS.log` as a `[Stellar
 | `coop cns` | Show whether the ghost's CNS part is on and which mod assets the crash sentinel set aside |
 | `coop cns reset` | Clear the set-aside list, turn the CNS part on again and build the ghost again |
 | `coop wear [<name>\|off [hair\|suit]]` | Put a [cut hair or suit](eve/eve.md#cut-hairs-and-suits-coop-wear) on your EVE (display only, untested in game), or give the game's back |
+| `coop character [<id> [mix]\|off\|list\|status]` | Put one of SBO's [characters](characters/characters.md) on your EVE in place of her own look (display only), give her own look back, list them or print the status line |
+| `coop character pick` | Open the [character creator](characters/characters.md#the-character-creator) on its Character tab (untested in game) |
+| `coop character stage <id>\|eve\|on\|off` | Test words for [SB's menu stage](characters/characters.md#console-words): a character or EVE on the stage EVE, the stage entered by the native part, or EVE's look back on it and the stage left (untested in game) |
 | `coop lines [<name>\|stop]` | Show the subtitles of a [scene cut before it was voiced](story/scenes.md#cut-scene-lines-coop-lines) in the chat's feed, or play unused voice takes, or end it (untested in game) |
 | `coop emote [list\|<name>\|off]` | Play one of [EVE's clips](eve/eve.md#emotes-coop-emote) (a photo-mode pose held until she moves, a wave, a clip of the Cut category; untested in game), list them or end it |
 | `coop bike` | Put EVE on the [bike](vehicles/bike.md) or take her off it, on any save (untested in game) |
@@ -559,7 +562,7 @@ line the mod writes to its logs. `coop-status.txt` in the mod folder holds the s
 - Day and night: `sky=<state> h=<hour> el=<sun's elevation> ...`, the [day and night cycle](world/daynight-internals.md#the-request-and-the-status-line)'s
   state, hour, sun and moon, light factors and env volumes. Its changes are not logged as `link:` lines: its hour moves
   each second.
-- Weather: `wx=<state> r=<region> k=<kind> a=<amount> ...` and `wxf=<region>:<kind>:<from>:<to>;...`, the
+- Weather: `wx=<state> r=<region> k=<kind> a=<amount> ...` and `wxf=now=<s>;<region>:<kind>:<from>:<to>;...`, the
   [weather](world/weather-internals.md#the-status-lines) here and the coming spells. Their changes are not logged as
   `link:` lines: the amount moves every 250 ms.
 - Photo mode: `photo=<0|1|s|c> peer_photo=<0|1|s|c> frozen=<0|1> sync=<both|notice|off>`: yours and your friend's (`s`

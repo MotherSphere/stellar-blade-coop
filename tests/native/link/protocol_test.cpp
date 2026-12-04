@@ -1242,6 +1242,30 @@ int main() {
                           "sky cycle 8 205 80 1", "sky cycle 8 205 80", "sky hour 600 8 205 80 1",
                           "sky cycle 8 205 80 1 4 0", "sky hour 600 8 205 80 1 4 1", "sky cycle 8 205 -1 1 4"})
     assert(parse_request(bad).command == Command::none);
+  // Xion's night twins: sky twin 0x<world> then 1 to kSkyTwins pairs 0x<day volume> 0x<night preset>, each address
+  // 1 to 16 hex digits and plausible. The longest line fits the request file.
+  k = parse_request("sky twin 0x2a0000 0x7ff612340010 0x1a2B3c40 0x30000 0x40000\r\n");
+  assert(k.command == Command::sky && k.sky == SkyAsk::twin && k.twin_world == 0x2a0000 && k.twins == 2);
+  assert(k.twin_volume[0] == 0x7ff612340010 && k.twin_night[0] == 0x1a2b3c40 && k.twin_volume[1] == 0x30000 &&
+         k.twin_night[1] == 0x40000);
+  {
+    std::string longest = "sky twin 0x7ffffffe0000"; // 12 digits each: Lua's %x of an address in user space.
+    for (int i = 0; i < kSkyTwins; ++i)
+      longest += " 0x7ff6" + std::to_string(1000000 + i) + "0 0x7ff6" + std::to_string(2000000 + i) + "0";
+    k = parse_request(longest);
+    assert(k.command == Command::sky && k.twins == kSkyTwins && k.twin_night[kSkyTwins - 1] == 0x7ff620000150);
+    assert(longest.size() + 1 <= kMaxRequestFile);
+    assert(parse_request(longest + " 0x30000 0x40000").command == Command::none);
+  }
+  k = parse_request("sky twin clear\r\n"); // The pairs dropped.
+  assert(k.command == Command::sky && k.sky == SkyAsk::twin && k.twins == 0 && k.twin_world == 0);
+  for (const char *bad : {"sky twin", "sky twin 0x2a0000", "sky twin 0x2a0000 0x30000", "sky twin clear 0x30000", "sky twin clears",
+                          "sky twin 0x2a0000 0x30000 0x40000 0x50000", "sky twin 0x2a0000 0x30000 0x40001",
+                          "sky twin 0x2a0000 0x30000 40000", "sky twin 0x2a0000 0x30000 0x",
+                          "sky twin 0x0 0x30000 0x40000",
+                          "sky twin 0x2a0000 0x30000 0x12345678901234567", "sky twin 0x2a0000 0x30000 0x4000g",
+                          "sky twin 0x2a0000  0x30000 0x40000", "sky twin  0x2a0000 0x30000 0x40000"})
+    assert(parse_request(bad).command == Command::none);
   // The weather's asks: want <state> <region> <exposed>, set <kind> <game hours>, clear, bench.
   {
     const char *states[] = {"on", "off", "held", "still", "none", "down"};
@@ -1288,6 +1312,35 @@ int main() {
                             "realm with 1", "realm with 00000000000000000", "realm with 765611981000000011",
                             "realm with on", "realm with 76561198100000001 x"})
       assert(parse_request(bad).command == Command::none);
+    // The realm sender: realm probe on|off, realm outfit <48 hex>, realm at's three extra words.
+    r = parse_request("realm probe on");
+    assert(r.command == Command::realm && r.realm == RealmAsk::probe && r.on);
+    r = parse_request("realm probe off");
+    assert(r.command == Command::realm && r.realm == RealmAsk::probe && !r.on);
+    r = parse_request("realm outfit 010100000003ffff65000000ca0000000000000000000000");
+    assert(r.command == Command::realm && r.realm == RealmAsk::outfit && r.text.size() == 24 && r.text[0] == 1 &&
+           r.text[1] == 1 && uint8_t(r.text[6]) == 0xff && r.text[8] == 0x65 && uint8_t(r.text[12]) == 0xca);
+    assert(parse_request("realm outfit 010200000000000000000000000000000000000000000000").realm == RealmAsk::outfit);
+    r = parse_request("realm at -1200 350 100 359 36 1 512,700");
+    assert(r.command == Command::realm && r.realm == RealmAsk::at && r.at == (Spot{-1200, 350, 100, 359}) &&
+           r.realm_state == 36 && r.realm_stance && r.shot_id == 512 && r.shot_ms == 700);
+    r = parse_request("realm at 1 2 3 4 0 0 -");
+    assert(r.command == Command::realm && r.realm_state == 0 && !r.realm_stance && r.shot_id == 0);
+    r = parse_request("realm at 1 2 3 4");
+    assert(r.command == Command::realm && r.realm_state == 0 && !r.realm_stance && r.shot_id == 0 && r.shot_ms == 0);
+    for (const char *bad :
+         {"realm probe", "realm probe yes", "realm outfit", "realm outfit 0201000000000000000000000000000000000000000000",
+          "realm outfit 020100000000000000000000000000000000000000000000", // ver 2
+          "realm outfit 010300000000000000000000000000000000000000000000", // ponytail length 3
+          "realm outfit 010400000000000000000000000000000000000000000000", // flags bit 2
+          "realm outfit 010001000000000000000000000000000000000000000000", // pad
+          "realm outfit 010100000003FFFF65000000CA0000000000000000000000", // upper case
+          "realm at 1 2 3 4 1 0 -",     // state bit 0
+          "realm at 1 2 3 4 16 0 -",    // state bit 4
+          "realm at 1 2 3 4 256 0 -", "realm at 1 2 3 4 0 2 -", "realm at 1 2 3 4 0 0 15,0",
+          "realm at 1 2 3 4 0 0 4096,0", "realm at 1 2 3 4 0 0 16,65536", "realm at 1 2 3 4 0 0 16", "realm at 1 2 3 4 0 0",
+          "realm at 1 2 3 4 0", "realm at 1 2 3 4 0 0 - x"})
+      assert(parse_request(bad).command == Command::none);
     // realm name: her SBO name asked (no word) or set (its UTF-8 bytes as 2 to 96 lowercase hex digits); realm watch
     // on|off: a staff member's hidden watch at her next joins (wire 3).
     r = parse_request("realm name");
@@ -1300,6 +1353,28 @@ int main() {
     for (const std::string &bad :
          std::vector<std::string>{"realm name 4", "realm name 4G", "realm name 4A", "realm name " + std::string(98, 'a'),
                                   "realm name  41", "realm name 41 42", "realm watch", "realm watch yes"})
+      assert(parse_request(bad).command == Command::none);
+    // realm name check <hex>: a check alone, the same bytes; realm character: her stored character asked, or set to
+    // an id of 1 to 32 bytes of a-z, 0-9 and _ (online/mmo/character.h).
+    r = parse_request("realm name check 416e61204c6961");
+    assert(r.command == Command::realm && r.realm == RealmAsk::name_check && r.text == "Ana Lia");
+    r = parse_request("realm character");
+    assert(r.command == Command::realm && r.realm == RealmAsk::character && r.text.empty());
+    r = parse_request("realm character lily_stargazer");
+    assert(r.command == Command::realm && r.realm == RealmAsk::character && r.text == "lily_stargazer");
+    assert(parse_request("realm character " + std::string(32, 'a')).text.size() == 32);
+    // realm look <n>: the worn character's look, a u32 (0 for EVE).
+    r = parse_request("realm look 13");
+    assert(r.command == Command::realm && r.realm == RealmAsk::look && r.map_hash == 13);
+    assert(parse_request("realm look 0").realm == RealmAsk::look && parse_request("realm look 0").map_hash == 0);
+    assert(parse_request("realm look 4294967295").map_hash == UINT32_MAX);
+    for (const char *bad : {"realm look", "realm look 4294967296", "realm look -1", "realm look 1 2", "realm look x"})
+      assert(parse_request(bad).command == Command::none);
+    for (const std::string &bad : std::vector<std::string>{
+             "realm name check", "realm name check ", "realm name check 4", "realm name check 4G",
+             "realm name check " + std::string(98, 'a'), "realm name check 41 42", "realm characters",
+             "realm character Kaya", "realm character lily-yorha", "realm character kaya eve",
+             "realm character  kaya", "realm character " + std::string(33, 'a')})
       assert(parse_request(bad).command == Command::none);
     // gm: the staff module's words (online/staff/staff.h reads them), printable ASCII, "" for none.
     r = parse_request("gm kick 3 6c6167\r\n");

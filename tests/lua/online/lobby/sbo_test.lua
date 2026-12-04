@@ -1313,4 +1313,11 @@ Sbo.CHAIR_BUDGET=-1
 landed_with(HOTEL,function() hold.on=true end)
 assert(#chairs_made==25,#chairs_made)
 Sbo.CHAIR_BUDGET=budget
+-- arrival_held: the hold's held() as it is at each call (the characters' creator waits while SB's black is up).
+fresh()
+assert(sb.arrival_held()==false)
+hold.on=true
+assert(sb.arrival_held()==true)
+hold.on=false
+assert(sb.arrival_held()==false)
 print('sbo_test ok')

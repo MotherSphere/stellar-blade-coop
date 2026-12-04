@@ -155,9 +155,17 @@ return {
         cache='In UE4SS-settings.ini, bUseUObjectArrayCache is on: it can cause stutter and crashes at startup. Set it '
             ..'to false (the Stellar Blade UE4SS 1.3 value).'},
     -- The notice when a session starts with weather=off or daynight=off (world/weather/weather.lua): both stay on.
-    -- toxic: the notice when a toxic storm starts where she is (world/weather/toxic/toxic.lua).
+    -- toxic: the notice when a toxic storm starts where she is (world/weather/toxic/toxic.lua). forecast: the Online
+    -- page's forecast section (world/weather/ui/forecast.lua): its header, the kinds and regions, a spell (kind, start,
+    -- end), a running one (kind, end), calm (no spell in 2 hours). arrive and soon: the Xion notices
+    -- (world/weather/ui/notice.lua): at an arrival (a spell or calm), 10 minutes before a spell (kind, start).
     weather={lock='Weather and day/night stay on in an online session.',
-        toxic='Toxic storm. Get under a roof.'},
+        toxic='Toxic storm. Get under a roof.',
+        forecast='Weather forecast',
+        kinds={rain='Rain',storm='Storm',snow='Snow',sand='Sandstorm',toxic='Toxic storm',wind='Wind'},
+        regions={wasteland='Wasteland',desert='Great Desert',eidos7='Eidos 7',eidos9='Eidos 9',xion='Xion',matrix11='Matrix 11',spire4='Spire 4',nikke='NIKKE',matrix13='Matrix XIII',halls='SBO lobby'},
+        spell='%s %s to %s',now='%s until %s',calm='Clear for 2 hours',
+        arrive='Weather in Xion: %s.',soon='%s in Xion at %s.'},
     -- The notice for a module that failed to load (main/loader.lua), said once by main/pass.lua: %s is its name in
     -- modules, which holds one for each module of main.lua's list.
     module_off='%s is off until the mod reloads: it failed to load. UE4SS.log says why.',
@@ -170,7 +178,8 @@ return {
         ['online.saves']='Co-op saves',
         ['world.teamshop']='Team shop',['fight.gunmode']='Gun mode',['online.modes.scoreattack']='Score attack',
         ['online.modes.fishing']='Fishing tournament',['online.modes.photohunt']='Photo hunt',
-        ['world.maps.sboxion']='SBO Xion',['closet']='Stellar Closet',['world.xionlift']='Xion lift',
+        ['world.maps.sboxion']='SBO Xion',['closet']='Stellar Closet',
+        ['characters']='Characters',['world.xionlift']='Xion lift',
         ['online.auth']='SBO sign-in',['online.mmo']='Shared world',['online.staff']='Staff tools'},
     -- The shared enemies' notices (main.lua): on, off, stopped, and what keeps coop fight on from sharing (%s: her
     -- name). The title question's buttons are saves.convert and saves.play.
@@ -678,6 +687,30 @@ return {
         reset_done='Stellar Closet is reset. EVE wears her own look.'},
     -- The Xion lift (world/xionlift/lift.lua): its notices; failed when the cabin went back, arrival when the lift
     -- could not bring EVE to its cabin after the map change.
+    -- coop character (characters/front.lua): its answers on screen; %s is a character's name or the roster.
+    characters={on='%s is on. coop character off brings EVE back.',off='%s is off. EVE\'s own look is back.',
+        none='No character is worn.',list='Characters: %s.',
+        wear_on='Take off the coop wear suit first: coop wear off suit.',
+        cutscene='Wait for the cutscene to end, then try again.',no_eve='EVE is not in the world yet.',
+        missing='%s is missing on this PC.',failed='EVE could not play as %s.',
+        no_link='coop character needs the Steam link.',use='Use: coop character [name [mix]|off|list]',
+        closet_aside='The Stellar Closet look is set aside. coop character off brings it back.',
+        closet_back='The Stellar Closet look is back.',
+        closet_lost='The Stellar Closet look could not come back now. coop character off tries again.',
+        closet_stuck='The Stellar Closet look could not be set aside. Use coop closet off first.',said='%s',
+        -- The character creator (characters/ui/creator_view.lua): its tabs, list, right pane and Identity tab.
+        creator={identity='Identity',character='Character',confirm='Confirm',user='Username: %s',name='Username',
+            head='Characters',outfits_note='%d outfits',base='Default outfit',size='Size',own='Her own',
+            eve_size="EVE's",face='Animated face',yes='Yes',no='No',hair='Hair',physics='Physics',
+            body='Part of the body',outfits='Outfits',online='Online',
+            note='Other players see you with this character. You can change it later from the Online page of the pause menu.',
+            hint='Your SBO name',steam='Steam name: %s',signin='Your SBO name comes with the SBO sign-in.',
+            checking='Checking the name...',keep='Keep this choice?',
+            change='Opens the character creator on its Character tab once the pause menu closes.',
+            later="The character creator cannot open now. Try again once EVE is free to move in the game world.",
+            no_stage="This map has no stage for the character creator. It opens on the next map.",
+            busy="The character creator's stage is busy. Try again in a moment.",
+            stuck="The character creator's view stayed on. Open and close the game menu to get the game view back."}},
     lift={placed='Lift placed here.',removed='Lift removed.',
         no_bottom='The lift has no end in SBO Xion yet.',
         no_top='The lift has no end in Xion yet.',

@@ -1,0 +1,156 @@
+{
+  "character": "lily",
+  "about": "Lily, Artemis (CH_NPC_01_Body, her default look in CH_NPC_01_Blueprint). lily_base.json's map plus her strap chains, rigid on the bone of the segment their skin lies on (her CH_NPC_01_Body_AnimBP moved them with Kawaii; decision 7 names hair and skirts only). Shipped build: EVE's own weights at the knees and ankles (zones_off): posetest 5 fails against 14 for her own weights, no region worse by more than 2 points: Ab-PT-AXA00, AXA01L/R, AXB01L, AXB02L (pelvis 68-100 %) -> Bip001-Pelvis; AXA02L/R (thigh t 0.19-0.25) -> Thigh-Tw0; AXA03L/R (thigh t 0.38-0.48) -> Thigh-Tw1; AXC01-02 (calf t 0.07-0.32) -> Bip001-Calf; AXC03-04 (calf t 0.53-0.63) -> Calf-Tw1; AXD01-02 (calf t 0.89-0.98) -> Calf-Tw0; Ab-PT-AXX (between her thighs, t 0.45) -> half each Thigh-Tw1; Ab-UT-AXB01..03 (spine1 86-95 %) -> Bip001-Spine1; AXC01-02 (spine2) -> Bip001-Spine2. Her hair slot material in this mesh is MI_CH_NPC_Lilly_Eyebrow: the hair she wears is lily_hair.json's (MI_CH_HR_NPC_Lily).",
+  "base": "lily_base.json",
+  "dest": "/Game/Art/Character/SBO/Lily",
+  "body": {
+    "asset": "SBO_Lily_Artemis_Body",
+    "uv_sets": 1,
+    "slots": [
+      [
+        "MI_CH_NPC_Lilly_01_Upper_2",
+        "/Game/Art/Character/NPC/CH_NPC_01/Materials/MI_CH_NPC_Lilly_01_Upper_2"
+      ],
+      [
+        "MI_NPC_Lilly_Body_01",
+        "/Game/Art/Character/NPC/CH_NPC_01/Materials/MI_NPC_Lilly_Body_01"
+      ],
+      [
+        "MA_CH_NPC_01_Cloth_Inst",
+        "/Game/Art/Character/NPC/CH_NPC_01/Materials/MA_CH_NPC_01_Cloth_Inst"
+      ],
+      [
+        "MI_CH_HR_NPC_Lily",
+        "/Game/Art/Character/NPC/CH_NPC_01/Materials/MI_CH_HR_NPC_Lily"
+      ]
+    ],
+    "slot_on_bone": {
+      "MI_CH_HR_NPC_Lily": "Bip001-Head"
+    }
+  },
+  "face": {
+    "asset": "SBO_Lily_Artemis_Face",
+    "uv_sets": 1,
+    "slot_on_bone": {},
+    "slots": [
+      [
+        "MI_Teeth",
+        "/Game/Art/Character/NPC/CH_NPC_01/Materials/MI_Teeth"
+      ],
+      [
+        "MI_CH_NPC_Lilly_Eyeshadow",
+        "/Game/Art/Character/NPC/CH_NPC_01/Materials/MI_CH_NPC_Lilly_Eyeshadow"
+      ],
+      [
+        "MI_CH_NPC_Lilly_Eyebrow",
+        "/Game/Art/Character/NPC/CH_NPC_01/Materials/MI_CH_NPC_Lilly_Eyebrow"
+      ],
+      [
+        "MI_Tearline_Lily",
+        "/Game/Art/Character/NPC/CH_NPC_01/Materials/MI_Tearline_Lily"
+      ],
+      [
+        "MI_CH_NPC_Lilly_Eyeshadow2",
+        "/Game/Art/Character/NPC/CH_NPC_01/Materials/MI_CH_NPC_Lilly_Eyeshadow2"
+      ],
+      [
+        "MI_NPC_Lilly_Head",
+        "/Game/Art/Character/NPC/CH_NPC_01/Materials/MI_NPC_Lilly_Head"
+      ],
+      [
+        "NewMaterial",
+        "/Game/Art/Character/PC/CH_P_EVE_Head/Materials/NewMaterial"
+      ],
+      [
+        "MI_CH_NPC_Lilly_Eyes",
+        "/Game/Art/Character/NPC/CH_NPC_01/Materials/MI_CH_NPC_Lilly_Eyes"
+      ],
+      [
+        "MA_TeethOcculusion_Inst1",
+        "/Game/Art/Character/NPC/CH_NPC_01/Materials/MA_TeethOcculusion_Inst1"
+      ]
+    ]
+  },
+  "drop": [],
+  "bones": {
+    "Ab-PT-AXA00": "Bip001-Pelvis",
+    "Ab-PT-AXA01L": "Bip001-Pelvis",
+    "Ab-PT-AXA01R": "Bip001-Pelvis",
+    "Ab-PT-AXB01L": "Bip001-Pelvis",
+    "Ab-PT-AXB02L": "Bip001-Pelvis",
+    "Ab-PT-AXX": {
+      "Ab-L-Thigh-Tw1": 0.5,
+      "Ab-R-Thigh-Tw1": 0.5
+    },
+    "Ab-UT-AXB01": "Bip001-Spine1",
+    "Ab-UT-AXB02L": "Bip001-Spine1",
+    "Ab-UT-AXB02R": "Bip001-Spine1",
+    "Ab-UT-AXB03L": "Bip001-Spine1",
+    "Ab-UT-AXB03R": "Bip001-Spine1",
+    "Ab-UT-AXC01": "Bip001-Spine2",
+    "Ab-UT-AXC02": "Bip001-Spine2",
+    "Ab-PT-AXA02L": "Ab-L-Thigh-Tw0",
+    "Ab-PT-AXA03L": "Ab-L-Thigh-Tw1",
+    "Ab-PT-AXC01L": "Bip001-L-Calf",
+    "Ab-PT-AXC02L": "Bip001-L-Calf",
+    "Ab-PT-AXC03L": "Ab-L-Calf-Tw1",
+    "Ab-PT-AXC04L": "Ab-L-Calf-Tw1",
+    "Ab-PT-AXD01L": "Ab-L-Calf-Tw0",
+    "Ab-PT-AXD02L": "Ab-L-Calf-Tw0",
+    "Ab-PT-AXA02R": "Ab-R-Thigh-Tw0",
+    "Ab-PT-AXA03R": "Ab-R-Thigh-Tw1",
+    "Ab-PT-AXC01R": "Bip001-R-Calf",
+    "Ab-PT-AXC02R": "Bip001-R-Calf",
+    "Ab-PT-AXC03R": "Ab-R-Calf-Tw1",
+    "Ab-PT-AXC04R": "Ab-R-Calf-Tw1",
+    "Ab-PT-AXD01R": "Ab-R-Calf-Tw0",
+    "Ab-PT-AXD02R": "Ab-R-Calf-Tw0"
+  },
+  "joints": {
+    "skip_slots": [
+      "MI_CH_HR_NPC_Lily"
+    ],
+    "keep_vertices_on": [],
+    "zones_off": [
+      "hips",
+      "X hip",
+      "X shoulder",
+      "X elbow",
+      "X wrist"
+    ]
+  },
+  "smooth": {
+    "iterations": 10,
+    "factor": 0.5
+  },
+  "neck_seam": {
+    "full_cm": 1.5,
+    "fade_cm": 3.0
+  },
+  "spring": {
+    "groups": [
+      "Ab-L-Breast",
+      "Ab-R-Breast",
+      "Ab-L-Hip-Reg",
+      "Ab-R-Hip-Reg"
+    ],
+    "only_on": [
+      "Bip001-Spine",
+      "Bip001-Spine1",
+      "Bip001-Spine2",
+      "Bip001-Pelvis",
+      "Bip001-L-Thigh",
+      "Bip001-R-Thigh",
+      "Ab-L-Thigh-Tw0",
+      "Ab-R-Thigh-Tw0"
+    ],
+    "skip_slots": [
+      "MI_CH_HR_NPC_Lily"
+    ],
+    "neighbours": 8,
+    "fade_cm": [
+      5.0,
+      10.0
+    ]
+  }
+}

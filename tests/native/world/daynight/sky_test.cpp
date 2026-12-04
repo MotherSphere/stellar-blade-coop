@@ -619,5 +619,97 @@ int main() {
     assert(gas.pass(0xE100, ws, Want{}, kBase + 1920000, &ov) == State::off);
     assert(get<uint8_t>(e, kGainBits) == 0x11 && get<float>(e, kGain) == 1 && get<float>(e, kGain + 8) == 1);
   }
+  // 34. Xion's night twins (DESIGN-A 6.6): an element whose volume has a twin holds at full night (n = 1) the twin's
+  //     sun, colour, sky light, EVE's lights, fog colour and inscattering, read from its night preset's settings
+  //     (SBEnvSettingData + kPreset); by day (n = 0) its originals; between, the day's scaled value moved n of the way
+  //     to the twin's. The direction stays ours. An element without a twin keeps today's scaling. A covered element
+  //     with a twin draws it too, then gets its originals back at an off. Twins of another world count for nothing.
+  {
+    std::vector<uint8_t> set(0x2100), arr(3 * kStride), night_a(kPreset + kStride), night_b(kPreset + kStride);
+    const uintptr_t ws = reinterpret_cast<uintptr_t>(set.data()), a = reinterpret_cast<uintptr_t>(arr.data());
+    const uintptr_t b = a + kStride, c = b + kStride;
+    const uintptr_t na = reinterpret_cast<uintptr_t>(night_a.data()), nb = reinterpret_cast<uintptr_t>(night_b.data());
+    put<uint64_t>(ws, kArray, a), put<int32_t>(ws, kNum, 3);
+    for (uintptr_t e : {a, c}) {
+      put<float>(e, kSun, 10), put<float>(e, kSky, 2), put<float>(e, kEve, 1), put<float>(e, kEveSub, 1);
+      for (int i = 0; i < 3; ++i)
+        put<float>(e, kColor + 4 * i, 1), put<float>(e, kFog + 4 * i, 0.5f), put<float>(e, kGlow + 4 * i, 1);
+    }
+    put<uint64_t>(a, kVolume, 0x1000), put<uint64_t>(b, kVolume, 0x1001), put<uint64_t>(c, kVolume, 0x1002);
+    put<float>(b, kSky, 0.5f), put<float>(b, kEve, 1); // Covered: no sun.
+    const uintptr_t pa = na + kPreset, pb = nb + kPreset;
+    put<float>(pa, kSun, 3), put<float>(pa, kSky, 0.5f), put<float>(pa, kEve, 0.4f), put<float>(pa, kEveSub, 0.3f);
+    put<float>(pa, kColor, 0.2f), put<float>(pa, kColor + 4, 0.3f), put<float>(pa, kColor + 8, 0.6f);
+    put<float>(pa, kFog, 0.1f), put<float>(pa, kFog + 8, 0.2f);
+    put<float>(pa, kGlow, 0.05f), put<float>(pa, kGlow + 8, 0.1f);
+    put<float>(pb, kSun, 1), put<float>(pb, kSky, 0.25f);
+    static Sky twin;
+    const Twin pairs[] = {{0x1000, na}, {0x1001, nb}};
+    twin.twins(0xF100, pairs, 2);
+    const uint64_t noon = kBase + 1920000, midnight = kBase + 120000, dusk = kBase + 3120000;
+    assert(twin.pass(0xF100, ws, Want{Mode::cycle, 0, 8, 0}, midnight) == State::cycle && twin.twinned() == 2);
+    assert(get<float>(a, kSun) == 3 && get<float>(a, kSky) == 0.5f && near(get<float>(a, kEve), 0.4));
+    assert(near(get<float>(a, kEveSub), 0.3) && near(get<float>(a, kColor + 8), 0.6) && near(get<float>(a, kFog), 0.1));
+    assert(near(get<float>(a, kFog + 4), 0) && near(get<float>(a, kGlow + 8), 0.1));
+    assert(near(get<float>(a, kDir), 0.86603) && near(get<float>(a, kDir + 8), -0.5)); // The moon's, ours.
+    assert(near(get<float>(c, kSun), 1.5) && near(get<float>(c, kSky), 0.4)); // No twin: midnight's scaling.
+    assert(get<float>(b, kSun) == 1 && get<float>(b, kSky) == 0.25f && get<float>(b, kEve) == 0);
+    twin.pass(0xF100, ws, Want{Mode::cycle, 0, 8, 0}, noon);
+    assert(get<float>(a, kSun) == 10 && get<float>(a, kSky) == 2 && get<float>(a, kColor + 8) == 1);
+    assert(get<float>(b, kSun) == 0 && get<float>(b, kSky) == 0.5f && get<float>(b, kEve) == 1);
+    twin.pass(0xF100, ws, Want{Mode::cycle, 0, 8, 0}, dusk); // el 0: the day's sun is off (k 0), n about 0.26.
+    const double n = 1 - ramp(0, -12, 6), amb = 1 - 0.8 * n;
+    assert(near(get<float>(a, kSun), 3 * n) && near(get<float>(a, kSky), 2 * amb + (0.5 - 2 * amb) * n));
+    assert(twin.pass(0xF100, ws, Want{}, dusk) == State::off);
+    assert(get<float>(a, kSun) == 10 && get<float>(b, kSun) == 0 && get<float>(b, kSky) == 0.5f);
+    assert(get<float>(b, kEve) == 1 && get<float>(a, kColor + 8) == 1);
+    // Another world at the same addresses: the twins are not its own.
+    twin.pass(0xF200, ws, Want{Mode::cycle, 0, 8, 0}, midnight);
+    assert(twin.twinned() == 0 && near(get<float>(a, kSun), 1.5) && get<float>(b, kSun) == 0);
+    twin.pass(0xF200, ws, Want{}, midnight);
+    // No more than kMaxTwins are kept; none at all clears them.
+    Twin many[kMaxTwins + 4] = {};
+    for (int i = 0; i < kMaxTwins + 4; ++i)
+      many[i] = {0x5000u + 8u * i, na};
+    many[kMaxTwins] = {0x1000, na};
+    twin.twins(0xF100, many, kMaxTwins + 4);
+    twin.pass(0xF100, ws, Want{Mode::cycle, 0, 8, 0}, midnight);
+    assert(twin.twinned() == 0 && near(get<float>(a, kSun), 1.5));
+    twin.twins(0xF100, pairs, 2);
+    twin.pass(0xF100, ws, Want{Mode::cycle, 0, 8, 0}, midnight);
+    assert(twin.twinned() == 2);
+    twin.twins(0xF100, nullptr, 0);
+    twin.pass(0xF100, ws, Want{Mode::cycle, 0, 8, 0}, midnight);
+    assert(twin.twinned() == 0);
+    // The weather goes on the sunlit twinned element, never on the covered one (a toxic storm: density times 3).
+    twin.pass(0xF100, ws, Want{}, midnight);
+    put<float>(a, kFogDensity, 0.02f), put<float>(b, kFogDensity, 0.02f);
+    twin.twins(0xF100, pairs, 2);
+    coop::worldclock::Overrides ov;
+    coop::worldclock::Override o;
+    o.region = 0, o.from_ms = 0, o.to_ms = kBase + 10 * 3600000ULL, o.kind = coop::worldclock::Kind::toxic, o.peak = 1;
+    ov.put(o);
+    twin.pass(0xF100, ws, Want{Mode::cycle, 0, 8, 0, 50, true, 0}, midnight, &ov);
+    assert(twin.twinned() == 2 && near(get<float>(a, kFogDensity), 0.06) && get<float>(b, kFogDensity) == 0.02f);
+    assert(get<float>(b, kSun) == 1);
+    // A load in place: the same world address with no WorldSettings for a pass, then the same addresses again. The
+    // pairs died with their world: no twin is drawn, even before Lua's "sky twin clear".
+    twin.pass(0xF100, 0, Want{Mode::cycle, 0, 8, 0}, midnight);
+    twin.pass(0xF100, ws, Want{Mode::cycle, 0, 8, 0}, midnight);
+    assert(twin.twinned() == 0);
+    // An off (passes with no world) keeps them: the cycle back on in the same world draws them again.
+    twin.twins(0xF100, pairs, 2);
+    twin.pass(0xF100, ws, Want{Mode::cycle, 0, 8, 0}, midnight);
+    twin.pass(0xF100, ws, Want{}, midnight);
+    twin.pass(0, 0, Want{}, 0);
+    twin.pass(0xF100, ws, Want{Mode::cycle, 0, 8, 0}, midnight);
+    assert(twin.twinned() == 2);
+    // Pairs that come while the world has no WorldSettings yet hold for the WorldSettings it gets.
+    twin.pass(0xF300, 0, Want{Mode::cycle, 0, 8, 0}, midnight);
+    twin.twins(0xF300, pairs, 2);
+    twin.pass(0xF300, 0, Want{Mode::cycle, 0, 8, 0}, midnight);
+    twin.pass(0xF300, ws, Want{Mode::cycle, 0, 8, 0}, midnight);
+    assert(twin.twinned() == 2);
+  }
   return 0;
 }

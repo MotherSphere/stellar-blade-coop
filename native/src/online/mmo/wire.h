@@ -27,7 +27,7 @@ constexpr uint8_t kGameDir = 0, kRelayDir = 1; // The nonce's dir: game to relay
 enum Kind : uint8_t {
   kHello = 0x01, kPresence = 0x02, kPing = 0x03, kWelcome = 0x11, kPong = 0x12, kMid = 0x13, kFar = 0x14,
   kAck = 0x21, kRel = 0x22, kBye = 0x23,
-  kChatOut = 0x41, kRosterAdd = 0x51, kRosterRemove = 0x52, kNear = 0x53, kChannel = 0x54, kChatIn = 0x55,
+  kChatOut = 0x41, kProfile = 0x43, kRosterAdd = 0x51, kRosterRemove = 0x52, kNear = 0x53, kChannel = 0x54, kChatIn = 0x55,
   kNotice = 0x56, kPullAsk = 0x57, kWorld = 0x58,
 };
 // bye's reason byte.
@@ -122,6 +122,21 @@ inline std::string ack_msg(uint16_t next) {
   return m;
 }
 inline std::string bye_msg(Bye why) { return std::string{char(kBye), char(why)}; }
+// A message inside rel n: the reliable layer's number, then the inner message.
+inline std::string rel_msg(uint16_t n, const std::string &inner) {
+  std::string m(1, char(kRel));
+  wire_detail::put(m, n, 2);
+  return m + inner;
+}
+// profile (0x43), inside a rel: a new look while seated. Its name counts as hello's does (never for a session sbo-api
+// named).
+inline std::string profile_msg(uint32_t look, const std::string &name) {
+  using wire_detail::put;
+  const std::string n = wire_detail::cut(name, kMaxName);
+  std::string m(1, char(kProfile));
+  put(m, look, 4), put(m, n.size(), 1);
+  return m + n;
+}
 
 // One message the relay sent: a top-level kind, or an inner kind a rel carried (rel then holds its number).
 struct In {

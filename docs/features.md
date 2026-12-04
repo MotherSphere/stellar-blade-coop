@@ -163,6 +163,13 @@ achievements, which cannot be taken back.
   base body, skin suit, underwear, stockings, top, pants, shoes, gloves, belt, coat, cape, jewellery and body
   hardware. A full-body outfit overrides the body slots. Its page records one check in game: the read of the stock hairs for the Head tab
   passed on 2026-11-27 with 25 hairs and 3 ponytails (see [closet/closet.md](closet/closet.md)).
+- Characters: `coop character <id>` puts one of 12 SBO characters on EVE in place of her own look, display only. Lily
+  has 7 outfits, so the list holds 18 ids. The character creator opens at the first Online arrival while no
+  character is stored, then from `coop character pick` or the Character row of the pause menu's Online page. It shows
+  the pick on SB's own menu stage. The pick is kept in `coop-creator.txt` and on the SBO server when signed in. Players
+  of the shared world receive it as a look number, which nothing draws yet. The characters' pak `zSBO_Characters_P`
+  ships with the next release. The creator has not been tested in game (see
+  [characters/characters.md](characters/characters.md)).
 - The Xion lift (experimental test tool): `coop lift place` places each end of a lift where EVE stands, its top end in
   Stellar Blade's Xion and its bottom end in SBO Xion. The cabin is Stellar Blade's own, spawned at run time.
   `menu_key` in the cabin, or View held 1 s on a pad, starts the ride. It needs the Steam link, a co-op save and the

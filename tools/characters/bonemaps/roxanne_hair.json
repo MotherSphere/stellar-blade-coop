@@ -1,0 +1,40 @@
+{
+  "about": "Roxanne's hair and hoses: the hair slot MI_CH_NPC_Xion_Female_01_Hair (on Bip001-Head and the 3.7 cm BackHair stubs) and the hoses cut out of her Metal slot (MI_CH_NPC_Xion_Female_01_Metal_Hose, same Metal material), rebound on SB's EVE_HR_Nier_03 rig (Kaya's). In SBHair's frame (+X back, +Y left, Z up; night-rox/hairplace_rox.py): HairHoseA (8 bones, 76.0 cm, y 0 to +1.1) -> Ab-Long-Bk-A-01 (10 bones, 60.7 cm, root y +2.6); HairHoseB (8 bones, 65.4 cm, y 0 to -1.0) -> Ab-Long-Bk-B-01 (10 bones, 60.8 cm, root y -0.1). The rest of the hair and the BackHair stubs go to the rig Root. CH_NPC_Roxane_Physics has bodies on HairHoseA/B 1-7: the game swings them too.",
+  "asset": "SBO_Roxanne_Hair",
+  "from": [
+    "MI_CH_NPC_Xion_Female_01_Hair",
+    "MI_CH_NPC_Xion_Female_01_Metal_Hose"
+  ],
+  "slots": [
+    [
+      "MI_CH_NPC_Xion_Female_01_Hair",
+      "/Game/Art/Character/NPC/CH_NPC_Roxane/Materials/MI_CH_NPC_Xion_Female_01_Hair"
+    ],
+    [
+      "MI_CH_NPC_Xion_Female_01_Metal_Hose",
+      "/Game/Art/Character/NPC/CH_NPC_Roxane/Materials/MI_CH_NPC_Xion_Female_01_Metal"
+    ]
+  ],
+  "uv_sets": 1,
+  "skeleton": "/Game/DLC_1/Art/Character/PC/00_HR/EVE_HR_Nier_03/EVE_HR_Nier_03_Skeleton",
+  "socket": "Bip001-Head",
+  "rotation": [
+    -90.0,
+    0.0,
+    -90.0
+  ],
+  "anim_class": "/Game/DLC_1/Art/Character/PC/00_HR/EVE_HR_Nier_03/EVE_HR_Nier_03_AnimBP.EVE_HR_Nier_03_AnimBP_C",
+  "root": {
+    "Bip001-Head": "Root",
+    "BackHair_1": "Root",
+    "BackHair_2": "Root",
+    "BackHair_L_1": "Root",
+    "BackHair_L_2": "Root",
+    "BackHair_R_1": "Root",
+    "BackHair_R_2": "Root"
+  },
+  "chains": {
+    "HairHoseA1": "Ab-Long-Bk-A-01",
+    "HairHoseB1": "Ab-Long-Bk-B-01"
+  }
+}

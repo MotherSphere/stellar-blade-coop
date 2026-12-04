@@ -1,0 +1,178 @@
+{
+  "character": "lily_yorha",
+  "about": "Lily, YoRHa No.9 Type S (DLC_1 CH_NPC_Lily_Nier_01) without its proxy section 6 (the glb is cut to sections 0-5 by night-kara/cutslots.py). Sections 2 and 5 (the NvCloth skirt, 2309 vertices) share MI_CH_NPC_Lily_Nier_01_01 and become one slot. Her cloth simulation does not survive the export: the skirt keeps its skin weights. lily_base.json's map plus: the necklace AB_Fr_Necklace_01/02 -> Bip001-Neck; the blindfold ribbons Ab-X-BendRibbon-01..03 (from her head, down the back of her neck) -> Bip001-Head, rigid. Her skirt (4 bones a chain, 16.5-17.9 cm, from her pelvis; forward is +X, night-lily/skirtplace.txt) is laid on the three pelvis-rooted skirt chains of SB's suit CH_P_EVE_50 (5 bones each), as Mother Sphere's: front A -> Ab_X_SkirtD_00, side B -> Ab_X_SkirtG_00, back C -> Ab_X_SkirtE_00. The back chains' bones after _00 move at rest by offset_cm (-2.25, +-0.25, 0) so that the moved _03 and _04 rest less than 2.5 cm inside the hip and leg capsules of CH_P_EVE_50_AnimBP (motion.py; without the offset they rested 4.0 to 4.5 cm inside). The mesh names CH_P_EVE_50_AnimBP (Kawaii on those chains from _02; its Skirt ControlRig turns _00/_01). Laid on the thigh-rooted Ab-X-SkirtD-01 (front) and Venter2-rooted Ab-X-SkirtE-01 (side) instead, posetest gave 15 fails against 12. Shipped build: her own weights at every joint (--joints kaya); no joint zone build met the night ship rule (night-lily: knee, knee + ankle, wrist, shoulder, elbow, all).",
+  "base": "lily_base.json",
+  "dest": "/Game/Art/Character/SBO/Lily",
+  "body": {
+    "asset": "SBO_Lily_YoRHa_Body",
+    "uv_sets": 1,
+    "slots": [
+      [
+        "MI_CH_HR_NPC_Lily",
+        "/Game/Art/Character/NPC/CH_NPC_01/Materials/MI_CH_HR_NPC_Lily"
+      ],
+      [
+        "MI_CH_NPC_Lily_Nier_01_03",
+        "/Game/DLC_1/Art/Character/NPC/CH_NPC_Lily_Nier_01/Materials/MI_CH_NPC_Lily_Nier_01_03"
+      ],
+      [
+        "MI_CH_NPC_Lily_Nier_01_01",
+        "/Game/DLC_1/Art/Character/NPC/CH_NPC_Lily_Nier_01/Materials/MI_CH_NPC_Lily_Nier_01_01"
+      ],
+      [
+        "MI_NPC_Lilly_Body_01",
+        "/Game/Art/Character/NPC/CH_NPC_01/Materials/MI_NPC_Lilly_Body_01"
+      ],
+      [
+        "MI_CH_NPC_Lily_Nier_01_02",
+        "/Game/DLC_1/Art/Character/NPC/CH_NPC_Lily_Nier_01/Materials/MI_CH_NPC_Lily_Nier_01_02"
+      ]
+    ],
+    "slot_on_bone": {
+      "MI_CH_HR_NPC_Lily": "Bip001-Head"
+    },
+    "post_process_anim": "/Game/Art/Character/PC/CH_P_EVE_50/Blueprints/CH_P_EVE_50_AnimBP"
+  },
+  "face": {
+    "asset": "SBO_Lily_YoRHa_Face",
+    "uv_sets": 1,
+    "slot_on_bone": {},
+    "slots": [
+      [
+        "MI_Teeth",
+        "/Game/Art/Character/NPC/CH_NPC_01/Materials/MI_Teeth"
+      ],
+      [
+        "MI_CH_NPC_Lilly_Eyeshadow",
+        "/Game/Art/Character/NPC/CH_NPC_01/Materials/MI_CH_NPC_Lilly_Eyeshadow"
+      ],
+      [
+        "MI_CH_NPC_Lilly_Eyebrow",
+        "/Game/Art/Character/NPC/CH_NPC_01/Materials/MI_CH_NPC_Lilly_Eyebrow"
+      ],
+      [
+        "MI_Tearline_Lily",
+        "/Game/Art/Character/NPC/CH_NPC_01/Materials/MI_Tearline_Lily"
+      ],
+      [
+        "MI_CH_NPC_Lilly_Eyeshadow2",
+        "/Game/Art/Character/NPC/CH_NPC_01/Materials/MI_CH_NPC_Lilly_Eyeshadow2"
+      ],
+      [
+        "MI_NPC_Lilly_Head",
+        "/Game/Art/Character/NPC/CH_NPC_01/Materials/MI_NPC_Lilly_Head"
+      ],
+      [
+        "NewMaterial",
+        "/Game/Art/Character/PC/CH_P_EVE_Head/Materials/NewMaterial"
+      ],
+      [
+        "MI_CH_NPC_Lilly_Eyes",
+        "/Game/Art/Character/NPC/CH_NPC_01/Materials/MI_CH_NPC_Lilly_Eyes"
+      ],
+      [
+        "MA_TeethOcculusion_Inst1",
+        "/Game/Art/Character/NPC/CH_NPC_01/Materials/MA_TeethOcculusion_Inst1"
+      ]
+    ]
+  },
+  "drop": [],
+  "bones": {
+    "AB_Fr_Necklace_01": "Bip001-Neck",
+    "AB_Fr_Necklace_02": "Bip001-Neck",
+    "Ab-L-BendRibbon-01": "Bip001-Head",
+    "Ab-L-BendRibbon-02": "Bip001-Head",
+    "Ab-L-BendRibbon-03": "Bip001-Head",
+    "Ab-R-BendRibbon-01": "Bip001-Head",
+    "Ab-R-BendRibbon-02": "Bip001-Head",
+    "Ab-R-BendRibbon-03": "Bip001-Head"
+  },
+  "chains": {
+    "Ab-L-SkirtA-01": [
+      "Ab_L_SkirtD_00",
+      5
+    ],
+    "Ab-L-SkirtB-01": [
+      "Ab_L_SkirtG_00",
+      5
+    ],
+    "Ab-L-SkirtC-01": {
+      "to": "Ab_L_SkirtE_00",
+      "bones": 5,
+      "offset_cm": [
+        -2.25,
+        0.25,
+        0.0
+      ]
+    },
+    "Ab-R-SkirtA-01": [
+      "Ab_R_SkirtD_00",
+      5
+    ],
+    "Ab-R-SkirtB-01": [
+      "Ab_R_SkirtG_00",
+      5
+    ],
+    "Ab-R-SkirtC-01": {
+      "to": "Ab_R_SkirtE_00",
+      "bones": 5,
+      "offset_cm": [
+        -2.25,
+        -0.25,
+        0.0
+      ]
+    }
+  },
+  "joints": {
+    "skip_slots": [
+      "MI_CH_HR_NPC_Lily"
+    ],
+    "keep_vertices_on": [
+      "Ab-L-Skirt",
+      "Ab-R-Skirt"
+    ],
+    "zones_off": [
+      "hips",
+      "X hip",
+      "X knee",
+      "X ankle",
+      "X shoulder",
+      "X elbow",
+      "X wrist"
+    ]
+  },
+  "smooth": {
+    "iterations": 10,
+    "factor": 0.5
+  },
+  "neck_seam": {
+    "full_cm": 1.5,
+    "fade_cm": 3.0
+  },
+  "spring": {
+    "groups": [
+      "Ab-L-Breast",
+      "Ab-R-Breast",
+      "Ab-L-Hip-Reg",
+      "Ab-R-Hip-Reg"
+    ],
+    "only_on": [
+      "Bip001-Spine",
+      "Bip001-Spine1",
+      "Bip001-Spine2",
+      "Bip001-Pelvis",
+      "Bip001-L-Thigh",
+      "Bip001-R-Thigh",
+      "Ab-L-Thigh-Tw0",
+      "Ab-R-Thigh-Tw0"
+    ],
+    "skip_slots": [
+      "MI_CH_HR_NPC_Lily"
+    ],
+    "neighbours": 8,
+    "fade_cm": [
+      5.0,
+      10.0
+    ]
+  }
+}

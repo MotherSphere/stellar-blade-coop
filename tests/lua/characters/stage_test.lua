@@ -1,0 +1,563 @@
+-- Copyright (C) 2026 MotherSphere and the Stellar Blade Online contributors
+-- SPDX-License-Identifier: LicenseRef-SBO-1.0-or-later
+-- SBO License 1.0 or later, in LICENSE and at github.com/MotherSphere/stellar-blade-coop; NOTICE adds a permission.
+-- A roster row on SB's menu stage (characters/stage.lua) over a fake BP_Studio_GameMenu_C: each row puts its body,
+-- face, hair and hidden parts on the stage EVE's components; EVE's entry and off give back exactly what the stage had;
+-- an asset missing refuses with nothing changed; nothing reaches characters/size.lua; the rebuild hook registers once,
+-- with one log line and no retry in the same map when it fails; the hook body does nothing with no row shown; after
+-- SB rebuilt the stage EVE it keeps SB's new values and shows the row again, so off gives back the rebuilt look. The
+-- menu show: Menu_Start then Menu_Loop, each only while none of the two plays. The DLL's answers: each mapped to its
+-- line, missing to the notice, a leave answered wait asked again at each tick, close gives EVE back before the leave,
+-- the show played each tick while our entry is on, a first tick with the stage still entered leaves it, a missing
+-- export logged once. The stage is found again by its name, not by a walk, while it holds that address; a gone stage
+-- is walked for anew; two stages in the player's world refuse; one in another world is passed over. The hook works on
+-- its context's stage only. A leave answered off while entered calls o.stuck once. Then the wiring: coop character
+-- stage, the hook's M.off_modules check.
+package.path='mod/StellarCoop/Scripts/?.lua;'..package.path
+package.loaded.UEHelpers={GetPlayer=function() return nil end}
+FName=function(x) return x end
+-- characters/size.lua writes the shared skeleton: any read of it here fails the test.
+local size_reads=0
+package.loaded['characters.size']=setmetatable({},{__index=function(_,k) size_reads=size_reads+1; error('size.lua: '..k) end})
+local Roster=require('characters.roster')
+local MID_CLASS={}
+local EVE_BODY='/Game/Art/Character/PC/CH_P_EVE_08/CH_P_EVE_08.CH_P_EVE_08'
+local EVE_FACE='/Game/Art/Character/PC/CH_P_EVE_Head/CH_P_EVE_Face_Jali3.CH_P_EVE_Face_Jali3'
+local EVE_HAIR='/Game/Art/Character/PC/CH_P_EVE_Hair/CH_P_EVE_Hair_Seperate_001-1.CH_P_EVE_Hair_Seperate_001-1'
+local EVE_TAIL='/Game/Art/Character/PC/CH_P_EVE_Hair/CH_P_EVE_Hair_PonyTail_2.CH_P_EVE_Hair_PonyTail_2'
+local EVE_PHYSICS='/Game/Art/Character/PC/CH_P_EVE_09/CH_P_EVE_09_Physics.CH_P_EVE_09_Physics'
+local STUDIO_ANIM='/Game/Art/Character/PC/CH_P_EVE_01/Blueprints/CH_P_EVE_01_AnimBP_Studio.CH_P_EVE_01_AnimBP_Studio_C'
+local SUIT_MAT='/Game/Art/Character/PC/CH_P_EVE_08/MI_CH_P_EVE_08_Suit.MI_CH_P_EVE_08_Suit'
+local SKIN_MAT='/Game/Art/Character/PC/CH_P_EVE_08/MI_CH_P_EVE_08_Skin.MI_CH_P_EVE_08_Skin'
+local SWORD='/Game/Art/Character/Weapon/Sword/CH_W_Sword_01/CH_W_Sword_01.CH_W_Sword_01'
+local PARTS={'MeshBody','Mesh_Face_Jali','Mesh_Frindge','Mesh_Ponytail','Mesh_Acc1','Mesh_Acc2','Mesh_Weapon'}
+
+local function obj(path)
+    local o={path=path,alive=true}
+    o.type=function() return 'UObject' end
+    function o:IsA(class) return class~=nil and self.class==class end
+    function o:IsValid() return self.alive end
+    function o:GetFullName() return 'Class '..self.path end
+    return o
+end
+local addresses=0
+local function world()
+    local w={log={},calls={},gone={},memory={},hooks={}}
+    StaticFindObject=function(path) return w.memory[path] end
+    LoadAsset=function(path)
+        if w.gone[path] then return nil end
+        w.memory[path]=w.memory[path] or obj(path)
+        if not w.gone[path..'_C'] then w.memory[path..'_C']=w.memory[path..'_C'] or obj(path..'_C') end
+        return w.memory[path]
+    end
+    w.memory['/Script/Engine.MaterialInstanceDynamic']=MID_CLASS
+    local function component(map,name)
+        local c=obj(map..':PersistentLevel.BP_Studio_GameMenu_2.'..name)
+        c.bHiddenInGame,c.OverrideMaterials=false,{}
+        c.RelativeRotation,c.RelativeLocation={Pitch=0,Yaw=0,Roll=0},{X=0,Y=0,Z=0}
+        local function did(what) w.calls[#w.calls+1]=name..':'..what end
+        function c:SetSkeletalMesh(m,reset) assert(reset==true); did('mesh'); self.SkeletalMesh=m end
+        function c:SetPhysicsAsset(p,reinit) assert(reinit==true); did('physics'); self.PhysicsAssetOverride=p end
+        function c:SetHiddenInGame(h,children) assert(children==false); did('hidden'); self.bHiddenInGame=h end
+        function c:SetAnimClass(cls) did('anim'); self.AnimClass=cls end
+        function c:K2_SetRelativeRotation(r,sweep,hit,teleport)
+            assert(sweep==false and teleport==false); did('rotation')
+            self.RelativeRotation={Pitch=r.Pitch,Yaw=r.Yaw,Roll=r.Roll}
+        end
+        function c:K2_SetRelativeLocation(l,sweep,hit,teleport)
+            assert(sweep==false and teleport==false); did('location'); self.RelativeLocation={X=l.X,Y=l.Y,Z=l.Z}
+        end
+        -- UE grows the TArray with empty slots up to i (UE 4.26 MeshComponent.cpp:48-52): never holes.
+        function c:SetMaterial(i,m)
+            did('material')
+            for j=#self.OverrideMaterials+1,i do self.OverrideMaterials[j]=false end
+            self.OverrideMaterials[i+1]=m or false
+        end
+        function c:CreateDynamicMaterialInstance(i,parent)
+            did('material')
+            local mid=obj(parent.path..'_MID'); mid.class=MID_CLASS; mid.Parent=parent
+            mid.ScalarParameterValues,mid.VectorParameterValues,mid.TextureParameterValues={},{},{}
+            function mid:SetVectorParameterValue(n,v)
+                self.VectorParameterValues[#self.VectorParameterValues+1]={ParameterInfo={Name=n},ParameterValue=v}
+            end
+            function mid:SetScalarParameterValue(n,v)
+                self.ScalarParameterValues[#self.ScalarParameterValues+1]={ParameterInfo={Name=n},ParameterValue=v}
+            end
+            function mid:SetTextureParameterValue() end
+            for j=#self.OverrideMaterials+1,i do self.OverrideMaterials[j]=false end
+            self.OverrideMaterials[i+1]=mid
+            return mid
+        end
+        return c
+    end
+    -- A stage as the pak has it: EVE in CH_P_EVE_08 with CH_P_EVE_09's physics asset, the studio AnimBP, her suit's
+    -- overrides on slots 0 (an asset) and 2 (a dynamic instance), the fringe at 90/180/90, the sword; no accessory.
+    function w.make(map)
+        local s=obj(map..':PersistentLevel.BP_Studio_GameMenu_2')
+        addresses=addresses+1
+        s.addr=addresses
+        function s:GetAddress() return self.addr end
+        function s:GetWorld() return self.world end
+        w.memory[s.path]=s -- StaticFindObject finds it by its name while it lives.
+        for _,n in ipairs(PARTS) do s[n]=component(map,n) end
+        s.MeshBody.SkeletalMesh,s.MeshBody.PhysicsAssetOverride=LoadAsset(EVE_BODY),LoadAsset(EVE_PHYSICS)
+        LoadAsset(STUDIO_ANIM:sub(1,-3))
+        s.MeshBody.AnimClass=w.memory[STUDIO_ANIM]
+        s.MeshBody.RelativeLocation,s.MeshBody.RelativeRotation={X=0,Y=0,Z=400},{Pitch=0,Yaw=180,Roll=0}
+        s.MeshBody.OverrideMaterials[1]=LoadAsset(SUIT_MAT)
+        local mid=s.MeshBody:CreateDynamicMaterialInstance(2,LoadAsset(SKIN_MAT))
+        mid:SetScalarParameterValue('Wet',0.25)
+        mid:SetVectorParameterValue('Tint',{R=1,G=0.5,B=0.25,A=1})
+        s.Mesh_Face_Jali.SkeletalMesh=LoadAsset(EVE_FACE)
+        s.Mesh_Frindge.SkeletalMesh=LoadAsset(EVE_HAIR)
+        s.Mesh_Frindge.RelativeRotation={Pitch=90,Yaw=180,Roll=90}
+        s.Mesh_Ponytail.SkeletalMesh=LoadAsset(EVE_TAIL)
+        s.Mesh_Weapon.SkeletalMesh=LoadAsset(SWORD)
+        w.calls={}
+        return s
+    end
+    w.studio=w.make('/Game/Maps/A/A_P.A_P')
+    w.walks=0
+    FindAllOf=function(name)
+        assert(name=='BP_Studio_GameMenu_C')
+        w.walks=w.walks+1
+        return w.studios or {w.studio}
+    end
+    package.loaded['core.unreal']=nil
+    package.loaded['characters.wear']=nil
+    package.loaded['characters.stage']=nil
+    w.Stage=require('characters.stage')
+    w.st=w.Stage.new({log=function(m) w.log[#w.log+1]=m end,hook=function(path,cb)
+        w.hooks[#w.hooks+1]=path
+        if w.hook_fails then error(w.hook_fails) end
+        w.cb=cb
+    end,native=function(name) if w.native then return w.native(name) end return nil,'no dll' end,
+    stuck=function() w.stuck=(w.stuck or 0)+1 end})
+    return w
+end
+-- What a component shows, read field by field (dynamic instances by parent and values).
+local function look(c)
+    local mats={}
+    for i,m in ipairs(c.OverrideMaterials) do
+        if m and m.class==MID_CLASS then
+            local v={}
+            for _,x in ipairs(m.ScalarParameterValues) do v[#v+1]=x.ParameterInfo.Name..'='..x.ParameterValue end
+            for _,x in ipairs(m.VectorParameterValues) do
+                local p=x.ParameterValue
+                v[#v+1]=x.ParameterInfo.Name..'='..p.R..','..p.G..','..p.B..','..p.A
+            end
+            mats[#mats+1]=(i-1)..'~'..m.Parent.path..'{'..table.concat(v,';')..'}'
+        elseif m then mats[#mats+1]=(i-1)..'='..m.path end
+    end
+    local r,l=c.RelativeRotation,c.RelativeLocation
+    return table.concat({c.SkeletalMesh and c.SkeletalMesh.path or '',c.AnimClass and c.AnimClass.path or '',
+        c.PhysicsAssetOverride and c.PhysicsAssetOverride.path or '',table.concat(mats,'|'),
+        r.Pitch..','..r.Yaw..','..r.Roll,l.X..','..l.Y..','..l.Z,tostring(c.bHiddenInGame)},' ')
+end
+local function looks(s)
+    local out={}
+    for _,n in ipairs(PARTS) do out[n]=look(s[n]) end
+    return out
+end
+local function same_looks(a,b)
+    for _,n in ipairs(PARTS) do assert(a[n]==b[n],n..': '..b[n]..' instead of '..a[n]) end
+end
+local function path(c) return c.SkeletalMesh and c.SkeletalMesh.path or nil end
+-- The override slots that hold a material (a cleared slot stays in the array, empty).
+local function held(c)
+    local n=0
+    for _,m in ipairs(c.OverrideMaterials) do if m then n=n+1 end end
+    return n
+end
+local function touched(w,name)
+    for _,c in ipairs(w.calls) do if c:find(name..':',1,true)==1 then return true end end
+    return false
+end
+
+-- Each row: its parts on the stage EVE, the studio AnimBP kept, accessories and sword untouched; then EVE back.
+for _,id in ipairs(Roster.list) do
+    local row=Roster.get(id)
+    local w=world()
+    local s=w.studio
+    local before=looks(s)
+    local ok,line=w.st.show(id)
+    assert(ok and line==row.name..' is on the menu stage. coop character stage off gives EVE back.',id..': '..line)
+    assert(path(s.MeshBody)==row.body,id..' body')
+    assert(s.MeshBody.AnimClass.path==STUDIO_ANIM and not touched(w,'MeshBody:anim'),id..': the studio AnimBP stays')
+    assert((s.MeshBody.PhysicsAssetOverride and s.MeshBody.PhysicsAssetOverride.path)==row.physics,
+        id..": the row's physics asset, else none (the mesh's own)")
+    local want={}
+    for _,m in ipairs(row.materials or {}) do want[m.slot+1]=m.path end
+    for i=1,math.max(#s.MeshBody.OverrideMaterials,#want) do
+        local m=s.MeshBody.OverrideMaterials[i]
+        assert((m and m.path or nil)==want[i],id..': body material slot '..(i-1))
+    end
+    assert(path(s.Mesh_Face_Jali)==(row.face or EVE_FACE),id..' face')
+    assert(s.Mesh_Face_Jali.bHiddenInGame==(row.hide_face==true),id..' face hidden under hide_face')
+    if row.hair then
+        local h,f=row.hair,s.Mesh_Frindge
+        assert(path(f)==h.mesh and f.AnimClass.path==h.anim and f.PhysicsAssetOverride==nil,id..' hair')
+        assert(f.RelativeRotation.Pitch==h.rotation.Pitch and f.RelativeRotation.Yaw==h.rotation.Yaw
+            and f.RelativeRotation.Roll==h.rotation.Roll and f.RelativeLocation.X==h.location.X
+            and f.RelativeLocation.Y==h.location.Y and f.RelativeLocation.Z==h.location.Z,id..' hair rotation, location')
+        assert(f.bHiddenInGame==false,id..' hair shown')
+    else
+        assert(path(s.Mesh_Frindge)==EVE_HAIR and s.Mesh_Frindge.AnimClass==nil
+            and s.Mesh_Frindge.RelativeRotation.Pitch==90,id..": EVE's fringe kept")
+        assert(s.Mesh_Frindge.bHiddenInGame==(row.hide_hair==true),id..' fringe hidden under hide_hair')
+    end
+    assert(path(s.Mesh_Ponytail)==EVE_TAIL and s.Mesh_Ponytail.bHiddenInGame==(row.hide_hair==true),id..' ponytail')
+    for _,n in ipairs({'Mesh_Acc1','Mesh_Acc2','Mesh_Weapon'}) do
+        assert(not touched(w,n),id..': '..n..' untouched')
+    end
+    assert(#w.hooks==1 and w.hooks[1]==w.Stage.HOOK,id..': the hook once')
+    ok,line=w.st.off()
+    assert(ok and line=='EVE is on the menu stage.',line)
+    same_looks(before,looks(s))
+end
+
+-- One row, then another, then EVE's entry: exactly what the stage had, the dynamic instance made again.
+local w=world()
+local s=w.studio
+local before=looks(s)
+assert(w.st.show('lily'))
+assert(w.st.show('tachy'))
+assert(path(s.Mesh_Frindge)==EVE_HAIR and s.Mesh_Frindge.AnimClass==nil and s.Mesh_Frindge.bHiddenInGame==true
+    and s.Mesh_Frindge.RelativeRotation.Pitch==90,"Lily's hair off under Tachy: EVE's fringe back, hidden")
+local ok,line=w.st.show('eve')
+assert(ok and line=='EVE is on the menu stage.',line)
+same_looks(before,looks(s))
+ok,line=w.st.off()
+assert(ok and line=='EVE is on the menu stage.',line)
+same_looks(before,looks(s))
+assert(#w.hooks==1,'One hook a Lua load')
+
+-- A value SB wrote since the swap stays at off: a face SB put on is not ours.
+w=world()
+s=w.studio
+assert(w.st.show('raven'))
+s.Mesh_Face_Jali.SkeletalMesh=LoadAsset('/Game/Art/Character/PC/CH_P_EVE_Head/CH_P_EVE_Face_Jali4.CH_P_EVE_Face_Jali4')
+assert(w.st.off())
+assert(path(s.Mesh_Face_Jali):find('Jali4',1,true),'A face SB put on since stays')
+assert(path(s.MeshBody)==EVE_BODY,"The body still showed the row's: EVE's back")
+
+-- A missing asset: refused, the stage untouched, nothing kept.
+w=world()
+before=looks(w.studio)
+w.gone[Roster.get('raven').physics]=true
+ok,line=w.st.show('raven')
+assert(not ok and line=='CH_M_NA_53_Physics is missing on this PC',line)
+same_looks(before,looks(w.studio))
+assert(#w.calls==0,'No call on the stage')
+ok,line=w.st.off()
+assert(ok and line=='EVE is on the menu stage.',line)
+assert(#w.calls==0,'Nothing to give back')
+
+-- No stage in this map (Ending_P, Epilogue_P), an unknown id.
+w=world()
+w.studios={}
+ok,line=w.st.show('tachy')
+assert(not ok and line=='no stage in this map',line)
+assert(#w.hooks==0,'No hook without the class found')
+ok,line=w.st.show('nobody')
+assert(not ok and line=='no character nobody',line)
+
+-- The hook body with no row shown: no call.
+w=world()
+w.st.rebuilt()
+assert(#w.calls==0,'Nothing shown: the hook does nothing')
+assert(w.st.show('kaya'))
+assert(w.st.off())
+w.calls={}
+w.cb(w.studio)
+assert(#w.calls==0,'Shown then off: the hook does nothing')
+
+-- SB rebuilds the stage EVE while Lily shows (a new suit from the menu): its body, its overrides and a new fringe
+-- mesh. Its mesh set leaves Lily's AnimBP on the fringe and the ponytail hidden. The hook keeps SB's values, shows
+-- Lily again; off then gives back the rebuilt look with EVE's own fringe AnimBP (none) and ponytail shown.
+w=world()
+s=w.studio
+assert(w.st.show('lily'))
+local NEW_BODY='/Game/Art/Character/PC/CH_P_EVE_03/CH_P_EVE_03_Body.CH_P_EVE_03_Body'
+local NEW_MAT='/Game/Art/Character/PC/CH_P_EVE_03/MI_CH_P_EVE_03.MI_CH_P_EVE_03'
+local NEW_HAIR='/Game/Art/Character/PC/CH_P_EVE_Hair/CH_P_EVE_Hair_Seperate_002.CH_P_EVE_Hair_Seperate_002'
+s.MeshBody.SkeletalMesh=LoadAsset(NEW_BODY)
+s.MeshBody.OverrideMaterials={LoadAsset(NEW_MAT)}
+s.MeshBody.PhysicsAssetOverride=LoadAsset(EVE_PHYSICS)
+s.Mesh_Frindge.SkeletalMesh=LoadAsset(NEW_HAIR)
+w.cb(w.make('/Game/Maps/B/B_P.B_P'))
+assert(path(s.MeshBody)==NEW_BODY,"Another stage's rebuild: nothing on this one")
+w.calls={}
+w.cb(s)
+assert(path(s.MeshBody)==Roster.get('lily').body and held(s.MeshBody)==0
+    and s.MeshBody.PhysicsAssetOverride==nil,'Lily on again over the rebuild')
+assert(path(s.Mesh_Frindge)==Roster.get('lily').hair.mesh,"Lily's hair on again")
+assert(w.st.off())
+assert(path(s.MeshBody)==NEW_BODY and s.MeshBody.OverrideMaterials[1].path==NEW_MAT
+    and held(s.MeshBody)==1 and s.MeshBody.PhysicsAssetOverride.path==EVE_PHYSICS,'The rebuilt body back')
+assert(path(s.Mesh_Frindge)==NEW_HAIR and s.Mesh_Frindge.AnimClass==nil
+    and s.Mesh_Frindge.RelativeRotation.Pitch==90 and s.Mesh_Frindge.bHiddenInGame==false,
+    "The rebuilt fringe with EVE's own AnimBP (none), rotation and shown state")
+assert(s.Mesh_Ponytail.bHiddenInGame==false,'The ponytail shown again')
+
+-- A new map: the old stage's values are dropped, never written on the new stage.
+w=world()
+assert(w.st.show('tachy'))
+local second=w.make('/Game/Maps/B/B_P.B_P')
+w.studio.alive=false -- The old map's stage went with its map.
+w.studios={second}
+before=looks(second)
+assert(w.st.show('raven'))
+assert(#w.hooks==1,'Hooked once: no new try on the new map')
+assert(w.st.off())
+same_looks(before,looks(second))
+
+-- The hook fails: one log line, no retry on the same map's stage, a retry on another map's stage.
+w=world()
+w.hook_fails='no such function'
+assert(w.st.show('tachy'))
+assert(w.st.show('raven'))
+assert(#w.hooks==1,'No retry in the same map')
+local said=0
+for _,l in ipairs(w.log) do if l:find('no rebuild hook',1,true) then said=said+1 end end
+assert(said==1,'One log line')
+w.studio.alive=false
+w.studios={w.make('/Game/Maps/B/B_P.B_P')}
+assert(w.st.show('kaya'))
+assert(#w.hooks==2,'Another map: one more try')
+
+assert(size_reads==0,'Nothing reached characters/size.lua')
+
+-- The menu show: Menu_Start, then Menu_Loop once Start is over, each only while IsPlayingShow answers false for both.
+-- s.playing is what the studio plays; s.played the PlayShow calls with their arguments.
+local function shows(s)
+    s.playing,s.played={},{}
+    function s:IsPlayingShow(tag) return self.playing[tag]==true end
+    function s:PlayShow(tag,param,same)
+        self.played[#self.played+1]=tag..' blend='..tostring(param.bBlendCamera)..' same='..tostring(same)
+        if self.refuse then return false end
+        self.playing[tag]=true
+        return true
+    end
+    return s
+end
+w=world()
+s=shows(w.studio)
+assert(w.st.pose())
+assert(#s.played==1 and s.played[1]=='Menu_Start blend=false same=true',tostring(s.played[1]))
+assert(w.st.pose())
+assert(#s.played==1,'Menu_Start plays: no call')
+s.playing={}
+assert(w.st.pose())
+assert(#s.played==2 and s.played[2]=='Menu_Loop blend=false same=true',tostring(s.played[2]))
+assert(w.st.pose())
+assert(#s.played==2,'Menu_Loop plays: no call')
+s.playing={}
+assert(w.st.pose())
+assert(#s.played==3 and s.played[3]=='Menu_Loop blend=false same=true','Loop over: Loop again, not Start')
+-- A show already playing on the stage (SB's menu played it): no call at all.
+w=world()
+s=shows(w.studio)
+s.playing.Menu_Loop=true
+assert(w.st.pose())
+assert(#s.played==0,'Menu_Loop already plays: no call')
+-- PlayShow refused (no such show in the stage's data): one log line, no new try on that stage.
+w=world()
+s=shows(w.studio)
+s.refuse=true
+ok,line=w.st.pose()
+assert(not ok and line=='the menu stage did not play Menu_Start',tostring(line))
+assert(not w.st.pose())
+assert(#s.played==1,'No new try on the same stage')
+said=0
+for _,l in ipairs(w.log) do if l:find('did not play',1,true) then said=said+1 end end
+assert(said==1,'One log line')
+-- A new stage (another map) starts again with Menu_Start; no stage, no call.
+local other=shows(w.make('/Game/Maps/B/B_P.B_P'))
+w.studio.alive=false
+w.studios={other}
+assert(w.st.pose())
+assert(#other.played==1 and other.played[1]=='Menu_Start blend=false same=true','A new stage: Menu_Start')
+other.alive=false
+w.studios={}
+ok,line=w.st.pose()
+assert(not ok and line=='no stage in this map',tostring(line))
+
+-- The DLL's answers. dll.answer[which] is the result count each export gives (characters/stage.h Answer: 1 on,
+-- 2 entering, 3 busy, 4 missing, 5 off, 6 leaving, 7 wait, 8 idle); dll.calls lists the calls in order.
+local function dll(w)
+    local d={answer={enter=2,leave=6,state=8},calls={}}
+    w.native=function(name)
+        local which=name:match('^coop_stage_(%a+)$')
+        if not which or d.missing then return nil,'not exported' end
+        return function(...)
+            assert(select('#',...)==8,name..': 8 arguments, the most it hands back')
+            d.calls[#d.calls+1]=which
+            return table.unpack({...},1,d.answer[which])
+        end
+    end
+    return d
+end
+w=world()
+local d=dll(w)
+for n,want in pairs({[3]='the menu stage is busy: SB is entering or leaving it, try again',
+    [4]='no menu stage in this map: it waits for the next map',
+    [5]='the native part refused the menu stage (not the pinned game build, coop off, or after its fault)'}) do
+    d.answer.enter=n
+    ok,line=w.st.enter()
+    assert(not ok and line==want,tostring(line))
+end
+assert(w.Stage.MISSING=='no menu stage in this map: it waits for the next map')
+d.answer.enter=1
+ok,line=w.st.enter()
+assert(ok and line=='The menu stage is on. coop character stage off closes it.',line)
+-- A leave answered wait: asked again at each tick until the DLL answers leaving.
+d.answer.leave,d.answer.state=7,1
+ok,line=w.st.leave()
+assert(ok and line=='The menu stage closes once its view switch is done.',line)
+d.calls={}
+w.st.tick() -- The first tick: state on, a leave (wait) from the start check, then nothing more this tick.
+assert(table.concat(d.calls,',')=='state,leave',table.concat(d.calls,','))
+d.calls={}
+w.st.tick()
+assert(table.concat(d.calls,',')=='leave','wait: asked again')
+d.answer.leave=6
+w.st.tick()
+d.calls={}
+w.st.tick()
+assert(#d.calls==0,'Left: no call while nothing is entered')
+-- Our entry on: the show at each tick while the DLL answers on; nothing while entering; it stops once idle.
+w=world()
+d=dll(w)
+s=shows(w.studio)
+w.st.tick() -- The first tick: state idle, no leave.
+assert(table.concat(d.calls,',')=='state','Idle at the first tick: no leave')
+d.answer.enter=2
+assert(w.st.enter())
+d.answer.state=2
+w.st.tick()
+assert(#s.played==0,'Entering: no show yet')
+d.answer.state=1
+w.st.tick()
+assert(#s.played==1 and s.played[1]=='Menu_Start blend=false same=true','On: Menu_Start')
+d.answer.state=8
+w.st.tick()
+d.calls={}
+w.st.tick()
+assert(#d.calls==0 and #s.played==1,'Idle: our entry is over')
+-- A Lua reload with the stage entered (entering too): the first tick leaves it.
+w=world()
+d=dll(w)
+d.answer.state=2
+w.st.tick()
+assert(table.concat(d.calls,',')=='state,leave','Entering at the first tick: leave')
+assert(w.log[#w.log]=='stage: left' and w.log[#w.log-1]=='stage: still entered from an earlier Lua load (entering): leaving it')
+-- close: EVE's look back on the stage, then the leave.
+w=world()
+d=dll(w)
+s=w.studio
+local leave_saw
+w.native=function(name)
+    if name~='coop_stage_leave' then return nil,'not exported' end
+    return function() leave_saw=path(s.MeshBody); return 1,2,3,4,5,6 end
+end
+assert(w.st.show('kaya'))
+ok,line=w.st.close()
+assert(ok and line=='EVE is on the menu stage. The menu stage closes.',line)
+assert(leave_saw==EVE_BODY,'EVE back before the leave')
+-- A missing export: logged once, the call refused.
+w=world()
+d=dll(w)
+d.missing=true
+assert(not w.st.enter())
+ok,line=w.st.enter()
+assert(not ok and line=='the native part has no coop_stage_enter',line)
+said=0
+for _,l in ipairs(w.log) do if l:find('has no coop_stage_enter',1,true) then said=said+1 end end
+assert(said==1,'One log line')
+
+-- The lookup: one walk, then the stage by its name while it holds that address. Our entry's show at each tick walks no
+-- more. A gone stage is walked for anew.
+w=world()
+s=shows(w.studio)
+assert(w.st.show('kaya'))
+assert(w.st.pose() and w.st.pose() and w.st.show('tachy'))
+assert(w.walks==1,w.walks..' walks')
+assert(w.st.off() and path(s.MeshBody)==EVE_BODY and w.walks==1,'off finds the stage by its name')
+s.alive=false
+local fresh=shows(w.make('/Game/Maps/B/B_P.B_P'))
+w.studios={fresh}
+assert(w.st.pose() and w.walks==2 and #fresh.played==1,'The stage gone: one new walk')
+-- Off once the kept stage went: nothing is written on another.
+assert(w.st.show('raven'))
+fresh.alive=false
+w.studios={shows(w.make('/Game/Maps/C/C_P.C_P'))}
+w.calls={}
+assert(w.st.off() and #w.calls==0,'The kept stage gone: nothing given back elsewhere')
+-- Two stages in the player's world: refused, nothing written. A stage in another world is passed over.
+w=world()
+local here_world,old_world={},{}
+local player={GetWorld=function() return here_world end}
+local GetPlayer=package.loaded.UEHelpers.GetPlayer
+package.loaded.UEHelpers.GetPlayer=function() return player end
+function here_world:GetAddress() return 100 end
+function old_world:GetAddress() return 200 end
+local one,two=w.studio,w.make('/Game/Maps/A/A_P.A_P_2')
+one.world,two.world=here_world,here_world
+w.studios={one,two}
+before=looks(one)
+ok,line=w.st.show('kaya')
+assert(not ok and line==w.Stage.TWO,tostring(line))
+same_looks(before,looks(one))
+ok,line=w.st.pose()
+assert(not ok and line=='two menu stages in this map: it waits for one',tostring(line))
+two.world=old_world -- The old map's stage, not collected yet.
+assert(w.st.show('kaya') and path(one.MeshBody)==Roster.get('kaya').body and path(two.MeshBody)==EVE_BODY)
+package.loaded.UEHelpers.GetPlayer=GetPlayer
+-- A leave answered off while our entry is on (the DLL's fault latch): o.stuck once. Off while not entered: nothing.
+w=world()
+d=dll(w)
+d.answer.enter,d.answer.leave=1,5
+assert(w.st.enter())
+assert(not w.st.leave() and w.stuck==1)
+assert(not w.st.leave() and w.stuck==1,'Not entered any more: said once')
+w=world()
+d=dll(w)
+d.answer.enter,d.answer.state=1,5
+w.st.tick()
+assert(w.st.enter())
+w.st.tick()
+assert(w.stuck==1,'The tick finds the stage off while entered')
+w.st.tick()
+assert(w.stuck==1,'Once')
+
+-- The wiring: coop character stage <id>|eve|off reaches the stage; the hook checks M.off_modules first.
+w=world()
+s=w.studio
+local hooked={}
+RegisterHook=function(p,cb) hooked[#hooked+1]={p,cb} end
+local shown={}
+local M={off_modules={},print=function() end,tell=function(build) shown[#shown+1]=build(require('ui.text').en) end}
+local wired=require('characters.wiring').new(M)
+ok,line=wired.character('stage','lily')
+assert(ok and line=='Lily is on the menu stage. coop character stage off gives EVE back.',line)
+assert(#hooked==1 and hooked[1][1]=='/Game/GameDesign/Level/Studio/BP_Studio_GameMenu.BP_Studio_GameMenu_C:NotifyBP_SetupTarget')
+s.MeshBody.SkeletalMesh=LoadAsset(EVE_BODY)
+M.off_modules.characters=true
+hooked[1][2](s)
+assert(path(s.MeshBody)==EVE_BODY,'characters off: the hook does nothing')
+M.off_modules.characters=nil
+hooked[1][2](s)
+assert(path(s.MeshBody)==Roster.get('lily').body,'characters on: Lily shown again')
+ok,line=wired.character('stage','nobody')
+assert(not ok and line=='no character nobody',line)
+ok,line=wired.character('stage')
+assert(not ok and line=='Use: coop character stage <name>|eve|on|off',line)
+ok,line=wired.character('stage','off')
+assert(ok and line=='EVE is on the menu stage.',line)
+assert(path(s.MeshBody)==EVE_BODY,'EVE back')
+assert(wired.character('stage','tachy'))
+ok,line=wired.character('stage','eve')
+assert(ok and line=='EVE is on the menu stage.' and path(s.MeshBody)==EVE_BODY,line)
+assert(size_reads==0,'Nothing reached characters/size.lua through the wiring')
+print('characters_stage_test ok')
