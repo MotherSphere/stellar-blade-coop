@@ -17,7 +17,7 @@
 //   either changes. So a raise r of MaxHP is (1 + stat 4) x (r - 1) on stat 4; it gains stat 3 x that of MaxHP, which HP
 //   then gets too. The attack raise goes through stat 28 the same way.
 // - The stat apply 0x141a64f60 (ApplyStat 0x141ba9960 calls it at 0x141ba9a5e) clamps HP to MaxHP and Stamina (12) to
-//   MaxStamina (13), and MaxStamina is stored as it comes. So the max goes first, then its value.
+//   MaxStamina (13). MaxStamina is stored as it comes. So the max goes first, then its value.
 // - 0x141c78870 truncates the deltas of stats 1, 3, 12 and 13 to whole units, not those of 4 or 28: the balance deltas
 //   are rounded here.
 // - ApplyStat returns at once for stat 1 while logic actor +0x414 (pending death) is set or the FSBActor's (logic actor

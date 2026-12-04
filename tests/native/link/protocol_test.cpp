@@ -2066,8 +2066,8 @@ int main() {
         std::string("tiers set 1  0 0 0 0 0"),
         std::string("tiers force 5"), std::string("tiers force"), std::string("tiers force boss"), std::string("tiers go")})
     assert(parse_request(bad).command != Command::tiers);
-  // parse_scaling_set_and_off: Enemy scaling (fight/scaling/scaling.h), "scaling set <n 1-4> <hp> <bal> <atk> <boss>"
-  // with scales 1 to 10 in millionths, and "scaling off".
+  // parse_scaling_set_and_off: Enemy scaling (fight/scaling/scaling.h). "scaling set <n 1-4> <hp> <bal> <atk> <boss>"
+  // takes scales 1 to 10 in millionths. "scaling off" takes no word.
   const Request sl = parse_request("scaling set 2 1.35 1.15 1.1 2");
   assert(sl.command == Command::scaling && sl.scaling == 1 && sl.number == 2 && sl.scales[0] == 1'350'000 &&
          sl.scales[1] == 1'150'000 && sl.scales[2] == 1'100'000 && sl.scales[3] == 2'000'000);
