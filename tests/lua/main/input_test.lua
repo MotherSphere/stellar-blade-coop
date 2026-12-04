@@ -893,6 +893,75 @@ end)()
     M.box.open_pad,M.box.open,M.box.is_open,M.box.pad=real.open_pad,real.open,real.box_open,real.pad
 end)()
 
+-- pad_chat_opens_the_box: LB held, then D-pad Left (the native part's event 15) opens the chat box on its pad keyboard
+-- through the chat module's export (the function wheel's Chat), with our HUD shown, none of our screens open, the game
+-- neither paused nor on one of its screens and no fight or cutscene (the function wheel's guard). Otherwise one log
+-- line and nothing opens. A refusal of the box (outside a session) is said. coop off: reported, nothing opens.
+;(function()
+    local Loader=require('main.loader')
+    local M
+    local run=Loader.run
+    Loader.run=function(state,list) M=state; return run(state,list) end
+    settings_text,status_text,link_mode,in_world,photo_mode='',plain,'none',true,false
+    load_main(true)
+    Loader.run=run
+    kit_ready=true; quarter()
+    local function pad(...) for _,e in ipairs({...}) do pd.q[#pd.q+1]=e end; loops[1].f() end
+    local opened,said,answer={},{},{true}
+    local real={open_pad=M.box.open_pad,is_open=M.box.is_open,say=M.say}
+    M.box.open_pad=function(m) opened[#opened+1]=tostring(m); return table.unpack(answer,1,3) end
+    M.say=function(text,en) said[#said+1]=tostring(text)..'|'..tostring(en) end
+    assert(M.PAD[15]=='chat')
+    pad(15)
+    assert(#opened==1 and opened[1]=='keys' and logged('pad: chat') and logged('chat: opened'),'opened on its keyboard')
+    -- The game paused or on its own screen: logged only.
+    kit_paused=true
+    pad(15)
+    assert(#opened==1 and logged('pad: chat ignored: the game is paused or shows one of its screens'))
+    kit_paused=false
+    -- One of our screens open (the chat box itself).
+    M.box.is_open=function() return true end
+    pad(15)
+    assert(#opened==1 and logged('pad: chat ignored: one of our screens is open'))
+    M.box.is_open=real.is_open
+    -- Our HUD hidden.
+    M.hud_shown=false
+    pad(15)
+    assert(#opened==1 and logged('pad: chat ignored: our HUD is not shown'))
+    M.hud_shown=true
+    -- A fight (the function wheel's read of EVE, once a second).
+    do
+        local fight=true
+        local eve={IsA=function() return true end,IsBattle=function() return fight end,
+            IsAttachedToLevelSequenceWithoutPlayable=function() return false end}
+        local find=StaticFindObject
+        StaticFindObject=function(path)
+            if path=='/Script/SB.SBCharacter' then return cv.class end
+            return find(path)
+        end
+        package.loaded.UEHelpers.GetPlayer=function() return eve end
+        clock=clock+1
+        pad(15)
+        assert(#opened==1 and logged('pad: chat ignored: a fight'),'no chat in a fight')
+        fight=false
+        clock=clock+1
+        pad(15)
+        assert(#opened==2,'the fight over: it opens')
+        package.loaded.UEHelpers.GetPlayer,StaticFindObject=nil,find
+    end
+    -- Outside a session the box refuses: its words said, as the function wheel's Chat says them.
+    answer={false,'Chat needs a session.','no session'}
+    pad(15)
+    assert(#opened==3 and said[#said]=='Chat needs a session.|chat: no session','the refusal said: '..tostring(said[#said]))
+    answer={true}
+    -- coop off (the frame then takes no pad event: pad_event called as a late frame would).
+    M.off=true
+    M.pad_event('chat')
+    assert(#opened==3 and last()=='[StellarCoop] STOP: '..M.OFF..'\n','coop off: '..tostring(last()))
+    M.off=false
+    M.box.open_pad,M.say=real.open_pad,real.say
+end)()
+
 -- View held 1 s (event 7) on the routes of spec 6.9: nothing open, nothing; in the lobby world near a seat (seat_hint
 -- has a word) lobby_key, away from one nothing; the chat box open, the pad words go to its pad layer and View held is
 -- dropped; the SBO menu open, on any tab, closes and nothing else opens; while the menu waits for a key, nothing.

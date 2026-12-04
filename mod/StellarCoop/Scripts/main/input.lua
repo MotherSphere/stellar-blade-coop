@@ -102,8 +102,14 @@ end
 -- waits for a key only back acts: it stops the wait (menu.nav). The co-op saves' question takes up, down, select and
 -- back. A pad alone is never stuck anywhere.
 -- closet (D-pad Left tapped, the native part's event 14, after its left) opens nothing: SB binds CrossKey_Left to that
--- button and main/pass.lua asks closet off, so it should not come. One that still comes is logged only. The chat
--- keyboard is the function wheel's Chat. With the chat box open its left went to the box.
+-- button and main/pass.lua asks closet off, so it should not come. One that still comes is logged only. With the chat
+-- box open its left went to the box.
+-- chat (D-pad Left pressed with LB already held, the native part's event 15, after its left) opens the chat box on its
+-- pad keyboard through the chat module's export (M.chat_wheel, the function wheel's Chat), in a world with our HUD
+-- shown, none of our screens open, the game neither paused nor showing one of its own screens and no fight or cutscene
+-- (the function wheel's guard, M.functions.guard: one read of EVE a second for both). Otherwise it logs why and does
+-- nothing. The box's refusal (outside a session, chat off) is said, as the function wheel's Chat says it. SB still gets
+-- LB and D-pad Left.
 -- function wheel (D-pad Right held 1 s, the native part's event bike) opens the function wheel (main/functions.lua),
 -- in a world with our HUD shown, none of our screens open (the host's question, the Sessions screen and the Create a
 -- session screen included) and the game neither paused nor showing one of its own screens, such as its inventory or
@@ -121,7 +127,7 @@ end
 -- (back with nothing of ours up among them, so SB's own Back runs) go on down this list. R3 and the D-pad Right press
 -- are read by the page's tick, not here. An off closet's stub answers nil: nothing changes.
 M.PAD={'up','down','left','right','select','back','menu','tab_left','tab_right','bike','refresh','pause_tab','wheel',
-    'closet'}
+    'closet','chat'}
 -- bike_key: EVE on the bike or off it, logged as a command is. A refusal also goes on screen, in
 -- English as the bike gives it, since the press shows nothing else.
 function M.bike_press(by)
@@ -177,6 +183,22 @@ function M.pad_event(what)
         log('pad: function wheel')
         if M.off then return M.report(false,M.OFF) end
         return M.functions.press('pad')
+    end
+    if what=='chat' then
+        local why=not M.hud_shown and 'our HUD is not shown'
+            or (M.approval.is_open() or M.lobby.is_open() or M.code_box.is_open() or M.box.is_open() or M.menu.is_open()
+                or M.saves_ui.is_open() or M.open_screen()~=nil) and 'one of our screens is open'
+            or M.kit~=nil and M.kit.paused(true) and 'the game is paused or shows one of its screens'
+            or M.functions~=nil and M.functions.guard()
+        if why then log('pad: chat ignored: '..why); return end
+        log('pad: chat')
+        if M.off then return M.report(false,M.OFF) end
+        local ran,ok,message,shown=pcall(function() return M.chat_wheel.run() end)
+        if not ran then ok,message,shown=false,ok,nil end
+        if message==nil then return log('pad: chat: the online sessions are off') end -- Their stub answers nothing.
+        log(tostring(message))
+        if shown~=nil then M.say(shown,message) elseif not ok then M.say(tostring(message),message) end
+        return
     end
     if what=='closet' then return log('pad: D-pad Left tap ignored') end
     if M.approval.is_open() then return M.approval.nav(what) end

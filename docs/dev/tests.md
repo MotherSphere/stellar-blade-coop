@@ -690,7 +690,10 @@ fails the test. The `main/` tests load `main/fixture.lua` first, with UE4SS stub
   question, the two boxes and the host's question, which ignores them for 1 s and never takes View held; LB, RB and Y
   taken and doing nothing there; the Online tab's event 12 going to the pause tab only, the open menu and the host's
   question keeping their focus; at most 8 a frame; an older DLL without it; event 14 (D-pad Left tapped) opening
-  nothing and saying nothing, only a log line, the chat box's left while it is open; View held opening nothing with nothing open), the Online tab's
+  nothing and saying nothing, only a log line, the chat box's left while it is open; event 15 (LB held, then D-pad
+  Left) opening the chat box on its pad keyboard through `M.chat_wheel`, refused with one log line while the game is
+  paused, one of our screens is open, our HUD is hidden or in a fight, the box's refusal said, coop off reported; View
+  held opening nothing with nothing open), the Online tab's
   close from a fake
   `coop_pause_close` (its three answers, an older DLL without it), the mouse in the menu and on the host's question (a
   left click going to the pause menu's Online tab while a pause menu holds it), the focus watchdog's reset, the Lua
