@@ -316,5 +316,6 @@ body is drawn or an asset is asked.
 - The 31 clips with SB's held sound notify state (ladder slide, wall run) play those sounds on any full body. No
   counter shows how often.
 - The interior and passage state bits are not sent yet: no module says when EVE is inside an SBO Xion room.
-- The realm AnimBP has no ponytail physics node yet. Lock-on, swim, glide, climb, aim and rifle play its ground state.
+- The realm AnimBP's ponytail physics (one KawaiiPhysics node with SB's settings, on for look 0) is not tested in the
+  game yet. Lock-on, swim, glide, climb, aim and rifle play its ground state.
 - The first show that needs an asset plays without that key. The asset loads for the next one.
