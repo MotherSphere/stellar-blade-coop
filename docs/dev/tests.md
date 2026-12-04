@@ -863,6 +863,10 @@ fails the test. The `main/` tests load `main/fixture.lua` first, with UE4SS stub
   until +30 s with a guard who comes at +9 s, one who never comes and one 4 m off the point;
 - `online/modes/nightop/recruiter_text_test` also checks that `ui/text/culture.lua`'s `CULTURES` holds exactly the
   culture names of the recruiter's `TEXT`, the names `ui/text_test` reads;
+- `ui/kit/menu_hud_test` covers the SBO menu's HUD entry (`ui/kit/menu_hud.lua`) over a fake UMG; among its checks:
+  on a controller (any pad, an Xbox one in the test) SB's PlayStation LB glyph, then its D-pad Left glyph, for pad
+  chat, with no key cell and no arrow; neither glyph when one of the two textures is missing, with one line; the LB
+  glyph gone back on the keyboard; the lead counting the LB glyph.
 - `ui/kit/wheel_test` covers the wheel (`ui/kit/wheel.lua`) on a fake kit: the slot under a direction for 3 to 6
   slots, the stick's sectors, the pages split (11 emotes as 6 and 5), the game's piece sizes and pivots at 80 %, the
   open (the input taken with no cursor, the mouse centred), pointing with the stick and the mouse (past 60 units, once

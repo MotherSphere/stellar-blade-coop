@@ -16,7 +16,7 @@ The [Online page](#pause-menu) of the game's pause menu stays as it was.
 | --- | --- | --- |
 | The [function wheel](#function-wheel) | F1 held (`closet_key`, the Settings row "Function wheel") | D-pad Right held 1 s |
 | The SBO menu on its Online tab | F5 (`menu_key`, the Settings row "Online menu") | (none) |
-| [Chat](#session-chat) on its keyboard | Enter opens the box without the strip | The Chat entry of the function wheel |
+| [Chat](#session-chat) on its keyboard | Enter opens the box without the strip | LB held, then D-pad Left; or the Chat entry of the function wheel |
 
 Within 3 m of a camp phone booth every opener of the menu opens the Online tab ([Co-op line](#co-op-line)). In the
 [SBO lobby](../online/lobby.md#the-lobby-menu) world F5 opens the lobby menu. There View held sits EVE down on a hall
@@ -47,7 +47,8 @@ the icons are the keys the game's own key map gives those actions. If that widge
 own key images instead and `UE4SS.log` says that the part is left out until the mod reloads.
 
 The HUD's item column shows the menu's entry: a chat glyph (a speech bubble), then Enter's key cell on a keyboard. On
-a controller it shows the chat glyph alone. The entry shows with the Stellar Closet module on or off.
+a controller it shows the chat glyph, then the LB and D-pad Left glyphs. Every controller shows the PlayStation
+glyphs. The entry shows with the Stellar Closet module on or off.
 
 ### Online tab
 
@@ -296,7 +297,8 @@ yet.
 
 A controller drives the SBO menu, the [chat](#session-chat) box, the [join popups](#join-popups) and the [co-op saves'
 question](playing-with-a-friend.md#co-op-saves). A tap of D-pad Left stays the game's: it opens nothing of the mod.
-Chat on a controller is the Chat entry of the [function wheel](#function-wheel). View is also the game's Scan button: the game still gets the press. The controller in the menu has not
+Hold LB, then press D-pad Left to open the [chat](#chat-on-a-controller) box on its keyboard. The Chat entry of the
+[function wheel](#function-wheel) opens it too. The game still gets LB and D-pad Left. View is also the game's Scan button: the game still gets the press. The controller in the menu has not
 been tested in game yet. Outside the menu, D-pad Right held for 1 s opens the [function wheel](#function-wheel), in a
 world with none of the mod's screens or the game's menus open; the game still gets the press as D-pad Right.
 
@@ -344,6 +346,7 @@ it sees: `pad: XInput pads connected: 0` (the slots, 0 to 3), `pad: no XInput pa
 input back and reads XInput: `pad: Slate's handler given back (coop off); XInput instead`. The `engine=` line of
 `coop-status.txt` says which one it reads, `pad=slate` or `pad=xinput`. `UE4SS.log` says `[StellarCoop] pad: menu` each
 time a View hold reaches an open screen of the mod; `[StellarCoop] pad: function wheel` each time a D-pad Right hold asks for the function wheel;
+`[StellarCoop] pad: chat` each time LB and D-pad Left ask for the chat box, or `pad: chat ignored: <why>`;
 `[StellarCoop] pad: wheel` each time a D-pad Left hold asks for the [emote wheel](#emote-wheel), or
 `pad: wheel ignored: <why>`. With an older `StellarCoop.dll` it says
 `Native pad unavailable (no controller in the co-op menu): <why>` once. The keyboard works as before.
@@ -559,7 +562,10 @@ typed while the strip shows.
 
 ### Chat on a controller
 
-The Chat entry of the [function wheel](#function-wheel) opens the box on its keyboard. Its Replies key opens the quick-reply strip. The mouse cursor shows,
+Hold LB, then press D-pad Left to open the box on its keyboard. The Chat entry of the [function wheel](#function-wheel)
+does the same. LB pressed after D-pad Left opens nothing. LB and D-pad Left open the box in a world with the HUD shown,
+none of the mod's screens open, the game neither paused nor on one of its menus and no fight or cutscene. Its Replies
+key opens the quick-reply strip. The mouse cursor shows,
 so the keys and the chips take clicks too. The box opened by Enter shows the strip at the first controller button, at
 Tab or at a left click.
 
@@ -599,8 +605,8 @@ keeps working. Other scripts than the Latin one need the keyboard and the input 
   the lines typed before. With nobody connected, leaving the lobby world clears the history as the end of a session
   does, and a warp to another hall, the hop to an arena or the return to Xion each leave it.
 - While you host or have joined an online session and nobody is connected yet, the box opens too. Your lines stay on
-  your screen, with the same grey notice once. The pad chat (the function wheel's Chat, the quick-reply strip, the
-  on-screen keyboard) works then.
+  your screen, with the same grey notice once. The pad chat (LB and D-pad Left, the function wheel's Chat, the
+  quick-reply strip, the on-screen keyboard) works then.
 - Outside an online session and the PvP lobby, Enter shows `Chat needs a session or the PvP lobby.`, at most once every 10 s.
 - `chat=off` in [coop-settings.txt](settings.md#coop-settingstxt), or the Chat section of the Settings tab, hides your
   friend's lines and sends none. Enter then shows `Chat is off (SBO menu, Settings, Chat).`
