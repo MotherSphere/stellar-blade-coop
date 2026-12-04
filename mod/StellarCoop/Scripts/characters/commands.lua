@@ -3,7 +3,7 @@
 -- SBO License 1.0 or later, in LICENSE and at github.com/MotherSphere/stellar-blade-coop; NOTICE adds a permission.
 -- coop character <name> puts that character of characters/roster.lua on EVE; coop character off gives EVE back;
 -- coop character <name> mix keeps EVE's suit materials on her body; coop character list names the roster; coop
--- character alone, or status, prints the status line. o.wear is
+-- character alone, or status, prints the status line; coop character probe logs the real size check. o.wear is
 -- M.characters (nil without the Steam link). characters/wiring.lua builds it with new(o) at each Lua load and
 -- main/loader.lua merges it into the command table.
 local Roster=require('characters.roster')
@@ -13,7 +13,8 @@ function Commands.new(o)
     local self={}
     function self.character(sub,extra)
         local mix=extra=='mix' and Roster.get(sub)~=nil
-        if extra~=nil and not mix or sub~=nil and sub~='off' and sub~='list' and sub~='status' and not Roster.get(sub) then
+        if extra~=nil and not mix or sub~=nil and sub~='off' and sub~='list' and sub~='status'
+            and sub~='probe' and not Roster.get(sub) then
             return false,USE
         end
         if sub=='list' then
@@ -24,6 +25,7 @@ function Commands.new(o)
         if not o.wear then return false,'coop character needs the Steam link and the native part' end
         if sub=='off' then return o.wear.off() end
         if sub==nil or sub=='status' then return o.wear.status() end
+        if sub=='probe' then return o.wear.probe() end
         return o.wear.put(sub,mix)
     end
     return self
