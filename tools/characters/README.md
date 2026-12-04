@@ -126,7 +126,9 @@ work folder you name.
   (Mother Sphere's 40 cm front locks on the 17-18 cm `Ab-Side-L-A` and `Ab-Side-R-A`). `also: {"to": rig chain root,
   "share": s}` lays a second rig chain at its own lengths on the top of her strand: share `s` of the weight in its span
   goes to it, the rest to the first chain (Mother Sphere's long side strands: 0.4 of their top 22 cm on the Side chains,
-  which take a larger share of a head turn than the Long chains).
+  which take a larger share of a head turn than the Long chains). With `"whole": true` in `also` the second chain is
+  laid at equal arc lengths on all of her strand instead. Its root bone gets no weight: the span of that bone stays on
+  the first chain. Below it the second chain takes share `s` (Rael's 60 cm ponytail: 0.4 on `Ab-Side-L-D-01`).
 - A hair with no strand bones of its own (Kara's: every vertex on her head bone) names the rig's own mesh in the hair
   map's `weights_from` and is run with `--hair-mesh <the rig mesh glb>`. A vertex held by her root bone alone then
   takes the weights of the nearest vertices of that mesh (inverse distance over `neighbours`, 8). The map's `fit`

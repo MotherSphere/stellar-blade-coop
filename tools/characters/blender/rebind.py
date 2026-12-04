@@ -805,6 +805,8 @@ if HAIR:
     # A chain is "her bone": "rig chain root", or {"to": root, "own_length": true, "also": {"to": root, "share": s}}.
     # own_length: the rig chain keeps its bone lengths from her first joint; her strand past its end goes to its last bone.
     # also: a second rig chain at its own lengths on the top of her strand takes share s of the weight it spans.
+    # With "whole": true in also, the second chain is laid at equal arc lengths on all of her strand and takes share s of it
+    # below its root bone's span.
     for kr, spec in HAIR['chains'].items():
         c = {'to': spec} if isinstance(spec, str) else spec; nr = c['to']; al = c.get('also')
         if kr not in KB or nr not in HI or (al and al['to'] not in HI): FAIL.append(f'hair: chain {kr} -> {spec} names a missing bone'); continue
@@ -815,15 +817,18 @@ if HAIR:
         if t is not None and t[-1] > L: FAIL.append(f'hair: {nr} ({t[-1]:.1f} cm) is longer than her strand {kr} ({L:.1f} cm)'); continue
         tp, sh, L = lay(pts, kp, npth, t); target.update(tp)
         if al:
-            ap = rig_chain(al['to']); ta = own(ap)
-            if ta[-1] > L: FAIL.append(f'hair: {al["to"]} ({ta[-1]:.1f} cm) is longer than her strand {kr} ({L:.1f} cm)'); continue
-            tq, sq, _ = lay(pts, kp, ap, ta, top=True); target.update(tq); f = float(al['share'])
+            ap = rig_chain(al['to']); ta = None if al.get('whole') else own(ap)
+            if ta is not None and ta[-1] > L: FAIL.append(f'hair: {al["to"]} ({ta[-1]:.1f} cm) is longer than her strand {kr} ({L:.1f} cm)'); continue
+            tq, sq, _ = lay(pts, kp, ap, ta, top=ta is not None); target.update(tq); f = float(al['share'])
+            if ta is None:   # whole: the second chain's root does not move (SB's rigs weight theirs near 0); its span stays on the first chain
+                sq = {k: {n: x for n, x in v.items() if n != ap[0]} for k, v in sq.items()}
             for k in kp:
                 inside = sum(sq[k].values())
                 sh[k] = {**{n: x * (1 - f * inside) for n, x in sh[k].items()}, **{n: x * f for n, x in sq[k].items()}}
         share.update(sh)
         log(f'hair: {kr} ({len(kp)} bones, {L:.1f} cm) on {nr} ({len(npth)} bones' + (f', its own {t[-1]:.1f} cm' if t is not None else '') + ')'
-            + (f', {al["share"]} of its top {ta[-1]:.1f} cm on {al["to"]}' if al else ''))
+            + ((f', {al["share"]} of its top {ta[-1]:.1f} cm on {al["to"]}' if ta is not None else f', {al["share"]} of all of it on {al["to"]}')
+               if al else ''))
     RW = raw_weights(KBG); HWT = []; bad = collections.Counter()
     for vi in ROWS['hair']:
         acc = collections.defaultdict(float)
