@@ -1182,7 +1182,13 @@ bool step() {
       request.clear();
       break;
     case coop::Command::sprun: // SP's run: SB's save, its stage entry and the way back, the game thread's.
-      event(coop::pose::ask_sprun(coop::parse_request(request)));
+      if (const coop::Request ask = coop::parse_request(request); ask.sprun == 4) { // The party id: the link's own.
+        if (link)
+          link->set_party(ask.number);
+        event(ask.number ? "SP party: run " + std::to_string(ask.number) : std::string("SP party: off"));
+      } else {
+        event(coop::pose::ask_sprun(ask));
+      }
       request.clear();
       break;
     case coop::Command::tiers: // World tiers' lines: the job on SB's logic thread takes them.
@@ -1421,7 +1427,7 @@ bool step() {
     // dropped. While our zone or the pair's is a solo area (Link::solo_pair: a Boss Challenge, a NIKKE stage, a
     // training room, the Matrix 11 demo room, a test zone), story together and the shared fight read the pair as
     // unlinked, as on another map: the pair's SBS and fight lines are dropped and theirs send nothing. The world and
-    // the quests go on.
+    // the quests go on. Players of one SP run (the same party id, sprun party) share its arena: no solo area there.
     names_watch(linked);
     std::vector<coop::FightLine> fights = loaded ? link->take_fight() : std::vector<coop::FightLine>();
     // Asset names (SBA lines) come from every member: each goes to its sender's ghost slot, out of what the shared

@@ -864,7 +864,8 @@ fails the test. The `main/` tests load `main/fixture.lua` first, with UE4SS stub
   lines not sent, the per-pass cap, the `link=` line, the host's `spstart` and the guest's start). `run/run_test`
   covers a run from the co-op save (each Lua refusal with no file written, a native refusal removing the request on
   the next tick, the way out of SBO Xion, the request right
-  before `sprun start`, the result and the way back, a Lua reload mid-run). `ui/page_test` covers SP's page and
+  before `sprun start`, the result and the way back, a Lua reload mid-run, the party id sent as `sprun party` while
+  the phase is `run` and `off` after it). `ui/page_test` covers SP's page and
   `xion/spots_test` the SBO Xion spots.
   `online/modes/sp/sp_test` covers `coop sp` including a public host with `friends_ask=on`. It also covers the four
   Beta Seeds words, `buy` by number or by id included;
@@ -1268,8 +1269,9 @@ and `tools/install.py` names its program after that path (`tests/native/game/cod
   kept, ours sent once to each member past the handshake and once at each change, a send Steam refuses sent at the
   next pass, ours sent again after her hello and her return from lost, hers as her `bike_of=` line after the
   `member=` lines (the latest only), gone when she leaves the lobby. `solo_pair()`: our zone type or the pair's last
-  one in a solo area, hers kept through 4 s with no vit line, forgotten at the session's end. The spot lines belong to
-  one session: neither status shows one after a leave and a new join;
+  one in a solo area, hers kept through 4 s with no vit line, forgotten at the session's end; false while our party id
+  (`set_party()`) is not 0 and her last vit line carries the same one, true again with another id or none. The spot
+  lines belong to one session: neither status shows one after a leave and a new join;
 - `link_pose_cap_test`: the adaptive pose rate (`PoseCap` in `link/pose_cap.h`), one reading a second: a calm link and a
   lone bad reading never step; two readings in a row over the line (queue time or pending bytes) step down 60, 30, 20,
   to the first cap under the player's `send_rate`, never below 20; 10 calm readings step up one cap; a step up undone

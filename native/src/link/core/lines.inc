@@ -222,16 +222,21 @@ public:
         mate_ = mine, mate_at_ = now_, has_mate_ = true;
       return;
     }
-    if (vitals_sent_ && now_ - vitals_at_ < (mine == vitals_ ? kVitalsAgainMs : kVitalsEveryMs))
+    if (vitals_sent_ &&
+        now_ - vitals_at_ < (mine == vitals_ && party_ == vitals_party_ ? kVitalsAgainMs : kVitalsEveryMs))
       return;
-    const std::string line = vit_line(mine);
+    const std::string line = vit_line(mine, party_);
     bool sent = false;
     for (auto &p : peers_)
       if (p.compatible && p.accepted && send(p, line.data(), line.size(), kUnreliable) == kResultOk)
         sent = true;
     if (sent)
-      vitals_ = mine, vitals_at_ = now_, vitals_sent_ = true;
+      vitals_ = mine, vitals_party_ = party_, vitals_at_ = now_, vitals_sent_ = true;
   }
+  // Our SP run's party id (online/modes/sp/run/run.lua's sprun party, through glue/steam.cpp): FNV-1a 32 of the
+  // run's id, 0 out of a run. Our vit lines carry it; solo_pair() reads a pair of the same run as no solo area.
+  // Worker thread.
+  void set_party(uint64_t run) { party_ = static_cast<uint32_t>(run); }
   // The pair's life for the shared fight (fight/enemies/engine.h's Worker), as of the last tick(): life_of() her vitals
   // while a session holds and her last line is under kMateMs old (mate_vitals()), else unknown.
   Life mate_life() const {
@@ -278,15 +283,18 @@ public:
   // Whether online play pauses toward the pair (glue/steam.cpp keeps story together and the shared fight off): our
   // zone type (ours) or the pair's last vit line names a solo zone (solo_zone()). Hers counts whatever its age while
   // the session holds (chat_session() forgets it at the end), so a load into or out of a Boss Challenge or a few lost
-  // unreliable lines never resume the shared fight for a moment. As of the last tick().
+  // unreliable lines never resume the shared fight for a moment. Never while our party id (set_party()) is not 0 and
+  // her last vit line carries the same one: the arena of one SP run, a Boss Challenge, is shared by its players.
+  // As of the last tick().
   bool solo_pair(uint32_t ours) const {
-    if (solo_zone(ours))
-      return true;
     const uint64_t pair = partner();
     for (auto &p : peers_)
-      if (pair && p.id == pair)
-        return p.has_vitals && solo_zone(p.vitals[vital::zone]);
-    return false;
+      if (pair && p.id == pair) {
+        if (party_ && p.has_vitals && p.party == party_)
+          return false;
+        return solo_zone(ours) || (p.has_vitals && solo_zone(p.vitals[vital::zone]));
+      }
+    return solo_zone(ours);
   }
 private:
   // Her vitals while a session holds and they are under kMateMs old: those of the member with that SteamID, or with no

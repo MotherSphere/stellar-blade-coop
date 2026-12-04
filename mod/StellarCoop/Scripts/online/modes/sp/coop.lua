@@ -147,7 +147,7 @@ function C.new(o)
             if s.mode~='guest' then log('SP start line "'..tostring(text)..'" ignored: EVE is not a guest')
             elseif not tier then log('SP start line "'..tostring(text)..'" not read')
             else
-                local ok,why=o.run.start(math.tointeger(tonumber(tier)),'guest')
+                local ok,why=o.run.start(math.tointeger(tonumber(tier)),'guest',nil,run) -- His run id: one party.
                 log(string.format('the host started tier %s (run %s): %s%s',tier,run,ok and '' or 'refused: ',
                     tostring(why)))
             end

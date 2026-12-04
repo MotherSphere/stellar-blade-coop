@@ -456,3 +456,7 @@ A zone of one player is a zone whose ZoneTable type is 2 to 6. The game's ESBZon
   starts it again. The shared world and the shared quests go on. `coop-link.log` says `online play paused toward the
   pair: a solo area` and `online play resumed toward the pair`. The pair's type counts whatever its age while the
   session holds, so a load or a few lost vit lines never resume the shared fight for a moment.
+- Players of one Survival Protocol run share its arena, a Boss Challenge. While the run's phase is `run`,
+  `online/modes/sp/run/run.lua` sends `sprun party <id>`: FNV-1a 32 of the run id, which a guest takes from the host's
+  start line. `sprun party off` goes when the run ends. The vit line carries that id as a 14th number. While ours is
+  not 0 and the pair's last vit line carries the same one, `Link::solo_pair()` is false.

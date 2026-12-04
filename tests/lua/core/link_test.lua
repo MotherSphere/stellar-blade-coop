@@ -1794,6 +1794,13 @@ do
     files[STATUS]=HEAD..'friend=1 0 x\nmate=900 1600 0 50 5 200 1000 0 0 0 0 1\n'
     fresh.changes()
     assert(fresh.mate()==nil,'The 12 numbers of before: no vitals')
+    -- An SP run's party id as an optional fourteenth number (link/protocol.h's vit line): party, 0 without it.
+    files[STATUS]=HEAD..'friend=1 0 x\n'..MATE13
+    fresh.changes()
+    assert(fresh.mate().party==0)
+    files[STATUS]=HEAD..'friend=1 0 x\nmate=900 1600 0 50 5 200 1000 0 0 0 0 1 5 4294967295\n'
+    fresh.changes()
+    assert(fresh.mate().zone==5 and fresh.mate().party==4294967295)
     for t=-1,8 do assert(Link.solo(t)==(t>=2 and t<=6),t) end
     assert(Link.solo(nil)==false and Link.solo('5')==false)
     -- zone() from the engine line; spots() from the spot lines.
@@ -1942,6 +1949,11 @@ for _,line in ipairs(lines) do assert(not line:find('^vit='),'vit= stays out of 
 assert(door.host().id=='1' and door.host().pair=='21' and door.others()==2)
 assert(door.vitals('21').life==1 and door.vitals('22').life==4 and door.vitals('22').hp==1 and door.vitals('23')==nil)
 assert(door.vitals('21').zone==0 and door.vitals('22').zone==6,'Her zone type, the thirteenth number')
+files[STATUS]=CROWD:gsub('vit=22 '..V12..'4 6\n','vit=22 '..V12..'4 6 77\n')
+door.changes()
+assert(door.vitals('22').zone==6 and door.vitals('22').party==77 and door.vitals('21').party==0,'Her party id')
+files[STATUS]=CROWD
+door.changes()
 assert(door.slot(1).mate().life==4 and door.slot(2).mate()==nil and door.slot(1).friend()=='Lucas')
 assert(door.summary()=='Co-op: hosting Kaanta +1.' and door.ping()==40 and door.cap()==4)
 files[STATUS]=CROWD:gsub('friend=1 0 Kaanta\n',''):gsub('member=21 0 1','member=21 0 0'):gsub('pair=21','pair=0')

@@ -347,13 +347,15 @@ function Link.read_rules(word)
     return rules
 end
 -- The mate= line's thirteen numbers, in the native part's order (link/protocol.h's vital); zone: her zone's type.
+-- A fourteenth, her SP run's party id, follows while she is in one: party, 0 without it.
 local VITALS={'hp','max_hp','shield','max_shield','blocks','beta','max_beta','burst','max_burst','tachy','max_tachy',
     'life','zone'}
-local MATE='^mate='..('(%d+) '):rep(12)..'(%d+)$'
-local VIT='^vit=(%d+) '..('(%d+) '):rep(12)..'(%d+)$' -- A member's: her SteamID, then the same thirteen.
+local MATE='^mate='..('(%d+) '):rep(12)..'(%d+) ?(%d*)$'
+local VIT='^vit=(%d+) '..('(%d+) '):rep(12)..'(%d+) ?(%d*)$' -- A member's: her SteamID, then the same numbers.
 local function vitals_of(v,from)
     local out={}
     for i,key in ipairs(VITALS) do out[key]=tonumber(v[from+i]) end
+    out.party=tonumber(v[from+#VITALS+1]) or 0
     return out
 end
 -- Whether a zone type (ZoneTable's, as the vitals and zone() carry it) is a solo area: 2 TrainningRoom, 3 SpiritRoom,

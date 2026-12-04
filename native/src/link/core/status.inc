@@ -161,18 +161,19 @@ public:
              std::to_string(p.cycle_difficulty) + " " + p.name + "\n";
     // The slot-0 member's vitals for the partner card (mate_vitals()): the host's on a guest, the pair's on the host.
     // Then each member's past the handshake, her SteamID first, for her row of the HUD. Neither in a match lobby.
-    const auto numbers = [](const Vitals &v) {
+    // Her SP run's party id follows as a fourteenth number while it is not 0 (ours in the loopback).
+    const auto numbers = [](const Vitals &v, uint32_t party) {
       std::string out;
       for (size_t i = 0; i < v.size(); ++i)
         out += (i ? " " : "") + std::to_string(v[i]);
-      return out;
+      return party ? out + " " + std::to_string(party) : out;
     };
     const Peer *zero = slot_zero();
     if (const Vitals *v = match() ? nullptr : mate_vitals(zero ? zero->id : 0))
-      s += "mate=" + numbers(*v) + "\n";
+      s += "mate=" + numbers(*v, !linked() ? party_ : zero ? zero->party : 0) + "\n";
     for (auto &p : peers_)
       if (const Vitals *v = !match() && p.compatible && p.accepted ? mate_vitals(p.id) : nullptr)
-        s += "vit=" + std::to_string(p.id) + " " + numbers(*v) + "\n";
+        s += "vit=" + std::to_string(p.id) + " " + numbers(*v, p.party) + "\n";
     // Our life state and HP, from our last vitals read while a session holds and it is under kMateMs old (the revive's
     // read, which the partner card's line does not give).
     if (has_own_ && chatting() && now_ - own_at_ < kMateMs)

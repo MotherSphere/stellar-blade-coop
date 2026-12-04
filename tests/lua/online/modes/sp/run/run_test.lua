@@ -22,7 +22,7 @@ end
 -- The fake runtime and economy. f.events: what was asked of the native part and what the request file went through,
 -- in order. f.request: the request on disk. f.result: sbo-result.txt's run and ended. f.stuck: removals that fail.
 local function fake()
-    local f={status=SLOT..'sprun=off\n',events={},logs={},now=0,ticks=0,n=0,slot=true,mode='none',off=false}
+    local f={status=SLOT..'sprun=off\n',events={},party={},logs={},now=0,ticks=0,n=0,slot=true,mode='none',off=false}
     f.tiers={{tier=1,open=true,stage='Stage_a',name='One'},{tier=2,open=true,stage='Stage_b',name='Two'},
         {tier=3,open=false,stage='Stage_c',name='Three'}}
     local function event(e) f.events[#f.events+1]=e end
@@ -62,6 +62,7 @@ local function fake()
     f.run=Run.new({status=function() return f.status end,
         ask=function(line)
             if f.noask then return false,'no link' end
+            if line:find('^sprun party ') then f.party[#f.party+1]=line return true end -- f.party, out of f.events
             event('ask '..line)
             return true
         end,
@@ -449,4 +450,45 @@ assert(f.run.start(1))
 f.status=st({asks=1,why='newest'})
 f.run.tick()
 assert(phase(f)=='idle' and not f.run.left())
+-- run_sends_party_on_and_off: sprun party <FNV-1a 32 of the run id> once the phase is run (the native part's solo
+-- area exemption between players of one run), sprun party off once it is idle again or after coop off. A guest's party
+-- is the host's run id from his start line. An ask that failed goes again at the next tick.
+assert(Run.party_id('')==0x811c9dc5 and Run.party_id('a')==0xe40c292c and Run.party_id('foobar')==0xbf9cf968)
+f=fake()
+f.run.tick()
+assert(#f.party==0 and f.run.party()==0)
+assert(f.run.start(2))
+f.run.tick()
+assert(#f.party==0 and f.run.party()==0) -- the start waits for its answer
+f.status=st({asks=1,tier='2',saved='1',start='1'})
+f.run.tick()
+local h=Run.party_id('run1')
+assert(f.run.party()==h and #f.party==1 and f.party[1]=='sprun party '..h,table.concat(f.party,', '))
+f.run.tick()
+assert(#f.party==1)
+f.status=st({asks=1,start='1',left='1'})
+f.run.tick()
+assert(f.run.party()==0 and #f.party==2 and f.party[2]=='sprun party off')
+f.run.tick()
+assert(#f.party==2)
+f=fake()
+f.mode='guest'
+f.run.tick()
+assert(f.run.start(1,'guest',nil,'host-run-7'))
+f.status=st({asks=1,start='1'})
+f.run.tick()
+assert(f.party[1]=='sprun party '..Run.party_id('host-run-7') and f.run.state().run=='run1')
+f.off=true
+f.run.tick()
+assert(f.run.party()==0 and f.party[2]=='sprun party off')
+f=fake()
+f.run.tick()
+assert(f.run.start(1))
+f.status=st({asks=1,start='1'})
+f.noask=true
+f.run.tick()
+assert(#f.party==0)
+f.noask=false
+f.run.tick()
+assert(#f.party==1 and f.party[1]=='sprun party '..Run.party_id('run1'))
 print('sp_run_test ok')

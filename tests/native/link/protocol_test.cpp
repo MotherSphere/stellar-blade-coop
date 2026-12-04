@@ -296,6 +296,18 @@ int main() {
       assert(solo_zone(t) == (t >= 2 && t <= 6));
     assert(wire_zone(6) == 6 && wire_zone(7) == 0 && wire_zone(255) == 0 && wire_zone(0) == 0);
   }
+  // vit_party_field_roundtrip: an SP run's party id (FNV-1a 32 of its run id) rides as a fourteenth number, only when
+  // it is not 0; a line without it reads as party 0. 0, a value over 32 bits or a fifteenth number is no vitals line.
+  {
+    const Vitals pv{1500, 1600, 30, 50, 5, 400, 1000, 0, 0, 0, 0, 1, 5};
+    assert(vit_line(pv, 0) == vit_line(pv));
+    assert(vit_line(pv, 4294967295u) == p + " vit 1500 1600 30 50 5 400 1000 0 0 0 0 1 5 4294967295");
+    const Message pm = parse_text(vit_line(pv, 4294967295u));
+    assert(pm.kind == Kind::vitals && pm.vitals == pv && pm.a == 4294967295u);
+    assert(parse_text(vit_line(pv, 77)).a == 77 && parse_text(vit_line(pv)).a == 0);
+    for (const char *tail : {" 0", " 4294967296", " 77 1", " x", " -1", " 07x"})
+      assert(parse_text(vit_line(pv) + tail).kind == Kind::invalid);
+  }
   // A player's life from her vitals: life state 2 (Coma) reads coma before the HP-0 clause, since the game leaves a
   // Coma EVE at HP 0; down in 3 to 5 or at HP 0, alive in 1 or 6, unknown otherwise.
   {
@@ -2019,6 +2031,16 @@ int main() {
         std::string("sprun start  1 x"), std::string("sprun start 1 \xc3\xa9"), std::string("sprun start 1 a\tb"),
         std::string("sprun start 1 ") + stage40 + "a", std::string("sprun list 1"), std::string("sprun back 1"),
         std::string("sprun go"), std::string("sprun stop"), std::string("sprun  list"), std::string("sprunlist")})
+    assert(parse_request(bad).command != Command::sprun);
+  // party_word_parse: sprun party <1 to 2^32-1> (our SP run's party id) or sprun party off (0), in number.
+  const Request pp = parse_request("sprun party 4294967295\r\n");
+  assert(pp.command == Command::sprun && pp.sprun == 4 && pp.number == 4294967295u && pp.stage.empty());
+  const Request po = parse_request("sprun party off");
+  assert(po.command == Command::sprun && po.sprun == 4 && po.number == 0);
+  assert(parse_request("sprun party 1").number == 1);
+  for (const char *bad : {"sprun party", "sprun party 0", "sprun party 4294967296", "sprun party -1", "sprun party x",
+                          "sprun party 1 2", "sprun party  1", "sprun party on", "sprun party 1.5",
+                          "sprun party off 1"})
     assert(parse_request(bad).command != Command::sprun);
   // World tiers (fight/tiers/tiers.h): on, off, the test word force <0-4> and a line of rates in decimal digits (0 to
   // 10, in millionths) with three EffectTable ids. Rates take no sign, exponent, comma or seventh decimal.

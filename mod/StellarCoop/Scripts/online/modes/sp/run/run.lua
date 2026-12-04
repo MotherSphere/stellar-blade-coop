@@ -9,6 +9,8 @@
 -- written before a reload would be stale at the arena. Then SP's result for the run id, 3 s, sprun back (again while
 -- refused) until returned=1. The request goes after a refusal, a result or the game leaving the run: a request left on
 -- disk arms SP at the next map load. The economy pays only while no trip is on.
+-- While the phase is run, the native part has our party id (sprun party <id>, sprun party off out of a run): its link
+-- reads the arena as no solo area between players of the same run (link/core.h's solo_pair).
 local Enemy=require('core.enemy')
 local Run={}
 Run.ANSWER=10  -- Seconds for the native part's answer to sprun back.
@@ -26,6 +28,12 @@ local NO_LINE='coop-status.txt has no sprun line: the native part is off, or old
 local BUSY='coop sp start: a Survival Protocol run is under way: coop sp back ends it'
 -- sprun back refusals that a later ask cannot change: the trip ends with them (run.h's Why words).
 local FINAL={left=true,nostart=true,notrun=true,stuck=true,off=true,fault=true,build=true,verb=true,slot=true}
+-- A run's party id for the native part: FNV-1a 32 of its run id (a string), 1 to 2^32-1 (0 means none, so 0 reads 1).
+function Run.party_id(run)
+    local h=0x811c9dc5
+    for i=1,#run do h=((h~run:byte(i))*0x01000193)&0xffffffff end
+    return h==0 and 1 or h
+end
 
 -- o: status() the native part's status text; ask(line) a request for it: true, or false and why; slot(command) true,
 -- or false and why off a co-op save; mode() host, guest, none or nil (no Steam link yet); off() true after coop off;
@@ -38,6 +46,7 @@ function Run.new(o)
     local said_drop=nil -- The last removal's why, logged once.
     local out=false -- leave()'s way out of SBO Xion settled, or an arena trip over (left()).
     local out_why=nil -- The last leave()'s failure after its ask (left()'s second value).
+    local party_sent=0 -- The party id the native part has from us (sprun party), 0 for off.
 
     local function line() return Enemy.parse(o.status(),'sprun') end
     -- The native part's trip: 'run' (SB's entry returned 1, no way back asked yet), 'back' (SB's reload under way)
@@ -113,9 +122,10 @@ function Run.new(o)
     end
 
     -- coop sp start <tier>, the page's start and the cabinet's start. role: solo (the default), host or guest (an online
-    -- session's; a guest's tier is not checked here, SP decides). kind: nil, or raid (world.raids' arena trip). True,
+    -- session's; a guest's tier is not checked here, SP decides). kind: nil, or raid (world.raids' arena trip). party:
+    -- the run id players of the run share (a guest's: the host's, from his start line), our own run id when nil. True,
     -- what happens and the run id the request carries (taken now, written to SP's request later), or false and why.
-    function self.start(tier,role,kind)
+    function self.start(tier,role,kind,party)
         role=role or 'solo'
         if math.type(tier)~='integer' or tier<1 or tier>6 then return false,'the tier is a whole number from 1 to 6' end
         if not ROLE[role] then return false,'the role is solo, host or guest' end
@@ -148,7 +158,7 @@ function Run.new(o)
         if not ok then return false,why end
         local run,rw=o.economy.run_id()
         if not run then return false,rw end
-        t={phase='idle',tier=tier,role=role,kind=kind,stage=entry.stage,run=run}
+        t={phase='idle',tier=tier,role=role,kind=kind,stage=entry.stage,run=run,party=party}
         out,out_why=false,nil -- A new trip: an earlier leave() or arena trip says nothing about it.
         local me=o.me()
         if me and me.map==XION then
@@ -214,6 +224,12 @@ function Run.new(o)
     end
     -- The trip for the page: {phase, tier, run, why} (why: the last trip's end or refusal, nil after a way home).
     function self.state() return {phase=t.phase,tier=t.tier,run=t.run,why=t.why} end
+    -- Our party id (Run.party_id of the shared run id) while the phase is run and coop is on, else 0.
+    function self.party()
+        local id=t.party or t.run
+        if t.phase~='run' or o.off() or not id then return 0 end
+        return Run.party_id(id)
+    end
 
     local steps={}
     function steps.xion(s)
@@ -317,6 +333,9 @@ function Run.new(o)
             end
         end
         if t.phase=='idle' then o.economy.tick() end
+        -- The party id to the native part on each change; an ask that failed goes again at the next tick.
+        local party=self.party()
+        if party~=party_sent and o.ask('sprun party '..(party==0 and 'off' or party)) then party_sent=party end
     end
     return self
 end

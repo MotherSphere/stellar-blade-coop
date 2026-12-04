@@ -56,8 +56,8 @@ end
 local trip={phase='idle'}
 local starts={}
 local run={
-    start=function(tier,role)
-        starts[#starts+1]=tier..' '..role
+    start=function(tier,role,_,party)
+        starts[#starts+1]=tier..' '..role..(party and ' '..party or '')
         if role=='solo' and L._mode~='none' then return false,'solo only' end
         trip={phase='start',tier=tier,run='R'..tier}
         return true,'started'
@@ -171,7 +171,7 @@ assert(not ok and why:find('host starts') and #starts==n,why)
 -- The guest hears the host's start: its own run, role guest. A bad line or one heard as host starts nothing.
 hear('spstart','6 R6')
 R.tick()
-assert(starts[#starts]=='6 guest' and has('the host started tier 6 (run R6)'),table.concat(logs,'\n'))
+assert(starts[#starts]=='6 guest R6' and has('the host started tier 6 (run R6)'),table.concat(logs,'\n'))
 n=#starts
 hear('spstart','7 R7'); hear('spstart','x'); R.tick()
 assert(#starts==n and has('not read'))

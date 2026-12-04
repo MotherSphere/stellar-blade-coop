@@ -96,6 +96,7 @@ struct Peer {
   std::string cycle_sent;
   // Her last vitals (her vit line) and when they came: the partner card's and the shared fight's, for the partner.
   Vitals vitals{};
+  uint32_t party = 0; // Her SP run's party id from her last vit line, 0 for none.
   uint64_t vitals_at = 0;
   bool has_vitals = false;
   bool say_logged = false; // One chat drop line per 60 s line, never with a text.

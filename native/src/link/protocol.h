@@ -10,8 +10,8 @@
 //   SBC<protocol> ping <seq> <ms>, SBC<protocol> pong <seq> <ms>,
 //   SBC<protocol> photo <0|1|s|c> <both|notice> (the synced photo mode: ours, and whether she may pause our game for
 //   it; c: the host's cutscene plays),
-//   SBC<protocol> say <text> (a chat line, chat_clean()), SBC<protocol> vit <13 whole numbers> (her partner card,
-//   then her zone type),
+//   SBC<protocol> say <text> (a chat line, chat_clean()), SBC<protocol> vit <13 whole numbers> [<party>] (her partner
+//   card, then her zone type, then her SP run's party id while she is in one),
 //   SBC<protocol> pak <hash> <name> (link/pak_list.h: one mod container her game loads, by name, with its hash in 16
 //   hex digits; up to kMaxMods of them, unless her mod_names=off), then SBC<protocol> paks <count> <hash> (the .pak
 //   mods her game loads, for a warning when they differ; it ends her list of pak lines),
@@ -159,7 +159,9 @@ constexpr int kProtocol = 34; // Bump on any wire change. 1 was the first link (
                               // since the lobby tag turns it away first. 34 raises the proof's cap to 512 characters
                               // for the SBO name it carries (its nam claim) and lets a hello be kMaxHello bytes; a
                               // protocol-33 game counts such a hello invalid. Public lobbies show the SBO name of a
-                              // proof that passed. An older peer (6: v0.1.1, 7: v0.2.0, 9: v0.3.0,
+                              // proof that passed. 34 also adds the vit line's party id, a fourteenth number sent
+                              // only in an SP run (online/modes/sp/run/run.lua), which an earlier protocol-34 build
+                              // counts invalid. An older peer (6: v0.1.1, 7: v0.2.0, 9: v0.3.0,
                               // 10: stage 2's builds, 11: v0.4.0-beta.1, 12: v0.5.0-beta.1, 13: v0.6.0-beta.1 to beta.3,
                               // 14: v0.7.0-beta.1, 17: a v0.7.5 test build, 18: v0.7.5, 19: v0.8.0 to v0.10.0, 20:
                               // v0.11.0, 29: v0.12.0 and v0.12.1; 15, 16, 21 to 28 and 30 to 33 were never released) is
@@ -397,7 +399,8 @@ inline bool spot_why(std::string_view w) {
 }
 struct Message {
   Kind kind = Kind::invalid;
-  uint64_t a = 0, b = 0; // hello: protocol, game build. ping/pong: sequence, sender's clock in ms. photo: '0', '1',
+  uint64_t a = 0, b = 0; // hello: protocol, game build. vitals: her SP run's party id, 0 for none. ping/pong:
+                         // sequence, sender's clock in ms. photo: '0', '1',
                          // 's' or 'c', then 1 for both. pak: the container's hash. paks: the count of .pak mods,
                          // their hash. dlc: the DLC's app id. camps?, camps, spot?, spot: id. rest: the resting
                          // member's SteamID, not 0. mark: its number, from 1. start:
@@ -459,11 +462,14 @@ constexpr size_t kMaxModeWord = 16;
 inline std::string mode_line(const std::string &text) { return "SBC" + std::to_string(kProtocol) + " mode " + text; }
 // A Doro race line of a match round, reliable, the same way: one that parse() would not read as Kind::dr is never sent.
 inline std::string dr_line(const std::string &text) { return "SBC" + std::to_string(kProtocol) + " dr " + text; }
-// Our vitals, unreliable: on change and each second (link/core.h).
-inline std::string vit_line(const Vitals &v) {
+// Our vitals, unreliable: on change and each second (link/core.h). party: our SP run's party id (link/core.h's
+// set_party()), a fourteenth number only when it is not 0, so a line out of a run reads as it did before.
+inline std::string vit_line(const Vitals &v, uint32_t party = 0) {
   std::string line = "SBC" + std::to_string(kProtocol) + " vit";
   for (uint32_t x : v)
     line += " " + std::to_string(x);
+  if (party)
+    line += " " + std::to_string(party);
   return line;
 }
 // The .pak mods our game loads beyond the base game's (link/pak_list.h), reliable, once to each friend past the
@@ -801,7 +807,7 @@ inline Message parse(const char *data, size_t size) {
   std::string text(data, size);
   if (text.find('\0') != std::string::npos)
     return m;
-  std::string f[2 + std::tuple_size_v<Vitals>], rest;
+  std::string f[3 + std::tuple_size_v<Vitals>], rest; // The vit line's: the tag, vit, the vitals, the party id.
   const std::string versioned_tag = "SBC" + std::to_string(kProtocol);
   if (split(text, f, 2, nullptr) && f[0] == "SBC" && f[1] == "accept") {
     m.kind = Kind::accept;
@@ -892,13 +898,16 @@ inline Message parse(const char *data, size_t size) {
       m.kind = Kind::count;
   } else if (split(text, f, 2, nullptr) && f[0] == versioned_tag && f[1] == "end") {
     m.kind = Kind::end;
-  } else if (split(text, f, 2 + m.vitals.size(), nullptr) && f[0] == versioned_tag && f[1] == "vit") {
+  } else if (size_t n = 2 + m.vitals.size();
+             (split(text, f, n, nullptr) || split(text, f, ++n, nullptr)) && f[0] == versioned_tag && f[1] == "vit") {
     uint64_t x = 0;
     for (size_t i = 0; i < m.vitals.size(); ++i) {
       if (!number(f[2 + i], x) || x > kMaxVital)
         return Message();
       m.vitals[i] = static_cast<uint32_t>(x);
     }
+    if (n > 2 + m.vitals.size() && (!number(f[n - 1], m.a) || !m.a || m.a > UINT32_MAX)) // The party id: 1 to 2^32-1.
+      return Message();
     if (plausible_vitals(m.vitals))
       m.kind = Kind::vitals;
   } else if (split(text, f, 3, nullptr) && f[0] == versioned_tag && f[1] == "camps?") {
@@ -1157,10 +1166,11 @@ inline std::string masked(std::string_view text) {
 // and so are each word's quest ID and group. For SP's run (online/modes/sp/run.h) "sprun list" (the stages SB knows,
 // in the log), "sprun start <tier 1-6> <stage word>" (SB's save, then SB's stage entry for the stage whose key text is
 // that word: 1 to kMaxStage letters, digits or underscores, read by Lua from SP's catalogue) and "sprun back" (SB's
-// reload of the co-op slot from a run or from a type-5 zone, SBO Xion). For world tiers (fight/tiers/tiers.h) "tiers
-// on", "tiers off", "tiers set <1-6> <hp> <atk> <e1> <e2> <e3>" (rates 0 to 10 as millionths() reads them, EffectTable
-// ids 0 to 2^31-1) and the test word "tiers force <0-4>". For raid bosses (world/raids/raid.h) "raid spawn" with its
-// ten fields and "raid drop".
+// reload of the co-op slot from a run or from a type-5 zone, SBO Xion), "sprun party <1 to 2^32-1>" (our SP run's
+// party id, FNV-1a 32 of its run id: link/core.h's set_party()) and "sprun party off". For world tiers
+// (fight/tiers/tiers.h) "tiers on", "tiers off", "tiers set <1-6> <hp> <atk> <e1> <e2> <e3>" (rates 0 to 10 as
+// millionths() reads them, EffectTable ids 0 to 2^31-1) and the test word "tiers force <0-4>". For raid bosses
+// (world/raids/raid.h) "raid spawn" with its ten fields and "raid drop".
 enum class Command {
   none, host, invite, join, leave, report, off, loopback, record, replay, nightop, fight, freeze, saves, allow, deny,
   remove, copy, quests, camps, travel, mark, rows, gate, anim, shortcut, devinfo, gift, items, nightshop, roxanne,
@@ -1325,7 +1335,7 @@ struct Request {
   bool spot = false;            // travel spot: SB's position warp to at, no camp.
   Spot at{};                    // travel spot, sboxion enter: the place in whole centimetres and the yaw in whole
                                 // degrees.
-  uint8_t sprun = 0;            // sprun: 1 list, 2 start (number: the tier), 3 back.
+  uint8_t sprun = 0;            // sprun: 1 list, 2 start (number: the tier), 3 back, 4 party (number: the id, 0 off).
   std::string stage;            // sprun start: the stage word.
   uint8_t tiers = 0;            // tiers: 1 on, 2 off, 3 set (number: the line), 4 force (number: 0-4).
   std::array<uint32_t, 2> rate{}; // tiers set: hp and atk in millionths.
@@ -1811,6 +1821,13 @@ inline Request parse_request(std::string text) {
       r.command = Command::sboxion, r.on = enter, r.index = static_cast<uint32_t>(index);
   } else if (text == "sprun list" || text == "sprun back") {
     r.command = Command::sprun, r.sprun = text[6] == 'l' ? 1 : 3;
+  } else if (text == "sprun party off") {
+    r.command = Command::sprun, r.sprun = 4;
+  } else if (text.rfind("sprun party ", 0) == 0) {
+    std::string w[3];
+    uint64_t id = 0;
+    if (split(text, w, 3, nullptr) && number(w[2], id) && id && id <= UINT32_MAX)
+      r.command = Command::sprun, r.sprun = 4, r.number = static_cast<uint32_t>(id);
   } else if (text.rfind("sprun start ", 0) == 0) {
     std::string w[4];
     uint64_t tier = 0;
