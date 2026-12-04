@@ -85,6 +85,8 @@ p.tick('on',{{tier=1,boss=false,addr=0xa1}})
 assert(near(find('vector','mesh161','Base Color Tint'),0.18,1.8,0.27))
 assert(near(find('vector','mesh161','EmissiveColor'),0.10,1.00,0.15))
 assert(count('scalar')==0)
+-- the first colour of a class is logged once
+assert(#logs==1 and logs[1]=='world tiers: CH_M_NA_03_BP_C coloured (tier 1)',logs[1])
 -- painted once: the next passes (each Mesh read a new object) make no paint call
 calls={}
 for _=1,8 do t=t+0.25 p.tick('on',{{tier=1,boss=false,addr=0xa1}}) end
@@ -108,6 +110,8 @@ p=new()
 actors={actor(0xd1,'X_C')}
 p.tick('on',{{tier=1,boss=false,addr=0xee}})
 assert(#calls==0 and scans==1)
+-- a scan that matches none of the listed is logged, at most once a minute
+assert(#logs==1 and logs[1]:find('matched none of the 1 listed',1,true),logs[1])
 p.tick('on',{})
 assert(#calls==0)
 
