@@ -385,6 +385,28 @@ do
     assert(made[lamps.night[1]].shown==false and made[lamps.day[1]].shown==true,'Given back at coop off')
     for p in pairs(made) do streamed[p]=nil end
 end
+-- 16c. SBO Xion's lamps: its levels start shown and no SB sequence hides them, so with daynight=off in solo their day
+--      side is written though the sky is never ours there; the clock's night then lights them.
+do
+    local X='/game/sbo_world/xion_p'
+    local lamps,made=Rule.MAPS[X].lamps,{}
+    local function level(shown)
+        local l={shown=shown}
+        l.type=function() return 'UObject' end
+        l.IsValid=function() return true end
+        l.SetShouldBeVisible=function(self,v) self.shown=v end
+        return setmetatable(l,{__index=function(self,k) if k=='bShouldBeVisible' then return rawget(self,'shown') end end})
+    end
+    for _,p in ipairs(lamps.night) do made[p]=level(true); streamed[p]=made[p] end
+    settings.daynight,st.state=false,'off'
+    local DX=Daynight.new(o)
+    eve,st.el=new_eve(0x6A0,X),-5; DX.slow(false); DX.slow(false)
+    assert(asked[#asked]=='sky off' and made[lamps.night[1]].shown==false and made[lamps.night[2]].shown==false,
+        'Out while the sky is not ours')
+    settings.daynight,st.state=true,'cycle'; DX.slow(false)
+    assert(made[lamps.night[1]].shown==true and made[lamps.night[2]].shown==true,'Lit at night')
+    for p in pairs(made) do streamed[p]=nil end
+end
 -- 17. Review Focus 1: a new load at night finds the tagged layer (no second AddComponentByClass), hides the domes
 --     again; coop off after that reload shows every dome.
 eve=new_eve(0x700,W); st.el=-10; D.slow(false); local added=calls.add_component
