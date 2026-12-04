@@ -26,7 +26,7 @@ is no runtime DLL to ship.
 `<game>/SB/Binaries/Win64/ue4ss/Mods/StellarCoop`. It refuses while the game runs.
 
 ```
-python3 tools/install.py [--game <Stellar Blade folder>] [--dry-run] [--ue4ss] [--zip [PATH] | --uninstall | --pak <folder>]
+python3 tools/install.py [--game <Stellar Blade folder>] [--dry-run] [--ue4ss] [--zip [PATH] | --uninstall | --pak <folder>] [--realm-pak <folder>]
 python3 tools/install.py --auth-local [--game <Stellar Blade folder>] [--dry-run] [--ue4ss] [--pak <folder>]
 ```
 
@@ -36,12 +36,13 @@ python3 tools/install.py --auth-local [--game <Stellar Blade folder>] [--dry-run
 | `--game <folder>` | The Stellar Blade folder (the default points at one particular Steam library; see `--help`) |
 | `--dry-run` | Runs the tests and the build, then says what an install would back up, remove and write, and changes nothing |
 | `--zip [PATH]` | Runs the tests and the build, then writes a release zip (by default `build/StellarCoop-<version>.zip`) instead of installing. Needs a clean tree; no game folder needed |
-| `--uninstall` | Backs up the hall lobby pak files in `~mods` and the installed folder, then removes them. No tests and no build; with `--dry-run` it changes nothing |
+| `--uninstall` | Backs up the hall lobby pak files in `~mods`, the realm pak files in `~mods/SBORealm` and the installed folder, then removes them. No tests and no build; with `--dry-run` it changes nothing |
 | `--pak <folder>` | Installs the mod, then copies the hall lobby pak `zSBO_Lobby.pak`, `.ucas` and `.utoc` from the folder into `<game>/SB/Content/Paks/~mods`. With `--dry-run` it changes nothing |
+| `--realm-pak <folder>` | Installs the mod, then copies the realm pak `zSBO_Realm_P.pak`, `.ucas` and `.utoc` (built by `tools/realm/realm_pak_build.py`) from the folder into `<game>/SB/Content/Paks/~mods/SBORealm`. A folder without one of the three files is refused before the tests. Not with `--zip` or `--uninstall`. With `--dry-run` it changes nothing |
 | `--auth-local` | Builds the owner's test DLL, whose SBO sign-in goes to `http://127.0.0.1:8787` (see [Local sign-in test build](#local-sign-in-test-build)). Not with `--zip` |
 | `--ue4ss` | Installs the mod, then SBO's UE4SS package for the game's build into `<game>/SB/Binaries/Win64` (see [UE4SS](#ue4ss)). Not with `--zip` or `--uninstall`. With `--dry-run` it changes nothing |
 
-Except with `--zip` or `--ue4ss`, the game's UE4SS `Mods` folder must exist. `--pak` also needs
+Except with `--zip` or `--ue4ss`, the game's UE4SS `Mods` folder must exist. `--pak` and `--realm-pak` also need
 `<game>/SB/Content/Paks`. `--ue4ss` needs `<game>/SB/Binaries/Win64/SB-Win64-Shipping.exe`.
 
 A run does these steps in order:

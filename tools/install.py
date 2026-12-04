@@ -264,7 +264,7 @@ def install_pak(sources, paks, dry_run):
     for path in sources:
         shutil.copyfile(path, paks / path.name)
         if sha256(paks / path.name) != sha256(path):
-            sys.exit(f'{paks / path.name} does not hash like {path}: run --pak again')
+            sys.exit(f'{paks / path.name} does not hash like {path}: install it again')
     print(f'Installed {len(sources)} pak files into {paks}')
 
 

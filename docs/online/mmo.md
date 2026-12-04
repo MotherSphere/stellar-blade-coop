@@ -16,6 +16,10 @@ code is written from those pages.
 - `coop realm with <steamid>` adds that SteamID to the members her join lists. `coop realm with off` drops it. It is
   for the one-PC group test with a member bot (`sbo-world-bots --host <her steamid>`). A build without the sign-in
   refuses it.
+- `coop realm spike [speed|off]` spawns one test body 3 m to her right. It wears her body mesh and runs the realm
+  AnimBP of the pak `zSBO_Realm_P` (`tools/realm/README.md`), which plays SB's `IdleRun_BS_Peaceful2D` at `speed`
+  cm/s (0 to 800, 0 when not given). A second `spike` frees the first body. `off` frees it alone. Without the pak it
+  answers `SBO_Realm_AnimBP not loaded`. It is a test of the pak and needs no sign-in.
 
 - `coop name` asks her SBO name from the server. `coop name <pseudo>` checks the name first (`PUT /v1/me/name` with
   `"check":true`, nothing stored), then sets it. The answer comes as a notice in the player's language. A name over 48

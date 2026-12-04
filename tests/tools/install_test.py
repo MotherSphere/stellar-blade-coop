@@ -427,7 +427,7 @@ with tempfile.TemporaryDirectory() as tmp:
     try:
         code, out = run(install.install_pak, install.pak_sources(src), lobby, False)
     finally: install.shutil = shutil_
-    assert code == f'{lobby / "zSBO_Lobby.pak"} does not hash like {src / "zSBO_Lobby.pak"}: run --pak again', code
+    assert code == f'{lobby / "zSBO_Lobby.pak"} does not hash like {src / "zSBO_Lobby.pak"}: install it again', code
     assert run(install.install_pak, install.pak_sources(src), lobby, False)[0] is None
     assert files_of(paks) == {**others, **{f'~mods/{n}': d for n, d in pak2.items()}}
     (src / 'zSBO_Lobby.ucas').rename(tmp / 'aside.ucas')

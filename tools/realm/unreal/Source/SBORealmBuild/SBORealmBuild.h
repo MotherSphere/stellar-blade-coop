@@ -20,13 +20,13 @@ class USBORealmBuildLibrary : public UBlueprintFunctionLibrary
 	GENERATED_BODY()
 
 public:
-	// The spike's AnimGraph on a new AnimBP: a float member variable Speed feeds X of a blend space player of
-	// BlendSpace (Y stays 0), its pose goes through a Slot node named Slot into the output pose. Then the AnimBP is
-	// compiled. Returns "" when it compiled without error, else what failed.
 	// A blend space factory set to Skeleton: its TargetSkeleton is not visible to Python.
 	UFUNCTION(BlueprintCallable, Category = "SBO Realm")
 	static UFactory* BlendSpaceFactory(USkeleton* Skeleton);
 
+	// The spike's AnimGraph on a new AnimBP: a float member variable Speed feeds X of a blend space player of
+	// BlendSpace (Y stays 0), its pose goes through a Slot node named Slot into the output pose. Then the AnimBP is
+	// compiled. Returns "" when it compiled without error, else what failed.
 	UFUNCTION(BlueprintCallable, Category = "SBO Realm")
 	static FString WireSpike(UAnimBlueprint* Blueprint, UBlendSpaceBase* BlendSpace, FName Slot, FName Speed);
 };
