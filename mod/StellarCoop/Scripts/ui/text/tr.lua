@@ -623,6 +623,8 @@ return {
         needs='Başka bir ödül gerekiyor',confirm='%d Beta Seeds karşılığında almak için 3 sn içinde yeniden seç.',
         bought='Satın alındı. Oyun yeniden başlayınca görünür.',restart='Kıyafetler oyun açılınca görünür',
         cabinet='Survival Protocol',vending='Beta Seeds mağazası',no_tier='Survival Protocol seviye listelemiyor'},
+    -- The waiting notice (online/modes/sp/ui/notice.lua): the players and the cap are its two numbers.
+    sp={notice={waiting='SP sunucusu · oyuncular bekleniyor (%d/%d)',open='SP sunucusu · katılıma açık (%d/%d)'}},
     tiers={save='Bu kayıt',state='Durum',pay='Ödenmemiş öldürmeler',on='Açık',off='Kapalı',
         active='Etkin',held='Beklemede',seeds='%d Beta Seeds',
         now_on='Dünya seviyeleri bu kayıt için açık.',

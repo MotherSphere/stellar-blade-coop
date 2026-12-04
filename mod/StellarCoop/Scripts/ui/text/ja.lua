@@ -549,6 +549,8 @@ return {
         unavailable='現在利用不可',seeds='Beta Seeds：%d',tier='ティア%d',price='%d Beta Seeds',owned='所持',no_sale='非売品',
         needs='別の報酬が必要',confirm='3秒以内に再選択で%d Beta Seedsで購入します。',bought='購入済み。ゲーム再起動後に表示。',restart='衣装は再起動後に表示',
         cabinet='Survival Protocol',vending='Beta Seedsショップ',no_tier='Survival Protocolにティアがない'},
+    -- The waiting notice (online/modes/sp/ui/notice.lua): the players and the cap are its two numbers.
+    sp={notice={waiting='SPホスト · プレイヤー待機中 (%d/%d)',open='SPホスト · 参加受付中 (%d/%d)'}},
     tiers={save='このセーブ',state='状態',pay='未払いの撃破',on='オン',off='オフ',
         active='有効',held='保留中',seeds='%d Beta Seeds',
         now_on='このセーブのワールドティアをオンにしました。',

@@ -632,6 +632,8 @@ return {
         confirm='Seleziona di nuovo entro 3 s per comprare a %d Beta Seeds.',
         bought='Comprato. Si vede dopo il riavvio del gioco.',restart='Abiti visibili dopo un riavvio',
         cabinet='Survival Protocol',vending='Negozio Beta Seeds',no_tier='Survival Protocol non elenca livelli'},
+    -- The waiting notice (online/modes/sp/ui/notice.lua): the players and the cap are its two numbers.
+    sp={notice={waiting='Host SP · in attesa di giocatori (%d/%d)',open='Host SP · aperto per unirsi (%d/%d)'}},
     tiers={save='Questo salvataggio',state='Stato',pay='Uccisioni da pagare',on='Attiva',off='Disattiva',
         active='Attivi',held='In attesa',seeds='%d Beta Seeds',
         now_on='Livelli del mondo attivi per questo salvataggio.',

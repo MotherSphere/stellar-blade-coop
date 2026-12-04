@@ -709,6 +709,14 @@ for name in pairs(CULTURES) do
     end
     for _,k in ipairs({'open','locked','price','owned','no_sale','needs'}) do fits(name..'.spmenu.'..k,fill(sp[k]),VALUE) end
     for _,k in ipairs({'locked_why','confirm','bought'}) do fits(name..'.spmenu.'..k,fill(sp[k]),78) end
+    -- every_language_has_keys: the waiting-for-players line (online/modes/sp/ui/notice.lua), one line at the screen's right
+    -- edge, with the players and the cap as its two numbers.
+    for _,k in ipairs({'waiting','open'}) do
+        local t=w.sp and w.sp.notice and w.sp.notice[k]
+        assert(type(t)=='string',name..'.sp.notice.'..k..' is missing')
+        assert(select(2,t:gsub('%%d',''))==2,name..'.sp.notice.'..k..': two %d')
+        fits(name..'.sp.notice.'..k,t:format(1,2),40)
+    end
     -- Its two spots' hint in SBO Xion (online/modes/sp/xion/spots.lua), in the booth hint's place.
     for _,k in ipairs({'cabinet','vending'}) do fits(name..'.spmenu.'..k,'Shift+F12  '..sp[k],700//UNIT) end
     -- The world tiers' and the raid bosses' pages on the SBO menu's Modes tab; the raid page (world/raids/ui/page.lua): its

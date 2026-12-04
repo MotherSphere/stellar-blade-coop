@@ -293,6 +293,14 @@ The shared menu code reaches the module only through its exports. `main/ui.lua` 
 `main/pass.lua` asks `M.sp_spots.hint` for the hint. `main/keys.lua` and `main/input.lua` ask `M.sp_spots.press` before
 they open the normal menu.
 
+### The waiting notice
+
+While you host with no one linked, one line sits on the right edge of the screen (`ui/notice.lua`, kit group
+`sp_notice`): `SP host · waiting for players (1/2)` with no run, `SP host · open to join (1/2)` in a solo run.
+It is hidden when linked, as a guest, in the run's other phases, with the game paused (menus, cutscenes) and in
+photo mode. Its words are `sp.notice.waiting` and `sp.notice.open` in every `ui/text/` file.
+`tests/lua/online/modes/sp/ui/notice_test.lua` checks it over a fake kit.
+
 ## Not done yet
 
 - Tested in game on 3 December 2026, solo by keyboard: SP's leave, a death paid once, the page's start and leave, no

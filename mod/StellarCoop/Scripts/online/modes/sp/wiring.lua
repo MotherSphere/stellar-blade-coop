@@ -13,6 +13,7 @@
 -- The world export (sp_world): SP's world tier lines and their pay through this save's ledger, for fight.tiers.
 -- The raid export (sp_raid): SP's raid lines, the one ledger, the way out of SBO Xion and the arena trip, for
 -- world.raids.
+-- The waiting notice (ui/notice.lua) is a line on the screen's right edge while we host with no one linked.
 -- The party export (sp_party): the player count (a fake one from coop sp players), the run's phase and SP's wave file.
 return {
 uses={'online.modes.nightop','online.lobby'},
@@ -54,6 +55,17 @@ run=require('online.modes.sp.run.run').new({
     log=log,
     clock=os.clock,
 })
+-- The waiting notice on the screen's right edge (ui/notice.lua): ticked with the relay below; its group joins the kit at
+-- the first tick (M.kit exists once main/ui.lua has run).
+local notice=require('online.modes.sp.ui.notice').new({
+    kit=function() return M.kit end,
+    theme=require('ui.kit.kit').THEME,
+    settings=M.settings or {},
+    status=function() return M.sp.status end,
+    phase=function() return run.state().phase end,
+    world=function() return M.hud_shown==true end,
+    log=log,
+})
 -- The relay: SP's lines through SP's sbo-link-out.txt and our coop-sp-link-in.txt; coop sp start's role (solo or
 -- host) and the host's start sent to the guest.
 M.sp=require('online.modes.sp.coop').new({
@@ -65,7 +77,7 @@ M.sp=require('online.modes.sp.coop').new({
     off=function() return M.off end,
     settings=M.settings,
     log=log,
-    after=function() run.tick() end,
+    after=function() run.tick(); notice.tick() end,
     installed=economy.installed, -- Without SP its two files are neither read nor written.
 })
 -- The SBO lobby's B screen shows its Survival Protocol row only while this is true (online/lobby/wiring.lua).

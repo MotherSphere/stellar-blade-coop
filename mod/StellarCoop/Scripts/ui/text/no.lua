@@ -613,6 +613,8 @@ return {
         confirm='Velg igjen innen 3 s for å kjøpe for %d Beta Seeds.',
         bought='Kjøpt. Vises etter en omstart av spillet.',restart='Antrekk vises etter en omstart',
         cabinet='Survival Protocol',vending='Beta Seeds-butikk',no_tier='Survival Protocol har ingen nivåer'},
+    -- The waiting notice (online/modes/sp/ui/notice.lua): the players and the cap are its two numbers.
+    sp={notice={waiting='SP-vert · venter på spillere (%d/%d)',open='SP-vert · åpen for å bli med (%d/%d)'}},
     tiers={save='Denne lagringen',state='Tilstand',pay='Ubetalte drap',on='På',off='Av',
         active='Aktiv',held='På vent',seeds='%d Beta Seeds',
         now_on='Verdensnivåer er på for denne lagringen.',
