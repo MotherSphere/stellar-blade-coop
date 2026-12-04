@@ -56,8 +56,8 @@ inline bool real(const std::string &w, float &out) {
 }
 } // namespace detail
 
-// False for a field count other than 10, a tier outside 1-6, a negative id or index, a place or yaw not finite or a
-// rate outside 0-50. Char 0 is taken: NewActor returns null for it and the job answers nospawn.
+// False for a field count other than 10, a tier outside 1-6, a negative id, an index outside 0-255, a place or yaw
+// not finite or a rate outside 0-50. Char 0 is taken: NewActor returns null for it and the job answers nospawn.
 inline bool parse_spawn(const std::string &line, Spawn &s) {
   std::istringstream in(line);
   std::string w[11];
@@ -67,7 +67,7 @@ inline bool parse_spawn(const std::string &line, Spawn &s) {
   if (n != 10)
     return false;
   long long v[4];
-  const long long hi[4] = {6, INT32_MAX, UINT32_MAX, UINT32_MAX};
+  const long long hi[4] = {6, INT32_MAX, UINT32_MAX, UINT8_MAX}; // SpawnIndex: NewActor's byte, logic actor +0x620.
   for (int i = 0; i < 4; ++i)
     if (!detail::whole(w[i], i == 0 ? 1 : 0, hi[i], v[i]))
       return false;
@@ -83,7 +83,8 @@ inline bool parse_spawn(const std::string &line, Spawn &s) {
 }
 
 enum class State { off, idle, asked, up, killed, gone, fault, refused };
-enum class Why { none, theater, photo, eve, world, zone, nospawn, lost, drop };
+// nospot: no raid spot is read in game yet (world/raids/spots.lua), so the native part spawns nothing and refuses.
+enum class Why { none, theater, photo, eve, world, zone, nospawn, lost, drop, nospot };
 enum class Do { none, spawn, watch }; // what the job does this turn
 
 inline const char *state_word(State s) {
@@ -91,7 +92,8 @@ inline const char *state_word(State s) {
   return w[int(s)];
 }
 inline const char *why_word(Why y) {
-  static const char *const w[] = {"none", "theater", "photo", "eve", "world", "zone", "nospawn", "lost", "drop"};
+  static const char *const w[] = {"none",    "theater", "photo", "eve",  "world",
+                                  "zone",    "nospawn", "lost",  "drop", "nospot"};
   return w[int(y)];
 }
 
@@ -142,6 +144,12 @@ public:
       return Do::none;
     }
     return Do::spawn;
+  }
+
+  // An asked spawn refused before any game read (the glue's: no spot is read in game yet).
+  void refuse(Why w) {
+    if (state_ == State::asked)
+      set(State::refused, w);
   }
 
   // NewActor's answer: the GUID, or 0 for a null actor.

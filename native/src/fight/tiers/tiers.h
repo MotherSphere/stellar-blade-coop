@@ -8,8 +8,9 @@
 //
 // The facts (build 26123051, read in Ghidra):
 // - Logic actor: +0x20 GUID, +0xbc controlled (1: the local player's), +0x414 pending death (ApplyStat 0x141ba9960
-//   returns for stat 1 while it is non-zero), +0x61c EventSpawnId, +0x620 SpawnIndex, +0x638 the last player's GUID
-//   (0 or our EVE: one player per world; logic death 0x141baf820 takes it as the killer). FSBActor +0x49a player flag,
+//   returns for stat 1 while it is non-zero), +0x61c EventSpawnId, +0x620 SpawnIndex (a byte: the constructor
+//   0x141b9f7c0 zeroes one at 0x141b9fbf9), +0x638 the last player's GUID (0 or our EVE: one player per world; logic
+//   death 0x141baf820 takes it as the killer). FSBActor +0x49a player flag,
 //   +0x368 ActorType (3 Monster, 4 BossMonster, from game/types.h), +0x2600 life state (1 Spawn, 6 Spawning, 3 Dead,
 //   4 Despawn, 5 Destroy). +0x638 is set when the actor targeted EVE or her hit landed (game/types.h's kLastPlayer):
 //   a kill is a death of an actor EVE engaged, not only of one she hit last. The job casts each effect with the actor
@@ -41,6 +42,7 @@ namespace coop::fight::tiers {
 constexpr size_t kRowZone = 0x34, kRowRead = 0x144;
 constexpr size_t kRowCounts[] = {0x78, 0x88, 0x98, 0x140}; // EventOnDead, EventOnBattle, EventFirstTimeOnBattle, Cond.
 constexpr uint8_t kTypeMonster = 3, kTypeBoss = 4;
+constexpr uint8_t kZonePublic = 1; // ZoneTable row +0x25, ESBZoneType Zone_Public (enumerators 0x145e29730).
 constexpr int kStatHp = 1, kStatMaxHpRate = 4, kStatAttackRate = 28;
 constexpr size_t kMaxKept = 128, kRingSize = 16;
 constexpr uint32_t kChancePerMille = 50;          // 5 % of the eligible Monsters roll a tier
