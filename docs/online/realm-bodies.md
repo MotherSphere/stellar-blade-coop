@@ -106,7 +106,7 @@ The sender watches EVE on the game thread once a frame. Each event makes one rec
 - A1, a clip starts. For each of her custom animation slots that plays, the sender reads the play's GUID, then the
   other fields, then the GUID again. Two different GUIDs mean the game wrote the slot during the read: the slot waits a
   frame. A GUID other than the last one seen in that slot is a new play. Its clip's name goes through `clips_table.h`
-  to an id. A name not in the table makes no record. It is counted once per name.
+  to an id. A name not in the table makes no record. It is counted. The probe logs each such name once.
 - A2, a jump. The jump count going to 1 gives action 1, going to 2 gives action 2. Landing is no event: the `anim`
   mode leaves air.
 - A3, back to locomotion. Every slot stopped (not playing, or at weight 0 for 100 ms) after a play gives action 0.
@@ -152,10 +152,10 @@ SBO-Server's `world/tools/loadtest.py full40` checks both numbers within 15 % on
 
 ## Timing on the viewer
 
-The game thread draws each root D late: 100 ms plus the measured jitter, 250 ms at most. It blends between the last
-four samples. Past the last one the velocity carries the body up to 300 ms, then it holds. A body more than 2 m from
-its target, or between two samples more than 10 m apart, snaps. A far body is drawn 500 ms late between its 2 Hz
-samples.
+The game thread draws each root D late: 100 ms plus the measured jitter, 250 ms at most. It keeps the last four
+samples and blends between the two around the drawn time. Past the last one the velocity carries the body up to
+300 ms, then it holds. A body more than 2 m from its target, or between two samples more than 10 m apart, snaps. A far
+body is drawn 500 ms late between its 2 Hz samples.
 
 Moves follow the same delay. A record's elapsed time is `e = ago + 4 x age + rtt / 2` plus the wait since it arrived
 (`age` is the mid entry's 4 ms steps since the relay got that presence). When `e` is under D the move waits `D - e`
