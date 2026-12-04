@@ -21,6 +21,9 @@
 //   the row struct's reflection data (property params 0x145e04598, 0x145e045a8, 0x145e045b8, 0x145e046a8; Zone
 //   0x145e04518); SB's code reads +0x88 and +0x98 at 0x141a68440 and +0x140 at 0x141a6a440. EventOnSpawning +0x60
 //   (0x145e04588) is not counted.
+// - FSBActor +0x26a8: active. SetActiveActor 0x141a51c60 writes it. Spawn 0x141caa350 calls it with 0 at 0x141caaeee
+//   when the spawn row's bSpawnToActive (+0x4a) is 0; ZoneEvent_ActorActive's handler 0x141ca4980 sets it later. An
+//   inactive actor gets no logic tick (0x141acfda0), no AI (0x141a67e80) and no hit (0x141c73660): a parked story boss.
 // - Stats: MaxHP (2) = (1 + stat 4, MaxHPRate) x stat 3 (SetStat 0x141a68770), so a rate raise r gains stat 3 x r of
 //   MaxHP, which stat 1 (HP) then gets too. Stat 28, PhysicAttackRate, derives stat 26. 0x141c78870 truncates 1, 2, 3,
 //   26 and 27 but not 4 or 28, so the raise goes through the rates.
@@ -44,6 +47,7 @@ namespace coop::fight::tiers {
 constexpr size_t kRowZone = 0x34, kRowRead = 0x144;
 constexpr size_t kRowCounts[] = {0x78, 0x88, 0x98, 0x140}; // EventOnDead, EventOnBattle, EventFirstTimeOnBattle, Cond.
 constexpr uint8_t kTypeMonster = 3, kTypeBoss = 4;
+constexpr size_t kActive = 0x26a8; // FSBActor +0x26a8, SetActiveActor 0x141a51c60's flag (see above)
 constexpr uint8_t kZonePublic = 1; // ZoneTable row +0x25, ESBZoneType Zone_Public (enumerators 0x145e29730).
 constexpr int kStatHp = 1, kStatMaxHpRate = 4, kStatAttackRate = 28;
 constexpr size_t kMaxKept = 128, kRingSize = 16, kSpots = 4; // kSpots: the nearest kept actors on the status line
@@ -79,6 +83,7 @@ struct Actor {
   bool controlled = false, player = false; // la +0xbc, FSBActor +0x49a
   bool pending = false;                    // la +0x414 non-zero
   int32_t life = 0;                        // FSBActor +0x2600
+  bool active = false;                     // FSBActor +0x26a8 non-zero
   uint8_t type = 0;                        // FSBActor +0x368
   uint32_t spawn_id = 0, spawn_index = 0;  // la +0x61c, +0x620
   Row row;                                 // its spawn row; read only when spawn_id is not 0
@@ -278,9 +283,9 @@ public:
   // gives an actor's stat 3 for the raise.
   template <class HpValue> std::vector<Raise> census(const std::vector<Actor> &actors, bool rolling, HpValue hp_value) {
     std::vector<Raise> out;
-    std::vector<uint64_t> boss_zones; // zones of a live boss's spawn row: that arena's adds never roll
+    std::vector<uint64_t> boss_zones; // zones of a live active boss's spawn row: that arena's adds never roll
     for (const Actor &a : actors)
-      if (a.type == kTypeBoss && alive(a.life) && a.row.found)
+      if (a.type == kTypeBoss && alive(a.life) && a.active && a.row.found)
         boss_zones.push_back(a.row.zone);
     for (const Actor &a : actors) {
       const auto s = seen_.find(a.guid);
@@ -292,6 +297,8 @@ public:
         continue;
       if (!alive(a.life) && !gone(a.life))
         continue; // not made yet: look again next census
+      if (!gone(a.life) && !a.active)
+        continue; // parked by SB (a story boss before its event): look again once SB wakes it
       seen_[a.guid] = gone(a.life); // seen dead at first sight: it rolls when it comes back alive
       if (gone(a.life) || a.pending || a.controlled || a.player || a.spawn_id == 0 || !a.row.found)
         continue;

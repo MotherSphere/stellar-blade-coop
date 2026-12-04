@@ -58,6 +58,7 @@ bool tiers_read(uint64_t la, uint32_t guid, fight::tiers::Actor &a, uint64_t &fs
   a.spawn_index = at<uint8_t>(la + fight::kSpawnIndex); // A byte: the constructor zeroes it at 0x141b9fbf9.
   a.life = at<int32_t>(fsb + fight::kLife);
   a.type = at<uint8_t>(fsb + fight::kActorType);
+  a.active = at<uint8_t>(fsb + fight::tiers::kActive) != 0; // FSBActor +0x26a8, SetActiveActor 0x141a51c60's flag
   a.player = at<uint8_t>(fsb + fight::kPlayer) != 0;
   return true;
 }

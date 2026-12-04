@@ -21,7 +21,9 @@ World tiers are on by default on every co-op save. `coop tiers off` turns them o
 - EVE is not on a co-op save.
 
 The native part also holds new rolls by itself outside a Public zone (SB's zone row type is not `Zone_Public`), in a
-theater scene, in photo mode, in a net mode other than 0 and during a map load.
+theater scene, in photo mode, in a net mode other than 0 and during a map load. It skips an actor SB keeps inactive
+(FSBActor +0x26a8 is 0), such as a story boss parked before its zone event. That actor rolls once SB wakes it. A
+parked boss does not hold back the Monsters of its spawn row's zone.
 
 Lua sends the native part its lines one a pass: `tiers off`, one `tiers set <n> <hp> <atk> <e1> <e2> <e3>` per SP line
 (1 to 3 for the tier enemies, 4 to 6 for the boss lines up to SP's highest open tier), then `tiers on`.

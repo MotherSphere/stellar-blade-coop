@@ -29,7 +29,7 @@ std::vector<uint8_t> row_block(uint64_t zone, size_t count_at = 0, int32_t count
 
 Actor monster(uint32_t guid, uint64_t zone = 1) {
   Actor a;
-  a.guid = guid, a.life = 1, a.type = kTypeMonster, a.spawn_id = 1000 + guid, a.spawn_index = 2;
+  a.guid = guid, a.life = 1, a.active = true, a.type = kTypeMonster, a.spawn_id = 1000 + guid, a.spawn_index = 2;
   a.row = row_of(row_block(zone).data());
   return a;
 }
@@ -158,6 +158,23 @@ int main() {
     dead.life = 3;
     t.force(1);
     assert(t.census({dead, monster(6, 7)}, true, hp100).size() == 1);
+  }
+  { // parked: an inactive boss (FSBActor +0x26a8 0) is not raised and holds no zone. Its zone's Monsters roll. Once
+    // SB activates it, it rolls at the next census: it was never taken as seen.
+    Tiers t = armed();
+    Actor parked = boss(1, 9);
+    parked.active = false;
+    t.force(1);
+    auto out = t.census({parked, monster(2, 9)}, true, hp100);
+    assert(out.size() == 1 && out[0].guid == 2 && !out[0].boss);
+    assert(t.seen() == 1 && t.raised() == 1);
+    Actor add = monster(3, 9); // an inactive Monster waits too
+    add.active = false;
+    t.force(1);
+    assert(t.census({parked, add}, true, hp100).empty() && t.seen() == 1);
+    out = t.census({boss(1, 9)}, true, hp100);
+    assert(out.size() == 1 && out[0].guid == 1 && out[0].boss);
+    assert(t.census({add}, true, hp100).empty()); // the active boss holds zone 9 again
   }
   { // boss_swap: the highest boss line set; the MaxHP raise only with boss_hp; force boss on a Monster.
     Tiers t = armed();
