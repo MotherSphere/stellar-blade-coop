@@ -7,8 +7,10 @@
 // The realm's bodies on the game thread (DESIGN 10.1, 10.5 to 10.9): the one 256-slot table glue/steam.cpp's
 // realm_pass writes through realm_table_write. Each frame's body work in bodies_tick: the table copied when new,
 // the bodies Lua built (coop-realm-display.txt, read when Lua asks realm display) checked against the object array,
-// each root placed D late (smooth.h), the moves replayed (replay.h) with SB's single-node calls, each body hidden or
-// shown on change (rules.h), the audible set and the realm body set handed to the notify gate (notify_game.inc).
+// each root placed D late (smooth.h), the moves replayed (replay.h) with SB's single-node calls or, on a body that runs
+// the realm AnimBP (DESIGN 10.3), as dynamic montages through the montage UFunctions with the AnimBP's variables
+// written each frame, each body hidden or shown on change (rules.h), the audible set and the realm body set handed to
+// the notify gate (notify_game.inc).
 // Under its own SEH latch: the first fault hides every body it can, gives the hook slots back and stops the part for
 // the run (one log line); the realm session keeps running. coop off does the same without the log line: Lua's pass
 // stops with coop off, so the bodies stay hidden until a map change or the sweep of the next Lua load.
@@ -32,6 +34,17 @@
 //   2 propagates to the attached children (bHiddenInGame, +0x171 bit 2).
 // - AActor RootComponent +0x178; UActorComponent owner +0xb0 (SB's notifies read the mesh's owner there, FootStep
 //   0x1420194a0); an anim instance's outer +0x20 is its mesh (TriggerSingleAnimNotify 0x143fa1751).
+// Read twice for S7:
+// - FUN_142b7a660(UObject *, UFunction *, void *parms): UObject::ProcessEvent, the slot +0x218 of UAnimInstance's
+//   vtable 0x145947b70 and of the single-node vtable 0x1463c5090 (it checks the object's pending-kill flag in the
+//   object array, FunctionFlags +0xb0 bit 0x400 native, ParmsSize +0xb6, then runs the function's exec on a frame of
+//   the parms). AnimInstance.PlaySlotAnimationAsDynamicMontage's exec 0x1446d1550 holds its body inline (it builds the
+//   montage, then calls Montage_Play's body FUN_143fa22a0): there is no body to call, so the part calls the
+//   UFunction through ProcessEvent. Its parms (FPropertyParams 0x1464db500 to 0x1464db258): Asset +0x0, SlotNodeName
+//   (FName) +0x8, BlendInTime +0x10, BlendOutTime +0x14, InPlayRate +0x18, LoopCount (int32) +0x1c,
+//   BlendOutTriggerTime +0x20, InTimeToStartMontageAt +0x24, ReturnValue (UAnimMontage *) +0x28. Montage_Stop's
+//   (exec 0x1446d0840; FPropertyParams 0x1464dafc8, 0x1464daf98): InBlendOutTime +0x0, Montage +0x8 (null: every
+//   montage).
 namespace coop::pose {
 namespace {
 namespace mb = coop::mmo::bodies;
@@ -39,6 +52,7 @@ constexpr uint64_t kRealmPlaceRoot = 0x1441088f0;   // SetWorldLocationAndRotati
 constexpr uint64_t kRealmPlayAnim = 0x14411b6b0;    // PlayAnimation's body.
 constexpr uint64_t kRealmSetPosition = 0x14411b860; // SetPosition's body.
 constexpr uint64_t kRealmSetHidden = 0x14410e1a0;   // SetHiddenInGame's body.
+constexpr uint64_t kRealmProcessEvent = 0x142b7a660; // UObject::ProcessEvent (vtable +0x218).
 constexpr size_t kRealmRoot = 0x178, kRealmOwner = 0xb0, kRealmOuter = 0x20, kRealmInstance = 0x890,
                  kRealmProxy = 0x2a0, kRealmBlendInput = 0x7f8;
 constexpr uint8_t kRealmPropagate = 2;
@@ -47,6 +61,24 @@ using RealmPlaceRoot = void (*)(uint64_t comp, const float *location, const floa
 using RealmPlayAnim = void (*)(uint64_t comp, uint64_t asset, bool looping);
 using RealmSetPosition = void (*)(uint64_t comp, float seconds, bool fire_notifies);
 using RealmSetHidden = void (*)(uint64_t comp, bool hidden, uint8_t propagation);
+using RealmProcessEvent = void (*)(uint64_t object, uint64_t function, void *parms);
+// AnimInstance.PlaySlotAnimationAsDynamicMontage's and Montage_Stop's parms (offsets above).
+struct RealmPlaySlotParms {
+  uint64_t asset = 0;
+  int32_t slot_index = 0, slot_number = 0;
+  float blend_in = 0, blend_out = 0, rate = 1;
+  int32_t loops = 1;
+  float blend_out_trigger = -1.f, start = 0; // -1: the engine's own blend-out time.
+  uint64_t montage = 0;
+};
+static_assert(offsetof(RealmPlaySlotParms, slot_index) == 0x8 && offsetof(RealmPlaySlotParms, blend_in) == 0x10 &&
+              offsetof(RealmPlaySlotParms, loops) == 0x1c && offsetof(RealmPlaySlotParms, start) == 0x24 &&
+              offsetof(RealmPlaySlotParms, montage) == 0x28 && sizeof(RealmPlaySlotParms) == 0x30);
+struct RealmStopParms {
+  float blend_out = 0;
+  uint64_t montage = 0;
+};
+static_assert(offsetof(RealmStopParms, montage) == 0x8 && sizeof(RealmStopParms) == 0x10);
 constexpr float kRealmTopSpeed = 800;         // IdleRun_BS_Peaceful's Speed axis (its pak data).
 constexpr uint32_t kRealmDisplayMax = 1 << 20; // coop-realm-display.txt: 256 bodies and every clip line fit.
 
@@ -73,7 +105,26 @@ struct RealmBody {
   mb::Sampled drawn;
   float speed_set = -1;
   uint64_t clip_end_us = 0; // A clip that neither loops nor holds: back to locomotion then.
+  // On the realm AnimBP: its instance's index and serial, the jump pulse and a montage call that waits for the mesh's
+  // parallel tasks.
+  // single: Lua built it single-node; a body built on the AnimBP whose lines were refused gets neither path (its
+  // proxy is not a single-node one): placed and hidden only.
+  bool animbp = false, single = true;
+  int32_t instance_index = 0, instance_serial = 0;
+  mb::JumpPulse jump;
+  mb::MontageCall waiting;
+  uint16_t waiting_id = 0;
 };
+// The realm AnimBP's lines of the display (DESIGN 10.3), checked when taken: the montage UFunctions alive and named,
+// the slot FNames named DefaultSlot and UpperSlot. ok false: every body stays single-node.
+struct RealmAnimBP {
+  bool ok = false;
+  mb::DisplayVars vars;
+  uint64_t play = 0, stop = 0;
+  int32_t play_index = 0, play_serial = 0, stop_index = 0, stop_serial = 0;
+  mb::DisplaySlot slots[2];
+};
+RealmAnimBP realm_animbp;
 std::array<RealmBody, mb::kSlots> realm_bodies;
 mb::Slots realm_slots;
 uint32_t realm_slots_seq = 0;
@@ -110,7 +161,22 @@ bool realm_named(uint64_t object, const char *want) {
 
 // A new display: its clips checked by name, its bodies by their objects' ties (the mesh's owner is the actor, the
 // anim instance's outer is the mesh and the mesh's instance), each kept with its index and serial.
+bool realm_fname_is(const mb::DisplaySlot &n, const char *want) {
+  char text[64];
+  size_t len = 0;
+  return n.has && acts_name(n.index, n.number, text, sizeof text, len) && std::string_view(text, len) == want;
+}
 __declspec(noinline) void realm_take(const mb::Display &d) {
+  RealmAnimBP a;
+  a.vars = d.vars, a.play = d.fn_play, a.stop = d.fn_stop, a.slots[0] = d.slots[0], a.slots[1] = d.slots[1];
+  a.ok = d.vars.has && pilot::live(acts_read, objects, d.fn_play, &a.play_index, &a.play_serial) &&
+         realm_named(d.fn_play, "PlaySlotAnimationAsDynamicMontage") &&
+         pilot::live(acts_read, objects, d.fn_stop, &a.stop_index, &a.stop_serial) &&
+         realm_named(d.fn_stop, "Montage_Stop") && realm_fname_is(d.slots[0], "DefaultSlot") &&
+         realm_fname_is(d.slots[1], "UpperSlot");
+  if (d.vars.has && !a.ok)
+    ++realm_count_refused;
+  realm_animbp = a;
   realm_clip_object.fill(0);
   for (const mb::DisplayClip &c : d.clips) {
     int32_t i = 0, s = 0;
@@ -125,14 +191,17 @@ __declspec(noinline) void realm_take(const mb::Display &d) {
   for (const mb::DisplayBody &b : d.bodies) {
     listed[b.slot] = true;
     RealmBody &rb = realm_bodies[b.slot];
-    if (rb.listed && rb.actor == b.actor && rb.mesh == b.mesh && rb.who == b.who)
+    if (rb.listed && rb.actor == b.actor && rb.mesh == b.mesh && rb.who == b.who) {
+      rb.animbp = b.animbp && realm_animbp.ok, rb.single = !b.animbp;
       continue; // The same body: its state stays.
+    }
     rb = RealmBody();
     rb.listed = true, rb.who = b.who, rb.actor = b.actor, rb.mesh = b.mesh, rb.anim = b.anim;
-    int32_t ai = 0, as = 0;
+    rb.animbp = b.animbp && realm_animbp.ok, rb.single = !b.animbp;
     rb.ok = pilot::live(acts_read, objects, b.actor, &rb.actor_index, &rb.actor_serial) &&
             pilot::live(acts_read, objects, b.mesh, &rb.mesh_index, &rb.mesh_serial) &&
-            pilot::live(acts_read, objects, b.anim, &ai, &as) && at<uint64_t>(b.mesh + kRealmOwner) == b.actor &&
+            pilot::live(acts_read, objects, b.anim, &rb.instance_index, &rb.instance_serial) &&
+            at<uint64_t>(b.mesh + kRealmOwner) == b.actor &&
             at<uint64_t>(b.anim + kRealmOuter) == b.mesh && at<uint64_t>(b.mesh + kRealmInstance) == b.anim &&
             game::plausible(at<uint64_t>(b.actor + kRealmRoot));
     if (!rb.ok)
@@ -169,7 +238,71 @@ void realm_speed(RealmBody &b, const mb::BodySlot &s) {
   std::memcpy(reinterpret_cast<void *>(proxy + kRealmBlendInput), input, sizeof input);
   b.speed_set = speed;
 }
+// The realm AnimBP's instance of b, only while it is the one first seen, still the mesh's and the mesh runs no
+// parallel task (the instance's variables and montages are read there).
+bool realm_animbp_ready(const RealmBody &b) {
+  return realm_still(b.anim, b.instance_index, b.instance_serial) && at<uint64_t>(b.mesh + kRealmInstance) == b.anim &&
+         !at<uint64_t>(b.mesh + kAnimTask) && !at<uint64_t>(b.mesh + kAnimTask2);
+}
+void realm_store_bit(uint64_t anim, const mb::DisplayBit &bit, bool on) {
+  uint8_t &byte = *reinterpret_cast<uint8_t *>(anim + bit.offset);
+  byte = uint8_t((byte & ~bit.mask) | (on ? bit.mask : 0));
+}
+// The AnimBP's variables from the body's slot (replay.h's anim_vars), plain stores at the offsets Lua read.
+void realm_vars(RealmBody &b, const mb::BodySlot &s, uint64_t now) {
+  const mb::DisplayVars &v = realm_animbp.vars;
+  const mb::AnimVars a = mb::anim_vars(s.vx, s.vy, s.yaw, s.state, s.anim);
+  *reinterpret_cast<float *>(b.anim + v.speed) = a.speed;
+  *reinterpret_cast<float *>(b.anim + v.direction) = a.direction;
+  *reinterpret_cast<uint8_t *>(b.anim + v.mode) = a.mode;
+  *reinterpret_cast<uint8_t *>(b.anim + v.jump_kind) = b.jump.at(now);
+  realm_store_bit(b.anim, v.sprint, a.sprint);
+  realm_store_bit(b.anim, v.battle, a.battle);
+  realm_store_bit(b.anim, v.lock_on, a.lock_on);
+  realm_store_bit(b.anim, v.rifle, a.rifle);
+}
+// A montage call on the AnimBP through ProcessEvent: false while the instance is not ready (it waits a frame).
+bool realm_montage(RealmBody &b, const mb::MontageCall &m, uint16_t id, uint64_t now) {
+  if (m.kind == mb::MontageCall::jump) {
+    b.jump.set(m.jump_kind, now);
+    return true;
+  }
+  if (!realm_animbp_ready(b))
+    return false;
+  const auto event = game_function<RealmProcessEvent>(kRealmProcessEvent);
+  if (m.kind == mb::MontageCall::stop) {
+    if (!realm_still(realm_animbp.stop, realm_animbp.stop_index, realm_animbp.stop_serial))
+      return true;
+    RealmStopParms parms;
+    parms.blend_out = m.blend_out;
+    event(b.anim, realm_animbp.stop, &parms);
+    return true;
+  }
+  const uint64_t clip = realm_clip_object[id];
+  if (!clip || !realm_still(clip, realm_clip_index[id], realm_clip_serial[id])) {
+    realm_replay.ask(id);
+    return true;
+  }
+  if (!realm_still(realm_animbp.play, realm_animbp.play_index, realm_animbp.play_serial))
+    return true;
+  RealmPlaySlotParms parms;
+  parms.asset = clip;
+  parms.slot_index = realm_animbp.slots[m.slot].index, parms.slot_number = realm_animbp.slots[m.slot].number;
+  parms.blend_in = m.blend_in, parms.blend_out = m.blend_out, parms.rate = m.rate, parms.loops = m.loops;
+  parms.start = m.start_s;
+  event(b.anim, realm_animbp.play, &parms);
+  return true;
+}
 void realm_play(RealmBody &b, const mb::Play &p, uint64_t now) {
+  if (b.animbp) {
+    const mb::MontageCall m = mb::montage_for(p);
+    b.waiting = mb::MontageCall(), b.waiting_id = 0;
+    if (!realm_montage(b, m, p.action, now))
+      b.waiting = m, b.waiting_id = p.action; // The newest waits a frame; an older one is dropped.
+    return;
+  }
+  if (!b.single)
+    return;
   uint16_t id = p.action;
   if (id == 0) {
     realm_locomotion(b);
@@ -258,10 +391,20 @@ __declspec(noinline) void realm_bodies_frame() {
     }
     if (hide != b.hidden_now)
       realm_show(b, hide);
-    if (!b.on_loco && b.clip_end_us && now >= b.clip_end_us)
-      realm_locomotion(b);
-    if (b.on_loco && !hide)
-      realm_speed(b, s);
+    if (b.animbp) {
+      if (hide)
+        b.waiting = mb::MontageCall(), b.waiting_id = 0; // A hidden body drops its move, as a single-node one does.
+      else if (realm_animbp_ready(b)) {
+        realm_vars(b, s, now);
+        if (b.waiting.kind != mb::MontageCall::none && realm_montage(b, b.waiting, b.waiting_id, now))
+          b.waiting = mb::MontageCall(), b.waiting_id = 0;
+      }
+    } else if (b.single) {
+      if (!b.on_loco && b.clip_end_us && now >= b.clip_end_us)
+        realm_locomotion(b);
+      if (b.on_loco && !hide)
+        realm_speed(b, s);
+    }
     if (s.tier == 1)
       ++full;
     else if (s.tier == 2)

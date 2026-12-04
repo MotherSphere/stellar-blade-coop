@@ -13,13 +13,14 @@
 # Run with plain Python, it is the driver. Each Unreal step runs alone under nice and taskset and stops when another
 # Unreal editor runs or less than 6 GB of memory is available:
 #   1. the project: SB.uproject with the editor module of tools/realm/unreal/Source, the two stand-ins copied in, a
-#      DefaultGame.ini that never cooks /Game/Art;
+#      DefaultGame.ini that never cooks /Game/Art, the AnimBP of an earlier run removed;
 #   2. UnrealBuildTool builds that module (SBORealmBuild, editor only: the AnimBP never references it);
-#   3. the editor runs this file headless (-run=pythonscript, -nullrhi): a stand-in of SB's blend space
-#      IdleRun_BS_Peaceful2D at its SB package path, then SBO_Realm_AnimBP made anew (parent AnimInstance) and wired
-#      by SBORealmBuildLibrary.WireSpike (Speed -> blend space -> DefaultSlot -> output pose), compiled and saved;
+#   3. the editor runs this file headless (-run=pythonscript, -nullrhi): empty stand-ins of SB's blend spaces and clips
+#      at their SB package paths (REFS), then SBO_Realm_AnimBP made anew (parent AnimInstance) and wired by
+#      SBORealmBuildLibrary.WireRealm (variables, the Move state machine, DefaultSlot and UpperSlot, SB's 27 spring
+#      bones: tools/realm/README.md), compiled and saved;
 #   4. the cook commandlet cooks /Game/Mods/SBORealm for LinuxNoEditor. It passes only with "Success - 0 error(s)",
-#      the AnimBP cooked, nothing cooked outside Mods/SBORealm and both SB paths (blend space, skeleton) named in the
+#      the AnimBP cooked, nothing cooked outside Mods/SBORealm and every SB path of REFS and the skeleton named in the
 #      cooked AnimBP: SB's assets are referenced, never shipped;
 #   5. retoc to-zen packs a stage that holds SB/Content/Mods/SBORealm alone; retoc list must show only that folder;
 #      retoc verify must pass.
@@ -40,8 +41,14 @@ ANIMBP = '/Game/Mods/SBORealm/SBO_Realm_AnimBP'
 # SB's own paths (pak data, build 26123051): the AnimBP references them; the stand-ins made here are never cooked.
 SKELETON = '/Game/Art/Character/PC/CH_P_EVE_01/CH_P_EVE_01_Skeleton'
 STANDINS = ('CH_P_EVE_01.uasset', 'CH_P_EVE_01_Skeleton.uasset')
-BLEND = '/Game/Art/Character/PC/CH_P_EVE_01/Animation/BlendSpace/IdleRun_BS_Peaceful2D'  # Class BlendSpace (2D).
-SLOT, SPEED = 'DefaultSlot', 'Speed'
+# SB's assets the AnimBP plays (pak data, build 26123051), each with the stand-in's kind: blend spaces 2D and 1D (their
+# Speed axis 0 to 800), clips.
+ANIM = '/Game/Art/Character/PC/CH_P_EVE_01/Animation/'
+PEACEFUL = ANIM + 'BlendSpace/IdleRun_BS_Peaceful2D'  # Class BlendSpace (2D).
+BATTLE = ANIM + 'BlendSpace/IdleRun_BS_Battle'  # Class BlendSpace1D.
+CLIPS = {'jump_start': ANIM + 'Proto_Jump_Start', 'jump_double': ANIM + 'Proto_Jump_Double', 'fall': ANIM + 'Proto_Fall',
+         'land': ANIM + 'Proto_Jump_End'}
+REFS = (PEACEFUL, BATTLE, *CLIPS.values())
 HERE = os.path.dirname(os.path.abspath(__file__))
 REPO = os.path.dirname(os.path.dirname(HERE))
 
@@ -54,19 +61,30 @@ def in_editor():
     try:
         skel = unreal.load_asset(SKELETON)
         if skel is None: raise Exception('no stand-in skeleton at ' + SKELETON)
-        if not eal.does_asset_exist(BLEND):
+        if not eal.does_asset_exist(PEACEFUL):
             f = unreal.SBORealmBuildLibrary.blend_space_factory(skel)
-            bs = at.create_asset(BLEND.rsplit('/', 1)[1], BLEND.rsplit('/', 1)[0], unreal.BlendSpace, f)
-            eal.save_loaded_asset(bs); log('stand-in blend space', BLEND)
-        bs = unreal.load_asset(BLEND)
-        if bs is None: raise Exception('no stand-in blend space at ' + BLEND)
+            bs = at.create_asset(PEACEFUL.rsplit('/', 1)[1], PEACEFUL.rsplit('/', 1)[0], unreal.BlendSpace, f)
+            eal.save_loaded_asset(bs); log('stand-in blend space', PEACEFUL)
+        lib = unreal.SBORealmBuildLibrary
+        def standin(path, cls, factory):
+            if not eal.does_asset_exist(path):
+                made = at.create_asset(path.rsplit('/', 1)[1], path.rsplit('/', 1)[0], cls, factory(skel))
+                if made is None: raise Exception('no stand-in made at ' + path)
+                eal.save_loaded_asset(made); log('stand-in', path)
+            got = unreal.load_asset(path)
+            if got is None: raise Exception('no stand-in at ' + path)
+            return got
+        battle = standin(BATTLE, unreal.BlendSpace1D, lib.one_axis_blend_space_factory)
+        clips = {k: standin(p, unreal.AnimSequence, lib.sequence_factory) for k, p in CLIPS.items()}
+        bs = unreal.load_asset(PEACEFUL)
+        if bs is None: raise Exception('no stand-in blend space at ' + PEACEFUL)
         if eal.does_asset_exist(ANIMBP): eal.delete_asset(ANIMBP); log('deleted old', ANIMBP)
         f = unreal.AnimBlueprintFactory()
         f.set_editor_property('target_skeleton', skel); f.set_editor_property('parent_class', unreal.AnimInstance)
         bp = at.create_asset(ANIMBP.rsplit('/', 1)[1], ANIMBP.rsplit('/', 1)[0], unreal.AnimBlueprint, f)
         if bp is None: raise Exception('the AnimBP was not made at ' + ANIMBP)
-        err = unreal.SBORealmBuildLibrary.wire_spike(bp, bs, SLOT, SPEED)
-        if err: raise Exception('WireSpike: ' + err)
+        err = lib.wire_realm(bp, bs, battle, clips['jump_start'], clips['jump_double'], clips['fall'], clips['land'])
+        if err: raise Exception('WireRealm: ' + err)
         eal.save_loaded_asset(bp, only_if_is_dirty=False)
         cls = eal.load_blueprint_class(ANIMBP)
         if cls is None: raise Exception('no class for ' + ANIMBP)
@@ -106,6 +124,8 @@ def driver():
         '[/Script/LinuxTargetPlatform.LinuxTargetSettings]\n!TargetedRHIs=ClearArray\n')
     open(os.path.join(project, 'Config/DefaultGame.ini'), 'w').write(
         '[/Script/UnrealEd.ProjectPackagingSettings]\n+DirectoriesToNeverCook=(Path="/Game/Art")\n')
+    old = os.path.join(project, 'Content', REL)  # The editor crashes when it deletes and remakes the AnimBP in one run.
+    if os.path.isdir(old): shutil.rmtree(old)
     src = os.path.join(project, 'Source')
     if os.path.isdir(src): shutil.rmtree(src)
     shutil.copytree(os.path.join(HERE, 'unreal', 'Source'), src)
@@ -171,9 +191,9 @@ def driver():
     asset = os.path.join(root, REL, 'SBO_Realm_AnimBP.uasset')
     if not os.path.isfile(asset): sys.exit('not cooked: ' + asset)
     names = open(asset, 'rb').read()
-    for ref in (BLEND, SKELETON):
+    for ref in (*REFS, SKELETON):
         if ref.encode() not in names: sys.exit('the cooked AnimBP does not name ' + ref)
-    print('cooked', files, '; references', BLEND, SKELETON)
+    print('cooked', files, '; references', *REFS, SKELETON)
 
     # 5. The pak.
     def retoc_run(*args):

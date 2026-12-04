@@ -10,6 +10,10 @@
 // 150 ms is skipped unless arg says loop or hold. A clip id with no object yet is asked of Lua (need) and leaves no
 // play: the body stays on locomotion. Ids 0 (locomotion), 1 and 2 (jumps) need no object here: the game part maps
 // them. Fixed arrays, no allocation. Pure: tests/native/online/mmo/bodies/replay_test.cpp checks it.
+// A body on the realm AnimBP (DESIGN 10.3) takes each play as a montage call (montage_for): a clip goes to DefaultSlot
+// or UpperSlot by the sender's slot (montage_slot), blends in 100 ms and out 150 ms at rate 1, once from its start
+// (the loop bit: until the next record); id 0 stops every montage in 150 ms; ids 1 and 2 set JumpKind for a 250 ms
+// pulse (JumpPulse) and play no montage. Its variables come from the body slot each frame (anim_vars).
 #pragma once
 
 #include "online/mmo/acts/latest.h"         // Act, kArgShow, kArgLoop, kArgHold
@@ -19,6 +23,7 @@
 #include <algorithm>
 #include <array>
 #include <bitset>
+#include <cmath>
 #include <cstddef>
 #include <cstdint>
 
@@ -187,5 +192,72 @@ private:
   uint32_t plays_ = 0, skipped_ = 0, gaps_ = 0, late_n_ = 0;
   uint64_t late_sum_ms_ = 0;
 };
+
+// The sender's custom animation slots (arg bits 0 to 3) whose clips play on the upper body, one bit a slot. None until
+// test A's probe (PROBE.md) names them: every clip plays on the full body until then.
+constexpr uint16_t kUpperSlots = 0;
+// The montage slot of a sender slot: 0 DefaultSlot (full body), 1 UpperSlot (from Bip001-Spine1 up).
+inline uint8_t montage_slot(uint8_t sender_slot, uint16_t upper = kUpperSlots) {
+  return uint8_t((upper >> (sender_slot & 0x0f)) & 1u);
+}
+
+struct MontageCall {
+  enum Kind : uint8_t { none, stop, play, jump };
+  static constexpr int32_t kForever = 100000; // A looping clip's count: the next record replaces it.
+  Kind kind = none;
+  uint8_t slot = 0, jump_kind = 0;
+  float blend_in = 0, blend_out = 0, rate = 1, start_s = 0;
+  int32_t loops = 1;
+};
+// A play on a realm AnimBP body.
+inline MontageCall montage_for(const Play &p, uint16_t upper = kUpperSlots) {
+  MontageCall m;
+  if (p.action == 0) {
+    m.kind = MontageCall::stop, m.blend_out = 0.15f;
+  } else if (p.action == 1 || p.action == 2) {
+    m.kind = MontageCall::jump, m.jump_kind = uint8_t(p.action);
+  } else {
+    m.kind = MontageCall::play, m.slot = montage_slot(p.arg & acts::kArgSlot, upper);
+    m.blend_in = 0.1f, m.blend_out = 0.15f, m.rate = 1.f, m.start_s = float(p.start_ms) / 1000.f;
+    m.loops = p.arg & acts::kArgLoop ? MontageCall::kForever : 1; // Hold: one play (the montage blends out at its end).
+  }
+  return m;
+}
+
+// JumpKind on a realm AnimBP body: set by a jump record, back to 0 after 250 ms (the AnimBP enters its jump state on
+// the change).
+struct JumpPulse {
+  static constexpr uint64_t kPulseUs = 250'000;
+  uint8_t kind = 0;
+  uint64_t until_us = 0;
+  void set(uint8_t k, uint64_t now_us) { kind = k, until_us = now_us + kPulseUs; }
+  uint8_t at(uint64_t now_us) {
+    if (kind && now_us >= until_us)
+      kind = 0;
+    return kind;
+  }
+};
+
+// The realm AnimBP's variables from a body slot's velocity (cm/s), yaw (degrees / 360 * 65536), state and anim bytes
+// (online/mmo/acts/acts.h): Speed the ground speed (the blend spaces' axis ends at 800), Direction its share along her
+// right vector (-sin yaw, cos yaw), 0 under 10 cm/s; Mode anim bits 0 to 3, Sprint bit 4, Rifle bit 5, LockOn mode 7;
+// Battle state bit 0 (combat).
+struct AnimVars {
+  float speed = 0, direction = 0;
+  uint8_t mode = 0;
+  bool sprint = false, battle = false, lock_on = false, rifle = false;
+};
+inline AnimVars anim_vars(int16_t vx, int16_t vy, uint16_t yaw, uint16_t state, uint8_t anim) {
+  AnimVars v;
+  const float speed = std::sqrt(float(vx) * vx + float(vy) * vy);
+  v.speed = std::min(speed, 800.f);
+  if (speed >= 10.f) {
+    const float a = float(yaw) * 6.2831853f / 65536.f;
+    v.direction = std::clamp((-std::sin(a) * vx + std::cos(a) * vy) / speed, -1.f, 1.f);
+  }
+  v.mode = anim & 0x0f, v.sprint = anim & 0x10, v.rifle = anim & 0x20, v.lock_on = v.mode == 7;
+  v.battle = state & 0x01;
+  return v;
+}
 
 } // namespace coop::mmo::bodies

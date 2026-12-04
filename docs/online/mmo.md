@@ -29,12 +29,19 @@ code is written from those pages.
 Each realm slot the native part draws becomes a plain actor built by Lua (`online/mmo/bodies/bodies.lua`): look 0 is
 EVE built from the outfit record with SB's own tables (`ItemTable`, `EquipmentTable`, `EquipmentMaterialTable`),
 looks 1 to 18 are the roster rows copied in `online/mmo/bodies/looks.lua` (`python3 -I tools/realm_tables.py looks`
-writes it). An unknown look or a body mesh that does not load gives EVE's base suit and one log line. Lua writes
-`coop-realm-display.txt` (`gen <n>`, `body <slot> <who> <actor> <mesh> <anim> <f|s|n>`, `clip <id> <object>`, objects
-as addresses) and asks `realm display <gen>`. It sends `realm view <bits>` when her photo mode (1) or an SB solo area (2)
-changes. Bit 4, inside an interior, is not sent yet. The native part checks each object against the object array, places each root 100 ms
-late, replays the moves with SB's single-node calls and hides the bodies in her cutscene, her photo mode and SB solo
-areas. Its status line `realm_bodies` gives `slots`, `drawn`, `full`, `simple`, `audible`, `plays`, `skipped`, `gate`
+writes it). An unknown look or a body mesh that does not load gives EVE's base suit and one log line. Each body runs
+the realm AnimBP `SBO_Realm_AnimBP` of the realm pak `zSBO_Realm_P` (`tools/realm/README.md`) with shadows and URO on.
+Without that pak every body is single-node (SB's locomotion blend space, one log line). Lua writes
+`coop-realm-display.txt` (`gen <n>`, `body <slot> <who> <actor> <mesh> <anim> <f|s|n> [a]`, `clip <id> <object>`,
+objects as addresses; with the AnimBP also `vars` with its variable offsets read through reflection, `fn play|stop`
+with the two montage UFunctions and `slot 0|1` with the FNames `DefaultSlot` and `UpperSlot`) and asks
+`realm display <gen>`. It sends `realm view <bits>` when her photo mode (1) or an SB solo area (2) changes. Bit 4,
+inside an interior, is not sent yet. The native part checks each object against the object array, places each root
+100 ms late and hides the bodies in her cutscene, her photo mode and SB solo areas. On an AnimBP body it writes
+`Speed`, `Direction`, `Mode`, `Sprint`, `Battle`, `LockOn`, `Rifle` and `JumpKind` each frame and plays each move as a
+dynamic montage (`PlaySlotAnimationAsDynamicMontage` through `ProcessEvent`, blend in 100 ms, out 150 ms); a stop is
+`Montage_Stop` with 150 ms, a jump sets `JumpKind` for 250 ms. A single-node body replays the moves with SB's
+single-node calls. Its status line `realm_bodies` gives `slots`, `drawn`, `full`, `simple`, `audible`, `plays`, `skipped`, `gate`
 (notifies swallowed), `refused` (objects that failed the check), `hooks`, `rb_late`, `rb_gap` and `rb_need` (clip
 ids Lua loads next). Lua sweeps the actors listed in `coop-realm-actors.txt` after a Lua reload.
 

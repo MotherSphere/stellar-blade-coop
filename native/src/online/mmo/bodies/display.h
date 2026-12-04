@@ -4,12 +4,19 @@
 // coop-realm-display.txt (DESIGN 10.1): what Lua built for the realm's bodies, read by the native part on "realm
 // display <gen>" only. Lua writes it after each change:
 //   gen <n>
-//   body <slot> <who> <actor> <mesh> <anim> <f|s|n>
+//   body <slot> <who> <actor> <mesh> <anim> <f|s|n> [a]
 //   clip <id> <object>
+//   vars <Speed> <Direction> <Mode> <Sprint off:mask> <Battle off:mask> <LockOn off:mask> <Rifle off:mask> <JumpKind>
+//   fn <play|stop> <UFunction>
+//   slot <0|1> <FName index> <FName number>
 // actor, mesh and anim (the body mesh's anim instance) and each object are UObject addresses in hex (0x...), as Lua's
 // GetAddress gives them; the game part checks each against the object array before a write (bodies_game.inc). f a full
 // body, s a simple one, n built and not drawn yet. clip 0 is the locomotion blend space, 16 to 4095 a clip of
-// clips_table.h. A malformed line refuses the whole text and the last good Display stays. Pure:
+// clips_table.h. The realm AnimBP's lines (DESIGN 10.3), written while its class loaded: a body's a word says it runs
+// that AnimBP (else it is single-node); vars holds the class's variable offsets in hex (each bool with its byte mask),
+// read by Lua through UE4SS reflection; fn the UFunctions AnimInstance.PlaySlotAnimationAsDynamicMontage (play) and
+// Montage_Stop (stop); slot the FNames DefaultSlot (0) and UpperSlot (1). A malformed line refuses the whole text and
+// the last good Display stays. Pure:
 // tests/native/online/mmo/bodies/display_test.cpp checks it.
 #pragma once
 
@@ -26,15 +33,32 @@ struct DisplayBody {
   uint32_t who = 0;
   uint64_t actor = 0, mesh = 0, anim = 0;
   uint8_t tier = 0; // 1 f, 2 s, 0 n.
+  bool animbp = false; // The a word: the body runs the realm AnimBP.
 };
 struct DisplayClip {
   uint16_t id = 0;
   uint64_t object = 0;
 };
+struct DisplayBit {
+  uint32_t offset = 0;
+  uint8_t mask = 0;
+};
+struct DisplayVars {
+  bool has = false;
+  uint32_t speed = 0, direction = 0, mode = 0, jump_kind = 0;
+  DisplayBit sprint, battle, lock_on, rifle;
+};
+struct DisplaySlot {
+  bool has = false;
+  int32_t index = 0, number = 0;
+};
 struct Display {
   uint32_t gen = 0;
   std::vector<DisplayBody> bodies;
   std::vector<DisplayClip> clips;
+  DisplayVars vars;
+  uint64_t fn_play = 0, fn_stop = 0;
+  DisplaySlot slots[2];
 };
 
 namespace display_detail {
@@ -61,6 +85,24 @@ inline bool address(std::string_view w, uint64_t &out) {
   }
   return out != 0;
 }
+// An offset into the anim instance: 0x1 to 0xffff.
+inline bool offset(std::string_view w, uint32_t &out) {
+  uint64_t v = 0;
+  if (!address(w, v) || v > 0xffff)
+    return false;
+  out = uint32_t(v);
+  return true;
+}
+// A bool variable: <offset>:<byte mask 0x1 to 0xff>.
+inline bool bit(std::string_view w, DisplayBit &out) {
+  const size_t colon = w.find(':');
+  uint64_t mask = 0;
+  if (colon == std::string_view::npos || !offset(w.substr(0, colon), out.offset) ||
+      !address(w.substr(colon + 1), mask) || mask > 0xff)
+    return false;
+  out.mask = uint8_t(mask);
+  return true;
+}
 } // namespace display_detail
 
 // The text into out; false (out as it was) on a malformed line, a missing gen line or a slot listed twice.
@@ -74,22 +116,22 @@ inline bool parse_display(std::string_view text, Display &out) {
     text = end == std::string_view::npos ? std::string_view() : text.substr(end + 1);
     if (line.empty())
       continue;
-    std::string_view w[8];
+    std::string_view w[9];
     size_t n = 0;
-    while (!line.empty() && n < 8) {
+    while (!line.empty() && n < 9) {
       const size_t sp = line.find(' ');
       w[n++] = line.substr(0, sp);
       line = sp == std::string_view::npos ? std::string_view() : line.substr(sp + 1);
     }
     if (!line.empty())
-      return false; // More than 8 words.
+      return false; // More than 9 words.
     uint64_t a = 0, b = 0;
     if (w[0] == "gen" && n == 2 && !has_gen && number(w[1], 0xffffffff, a)) {
       d.gen = uint32_t(a), has_gen = true;
-    } else if (w[0] == "body" && n == 7 && number(w[1], 255, a) && !seen[a] && number(w[2], 0xffffffff, b) &&
-               (w[6] == "f" || w[6] == "s" || w[6] == "n")) {
+    } else if (w[0] == "body" && (n == 7 || (n == 8 && w[7] == "a")) && number(w[1], 255, a) && !seen[a] &&
+               number(w[2], 0xffffffff, b) && (w[6] == "f" || w[6] == "s" || w[6] == "n")) {
       DisplayBody body;
-      body.slot = uint8_t(a), body.who = uint32_t(b);
+      body.slot = uint8_t(a), body.who = uint32_t(b), body.animbp = n == 8;
       if (!address(w[3], body.actor) || !address(w[4], body.mesh) || !address(w[5], body.anim))
         return false;
       body.tier = w[6] == "f" ? 1 : w[6] == "s" ? 2 : 0;
@@ -97,6 +139,17 @@ inline bool parse_display(std::string_view text, Display &out) {
       d.bodies.push_back(body);
     } else if (w[0] == "clip" && n == 3 && number(w[1], 4095, a) && (a == 0 || a >= 16) && address(w[2], b)) {
       d.clips.push_back({uint16_t(a), b});
+    } else if (w[0] == "vars" && n == 9 && !d.vars.has) {
+      DisplayVars &v = d.vars;
+      if (!offset(w[1], v.speed) || !offset(w[2], v.direction) || !offset(w[3], v.mode) || !bit(w[4], v.sprint) ||
+          !bit(w[5], v.battle) || !bit(w[6], v.lock_on) || !bit(w[7], v.rifle) || !offset(w[8], v.jump_kind))
+        return false;
+      v.has = true;
+    } else if (w[0] == "fn" && n == 3 && (w[1] == "play" || w[1] == "stop") && address(w[2], b)) {
+      (w[1] == "play" ? d.fn_play : d.fn_stop) = b;
+    } else if (w[0] == "slot" && n == 4 && (w[1] == "0" || w[1] == "1") && number(w[2], 0x7fffffff, a) && a &&
+               number(w[3], 0x7fffffff, b)) {
+      d.slots[w[1][0] - '0'] = {true, int32_t(a), int32_t(b)};
     } else {
       return false;
     }

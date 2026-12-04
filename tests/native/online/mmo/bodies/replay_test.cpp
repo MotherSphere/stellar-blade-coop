@@ -4,7 +4,9 @@
 // online/mmo/bodies/replay.h on fake tables: an early move waits, a late one starts inside its clip, a clip started
 // past its length is skipped unless it loops or holds, 16 plays a frame, an unresolved id asked of Lua, the newest aseq
 // rule with its wrap, a rebuild that keeps the aseq, saturated and future times, a dropped slot, a show's anim keys at
-// their times and id 0 back to locomotion.
+// their times and id 0 back to locomotion. The realm AnimBP's side: a sender slot listed upper goes to UpperSlot, a
+// jump sets JumpKind for a pulse and plays no montage, a stop blends out in 150 ms, a loop plays until the next
+// record, the AnimBP's variables from a body slot.
 #include "online/mmo/bodies/replay.h"
 
 #include <cassert>
@@ -149,6 +151,57 @@ int main() {
     Replay r = fresh();
     r.on_record(1, act(1, 0, 120), T, 0, 0, T, D);
     assert(r.due(T, out, 32) == 1 && out[0].action == 0);
+  }
+  { // slot_map_upper: sender slots 2 and 5 listed upper go to UpperSlot (1), the others to DefaultSlot (0).
+    constexpr uint16_t upper = (1u << 2) | (1u << 5);
+    assert(montage_slot(2, upper) == 1 && montage_slot(5, upper) == 1);
+    assert(montage_slot(0, upper) == 0 && montage_slot(3, upper) == 0 && montage_slot(15, upper) == 0);
+    Play p;
+    p.action = kClip, p.arg = 5;
+    const MontageCall m = montage_for(p, upper);
+    assert(m.kind == MontageCall::play && m.slot == 1);
+  }
+  { // jump_sets_kind: action 1 gives JumpKind 1 and no montage, action 2 JumpKind 2; the pulse ends after 250 ms.
+    Play p;
+    p.action = 1;
+    MontageCall m = montage_for(p);
+    assert(m.kind == MontageCall::jump && m.jump_kind == 1);
+    p.action = 2;
+    m = montage_for(p);
+    assert(m.kind == MontageCall::jump && m.jump_kind == 2);
+    JumpPulse pulse;
+    assert(pulse.at(T) == 0);
+    pulse.set(2, T);
+    assert(pulse.at(T + 249'000) == 2 && pulse.at(T + 250'000) == 0 && pulse.at(T + 251'000) == 0);
+  }
+  { // stop_blends_150: action 0 stops every montage with 150 ms of blend.
+    Play p;
+    p.action = 0;
+    const MontageCall m = montage_for(p);
+    assert(m.kind == MontageCall::stop && m.blend_out == 0.15f);
+  }
+  { // A clip: blend in 100 ms, out 150 ms, rate 1, one loop from its start; the loop bit plays until the next record.
+    Play p;
+    p.action = kClip, p.start_ms = 80, p.arg = 3;
+    MontageCall m = montage_for(p);
+    assert(m.kind == MontageCall::play && m.slot == 0 && m.blend_in == 0.1f && m.blend_out == 0.15f && m.rate == 1.f);
+    assert(m.loops == 1 && m.start_s == 0.08f);
+    p.arg = coop::mmo::acts::kArgLoop;
+    m = montage_for(p);
+    assert(m.loops == MontageCall::kForever);
+    p.arg = coop::mmo::acts::kArgHold;
+    assert(montage_for(p).loops == 1);
+  }
+  { // vars_from_slot: speed from the ground velocity (capped at 800), direction its share to her right, the anim
+    // byte's mode, sprint and rifle bits, lock-on for mode 7, battle from state bit 0.
+    AnimVars v = anim_vars(300, 400, 0, 0x0001, 0x10 | 1);
+    assert(v.speed == 500.f && v.mode == 1 && v.sprint && !v.rifle && !v.lock_on && v.battle);
+    assert(v.direction > 0.79f && v.direction < 0.81f); // Yaw 0: right is +Y; 400 / 500.
+    v = anim_vars(900, 0, 16384, 0, 0x20 | 7);           // Yaw 90: right is -X.
+    assert(v.speed == 800.f && v.mode == 7 && v.lock_on && v.rifle && !v.sprint && !v.battle);
+    assert(v.direction < -0.99f);
+    v = anim_vars(3, 4, 0, 0, 0); // Standing: no direction.
+    assert(v.speed == 5.f && v.direction == 0.f);
   }
   std::puts("online/mmo/bodies replay_test ok");
 }

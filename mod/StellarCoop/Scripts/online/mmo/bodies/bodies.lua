@@ -10,7 +10,9 @@
 -- line a look). Clips: the core set loads at the first slot, each id the native part asks (rb_need) after it, four a
 -- pass, each held by the keeper (online/mmo/bodies/build.lua). coop-realm-display.txt is written on each change, then
 -- realm display <gen> asked; realm view <bits> on each change of her photo mode, SB solo area or interior, while the
--- native part's realm_bodies line shows. A body with
+-- native part's realm_bodies line shows. The realm AnimBP (zSBO_Realm_P, DESIGN 10.3): its class is looked up at the
+-- first body of a Lua load; loaded, every body runs it and the display file carries its layout (read once a class), the
+-- montage UFunctions and the slot FNames; missing, every body is single-node (one log line). A body with
 -- resize=true claims the real size (core/skeleton_size.lua) for online.mmo; the last one gone releases it. A new EVE
 -- (a map load, a respawn) frees every body and the clip cache. After a Lua reload the actors listed in
 -- coop-realm-actors.txt are swept at the first pass.
@@ -31,6 +33,11 @@ Bodies.CORE={'Proto_Jump_Start','Proto_Jump_Run','Proto_Jump_Sprint','Proto_Jump
     'P_Eve_Peaceful_Evade_Forward','P_Eve_Peaceful_Evade_Backward','Proto_Lockon_Evade_Forward',
     'Proto_Lockon_Evade_Backward','Proto_Lockon_Evade_Left','Proto_Lockon_Evade_Right'}
 Bodies.CLIPS_A_PASS=4
+-- The realm AnimBP's class (tools/realm/), its two montage UFunctions and its two montage slots.
+Bodies.ANIMBP='/Game/Mods/SBORealm/SBO_Realm_AnimBP.SBO_Realm_AnimBP_C'
+Bodies.PLAY='/Script/Engine.AnimInstance:PlaySlotAnimationAsDynamicMontage'
+Bodies.STOP='/Script/Engine.AnimInstance:Montage_Stop'
+Bodies.SLOTS={[0]='DefaultSlot',[1]='UpperSlot'}
 local by_id,by_name
 local function clip_rows()
     if not by_id then
@@ -47,6 +54,7 @@ function Bodies.new(o)
     local her_addr,swept,gen,view_sent,claimed,cored,last_file=nil,false,0,nil,false,false,nil
     local written=Display.text(0,{},{}) -- Nothing drawn: no file, no ask.
     local said={} -- Looks said once.
+    local realm -- nil: not looked up yet; false: missing; else {class=, lines=} (Display.text's realm).
     local function log(line) if o.log then o.log('realm bodies: '..line) end end
     local function want_clip(id)
         if clips[id] or queued[id] or failed[id] then return end
@@ -77,6 +85,34 @@ function Bodies.new(o)
             actors_file()
         end
         release_size()
+    end
+    -- The realm AnimBP, looked up once a Lua load: its class and the display file's lines, or false (one log line).
+    local function realm_of()
+        if realm~=nil then return realm or nil end
+        local class=o.load.class_of(Bodies.ANIMBP)
+        local why
+        if class then
+            local vars
+            vars,why=o.build.layout(class)
+            local play,stop=o.valid(StaticFindObject(Bodies.PLAY)),o.valid(StaticFindObject(Bodies.STOP))
+            if vars and play and stop then
+                local slots,named={},true
+                for i,name in pairs(Bodies.SLOTS) do
+                    local index=tonumber(FName(name):GetComparisonIndex()) or 0
+                    named=named and index>0 -- 0 is None: the native part would refuse the whole display file.
+                    slots[i]={index,0}
+                end
+                if named then
+                    realm={class=class,lines={vars=vars,play=o.address(play),stop=o.address(stop),slots=slots}}
+                    return realm
+                end
+                why='a montage slot name is not in the name table'
+            end
+            why=why or 'no AnimInstance montage function'
+        end
+        realm=false
+        log('the realm AnimBP does not load ('..(why or 'no '..Bodies.ANIMBP)..'): single-node bodies')
+        return nil
     end
     -- The steps of a body: {key, path, kind} each, resolved one a pass. A roster look by its row, look 0 from the
     -- outfit, else EVE's base suit (zero outfit).
@@ -112,7 +148,8 @@ function Bodies.new(o)
     end
     local function spec_of(b)
         local g=b.got
-        local s={body=g.body,face=g.face,loco=g.loco,materials={},pieces={}}
+        local r=realm_of()
+        local s={body=g.body,face=g.face,loco=g.loco,materials={},pieces={},anim_class=r and r.class,pony=not b.row}
         if b.row then
             local r=b.row
             s.physics=g.physics
@@ -179,6 +216,10 @@ function Bodies.new(o)
             return
         end
         b.handle=h
+        if h.why and not said.why then
+            said.why=true
+            log('slot '..slot..': '..h.why..': single-node')
+        end
         actors_file()
         if b.resize and not claimed then
             local done,line=o.skel.claim(Bodies.WHO,b.got.body)
@@ -262,7 +303,7 @@ function Bodies.new(o)
         for slot,b in pairs(bodies) do
             if b.handle then
                 listed[#listed+1]={slot=slot,who=b.who,actor=o.address(b.handle.actor),mesh=o.address(b.handle.body),
-                    anim=o.address(b.handle.anim),tier=b.tier}
+                    anim=o.address(b.handle.anim),tier=b.tier,abp=b.handle.abp}
             end
         end
         table.sort(listed,function(a,b) return a.slot<b.slot end)
@@ -270,10 +311,11 @@ function Bodies.new(o)
         for id,c in pairs(clips) do
             if o.valid(c) then addresses[id]=o.address(c) else clips[id]=nil end -- Collected: loaded again if asked.
         end
-        local body=Display.text(0,listed,addresses)
+        local lines=realm and realm.lines or nil
+        local body=Display.text(0,listed,addresses,lines)
         if body~=written then
             gen=gen+1
-            local text=Display.text(gen,listed,addresses)
+            local text=Display.text(gen,listed,addresses,lines)
             if o.write(Display.FILE,text) and o.ask('realm display '..gen) then written=body end
         end
         local bits=st and o.view() -- Only while the native part draws or asks: no ask on a load with no realm.

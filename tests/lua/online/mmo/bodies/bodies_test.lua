@@ -5,7 +5,9 @@
 -- unknown look and a mesh with no Skeleton as EVE's base suit (one line a look), the keeper holding each clip, the
 -- reload sweep, the display file's lines, the real-size claim, a slot reused by another player, a new EVE, no
 -- collision, the core clips at the first slot, rb_need, a name change with no rebuild, a session end, her Mesh's
--- offset, realm view and realm display.
+-- offset, realm view and realm display. The realm AnimBP: missing, every body is single-node with one log line; loaded,
+-- each body runs it (URO on, shadows on, EvePonytail on EVE bodies) and the display file carries one vars line read
+-- once per class, the two UFunctions and the two slot FNames.
 package.path='mod/StellarCoop/Scripts/?.lua;'..package.path
 local U=require('core.unreal')
 local calls={}
@@ -38,6 +40,7 @@ local function new(name,fields)
     end})
 end
 BASE.IsValid=function(self) return self.alive end
+BASE.IsA=function(self,class) return rawget(self,'class_of')==class end
 BASE.type=function() return 'UObject' end
 BASE.GetFullName=function(self) return 'Object '..(self.path or self.name) end
 BASE.GetAddress=function(self) return self.addr end
@@ -55,6 +58,15 @@ BASE.SetAnimationMode=function(self,m)
     calls[#calls+1]=self.name..' SetAnimationMode '..m
 end
 BASE.GetAnimInstance=function(self) return rawget(self,'anim') end
+local abp_meshes={} -- The meshes given the realm class.
+BASE.SetAnimClass=function(self,c)
+    if c.name=='SBO_Realm_AnimBP_C' then
+        abp_meshes[#abp_meshes+1]=self
+        rawset(self,'anim',rawget(self,'anim') or new(self.name..'_anim'))
+        rawset(rawget(self,'anim'),'class_of',c)
+    end
+    calls[#calls+1]=self.name..' SetAnimClass '..c.name
+end
 BASE.SetSkeletalMesh=function(self,m) self.SkeletalMesh=m; calls[#calls+1]=self.name..' SetSkeletalMesh '..m.name end
 BASE.K2_DestroyActor=function(self) self.alive=false; calls[#calls+1]=self.name..' K2_DestroyActor' end
 BASE.ActorHasTag=function(self,tag)
@@ -179,10 +191,14 @@ assert(called('Actor_1 SetActorEnableCollision false') and called('C2 SetCollisi
 assert(called('C2 K2_SetRelativeLocation {X=0,Y=0,Z=-90}') and called('C2 K2_SetRelativeRotation {Pitch=0,Roll=0,Yaw=-90}'),
     'mesh offset from her Mesh')
 assert(called('C2 PlayAnimation IdleRun_BS_Peaceful true') and called('C1 SetHiddenInGame true true'))
+-- animbp missing falls back: no realm class in this game, a single-node body, one log line, no vars line.
+assert(called('C2 SetAnimationMode 1') and not called('SetAnimClass SBO_Realm_AnimBP_C'))
+assert(count(logs,'the realm AnimBP does not load')==1,'fallback log line')
 assert(skel[1]=='claim online.mmo SBO_Kaya_Body','real size claims: '..tostring(skel[1]))
 for _,n in ipairs(Bodies.CORE) do assert(called('SetAnimation '..n),'core clip kept: '..n) end
 local display=files['coop-realm-display.txt']
 assert(display:find('\nbody 191 1 0x%x+ 0x%x+ 0x%x+ f\n'),display)
+assert(not display:find('\nvars ') and not display:find('\nfn ') and not display:find('\nslot '),display)
 assert(display:find('\nclip 0 0x%x+\n') and display:find('\nclip '..clips['Proto_Jump_Start'].id..' 0x%x+\n'))
 local gen=tonumber(display:match('^gen (%d+)'))
 assert(asks[#asks]=='realm display '..gen)
@@ -246,4 +262,61 @@ eve=her('EVE2')
 passes(B)
 assert(count(calls,'K2_DestroyActor')>=destroyed+2,'the body and the keeper destroyed')
 assert(count(calls,'SetAnimation Proto_Jump_Start')==keeper_before+1,'the clips kept again')
+assert(count(logs,'the realm AnimBP does not load')==1,'the fallback is said once a load')
+
+-- display file contents with the realm AnimBP's lines.
+do
+    local Display=require('online.mmo.bodies.display')
+    local realm={vars={speed=0x2e8,direction=0x2ec,mode=0x2f0,sprint={0x2f1,1},battle={0x2f2,1},lock_on={0x2f3,1},
+        rifle={0x2f4,1},jump_kind=0x2f5},play=0x7000,stop=0x7100,slots={[0]={310,0},[1]={4021,0}}}
+    assert(Display.text(5,{{slot=3,who=2,actor=0x10,mesh=0x20,anim=0x30,tier='f',abp=true}},{[0]=0x99},realm)==
+        'gen 5\nvars 0x2e8 0x2ec 0x2f0 0x2f1:0x1 0x2f2:0x1 0x2f3:0x1 0x2f4:0x1 0x2f5\nfn play 0x7000\nfn stop 0x7100\n'..
+        'slot 0 310 0\nslot 1 4021 0\nbody 3 2 0x10 0x20 0x30 f a\nclip 0 0x99\n')
+end
+
+-- vars line written once per class: the realm class loads now (a new Lua load); two bodies run it, one vars line,
+-- its layout read once.
+do
+    local walks=0
+    local function prop(name,offset,bool)
+        return {GetFName=function() return {ToString=function() return name end} end,
+            GetOffset_Internal=function() return offset end,GetByteMask=bool and function() return 1 end or nil}
+    end
+    local props={prop('Speed',0x2e8),prop('Direction',0x2ec),prop('Mode',0x2f0),prop('Sprint',0x2f1,true),
+        prop('Battle',0x2f2,true),prop('LockOn',0x2f3,true),prop('Rifle',0x2f4,true),prop('JumpKind',0x2f5),
+        prop('EvePonytail',0x2f6,true)}
+    local cls=new('SBO_Realm_AnimBP_C',{ForEachProperty=function(_,f) walks=walks+1; for _,p in ipairs(props) do f(p) end end,
+        GetSuperStruct=function() return nil end})
+    memory[Bodies.ANIMBP]=cls
+    memory['/Script/Engine.AnimInstance:PlaySlotAnimationAsDynamicMontage']=new('PlaySlotAnimationAsDynamicMontage')
+    memory['/Script/Engine.AnimInstance:Montage_Stop']=new('Montage_Stop')
+    FName=function(s) return {ToString=function() return s end,GetComparisonIndex=function() return #s*100 end} end
+    eve=her('EVE3')
+    local logs_said=count(logs,'the realm AnimBP does not load')
+    local B2=fresh()
+    status='realm_bodies slots=2 rb_need=-'
+    files['coop-realm-bodies.txt']=bodies_file({b(10,10,0),b(11,11,3)})
+    passes(B2)
+    assert(called('SetAnimClass SBO_Realm_AnimBP_C'),'the realm class set')
+    assert(count(calls,'SetAnimClass SBO_Realm_AnimBP_C')==2,'one a body')
+    assert(called('SetAnimationMode 0') and called('SetCastShadow true'))
+    local text=files['coop-realm-display.txt']
+    assert(select(2,text:gsub('\nvars ',''))==1 and walks==1,'one vars line, the layout read once: '..walks)
+    assert(text:find('\nvars 0x2e8 0x2ec 0x2f0 0x2f1:0x1 0x2f2:0x1 0x2f3:0x1 0x2f4:0x1 0x2f5\n',1,true),text)
+    assert(text:find('\nfn play 0x%x+\n') and text:find('\nfn stop 0x%x+\n'))
+    assert(text:find('\nslot 0 1100 0\n',1,true) and text:find('\nslot 1 900 0\n',1,true),text)
+    assert(text:find('\nbody 10 10 0x%x+ 0x%x+ 0x%x+ f a\n') and text:find('\nbody 11 11 0x%x+ 0x%x+ 0x%x+ f a\n'),text)
+    assert(count(logs,'the realm AnimBP does not load')==logs_said,'no fallback line with the class')
+    -- URO on each body, EvePonytail on the EVE body only (Kaya's row hides the hair).
+    assert(#abp_meshes==2)
+    local pony={}
+    for _,m in ipairs(abp_meshes) do
+        assert(m.bEnableUpdateRateOptimizations==true,'URO on '..m.name)
+        pony[m.SkeletalMesh.name]=rawget(m,'anim').EvePonytail==true
+    end
+    assert(pony[Paths.BASE_BODY:match('[^.]+$')]==true and pony[Looks[3].body:match('[^.]+$')]==false,
+        'EvePonytail on the EVE body only')
+    passes(B2,5)
+    assert(walks==1)
+end
 print('online/mmo/bodies bodies_test ok')
