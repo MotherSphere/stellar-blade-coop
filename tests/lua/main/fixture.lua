@@ -141,7 +141,11 @@ fake_link={
     session=function(token) sessions[#sessions+1]=token; return true end,
     components=function(text) if text==nil then withdrawn[#withdrawn+1]='components' end; return true end,
     display=function(text) if text==nil then withdrawn[#withdrawn+1]='display' end; return true end,
-    store=function(name) return 'store '..name end,
+    -- coop-creator.txt holds a pick (eve): the character creator never opens by itself in these tests.
+    store=function(name)
+        if name=='coop-creator.txt' then return {load=function() return 'eve' end,save=function() return true end} end
+        return 'store '..name
+    end,
     remote=function(k) if (k or 0)==0 then return 3,1,'loopback' end end, -- No table in ghost slots 1 to 6.
     slot=function(k) return {} end, -- A ghost slot's files (online/partner/ghosts.lua): no member holds one in these
     -- tests.

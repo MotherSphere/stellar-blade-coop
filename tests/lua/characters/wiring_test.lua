@@ -40,7 +40,7 @@ local function store() return {save=function() return true end,load=function() e
 local function wired()
     order={}
     local M={off_modules={},folder='C:\\SB\\Mods\\StellarCoop',print=function() end,tell=function() end,
-        link={store=store,status=function() end},closet={worn=function() end},wear={worn=function() end}}
+        link={store=store,status=function() end,mode=function() return 'none' end},closet={worn=function() end},wear={worn=function() end}}
     require('characters.wiring').new(M)
     return M
 end
@@ -73,7 +73,7 @@ assert(table.concat(order,',')=='wear tick,state',table.concat(order,','))
 local W=require('characters.wiring')
 assert(table.concat(W.uses,',')=='closet,eve,fight.gunmode,online.modes.race,online.mmo,online.lobby',
     table.concat(W.uses,','))
-assert(table.concat(W.exports,',')=='characters,character_creator',table.concat(W.exports,','))
+assert(table.concat(W.exports,',')=='characters,character_creator,character_look',table.concat(W.exports,','))
 local U,Player=require('core.unreal'),require('core.player')
 local her,engaged_of,player_of=U.her,Player.engaged,package.loaded.UEHelpers.GetPlayer
 local eve={battle=false,seq=false}
@@ -95,8 +95,8 @@ M.link.status=function() return status end
 M.link.match=function() return match end
 M.link.me=function() return 'Nine' end
 M.open_screen=function() return screen end
-M.sbo={}
-M.realm={name_state=function() end}
+M.sbo={in_lobby=function() return false end}
+M.realm={name_state=function() end,state=function() return {joined=false} end,look=function() return true end}
 M.words=function() return require('ui.text').en end
 M.riding=function() return busy.bike end
 M.doro={active=function() return busy.doro end}
@@ -138,6 +138,32 @@ assert(table.concat(order,',')=='wear tick,state,creator tick',table.concat(orde
 order={}
 M.characters.stop()
 assert(table.concat(order,',')=='creator stop,restore,leave,wear stop',table.concat(order,','))
+-- The look hand-over: character_look() is the worn row's look (0 for EVE); the tick gives it to the realm at each
+-- change only, again after a refused ask; none while online.mmo is off.
+answer.state=8
+M=wired()
+M.link.status=function() return '' end
+local worn,looks,ask_ok=nil,{},true
+M.characters.worn=function() return worn end
+M.realm={state=function() return {joined=false} end,look=function(n) looks[#looks+1]=n; return ask_ok end}
+assert(M.character_look()==0)
+worn='kaya'
+assert(M.character_look()==3)
+worn=nil
+M.characters.tick(); M.characters.tick()
+assert(#looks==0,'EVE: the native part already holds 0')
+worn='lily_yorha'
+ask_ok=false
+M.characters.tick()
+ask_ok=true
+M.characters.tick(); M.characters.tick()
+assert(table.concat(looks,',')=='17,17',table.concat(looks,','))
+worn=nil
+M.off_modules['online.mmo']=true
+M.characters.tick()
+M.off_modules['online.mmo']=nil
+M.characters.tick(); M.characters.tick()
+assert(table.concat(looks,',')=='17,17,0',table.concat(looks,','))
 M.character_creator=C
 C.stop()
 assert(not C.is_open() and holder==nil,'coop off: closed, the input given back')

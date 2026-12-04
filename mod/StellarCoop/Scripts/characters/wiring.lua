@@ -18,6 +18,10 @@
 -- mode, the game not paused, no fight, nothing of busy_of on, no match, no black hold of the lobby's arrival, no other
 -- screen of ours and no other holder of the game's input. Its pick goes to coop-creator.txt, to the SBO server
 -- (online.mmo's realm) when signed in, then on EVE through coop character.
+-- characters/arrival.lua opens the creator at the first Online arrival with no character stored, fills or follows the
+-- server's row, all from the tick. M.character_look() is the worn row's look (0 for EVE): the tick gives it to the
+-- realm (online.mmo's realm.look) at each change.
+local Roster=require('characters.roster')
 local made={} -- new's stage and front, for the build step.
 local NEAR=3000 -- cm: an engaged enemy that near is a fight (closet/ui/menu.lua's Menu.NEAR).
 -- characters' copy of closet/wiring.lua's busy_of.
@@ -81,7 +85,7 @@ local function guards(M)
 end
 return {
 uses={'closet','eve','fight.gunmode','online.modes.race','online.mmo','online.lobby'},
-exports={'characters','character_creator'},
+exports={'characters','character_creator','character_look'},
 new=function(M)
 if M.link then
     M.characters=require('characters.wear').new({log=function(m) M.print('[StellarCoop][CH] '..tostring(m)..'\n') end,
@@ -98,12 +102,23 @@ local stage=require('characters.stage').new({log=function(m) M.print('[StellarCo
         end)
     end,
     native=M.link and M.folder and function(name) return package.loadlib(M.folder..'\\StellarCoop.dll',name) end})
+-- The worn row's look for the realm wire, 0 for EVE.
+function M.character_look()
+    local row=M.characters and Roster.get(M.characters.worn() or '')
+    return row and row.look or 0
+end
+-- The first Online arrival (made after front); the look the realm was last given, from the native part's own 0.
+local arrival,look=nil,0
 if M.characters then
     local tick,stop=M.characters.tick,M.characters.stop
     function M.characters.tick()
         tick()
         stage.tick()
         if M.character_creator then M.character_creator.tick() end
+        if arrival then arrival.tick() end
+        local realm=require('main.loader').get(M,'online.mmo','realm')()
+        local n=M.character_look()
+        if realm and n~=look and realm.look(n)==true then look=n end
     end
     function M.characters.stop()
         if M.character_creator then
@@ -122,6 +137,16 @@ local aside=M.link and require('characters.aside').new({log=function(m) M.print(
 local front=require('characters.front').new({commands=commands,wear=M.characters,aside=aside,
     tell=function(key,arg) M.tell(function(w) return string.format(w.characters[key],arg) end) end})
 made.stage,made.front=stage,front
+if M.link and M.characters then
+    local loader=require('main.loader')
+    arrival=require('characters.arrival').new({now=os.clock,guards=guards(M),
+        creator=function() return M.character_creator end,mode=function() return M.link.mode() end,
+        lobby=loader.get(M,'online.lobby','sbo'),realm=loader.get(M,'online.mmo','realm'),
+        status=function() return M.link.status() end,signed=function() return signed(M.link.status()) end,
+        store=M.link.store('coop-creator.txt'),put=function(id) return front.character(id) end,
+        off=function() if M.characters.worn() then return front.character('off') end end,
+        log=function(m) M.print('[StellarCoop][CH] '..tostring(m)..'\n') end})
+end
 return front
 end,
 build={
