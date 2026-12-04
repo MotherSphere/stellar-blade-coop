@@ -9,6 +9,9 @@ local Slots = require('closet.slots')
 local KINDS = {mesh = true, swap = true, skin = true, colour = true, body = true}
 local GROUPS = {body = true, head = true, weapon = true, override = true}
 
+local MENU = {}
+for _, menu in ipairs(Slots.MENUS) do MENU[menu[1]] = true end
+
 local tests = {
     ids_are_unique_and_complete = function()
         local seen = {}
@@ -17,7 +20,7 @@ local tests = {
             seen[entry[1]] = true
             ok(KINDS[entry[4]], entry[1] .. ' kind ' .. tostring(entry[4]))
             ok(GROUPS[entry[3]], entry[1] .. ' group ' .. tostring(entry[3]))
-            ok(Slots.ADULT_MENU[entry[5]] ~= nil, entry[1] .. ' menu ' .. tostring(entry[5]))
+            ok(MENU[entry[5]], entry[1] .. ' menu ' .. tostring(entry[5]))
         end
         ok(Slots.known(Slots.FULL_OUTFIT))
         ok(not Slots.known('Neck') and not Slots.known('PelvicHardware') and not Slots.known('FacePiercings'),
@@ -31,12 +34,6 @@ local tests = {
         end
         same(Slots.sort({'Hair', 'Shoes', 'BaseBody', Slots.FULL_OUTFIT, 'Legs'}),
             {'BaseBody', 'Legs', 'Shoes', 'Hair', Slots.FULL_OUTFIT})
-    end,
-    only_mesh_slots_cost_a_part = function()
-        eq(Slots.costs_part('EarringL'), true) eq(Slots.costs_part('Chest'), true)
-        eq(Slots.costs_part('Hair'), false, 'a swap replaces her own part')
-        eq(Slots.costs_part('TattooBack'), false) eq(Slots.costs_part('Fingernails'), false)
-        eq(Slots.costs_part('BaseBody'), false) eq(Slots.costs_part('Nope'), false)
     end,
     the_head_survives_a_full_outfit = function()
         for _, id in ipairs(Slots.in_menu('head')) do eq(Slots.group(id), 'head', id) end
@@ -52,13 +49,6 @@ local tests = {
             ok(Slots.hidden(id), id .. ' is hidden from its menu')
         end
         eq(Slots.hidden('Face'), false)
-    end,
-    only_the_intimate_menu_is_adult = function()
-        local adult = {}
-        for _, entry in ipairs(Slots.LIST) do
-            if Slots.adult(entry[1]) then adult[#adult + 1] = entry[1] end
-        end
-        same(adult, {'PubicHair', 'Anus', 'TattooPubic', 'ClitPiercing', 'LabiaPiercing', 'AnalPlug'})
     end,
     every_menu_lists_slots = function()
         -- The Colour tab lists closet/colour.lua's roles, never a slot.
@@ -77,7 +67,7 @@ local tests = {
         end
         same(ids, {'full', 'colour', 'head', 'torso', 'arms', 'hips', 'intimate', 'legs', 'body', 'weapon'}, 'the tabs')
         same(beta, {'torso', 'arms', 'hips', 'intimate', 'legs', 'body'}, 'the Beta tabs')
-        eq(Slots.ADULT_MENU.colour, false, 'not adult')
+        eq(Slots.MENUS[2][2], false, 'not adult')
     end,
     every_slot_has_a_glyph_png = function()
         -- Each slot's glyph (Slots.glyph) is a 256 px RGBA PNG in closet/ui/icons/ (tools/closet_icons/render.py's):

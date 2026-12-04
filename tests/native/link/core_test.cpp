@@ -212,14 +212,15 @@ int main() {
     assert(w.status().find("relay=3") != std::string::npos);
   }
 
-  // Host, invite dialog, reopen; the full handshake; pings and RTT; peer lines in the status.
+  // Host (no invite dialog: the Online tab's friend picker invites), the dialog on invite; the full handshake; pings
+  // and RTT; peer lines in the status.
   reset();
   {
     World w;
     linked_host(w);
     uint64_t lobby = w.link.lobby();
-    assert(w.link.host() && F.invites == 1 && F.data[lobby][kLobbyKey] == lobby_tag(kBuild));
-    assert(saw("hosting lobby 5000: invite dialog opened") && saw("Kaanta is in the lobby"));
+    assert(w.link.host() && F.invites == 0 && F.data[lobby][kLobbyKey] == lobby_tag(kBuild));
+    assert(saw("hosting lobby 5000 (friends only)") && saw("Kaanta is in the lobby"));
     // Our hello on her arrival, sent again with our accept since hers had not come yet; one accept per hello of hers.
     assert(sent_to(kFriend, "SBC hello " + std::to_string(kProtocol) + " v1.2-dev 24463856") == 2 &&
            sent_to(kFriend, "SBC accept") == 1);
@@ -233,16 +234,41 @@ int main() {
     assert(s.find("peer=2002 name=Kaanta hello=1 accepted=1 compatible=1 lost=0") != std::string::npos);
     assert(s.find("rtt_ms=60") != std::string::npos && s.find("session=3 session_ping=42") != std::string::npos);
     // After the peer lines: her line, name last, then the notices, oldest first.
-    std::string tail = "\nfriend=1 0 Kaanta\nnotice=1 Hosting: invite a friend from the Steam overlay (Shift+Tab).\n"
+    std::string tail = "\nfriend=1 0 Kaanta\nnotice=1 Invite a friend from the Online tab.\n"
                        "notice=2 Kaanta joined.\n";
     assert(s.size() > tail.size() && s.compare(s.size() - tail.size(), tail.size(), tail) == 0);
     assert(s.find("peer=") < s.find("friend="));
     w.tick("host");
-    assert(F.invites == 2 && saw("already hosting: invite dialog opened"));
-    w.tick("invite");
-    assert(F.invites == 3);
+    assert(F.invites == 0 && saw("already hosting: invite from the Online tab") &&
+           noticed(w.status(), "Invite a friend from the Online tab."));
+    w.tick("invite"); // The bare invite: the overlay, the picker's fallback.
+    assert(F.invites == 1);
     assert(F.released == 3 && F.inbox.empty());
   }
+
+  // The friend picker: online friends only, name last; invite <SteamID> to our lobby; friends stop.
+  reset();
+  { World w; linked_host(w);
+    F.friend_lobby[9001] = 0; F.friend_lobby[9002] = 0; F.friend_lobby[9003] = 0;
+    F.names[9001] = "Ann"; F.names[9003] = "Bea B"; F.states = {{9001, 1}, {9002, 0}, {9003, 3}};
+    w.tick("friends");
+    const std::string s = w.status();
+    assert(s.find("pals=2\npal=9001 1 Ann\npal=9003 3 Bea B\n") != std::string::npos);
+    const int dialogs = F.invites;
+    w.tick("invite 9001");
+    assert(F.invited.size() == 1 && F.invited[0].first == w.link.lobby() && F.invited[0].second == 9001 &&
+           saw("invite sent to 9001") && F.invites == dialogs); // No overlay dialog for a picked friend.
+    F.invite_ok = false; w.tick("invite 9003");
+    assert(saw("Steam refused the invite to 9003"));
+    w.tick("friends stop"); assert(w.status().find("pals=") == std::string::npos);
+    // No friends request for 15 s (Lua asks again each 5 s while its picker is open): the list stops by itself.
+    w.tick("friends"); w.tick("", 0, 0, 14000); assert(w.status().find("pals=2\n") != std::string::npos);
+    w.tick("friends"); w.tick("", 0, 0, 14900); assert(w.status().find("pals=2\n") != std::string::npos);
+    w.tick("", 0, 0, 100); // 15 s after the last friends.
+    assert(w.status().find("pals=") == std::string::npos && saw("friend list stopped: no friends request for 15 s"));
+  }
+  reset();
+  { World w; w.tick("invite 9001"); assert(F.invited.empty() && saw("not in a lobby: use coop host first")); }
 
   // A peer on another protocol or game build gets a typed reject. The host refuses her for this lobby and goes on
   // hosting for the others; a guest leaves the host who runs another version.
@@ -809,7 +835,7 @@ int main() {
     w.tick();
     int invites = F.invites;
     w.tick("host private");
-    assert(saw("already hosting: invite dialog opened") && F.invites == invites + 1);
+    assert(saw("already hosting: invite from the Online tab") && F.invites == invites);
   }
 
   // The notices: the last 8 kept, numbered for the run, oldest first; none writes an event of its own.
@@ -2872,7 +2898,7 @@ int main() {
     finish_all();
     w.tick();
     std::string s = w.status();
-    assert(F.invites == 1 && saw("hosting lobby 109775241346428561, join code CCS-CBMH: invite dialog opened"));
+    assert(F.invites == 0 && saw("hosting lobby 109775241346428561, join code CCS-CBMH"));
     assert(s.find("\nlink=host lobby=109775241346428561\ncode=CCS-CBMH refused=0\n") != std::string::npos);
     assert(noticed(s, "Hosting. Your join code is CCS-CBMH.") && F.data[kCodeLobby][kLobbyKey] == lobby_tag(kBuild));
     w.tick("copy");
@@ -2889,10 +2915,9 @@ int main() {
     finish_all();
     w.tick();
     s = w.status();
-    assert(F.invites == 3 && s.find("\ncode=none refused=0\n") != std::string::npos);
-    assert(saw("hosting lobby 5000 without a join code: its high part is not 0x01860000; invite dialog opened"));
-    assert(noticed(s, "Hosting without a join code (unexpected lobby id): invite a friend from the Steam overlay "
-                      "(Shift+Tab)."));
+    assert(F.invites == 0 && s.find("\ncode=none refused=0\n") != std::string::npos);
+    assert(saw("hosting lobby 5000 without a join code: its high part is not 0x01860000"));
+    assert(noticed(s, "Hosting without a join code (unexpected lobby id). Invite a friend from the Online tab."));
     w.tick("copy");
     assert(w.link.take_copy().empty() && count("copy asked with no join code") == 2);
     w.tick("leave");

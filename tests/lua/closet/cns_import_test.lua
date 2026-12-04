@@ -61,9 +61,17 @@ local tests={
     end,
     character_case_and_other_characters = function()
         eq(one('[{"UniqueFitID":"a","CharacterID":"Eve","OutfitPaths":["/Game/M/A.A"]}]').CharacterID, 'EVE', 'Eve')
-        local out = CnsImport.parse('[{"UniqueFitID":"l","CharacterID":"Lily","OutfitPaths":["/Game/M/A.A"]},' ..
-            '{"UniqueFitID":"d","CharacterID":"DRONE","OutfitPaths":["/Game/M/A.A"]}]', 's')
-        eq(#out.items, 0, 'none imported') eq(#out.skipped, 2, 'both skipped') same(out.errors, {}, 'not errors')
+        local lily = one('[{"UniqueFitID":"l","CharacterID":"Lily","OutfitPaths":["/Game/M/A.A"]}]')
+        eq(lily.CharacterID, 'LILY', 'Lily is imported')
+        -- Adam's and the Drone's outfits show on their own Clothes lists (closet/equip/comrades.lua).
+        eq(one('[{"UniqueFitID":"d","CharacterID":"Drone","OutfitPaths":["/Game/M/A.A"]}]').CharacterID, 'DRONE')
+        eq(one('[{"UniqueFitID":"a","CharacterID":"Adam","OutfitPaths":["/Game/M/A.A"]}]').CharacterID, 'ADAM')
+        local out = CnsImport.parse('[{"UniqueFitID":"t","CharacterID":"TACHY","OutfitPaths":["/Game/M/A.A"]}]', 's')
+        eq(#out.items, 0, 'none imported') eq(#out.skipped, 1, 'skipped') same(out.errors, {}, 'not errors')
+        -- A comrade has only its Clothes list: its hair or head piece is skipped, so it never lands on EVE's lists.
+        out = CnsImport.parse('[{"UniqueFitID":"h","CharacterID":"Adam","FitMeshType":"Hair",' ..
+            '"OutfitPaths":["/Game/M/A.A"]}]', 's')
+        eq(#out.items, 0, "Adam's hair not imported") eq(#out.skipped, 1, 'skipped') same(out.errors, {})
     end,
     outfit_datas_win = function()
         local item = one([=[[{"UniqueFitID":"a","OutfitPaths":["/Game/M/Old.Old"],
@@ -108,6 +116,13 @@ local tests={
         eq(CnsImport.piece_slot('Pussy Piercing'), nil, 'no guess where the place is unclear')
         eq(CnsImport.piece_slot('Pubic Hair'), 'PubicHair') eq(CnsImport.piece_slot('Necklace'), 'Necklace')
         eq(CnsImport.piece_slot('Earrings'), 'EarringL')
+        -- TK_REKU251226A's names: the words outside the brackets first, the bracket text only when they name nothing.
+        eq(CnsImport.piece_slot('Hot pants(Offset-cooperate anal plug)'), 'Pants', 'hot pants are not a plug')
+        eq(CnsImport.piece_slot('(anal plug)'), 'AnalPlug', 'the bracket text when nothing is outside')
+        eq(CnsImport.piece_slot('Sparkles (Heels)'), 'Shoes', 'the bracket text when the words outside name nothing')
+        eq(CnsImport.piece_slot('Individual Pantyhose'), 'Legs', 'pantyhose is legwear, not a panty')
+        eq(CnsImport.piece_slot('Nail-Foot'), 'Toenails', 'a foot nail is not a fingernail')
+        eq(CnsImport.piece_slot('Chocker'), 'Collar', "the pack's spelling of choker")
         -- Every hint names a slot that exists.
         for _, pair in ipairs(CnsImport.PIECE_WORDS) do ok(Slots.known(pair[2]), pair[2]) end
     end,

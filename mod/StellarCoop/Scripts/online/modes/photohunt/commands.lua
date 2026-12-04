@@ -13,7 +13,7 @@ local USE='Use: coop photohunt [status | start [<minutes>] | stop | try [<row> .
 -- round.lua's and game.lua's reasons, in words.
 local WHY={usage=USE,session='A photo hunt runs in an online session.',guest='Only the host starts a photo hunt.',
     alone='Nobody else is in the online session yet.',on='A photo hunt is already on.',
-    off='Photo hunt is off in Options.',slot='Load a co-op save to play the photo hunt.',
+    off="Photo hunt is off in the SBO menu's Settings.",slot='Load a co-op save to play the photo hunt.',
     checks='Photo checks are off in this game.',read='Could not read the photo targets.',
     few='This map has fewer than 3 photo targets. Try Xion, the Wasteland or the Great Desert.',
     none='No photo hunt is on.'}

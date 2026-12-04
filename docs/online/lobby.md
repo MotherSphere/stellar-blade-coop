@@ -57,7 +57,7 @@ of 8 m. If EVE goes more than 30 m from its centre, the mod puts her back on her
 ### The lobby menu
 
 The menu opens by itself at each arrival. Waiting room closes it so you can walk in the room, and F5 (your
-`menu_key`) or View held for 1 s on a controller opens it again.
+`menu_key`) opens it again.
 
 | Row | What it does |
 | --- | --- |

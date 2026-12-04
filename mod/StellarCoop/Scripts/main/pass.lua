@@ -23,7 +23,7 @@ if M.link then
     -- An on or off setting the native part takes through its own ask (hide_popups: popups on or off), asked at the
     -- first pass of a Lua load and at each change of the setting. A request that cannot be written is asked again at
     -- each pass and logged once, as hud_pass does. switch_asked: the value last asked, by key. want, when given,
-    -- stands for the setting (the closet's pad tap: on while the closet module is on).
+    -- stands for the setting (the pad's D-pad Left tap: always off).
     local switch_asked,switch_refused={},{}
     local function switch_pass(key,word,want)
         if want==nil then want=M.settings[key]==true end
@@ -45,10 +45,9 @@ if M.link then
         M.guarded('weather',M.weather.slow,M.off)
         M.guarded('pause tab',M.pause_tab.slow) -- Asks pausetab on or off; nothing after coop off.
         if not M.off then M.guarded('popups',switch_pass,'hide_popups','popups') end -- Asks popups on or off.
-        -- Asks closet on or off: a tap of D-pad Left makes the pad's closet event only while the closet module is on.
-        if not M.off then
-            M.guarded('closet',switch_pass,'closet','closet',not M.off_modules.closet)
-        end
+        -- Asks closet off, once a load: a tap of D-pad Left opens nothing in the world (SB binds CrossKey_Left to it).
+        -- The pad opens the chat with LB + D-pad Left (main/input.lua) or the function wheel's Chat.
+        if not M.off then M.guarded('menu tap',switch_pass,'closet','closet',false) end
         -- coop character's watchdog (characters/wear.lua): a new EVE, a cutscene, a body the game puts on.
         if not M.off and M.characters then M.guarded('characters',M.characters.tick) end
         if not M.off then M.guarded('nightop',M.night.tick) end -- Night Operation's run, if any: it logs its own lines.
@@ -75,8 +74,11 @@ if M.link then
         if not M.off then M.guarded('recruiter',M.recruiter.auto) end -- The recruiter at each Xion load, on any save.
         local chatting=M.link.chatting() -- nil: the status was not read, which ends no session.
         local heard=chatting or heard_by_member()
-        -- In the SBO lobby (a hall or Xion's room) the chat holds a session alone too.
-        local alone=not M.off and chatting~=nil and not heard and M.guarded('sbo',M.sbo.in_lobby)==true
+        -- In the SBO lobby (a hall or Xion's room), or hosting or joined with nobody heard yet, the chat holds a session
+        -- alone too.
+        local online=M.link.mode()
+        local alone=not M.off and chatting~=nil and not heard
+            and (online=='host' or online=='guest' or M.guarded('sbo',M.sbo.in_lobby)==true)
         if M.off or chatting~=nil then M.guarded('chat',M.chat.session,not M.off and (heard or alone)) end
         if not M.guarded('race',M.race.armed) then M.guarded('inbox',M.inbox) end -- Each frame while one is.
         -- The score attack's round and run, after the inbox, which keeps its score lines apart: it logs its own lines.

@@ -726,6 +726,10 @@ int main() {
                           "host public  3", "host 22", "host public 3 3"})
     assert(parse_request(bad).command == Command::none);
   assert(parse_request("invite").command == Command::invite);
+  assert(parse_request("invite 9001").command == Command::invite && parse_request("invite 9001").player == 9001);
+  assert(parse_request("invite 0").command == Command::none && parse_request("invite x").command == Command::none);
+  assert(parse_request("friends").command == Command::friends && !parse_request("friends").off);
+  assert(parse_request("friends stop").command == Command::friends && parse_request("friends stop").off);
   // The session list: list public|friends|stop; the rows' where <zone> [<camp>] and rules <word>, each a word
   // alias_word takes, at most kMaxPlace, kMaxCamp or kMaxRules bytes.
   assert(parse_request("list public").command == Command::list && parse_request("list public").who == Who::everyone &&

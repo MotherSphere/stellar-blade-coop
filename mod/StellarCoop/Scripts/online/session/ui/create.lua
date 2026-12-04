@@ -150,8 +150,8 @@ function Create.new(o)
     function self.is_open() return open end
     -- Opens the screen, taking the game's input with the mouse cursor: true and a line for the console, or false and
     -- why (English, for the log) where the co-op menu would not open either (the kit off, outside a world, the game
-    -- paused or showing a menu) and in a lobby (coop host then asks the native part, which opens the invite dialog
-    -- again for a host).
+    -- paused or showing a menu) and in a lobby (coop host then asks the native part, which tells a host to invite from
+    -- the Online tab).
     function self.open()
         if kit.off() then return false,'Create a session is off: the UI stopped (see the log)' end
         if not (world and kit.ready()) then return false,'Create a session opens in the game world only' end
@@ -196,7 +196,7 @@ function Create.new(o)
         elseif what=='left' or what=='right' or what=='select' then
             local a
             if what=='select' then a=Model.select(view,item) else a=Model.change(item,what=='left' and -1 or 1) end
-            if a and a.host then -- SB's setting confirm sound, from the row; closed first, as the invite dialog opens.
+            if a and a.host then -- SB's setting confirm sound, from the row; closed first, as the host starts.
                 call(list[cur-top],'option select',function(w) w:EventNotification('StateSelect') end)
                 log('create: start '..a.host)
                 self.close()

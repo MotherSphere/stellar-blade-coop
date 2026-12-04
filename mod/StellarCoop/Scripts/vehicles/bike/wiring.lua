@@ -5,7 +5,7 @@
 return {
 uses={'online.lobby','online.group','online.modes.race','eve','online.modes.nightop','online.session','online.saves',
     'fight.gunmode'},
-exports={'bike','others'},
+exports={'bike','others','bike_wheel'},
 new=function(M)
 local print,log=M.print,M.log
 local U=require('core.unreal')
@@ -61,6 +61,8 @@ M.others=M.link and require('vehicles.bike.others').new({
     me=function() return (M.link.saves() or {}).steamid end,
     eve=function() return U.her(U.valid(require('UEHelpers').GetPlayer())) end,status=M.link.status,settings=M.settings,
     store=M.link.store('coop-bike-copies.txt')})
+-- The function wheel's entry (main/functions.lua gathers it): the summon, run as coop bike.
+M.bike_wheel=require('vehicles.bike.ui.wheel').new({run=function(...) return M.run(...) end})
 return require('vehicles.bike.commands').new({bike=M.bike})
 end,
 }

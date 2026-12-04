@@ -236,7 +236,7 @@ quarter(); quarter()
 assert(hud()=='hud hide off,hud hide on,hud hide off',hud())
 -- menu_key in the lobby world opens B with the menu camera; open, it goes back to the room.
 key('F5')
-assert(lb.screen=='menu' and sb.to_menus==2 and not kit_shown.menu)
+assert(lb.screen=='menu' and sb.to_menus==2 and not kit_shown.sbo_menu)
 key('F5')
 assert(lb.screen==nil and sb.to_rooms==2)
 -- The mouse with B open: a left click is its click, a right click its back.
@@ -270,8 +270,8 @@ pad(8,9,2)
 assert(table.concat(lb.calls,',')=='nav down',table.concat(lb.calls,','))
 -- menu_key_sits_near_seat_else_opens_b: in the lobby world with no lobby screen open, menu_key and View held 1 s stand
 -- EVE up while she sits, sit her on a seat within reach that SB's chairs left to menu_key (online/lobby/sbo.lua's
--- near_seat), else open B. The hint at the bottom centre says Sit, or Stand up while she sits, after the menu key's
--- name; none while B is open.
+-- near_seat), else open B; away from a seat View held does nothing. The hint at the bottom centre says Sit, or Stand up
+-- while she sits, after the menu key's name; none while B is open.
 lb.o.act({close='room'})
 local SEAT,to_menus={n=3,kind='bar'},sb.to_menus
 sb.seat=SEAT
@@ -290,6 +290,9 @@ sb.sitting,sb.seat,sb.sat=nil,SEAT,nil
 pad(7)
 assert(sb.sat==SEAT and lb.screen==nil)
 sb.seat=nil
+local feeds=#chat_calls
+pad(7); assert(lb.screen==nil and sb.to_menus==to_menus and #chat_calls==feeds and sb.stands==2,
+    'Away from a seat: View held does nothing, never B')
 quarter()
 assert(not kit_shown.line_hint,'Away from a seat: no hint')
 -- A seat read that raises: logged once, no hint, and the rest of the 250 ms pass runs.
@@ -310,7 +313,7 @@ lb.o.act({close='room'})
 sb.here=false
 quarter()
 key('F5')
-assert(kit_shown.menu and lb.screen==nil)
+assert(kit_shown.sbo_menu and lb.screen==nil)
 key('ESCAPE')
 -- What B and C ask for (act).
 sb.here=true

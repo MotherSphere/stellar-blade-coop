@@ -25,13 +25,17 @@ local function main(id) return (assert(MAIN[id],id)) end -- In brackets: assert 
 local function opt(id) return (assert(OPT[id],id)) end
 -- The place of the mute rows (model.lua's, one per other player of the online session past the handshake).
 M.MUTES={mutes=true}
+-- The page's own rows: no model.lua row (online_page.lua runs them).
+M.LOBBY={id='lobby_menu',show=function(c) return c.lobby==true end}
+-- The page's own rows: no model.lua row (online_page.lua runs them).
+M.VERSION={id='version',show=function(c) return c.version~=nil end}
 local function section(id,...) return {id=id,rows={...}} end
 local function category(id,states,...) return {id=id,states=states,sections={...}} end
 -- In order. A row with a show function is listed while it shows (model.lua's: the session rows by state, Friends join
 -- without asking under Public and Invitation only). In a section, the rows the approved list names come first.
 M.CATEGORIES={
     category('session',BOTH,
-        section('play',main('host'),main('find'),main('join_code')),
+        section('play',main('host'),main('find'),main('join_code'),M.LOBBY),
         -- Chat shows with no session too: the loopback, the SBO lobby.
         section('current',main('invite'),main('copy'),main('chat'),main('leave')),
         section('hosting',opt('who_can_join'),opt('friends_ask'),opt('max_players'))),
@@ -72,7 +76,7 @@ M.CATEGORIES={
         section('photo',opt('photo_sync'),opt('photo_freeze_max'),opt('photo_ghost'),opt('photo_name_tag'),
             opt('photo_pause'))),
     category('saves',BOTH,section('saves',opt('auto_coop_save'))),
-    category('help',BOTH,section('help',main('guide'),main('report'))),
+    category('help',BOTH,section('help',main('guide'),main('report'),M.VERSION)),
 }
 -- The category of the modules' blocks (ui/kit/online_page.lua's Page.with_blocks): SBO's account, the staff tools.
 M.BLOCKS='sbo'
@@ -83,7 +87,8 @@ M.LEFT_OUT={
     [main('pages')]='Test tools stay in the co-op menu (F5), the menu for admins and debugging.',
 }
 -- The page's categories now: {{id=, sections={{id=, rows={row, ...}}, ...}}, ...}. A section with no row shown and a
--- category with no section left are dropped. ctx: model.lua's (mode, chat, code, stranger, values, members).
+-- category with no section left are dropped. ctx: model.lua's (mode, chat, code, stranger, values, members), lobby
+-- (true in the SBO lobby's world) and version (our version, or nil).
 function M.new()
     -- model.lua's Options page makes the mute rows, the same table for each at every call. The page asks twice for
     -- Host a session, as for Leave (the user's decision of stage 3). The co-op menu's model hosts at once.

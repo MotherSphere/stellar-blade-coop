@@ -28,9 +28,9 @@ private:
       } else if (closed()) {
         event("already hosting a private session: no invite dialog");
         notice("Nobody can join a private session.");
-      } else if (host_ && lobby_) {
-        api_.invite_dialog(friends_, lobby_);
-        event("already hosting: invite dialog opened");
+      } else if (host_ && lobby_) { // No overlay: the Online tab's friend picker invites with the pad.
+        event("already hosting: invite from the Online tab");
+        notice("Invite a friend from the Online tab.");
       } else if (lobby_) { // A guest: one key press must not end her friend's session.
         std::string name = name_of(host_id_);
         event("already a guest of " + name + ": host ignored");
@@ -63,7 +63,15 @@ private:
       }
       break;
     case Command::invite:
-      if (closed()) {
+      if (r.player && !closed() && lobby_) { // The friend picker's: Steam invites her, no overlay.
+        const std::string id = std::to_string(r.player);
+        if (api_.invite_user(mm_, lobby_, r.player)) {
+          event("invite sent to " + id);
+        } else {
+          event("Steam refused the invite to " + id);
+          notice("Could not invite: Steam refused.");
+        }
+      } else if (closed()) {
         event("invite ignored: a private session");
         notice("Nobody can join a private session.");
       } else if (lobby_) {
@@ -274,6 +282,9 @@ private:
       break;
     case Command::list:
       ask_list(r);
+      break;
+    case Command::friends:
+      ask_pals(r);
       break;
     case Command::where: // The rows' place, written at once while we host an online session, else at the next host.
       zone_ = r.zone, camp_ = r.camp;

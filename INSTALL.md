@@ -127,14 +127,15 @@ If the game no longer starts at all after a Stellar Blade update, see
 
 ## Keys and settings
 
-- `F5` opens the co-op menu. Its first row, Host a session, opens the Create a session screen: pick who can join
+- `F5` opens the SBO menu on its Online tab (`F1` opens it on the tab you used last). The Online tab's first row,
+  Host a session, opens the Create a session screen: pick who can join
   (Public by default, Friends only, Invitation or Private) and the session rules, then select Start. Friends only and
   Invitation open the Steam invite dialog, where you pick your friend. Find a session lists the online sessions you
   can join. While you host, the menu has Invite a friend and Leave the session instead. The arrow keys (or WASD, or
-  ZQSD) move, Enter selects and Esc goes back. Within 3 m of a camp phone booth, `F5` opens the co-op line instead, a
-  page with the same session rows. See [docs/players/interface.md](docs/players/interface.md#co-op-menu).
-- On a controller, hold View for 1 s to open or close the co-op menu. The D-pad or the left stick moves, A selects
-  and B goes back. The mouse works in the menu too: move onto a row, left click to select, right click to go back. See
+  ZQSD) move, Enter selects and Esc goes back. Q and E change the tab. Within 3 m of a camp phone booth, the Online
+  tab shows the co-op line's state. See [docs/players/interface.md](docs/players/interface.md#sbo-menu).
+- On a controller, tap D-pad Left to open the SBO menu. Hold View for 1 s to open chat on its quick-reply strip. The
+  D-pad or the left stick moves, LB and RB change the tab, A selects and B goes back. The mouse works in the menu too: move onto a row, left click to select, right click to go back. See
   [docs/players/interface.md](docs/players/interface.md#controller).
 - The game's pause menu gets an Online tab after Settings. On the Settings tab, RB (E on the keyboard) closes the pause
   menu and opens the co-op menu. See [docs/players/interface.md](docs/players/interface.md#pause-menu).

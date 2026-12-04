@@ -15,9 +15,9 @@ included ([More than 2 players](#more-than-2-players)); the match lobbies of up 
      [SBO sign-in](../online/auth.md): hosting a Public session, the Public tab and joining a Public session sign in
      to the SBO server first, as Search in the [SBO lobby](../online/lobby.md#search) does. Friends only, Invitation
      and Private sessions never contact the server.
-   - Friends only: the Steam invite dialog opens. Pick your friend there. Your Steam friends who have the mod can also
-     join from Find a session, from their friends list or with `coop join`.
-   - Invitation: the Steam invite dialog opens and a notice gives your [join code](#join-codes). The session shows in
+   - Friends only: invite your friend from the Online tab (see [Inviting a friend](#inviting-a-friend)). Your Steam
+     friends who have the mod can also join from Find a session, from their friends list or with `coop join`.
+   - Invitation: a notice gives your [join code](#join-codes). Invite friends from the Online tab. The session shows in
      no list: only the friends you invite and the players you give the code to can join.
    - Private: nobody can join, not even with an invite or a code (`Hosting a private session: nobody can join it.`).
 
@@ -114,6 +114,15 @@ session of 3 or 4 players has not been tested in game yet.
 - Options > Chat holds a mute row for each other member. A muted member's chat lines stop showing on your screen for
   the game run, as with `coop mute`.
 
+## Inviting a friend
+
+While you host, Invite a friend in the Online tab (F5, or the pause menu's Online page) lists your Steam friends who
+are online, with their state (Online, Busy or Away). Move with the D-pad, the left stick or the arrow keys. A, Enter or
+a click on a friend sends that friend a Steam invite: `Invite sent to <name>.` B or Esc goes back. No Steam overlay
+opens. The friend accepts in Steam, as with any invite. If Steam gives no friend list, the one row is
+`Invite with the Steam overlay`, which opens Steam's invite overlay as `coop invite` does. More in
+[interface.md](interface.md#friend-picker).
+
 ## Finding a session
 
 Find a session, on the co-op menu's main page and on the co-op line outside a session, opens the
@@ -135,7 +144,7 @@ reads the same list: `coop list public` or `coop list friends` searches, `coop l
 ## Join codes
 
 With Who can join set to Invitation (`who_can_join=invitation`; `code` and `private` from 0.11 and older read the same),
-Start on the Create a session screen creates a lobby that shows in no list and opens the Steam invite dialog. The
+Start on the Create a session screen creates a lobby that shows in no list. The
 notice `Hosting. Your join code is CCS-CBMH.` gives its 7-character code. The menu's Copy my code row shows it too.
 Selecting it puts the code on the clipboard (`Join code CCS-CBMH copied.`). Send it to the other player, for example
 in Discord. Each new lobby gets a new code.

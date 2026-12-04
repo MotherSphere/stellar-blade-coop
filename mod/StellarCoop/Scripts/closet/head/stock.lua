@@ -42,11 +42,14 @@ Stock.HAIR_MASTER = '/Game/Art/Character/Generic/GlobalMasterMaterials/MA_CH_Hai
 local PONYTAILS = {{id = 'SB.Ponytail_Long', alias = 'Hair_Default_Part2', glyph = 'ponytail_long'},
     {id = 'SB.Ponytail_Short', alias = 'Hair_Default_Part2_Short', glyph = 'ponytail_short'}}
 Stock.PONYTAIL_NONE = 'SB.Ponytail_None'
+-- Nothing in the earring or face accessory slot: a preset of a slot SB leaves empty (closet/presets.lua) wears it, so
+-- closet/head/wear.lua hides SB's own piece there. Unlisted: no tile and no row offers it.
+Stock.EARRING_NONE, Stock.FACE_NONE = 'SB.EarringL_None', 'SB.Glasses_None'
 
 local COLOURS = {{'RootColor', 'Root colour'}, {'TipColor', 'Tip colour'}, {'DyeColor', 'Dye colour'}}
 -- The hair's main numbers (MA_CH_Hair's scalar parameters that change its look): only these are controls; the
 -- technical ones (MipBias, MaskedAlpha, EdgeMask*, Occlusion*, LowQualityScatter) crowded the options page (Schizo,
--- 27 Nov 2026). Their on-screen names are ui/text's closet.head.params, by parameter name.
+-- 27 Nov 2026).
 local NUMBERS = {Brightness = true, Scatter = true, Roughness = true, Specular = true, TipPower = true,
     DyeRoughness = true, DyeScatter = true}
 -- Vectors that place or clip the hair, not colour it (MA_CH_Hair's ClipMask*, ExclusivePlane*, Tangent*): no control.
@@ -63,9 +66,44 @@ local function plain(p)
     return p
 end
 Stock.plain = plain -- closet/suits.lua reads its rows' paths with it.
--- An ItemStringTable key no table has, as words: Item_BS_Bayonetta_01_Name -> Bayonetta 01 (a suit's BS_ dropped).
+-- The word a key's type part reads as, written after the name (game check of 8ed5d184).
+Stock.TYPE_WORDS = {FaceAccessory = 'Glasses', Earring = 'Earrings', NanoSuit = 'Suit', BS = 'Suit', Hair = 'Hair'}
+-- An ItemStringTable key no table has, as words: Item_FaceAccessory_Bayonetta_001_Name -> Bayonetta Glasses 01
+-- (name, type word, the last number in two digits). A type with no word stays in front.
 function Stock.key_words(key)
-    return (key:gsub('^Item_', ''):gsub('_Name$', ''):gsub('^BS_', ''):gsub('_', ' '))
+    key = Stock.loc_key(key) or key
+    local parts = {}
+    for p in key:gsub('^Item_', ''):gsub('_Name$', ''):gmatch('[^_]+') do parts[#parts + 1] = p end
+    local kind = Stock.TYPE_WORDS[parts[1]]
+    if not kind then return table.concat(parts, ' ') end
+    table.remove(parts, 1)
+    local n = tonumber(parts[#parts]) and table.remove(parts)
+    parts[#parts + 1] = kind
+    if n then parts[#parts + 1] = string.format('%02d', tonumber(n)) end
+    return table.concat(parts, ' ')
+end
+-- A raw ItemStringTable key, with a live FText wrap <...> stripped, or nil.
+function Stock.loc_key(words)
+    if type(words) ~= 'string' then return nil end
+    words = words:match('^<(.*)>$') or words
+    if words:match('^Item_[%w_]+_Name$') then return words end
+end
+-- Words to show for a name that may be a raw key or a wrapped key (game check: <Item_BS_Bayonetta_01_Name> on the
+-- Nano Suit tiles). A key the string table has becomes its entry; otherwise key_words.
+function Stock.plain_name(words, text)
+    if type(words) ~= 'string' then return words end
+    local key = Stock.loc_key(words)
+    if key then
+        if text then
+            local ok, named = pcall(text, key)
+            if ok and type(named) == 'string' and named ~= '' and not Stock.loc_key(named) then return named end
+        end
+        return Stock.key_words(key)
+    end
+    -- A wrap that is not a loc key: show the inner text.
+    local inner = words:match('^<(.*)>$')
+    if inner and inner ~= '' then return inner end
+    return words
 end
 
 -- A package path with its '.Object' part cut: a parent is written either way.
@@ -81,7 +119,7 @@ local function group_variations(materials, group)
     for _, m in ipairs(materials) do
         if m.Group == group then
             local v = by[m.VariationIndex]
-            if not v then v = {slots = {}} by[m.VariationIndex] = v order[#order + 1] = m.VariationIndex end
+            if not v then v = {slots = {}, index = m.VariationIndex} by[m.VariationIndex] = v order[#order + 1] = m.VariationIndex end
             local path = plain(m.MaterialAssetPath)
             if path then v.slots[m.MaterialIndex + 1] = path end
             v.icon = v.icon or plain(m.IconColorAssetPath)
@@ -308,7 +346,8 @@ local function variants_of(rows, group, mesh, lost, controls)
         -- from those (rows.mesh_mats), none while they are not known.
         local own = next(v.slots) ~= nil
         local slots = own and v.slots or (rows.mesh_mats or {})[mesh] or {}
-        variants[#variants + 1] = {Mesh = mesh, Materials = v.slots, Icon = v.icon,
+        -- VariationIndex: the game's own number of this colour (an equipped hair's, closet/presets.lua's SB items).
+        variants[#variants + 1] = {Mesh = mesh, Materials = v.slots, Icon = v.icon, VariationIndex = v.index,
             UserConfigs = controls(slots, rows.mats or {}, lost)}
     end
     if #variants == 0 then
@@ -343,7 +382,10 @@ local function slot_of(row)
         or nil
 end
 
-function Stock.items(rows)
+-- Stock.items in parts ('the slowest unit 21 ms (items)', a 22 ms pass): a list of functions
+-- (the ponytails and empty slots, then one a hair, earring or glasses row, by row name, then the eyes) and the tables
+-- they fill: run in order, they make Stock.items' answer. Stock.steps runs each as a unit of its own.
+function Stock.item_parts(rows)
     local items, missing = {}, {}
     local equipment = rows.equipment or {}
     local names = rows.names or {}
@@ -352,14 +394,17 @@ function Stock.items(rows)
         local line = row .. ': ' .. why
         if not said[line] then said[line] = true missing[#missing + 1] = line end
     end
+    local parts = {}
 
     local have_long = false
+    parts[1] = function()
     for _, p in ipairs(PONYTAILS) do
         local eq = equipment[p.alias]
         if eq and plain(eq.MountingResourcePath) then
             items[p.id] = item_of(rows, p.id, 'Ponytail', names[p.id] or p.alias, nil, eq, nil,
                 function(why) lost(p.id:gsub('^SB%.', ''), why) end)
             items[p.id].Glyph = p.glyph
+            items[p.id].Alias = p.alias
             have_long = have_long or p.id == 'SB.Ponytail_Long'
         else
             lost((p.id:gsub('^SB%.', '')), 'no equipment row ' .. p.alias)
@@ -370,8 +415,19 @@ function Stock.items(rows)
         DisplayName = names[Stock.PONYTAIL_NONE] or 'Ponytail_None', HidePonytail = false, Mesh = '',
         Glyph = 'ponytail_none',
         Variants = {{Mesh = '', Materials = {}, UserConfigs = none}}, UserConfigs = none, PieceHints = {}}
+    for id, slot in pairs({[Stock.EARRING_NONE] = 'EarringL', [Stock.FACE_NONE] = 'Glasses'}) do
+        local empty = lists()
+        items[id] = {UniqueFitID = id, Slot = slot, Origin = 'original', DisplayName = id:gsub('^SB%.', ''),
+            HidePonytail = false, Mesh = '', Unlisted = true,
+            Variants = {{Mesh = '', Materials = {}, UserConfigs = empty}}, UserConfigs = empty, PieceHints = {}}
+    end
+    end
 
-    for row, it in pairs(rows.items or {}) do
+    local order = {}
+    for row, it in pairs(rows.items or {}) do if slot_of(it) then order[#order + 1] = row end end
+    table.sort(order)
+    for _, row in ipairs(order) do parts[#parts + 1] = function()
+        local it = rows.items[row]
         local slot = slot_of(it)
         local alias = slot and plain(it.EquipmentAlias)
         if slot and not alias then
@@ -388,21 +444,30 @@ function Stock.items(rows)
                 if slot == 'Hair' then
                     local hide = plain(it.EquipmentAlias2) == nil or eq.bUseHidePonytail == true
                     items[id] = item_of(rows, id, slot, names[it.Name] or row, plain(it.Asset2D), eq,
-                        {HidePonytail = hide, Ponytail = (not hide and have_long) and 'SB.Ponytail_Long' or nil}, why)
+                        {HidePonytail = hide, Alias = alias,
+                            Ponytail = (not hide and have_long) and 'SB.Ponytail_Long' or nil}, why)
                 else -- Earrings carry their AnimAssetPath (KawaiiPhysics, probe 8); glasses have none.
-                    items[id] = item_of(rows, id, slot, names[it.Name] or row, plain(it.Asset2D), eq, nil, why,
+                    items[id] = item_of(rows, id, slot, names[it.Name] or row, plain(it.Asset2D), eq, {Alias = alias}, why,
                         accessory_controls)
                 end
             end
         end
-    end
+    end end
 
     -- EVE's own eyes: no mesh swap, colours on Mesh_Face's slots 4 and 7 (the menu locks the row for another face).
+    parts[#parts + 1] = function()
     local configs = eyes_controls(rows, function(why) lost('Eyes_Own', why) end)
     items[Stock.EYES_ID] = {UniqueFitID = Stock.EYES_ID, Slot = 'Eyes', Origin = 'original',
         DisplayName = names[Stock.EYES_ID] or 'Eyes_Own', HidePonytail = false, Mesh = '',
         Variants = {{Mesh = '', Materials = {}, UserConfigs = configs}}, UserConfigs = configs, PieceHints = {}}
     table.sort(missing)
+    end
+    return parts, items, missing
+end
+
+function Stock.items(rows)
+    local parts, items, missing = Stock.item_parts(rows)
+    for _, f in ipairs(parts) do f() end
     return items, missing
 end
 
@@ -444,19 +509,6 @@ local function copy(row, fields, out)
     return out
 end
 
--- Every row of a table as fn(name, row). How UE4SS's Lua reaches the rows, from this repo's in-game use: ForEachRow
--- gives each row's name (fight/gunmode/data.lua), FindRow(string) gives the row whose fields read by name
--- (fight/gunmode/aim.lua: "Only FindRow(string) is used: another lookup crashed"). Raises on an engine error.
-local function each_row(dt, fn)
-    local names = {}
-    dt:ForEachRow(function(key) names[#names + 1] = str(key) end)
-    for _, n in ipairs(names) do
-        local row = U.value_of(dt:FindRow(n))
-        if row ~= nil then fn(n, row) end
-    end
-    return #names
-end
-
 -- A material and its parents up to the master into mats, keyed by object path: {parent=path, vectors, scalars}.
 -- Engine facts as closet/ui/probe.lua's test 6 cites them: UMaterialInstance.VectorParameterValues
 -- TArray<FVectorParameterValue> at 0xf0 (params 0x1465da110), its ParameterInfo.Name an FName; Parent and
@@ -494,19 +546,68 @@ end
 
 local said = {}
 local function say(env, line)
+    if env.quiet then return end -- Stock.wanted's read: its lines stay for the real read.
     if said[line] then return end
     said[line] = true
     pcall(env.log, line)
 end
 
-function Stock.read(env)
-    local tables = {}
-    for i, path in ipairs(Stock.TABLES) do
-        local ok, dt = pcall(env.find, path)
-        if not ok or dt == nil then return nil, 'stock: ' .. path .. ' not found' end
-        tables[i] = dt
+-- Measured in game: ran Stock.build in a coroutine, paused before a load. In
+-- game UE4SS v4.0.0 refused each of its functions called there ("[process_lua_function] The lua state ... has no
+-- instance inside lua_instances", a stack traceback built each time: about 4 ms a call). Its first step (90 ms) was
+-- about 24 such refusals with the tables never read. Each later step (18 to 22 ms) was one of the cut hairs' 7
+-- materials, about 4 refusals. Its last line raised out of it. The work is now a queue of units on the game thread
+-- with plain Lua state between steps: a table found, a table's row names (one ForEachRow), a row (one FindRow), a name
+-- looked up, a material, a mesh, the items, the cut hairs, a cut material, their controls. No game object stays from
+-- one step to the next: a step finds the tables it reads again.
+-- Stock.steps(env, o) -> step, stats. o = {mode = 'read' (Stock.read's answers), 'build' (Stock.build's, the default)
+-- or 'wanted' (Stock.wanted's, env.in_memory as there), clock = fn -> s (default os.clock)}.
+--   step(budget) -> false while units are left, else true and the mode's answers (again at each later call). It runs
+--   units for up to budget s (none: to the end). Before a unit after the first, the step stops when that unit's kind
+--   has no time yet or the step's time and the slowest unit of that kind so far reach budget: a slow kind (a load)
+--   runs one a step, a new kind starts a step. A unit that raises raises out of step (Stock.build raised so too).
+--   stats = {steps, units, slowest = s, kind = the slowest unit's kind, what = its path or nil}.
+-- Measured in game (to 55.9: 37 'Asset loaded' lines in the read, one a pass, its mesh units 22 to 27
+-- ms, 939 finds where's reads made 199): paths the preload brought in were gone again when their units ran,
+-- each loaded synchronously in its pass. A material or mesh whose env.load answers false (Stock.env's async ask: not in
+-- yet) answers Stock.WAIT: the step ends before that unit and runs it again at its next call.
+Stock.WAIT = {}
+function Stock.steps(env, o)
+    o = o or {}
+    local mode, clock = o.mode or 'build', o.clock or os.clock
+    local paths, seen = {}, {} -- Stock.wanted's answer: the paths not in memory, in load order.
+    if mode == 'wanted' then
+        local real = env
+        -- Names change no load: the probe looks none up (no text), says nothing and loads nothing.
+        env = setmetatable({quiet = true, log = function() end, text = function() return nil end, load = function(path)
+            local x = real.in_memory(path)
+            if x ~= nil then return x end
+            if not seen[path] then seen[path] = true; paths[#paths + 1] = path end
+            return nil
+        end}, {__index = real})
+    end
+    local q, at = {}, 1 -- The units {kind, fn, a, b}; at: the next one.
+    local function push(kind, fn, a, b) q[#q + 1] = {kind, fn, a, b} end
+    local ended, answer = false, {}
+    local function finish(x, y) ended, answer = true, {x, y} end
+    local found = {} -- This step's tables by index (false: not found), emptied at the step's end.
+    local function dt(i)
+        if found[i] == nil then
+            local ok, x = pcall(env.find, Stock.TABLES[i])
+            found[i] = ok and x ~= nil and x or false
+        end
+        return found[i] or nil
     end
     local rows = {items = {}, equipment = {}, materials = {}, names = {}, mats = {}}
+    local cut_unit, names_unit, plan_unit
+    -- A read that failed: Stock.read and Stock.wanted answer nil and why, Stock.build the cut hairs alone and why.
+    local function fail(why)
+        q, at = {}, 1
+        if mode ~= 'build' then return finish(nil, why) end
+        say(env, why)
+        push('cut', cut_unit, why)
+    end
+    local function name_unit(n, words) rows.names[n] = Stock.plain_name(words, env.text) end
     local readers = {
         function(n, row)
             local c = U.value_of(row.Category)
@@ -514,15 +615,12 @@ function Stock.read(env)
             -- NanoSuit rows are closet/suits.lua's (Stock.build adds them); Stock.items leaves them out.
             if c and (c:find('Hair$') or c:find('EarRing$') or c:find('FaceAccessory$') or c:find('NanoSuit$')) then
                 rows.items[n] = copy(row, ITEM_FIELDS, {Category = c, Name = n})
+                if mode == 'wanted' then return end
                 local ok, words = pcall(env.text, U.value_of(row.Name))
                 -- The live FText gave back its own ItemStringTable key in game (Item_Hair_003_Name on the tiles, 27
-                -- Nov 2026): such words are looked up as a key, the key kept when the table has no entry.
-                if ok and type(words) == 'string' and words:match('^Item_[%w_]+_Name$') then
-                    local found, named = pcall(env.text, words)
-                    -- A key no table has reads as words (Item_BS_Bayonetta_01_Name on the tiles, 27 Nov 2026).
-                    words = found and named or Stock.key_words(words)
-                end
-                rows.names[n] = ok and words or nil
+                -- Nov 2026), sometimes wrapped in <...> (game check: <Item_BS_Bayonetta_01_Name> on the Nano Suit
+                -- tiles). Such words are looked up as a key (a unit of its own); a key no table has reads as words.
+                if ok then push('name', name_unit, n, words) end
             end
         end,
         function(n, row)
@@ -544,30 +642,40 @@ function Stock.read(env)
             end
         end,
     }
-    for i, dt in ipairs(tables) do
-        local ok, n = pcall(each_row, dt, readers[i])
-        if not ok then return nil, 'stock: ' .. Stock.TABLES[i] .. ': ' .. tostring(n) end
-        if n == 0 then return nil, 'stock: ' .. Stock.TABLES[i] .. ' has no rows' end
+    local function find_unit(i)
+        if not dt(i) then fail('stock: ' .. Stock.TABLES[i] .. ' not found') end
     end
-    -- Only the hair and ponytail groups' materials load: those of a hair row's equipment and the stock ponytails.
-    local groups = {}
-    local function want(alias)
-        local eq = alias and rows.equipment[alias]
-        if eq and eq.MaterialGroup then groups[eq.MaterialGroup] = true end
+    local function read_row(t, i, n)
+        local row = U.value_of(t:FindRow(n))
+        if row ~= nil then readers[i](n, row) end
     end
-    for _, it in pairs(rows.items) do want(it.EquipmentAlias) want(it.EquipmentAlias2) end
-    for _, p in ipairs(PONYTAILS) do want(p.alias) end
-    local with_material = {}
-    for _, m in ipairs(rows.materials) do
-        local path = groups[m.Group] and plain(m.MaterialAssetPath)
-        if path then with_material[m.Group] = true end
-        if path and not rows.mats[path] then
-            local ok, object = pcall(env.load, path)
-            if ok and object ~= nil then
-                add_chain(rows.mats, path, object)
-            else
-                say(env, 'stock: ' .. path .. ' did not load')
-            end
+    local function row_unit(i, n)
+        local t = dt(i)
+        if not t then return fail('stock: ' .. Stock.TABLES[i] .. ' not found') end
+        local ok, e = pcall(read_row, t, i, n)
+        if not ok then fail('stock: ' .. Stock.TABLES[i] .. ': ' .. tostring(e)) end
+    end
+    -- How UE4SS's Lua reaches the rows, from this repo's in-game use: ForEachRow gives each row's name
+    -- (fight/gunmode/data.lua), FindRow(string) gives the row whose fields read by name (fight/gunmode/aim.lua: "Only
+    -- FindRow(string) is used: another lookup crashed").
+    function names_unit(i)
+        local t = dt(i)
+        if not t then return fail('stock: ' .. Stock.TABLES[i] .. ' not found') end
+        local list = {}
+        local ok, e = pcall(function() t:ForEachRow(function(key) list[#list + 1] = str(key) end) end)
+        if not ok then return fail('stock: ' .. Stock.TABLES[i] .. ': ' .. tostring(e)) end
+        if #list == 0 then return fail('stock: ' .. Stock.TABLES[i] .. ' has no rows') end
+        for _, n in ipairs(list) do push('row', row_unit, i, n) end
+        if i < #Stock.TABLES then push('names', names_unit, i + 1) else push('plan', plan_unit) end
+    end
+    local function material_unit(path)
+        if rows.mats[path] then return end -- Read already as an earlier material's parent.
+        local ok, object = pcall(env.load, path)
+        if ok and object == false then return Stock.WAIT end
+        if ok and object ~= nil then
+            add_chain(rows.mats, path, object)
+        else
+            say(env, 'stock: ' .. path .. ' did not load')
         end
     end
     -- A hair whose group has no material (a one-colour hair: Nier, Nikke) keeps its mesh's: those load for its
@@ -575,10 +683,10 @@ function Stock.read(env)
     -- own_materials reads them.
     -- Earrings and glasses have no group either: their meshes' materials load the same way. So does EVE's face
     -- mesh (Stock.FACE_MESH) for the eyes.
-    rows.mesh_mats = {}
-    local function load_mesh(mesh)
+    local function mesh_unit(mesh)
         if rows.mesh_mats[mesh] then return end
         local ok, object = pcall(env.load, mesh)
+        if ok and object == false then return Stock.WAIT end
         local slots = {}
         if ok and object ~= nil then
             pcall(U.each, object.Materials, function(index, slot)
@@ -594,14 +702,141 @@ function Stock.read(env)
         end
         rows.mesh_mats[mesh] = slots
     end
-    -- A suit's mesh is not loaded here (131 suits; no controls of theirs are read): dress loads the one worn.
-    for _, it in pairs(rows.items) do
-        local eq = not it.Category:find('NanoSuit$') and rows.equipment[it.EquipmentAlias or '']
-        local mesh = eq and plain(eq.MountingResourcePath)
-        if mesh and not with_material[eq.MaterialGroup or ''] then load_mesh(mesh) end
+    local items_unit
+    local function read_end()
+        if mode == 'read' then return finish(rows) end
+        push(mode == 'wanted' and 'cut' or 'items', mode == 'wanted' and cut_unit or items_unit)
     end
-    load_mesh(Stock.FACE_MESH)
-    return rows
+    function plan_unit()
+        -- Only the hair and ponytail groups' materials load: those of a hair row's equipment and the stock ponytails.
+        local groups = {}
+        local function want(alias)
+            local eq = alias and rows.equipment[alias]
+            if eq and eq.MaterialGroup then groups[eq.MaterialGroup] = true end
+        end
+        for _, it in pairs(rows.items) do want(it.EquipmentAlias) want(it.EquipmentAlias2) end
+        for _, p in ipairs(PONYTAILS) do want(p.alias) end
+        local with_material = {}
+        for _, m in ipairs(rows.materials) do
+            local path = groups[m.Group] and plain(m.MaterialAssetPath)
+            if path then
+                with_material[m.Group] = true
+                push('material', material_unit, path)
+            end
+        end
+        rows.mesh_mats = {}
+        -- A suit's mesh is not loaded here (131 suits; no controls of theirs are read): dress loads the one worn.
+        for _, it in pairs(rows.items) do
+            local eq = not it.Category:find('NanoSuit$') and rows.equipment[it.EquipmentAlias or '']
+            local mesh = eq and plain(eq.MountingResourcePath)
+            if mesh and not with_material[eq.MaterialGroup or ''] then push('mesh', mesh_unit, mesh) end
+        end
+        push('mesh', mesh_unit, Stock.FACE_MESH)
+        push('end', read_end)
+    end
+    local items, missing -- Stock.build's: the stock items and the lines of rows left out.
+    -- Measured in game ('the slowest unit 21 ms (items)'): Stock.item_parts' parts each a unit of kind 'items',
+    -- then the suits a unit of their own. A part that raises fails the read, as Stock.items did.
+    local function item_unit(part)
+        local ok, e = pcall(part)
+        if not ok then fail('stock: ' .. tostring(e)) end
+    end
+    local function suits_unit()
+        -- The suits on their own pcall: a raise there leaves the suits out, the head items stay. Required here:
+        -- closet/suits.lua requires this file.
+        local fine, suits, gone = pcall(function() return require('closet.suits').items(rows) end)
+        if not fine then
+            say(env, 'stock: suits left out: ' .. tostring(suits))
+        else
+            for id, it in pairs(suits) do items[id] = it end
+            table.move(gone, 1, #gone, #missing + 1, missing)
+            table.sort(missing)
+        end
+        for _, line in ipairs(missing) do say(env, 'stock: ' .. line) end
+        push('cut', cut_unit)
+    end
+    function items_unit()
+        local ok, parts, its, miss = pcall(Stock.item_parts, rows)
+        if not ok then return fail('stock: ' .. tostring(parts)) end
+        items, missing = its, miss
+        for _, part in ipairs(parts) do push('items', item_unit, part) end
+        push('suits', suits_unit)
+        say(env, ('stock: the catalogue in %d unit(s), the suits in one of their own'):format(#parts))
+    end
+    -- The two cut hairs with the stock hairs' controls: their materials (and parents) loaded, then hair_controls.
+    local cut, cut_mats, cut_why = nil, {}, nil
+    local function cut_material(path)
+        if cut_mats[path] then return end
+        local ok, object = pcall(env.load, path)
+        if ok and object == false then return Stock.WAIT end
+        if ok and object ~= nil then add_chain(cut_mats, path, object) end
+    end
+    local function cut_end()
+        if mode == 'wanted' then return finish(paths) end
+        for _, it in pairs(cut) do
+            local v = it.Variants and it.Variants[1]
+            if v then
+                local slots = {}
+                for i, path in pairs(v.Materials or {}) do
+                    path = plain(path)
+                    if path then slots[i] = path end
+                end
+                local configs = hair_controls(slots, cut_mats, function(line) say(env, 'stock: ' .. line) end)
+                v.UserConfigs, it.UserConfigs = configs, configs
+            end
+        end
+        -- A failed read leaves the stock rows out; the two cut hairs stay (the spec's one exception).
+        if cut_why then return finish(cut, cut_why) end
+        for id, it in pairs(cut) do items[id] = it end
+        finish(items)
+    end
+    function cut_unit(why)
+        cut_why = why
+        cut = Cut.items(env)
+        for _, it in pairs(cut) do
+            local v = it.Variants and it.Variants[1]
+            for _, path in pairs(v and v.Materials or {}) do
+                path = plain(path)
+                if path then push('material', cut_material, path) end
+            end
+        end
+        push('controls', cut_end)
+    end
+    for i = 1, #Stock.TABLES do push('find', find_unit, i) end
+    push('names', names_unit, 1)
+
+    local stats = {steps = 0, units = 0, slowest = 0, kind = nil, what = nil}
+    local slow = {} -- Each kind's slowest unit so far, in s.
+    local function run(u) return u[2](u[3], u[4]) end
+    local function step(budget)
+        if not ended then
+            budget = budget or math.huge
+            stats.steps = stats.steps + 1
+            local began, n = clock(), 0
+            while not ended and at <= #q do
+                local u = q[at]
+                local s = slow[u[1]]
+                if n > 0 and budget < math.huge and (s == nil or clock() - began + s >= budget) then break end
+                at = at + 1
+                local t = clock()
+                local ran, e = pcall(run, u)
+                if not ran then found = {}; error(e, 0) end
+                if e == Stock.WAIT then at = at - 1; break end -- Its path is not in yet: again at the next step.
+                local d = clock() - t
+                if s == nil or d > s then slow[u[1]] = d end
+                if stats.kind == nil or d > stats.slowest then
+                    stats.slowest, stats.kind = d, u[1]
+                    stats.what = type(u[3]) == 'string' and u[3] or nil
+                end
+                n, stats.units = n + 1, stats.units + 1
+            end
+            found = {}
+            if not ended and at > #q then finish(nil, 'stock: the read ended with no answer') end
+        end
+        if ended then return true, answer[1], answer[2] end
+        return false
+    end
+    return step, stats
 end
 
 -- The game's env, on the game thread: a table only while in memory, a material loaded when it is not, an FText's
@@ -613,20 +848,67 @@ local ITEM_STRINGS = '/Game/Local/Localize/ItemStringTable.ItemStringTable'
 -- build 26123051). One in memory only is asked (game_text needs it found).
 local OTHER_STRINGS = {'StringTable_UI', 'CharacterStringTable', 'StringTable_Seq', 'QuestStringTable',
     'EffectStringTable', 'SkillStringTable', 'StringTable_Records', 'StringTable_Activity'}
-function Stock.env(log)
-    local function find(path) return U.valid(StaticFindObject(path)) end
+local TABLE_LIB = '/Script/Engine.Default__KismetStringTableLibrary'
+local TEXT_LIB = '/Script/Engine.Default__KismetTextLibrary'
+-- Copy of core/unreal.lua's U.game_text: the string table and the two libraries are found through find, not UE4SS's
+-- StaticFindObject (tests/lua/main/idle_test.lua counted 18 StaticFindObject calls with EVE in a
+-- world, the cut hairs' names asked in ItemStringTable and the 8 other tables). With closet/wiring.lua's find each
+-- one is the soft path: FSoftObjectPath::ResolveObject 0x142b82f40 calls StaticFindObject 0x142b957b0 at 0x142b82f9a
+-- with UObject's class (0x142bb0670), no outer and the whole path, so a library's default object is found as a table
+-- (Ghidra, build 26123051). lib finds the libraries. nil while the table is not in memory or the key not registered, or
+-- on any error.
+local function game_text(find, lib, key, path)
+    local good, text = pcall(function()
+        if not find(path) then return nil end
+        local id = FName(path, EFindName.FNAME_Find)
+        if id:GetComparisonIndex() == 0 or not lib(TABLE_LIB):IsRegisteredTableEntry(id, key) then return nil end
+        return U.text(lib(TEXT_LIB):TextFromStringTable(id, key))
+    end)
+    return good and text ~= '' and text or nil
+end
+-- find (closet/wiring.lua gives core/unreal.lua's object_at, a name-hash find) -> the object in
+-- memory or nil, for the find, the load, the string tables and their libraries; nil: UE4SS's StaticFindObject, a walk
+-- of the object array, with the libraries found once a Lua load (core/unreal.lua's U.find).
+-- async (closet/wiring.lua's read in steps): {ask = fn(path) (raises: no async route), loaded =
+-- fn(path) -> true | false | nil (nil: cannot be told), clock = fn -> s, wait = s}. load then asks a path not in memory
+-- async and answers false (its unit waits: Stock.WAIT) until it is in, for at most wait s. Then, or with no route, it
+-- loads as before.
+local text_said = false -- One line a Lua load: the string tables found through the find given.
+function Stock.env(log,find,async)
+    local given, lib = find ~= nil, find or U.find
+    find=find or function(path) return U.valid(StaticFindObject(path)) end
+    local asked = {} -- Each path asked async and not in yet: when it was asked.
     return {find = find, log = log,
         load = function(path)
+            local t = asked[path]
+            if t then
+                local fine, l = pcall(async.loaded, path)
+                if not fine then l = nil end
+                if l == false and async.clock() - t < async.wait then return false end
+                asked[path] = nil
+                if l ~= true then pcall(LoadAsset, path) end -- The wait out, or a load that cannot be told.
+                return find(path)
+            end
             local o = find(path)
             if o then return o end
+            if async and pcall(async.ask, path) then
+                asked[path] = async.clock()
+                return false
+            end
             pcall(LoadAsset, path)
             return find(path)
         end,
         text = function(v)
             if type(v) == 'string' then
-                local words = U.game_text(v, ITEM_STRINGS)
+                if given and not text_said then
+                    text_said = true
+                    if log then
+                        log('stock: string tables and their libraries found through the find given')
+                    end
+                end
+                local words = game_text(find, lib, v, ITEM_STRINGS)
                 for _, t in ipairs(OTHER_STRINGS) do
-                    words = words or U.game_text(v, '/Game/Local/Localize/' .. t .. '.' .. t)
+                    words = words or game_text(find, lib, v, '/Game/Local/Localize/' .. t .. '.' .. t)
                 end
                 return words
             end
@@ -634,53 +916,101 @@ function Stock.env(log)
         end}
 end
 
--- The two cut hairs with the stock hairs' controls: their materials (and parents) loaded, then hair_controls.
-local function cut_items(env)
-    local items = Cut.items(env)
-    local mats = {}
-    for _, it in pairs(items) do
-        local v = it.Variants and it.Variants[1]
-        if v then
-            local slots = {}
-            for i, path in pairs(v.Materials or {}) do
-                path = plain(path)
-                if path then
-                    slots[i] = path
-                    if not mats[path] then
-                        local ok, object = pcall(env.load, path)
-                        if ok and object ~= nil then add_chain(mats, path, object) end
-                    end
-                end
-            end
-            local configs = hair_controls(slots, mats, function(line) say(env, 'stock: ' .. line) end)
-            v.UserConfigs, it.UserConfigs = configs, configs
-        end
-    end
-    return items
+-- Stock.read, Stock.build and Stock.wanted: Stock.steps run to its end in one call (coop closet rescan, a page that
+-- opens before the read in steps ended, coop closet probe's test 7).
+local function to_end(env, mode)
+    local _, a, b = Stock.steps(env, {mode = mode})()
+    return a, b
 end
+function Stock.read(env) return to_end(env, 'read') end
+function Stock.build(env) return to_end(env, 'build') end
 
-function Stock.build(env)
-    local rows, why = Stock.read(env)
-    local ok, items, missing = false, nil, nil
-    if rows then
-        ok, items, missing = pcall(Stock.items, rows)
-        if not ok then why = 'stock: ' .. tostring(items) end
-        -- The suits on their own pcall: a raise there leaves the suits out, the head items stay. Required here:
-        -- closet/suits.lua requires this file.
-        local fine, suits, gone = pcall(function() return require('closet.suits').items(rows) end)
-        if not fine then
-            say(env, 'stock: suits left out: ' .. tostring(suits))
-        elseif ok then
-            for id, it in pairs(suits) do items[id] = it end
-            table.move(gone, 1, #gone, #missing + 1, missing)
-            table.sort(missing)
-        end
+-- Measured in game ('stock 5079 ms' in one closet pass at the first world, 178 synchronous LoadAsset calls of the
+-- hair, ponytail, accessory and eye materials and meshes with the game frozen): the paths Stock.build would load that
+-- are not in memory now, in its order, with nothing loaded and no line said. env.in_memory(path) -> the object while it
+-- is in memory (a find that walks nothing), else nil. closet/wiring.lua asks them async before Stock.build. nil and why
+-- when the tables do not read.
+function Stock.wanted(env) return to_end(env, 'wanted') end
+
+-- The async preload before Stock.build (closet/wiring.lua), one step a frame. o = {wanted = fn -> paths | nil, why
+-- (Stock.wanted), ask = fn(path) (raises: no async route), loaded = fn(path) -> true | false | nil (nil: cannot be told),
+-- clock, budget = s of asks or polls a step, wait = s at most, log}. The probe is a step of its own, then the asks, then
+-- the polls in order. step() answers true once Stock.build may run: every path in, the wait out, or no async route
+-- (the build then loads what is missing as before). One line at each end.
+-- o.what names its lines (default 'closet stock'; the restore's preload, closet/wiring.lua, is 'closet restore').
+-- Measured in game ('probe 43 ms' in one pass, the stock's tables read whole with every name looked up): wanted
+-- may answer false while its probe goes on in steps (Stock.steps' 'wanted' mode): the probe is then a step a call.
+-- Review ('closet key icons: 5 of 5 path(s) not in after 5 s', 9 of 10 found 190 ms
+-- later: one path the game lacks held the poll): o.late(path, s) -> true for a path not in after its wait
+-- (closet/wiring.lua's look_preload: closet/equip/studio.lua's Studio.late, kept in Dress.LATE). The poll goes past
+-- such a path. At the wait's end each path left gets that verdict, a budget a step. Such paths are found once in and
+-- never loaded on the game thread. No o.late (the stock read): the read loads what is missing, as before.
+function Stock.preload(o)
+    local what = o.what or 'closet stock'
+    local stage, paths, i, t0 = 'probe', nil, 1, nil
+    local probe_s, probes = 0, 0 -- The probe's time and steps.
+    local late, loading = 0, 0 -- Paths not in after their wait (o.late); paths still loading at the wait's end.
+    local function done(line)
+        if line then o.log(line) end
+        stage = 'done'
+        return true
     end
-    -- A failed read leaves the stock rows out; the two cut hairs stay (the spec's one exception).
-    if not ok then say(env, why) return cut_items(env), why end
-    for _, line in ipairs(missing) do say(env, 'stock: ' .. line) end
-    for id, it in pairs(cut_items(env)) do items[id] = it end
-    return items
+    return function()
+        if stage == 'done' then return true end
+        local began = o.clock()
+        if stage == 'probe' then
+            local ok, p, why = pcall(o.wanted)
+            probe_s, probes = probe_s + o.clock() - began, probes + 1
+            if ok and p == false then return false end
+            if not (ok and p) then return done(what .. ': no async preload: ' .. tostring(ok and why or p)) end
+            paths = p
+            o.log(('%s: %d path(s) to load asked async before the read (probe %.0f ms in %d pass(es))')
+                :format(what, #paths, probe_s * 1000, probes))
+            if #paths == 0 then return done() end
+            stage = 'ask'
+            return false
+        end
+        if stage == 'ask' then
+            while i <= #paths do
+                local ok, e = pcall(o.ask, paths[i])
+                if not ok then return done(what .. ': no async preload: ' .. tostring(e)) end
+                i = i + 1
+                if o.clock() - began >= o.budget then break end
+            end
+            if i > #paths then stage, i, t0 = 'wait', 1, o.clock() end
+            return false
+        end
+        local out = stage == 'out' -- Past the wait (o.late): each path left gets its verdict.
+        while i <= #paths do
+            local l = o.loaded(paths[i])
+            if l == nil then return done(what .. ': a load cannot be told: the read loads what is missing') end
+            if not l then
+                if o.late and o.late(paths[i], o.clock() - t0) then late = late + 1
+                elseif out then loading = loading + 1
+                else break end
+            end
+            i = i + 1
+            if o.clock() - began >= o.budget then break end
+        end
+        local never = ': found once in, never loaded on the game thread'
+        if i > #paths and out then
+            return done(('%s: %d of %d path(s) not in after %.0f s, %d of them still loading%s'):format(what,
+                late + loading, #paths, o.wait, loading, never))
+        end
+        if i > #paths then
+            if late == 0 then
+                return done(('%s: %d path(s) in after %.0f ms'):format(what, #paths, (o.clock() - t0) * 1000))
+            end
+            return done(('%s: %d of %d path(s) in after %.0f ms, %d not in after their wait%s'):format(what,
+                #paths - late, #paths, (o.clock() - t0) * 1000, late, never))
+        end
+        if not out and o.clock() - t0 >= o.wait then
+            if o.late then stage = 'out'; return false end
+            return done(('%s: %d of %d path(s) not in after %.0f s: the read loads them'):format(what, #paths - i + 1,
+                #paths, o.wait))
+        end
+        return false
+    end
 end
 
 return Stock

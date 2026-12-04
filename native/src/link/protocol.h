@@ -1018,7 +1018,9 @@ inline std::string masked(std::string_view text) {
 }
 // A request from Lua (coop-request.txt): "host [public|friends|invitation|closed] [ask]" (who_can_join, Who; host
 // alone is friends; code and private, the settings' older words, are invitation; ask: friends_ask=on, Steam friends
-// wait for the host's answer too), "invite", "leave", "report", "join" (a
+// wait for the host's answer too), "invite" (Steam's invite overlay), "invite <SteamID>" (Steam invites that friend to
+// our lobby, the friend picker's), "friends" (the online Steam friends on the status until "friends stop"), "leave",
+// "report", "join" (a
 // friend's lobby), "join <lobby id>", "join <code>" (code_lobby(); anything else after "join " that is no lobby id is
 // taken for a code, so a typo is answered), "copy" (our join code on the clipboard), for the host "allow <SteamID>" and
 // "deny <SteamID>" (her answer to a joiner who is not her Steam friend) and "remove <SteamID>"; for the session list
@@ -1140,7 +1142,7 @@ enum class Command {
   remove, copy, quests, camps, travel, mark, rows, gate, anim, shortcut, devinfo, gift, items, nightshop, roxanne,
   signal, match, mute, sbo, guardtext, hud, loading, world, scenes, bike, block, unblock, list, where, rules, sky,
   pausetab, popups, teamshop, score, spot, rest, mode, fishbook, dr, race, photohunt, spectate, sboxion, closet,
-  weather, realm, gm
+  weather, realm, gm, friends
 };
 // match: "match search <mode> <room> <hall>" (quick match: join an open Public lobby of that mode and hall, or host
 // one), "match create <mode> <room> <hall> [minute]" (a private match lobby joined with its code; the minute pins the
@@ -1256,7 +1258,8 @@ struct Request {
   uint64_t ms = 0, jitter = 0, loss = 0; // loopback: the one-way delay, its jitter, the segment loss in %. freeze:
                                          // the seconds in ms.
   bool off = false;                      // loopback off, record off, replay off, freeze off, a gate off, anim stop,
-                                         // fight pvp off, unmute, list stop, photohunt off.
+                                         // fight pvp off, unmute, list stop, photohunt off,
+                                         // friends stop.
   uint8_t gate = 0;                      // gate: eve/debug_keys.h's Gate, 0 for fly, 1 for slowmo.
   uint8_t panel = 0;                     // devinfo: game/dev_panels.h's Panel, 0 off, 1 quest, 2 player.
   ShopAsk shop = ShopAsk::close;         // nightshop: open, open bolt, close or watch.
@@ -1270,7 +1273,8 @@ struct Request {
   Who who = Who::friends;                // host: who can join the lobby. list: everyone (public) or friends.
   int players = kMaxMembers;             // host: the session's players at most (max_players), 2 to kMaxMembers.
   bool code = false;                     // join: with a code; lobby 0 when it is no valid code.
-  uint64_t player = 0;                   // allow, deny, remove, mute, unmute, block, unblock: her SteamID (0: all).
+  uint64_t player = 0;                   // allow, deny, remove, mute, unmute, block, unblock,
+                                         // invite: her SteamID (0: all; invite: the overlay).
                                          // spot?: the member asked, not 0.
   Fight fight = Fight::none;
   SavesAsk saves = SavesAsk::none; // saves: which.
@@ -1648,7 +1652,11 @@ inline Request parse_request(std::string text) {
       r.code = true;
       r.lobby = code_lobby(what);
     }
-  } else if (split(text, f, 2, nullptr) && (f[0] == "allow" || f[0] == "deny" || f[0] == "remove") &&
+  } else if (text == "friends" || text == "friends stop")
+    r.command = Command::friends, r.off = text.size() > 7;
+  else if (split(text, f, 2, nullptr) && f[0] == "invite" && number(f[1], r.player) && r.player)
+    r.command = Command::invite;
+  else if (split(text, f, 2, nullptr) && (f[0] == "allow" || f[0] == "deny" || f[0] == "remove") &&
              number(f[1], r.player) && r.player)
     r.command = f[0] == "allow" ? Command::allow : f[0] == "deny" ? Command::deny : Command::remove;
   else if (split(text, f, 2, nullptr) && (f[0] == "mute" || f[0] == "unmute") && number(f[1], r.player) && r.player)

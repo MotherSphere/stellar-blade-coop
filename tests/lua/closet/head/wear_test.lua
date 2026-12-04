@@ -158,6 +158,9 @@ local ITEMS = {
     ['SB.Hair_024'] = {Slot = 'Hair', Origin = 'original', Mesh = hr14.at_path,
         AnimationBP = p('00_HR/EVE_HR_14/EVE_HR_14_AnimBP') .. '_C', PhysicsAsset = hr14_phys.at_path,
         HidePonytail = false, Ponytail = 'SB.Ponytail_Long', Variants = {{Mesh = hr14.at_path, Materials = {}}}},
+    -- SB's own default hair as a stock fit (its mesh hr01, which EVE wears at the start).
+    ['SB.Hair_Own'] = {Slot = 'Hair', Origin = 'original', Mesh = hr01.at_path,
+        Variants = {{Mesh = hr01.at_path, Materials = {}}}},
     ['SB.Ponytail_Long'] = {Slot = 'Ponytail', Origin = 'original', Mesh = pony2.at_path,
         Variants = variants(pony2.at_path, tails)},
     ['SB.Ponytail_Short'] = {Slot = 'Ponytail', Origin = 'original', Mesh = pony_short.at_path,
@@ -185,13 +188,19 @@ local ITEMS = {
         Controls = {VectorControls = {{ParamName = 'IrisHueTint', MaterialIndex = 4},
             {ParamName = 'BaseColour', MaterialIndex = 7}}, ScalarControls = {{ParamName = 'IrisBrightness',
             MaterialIndex = 4}}}},
+    -- Nothing in the slot (closet/head/stock.lua's EARRING_NONE and FACE_NONE): a preset of an empty SB slot.
+    ['SB.EarringL_None'] = {Slot = 'EarringL', Origin = 'original', Mesh = '', Unlisted = true,
+        Variants = {{Mesh = '', Materials = {}}}},
+    ['SB.Glasses_None'] = {Slot = 'Glasses', Origin = 'original', Mesh = '', Unlisted = true,
+        Variants = {{Mesh = '', Materials = {}}}},
     ['SB.FaceAccessory_001'] = {Slot = 'Glasses', Origin = 'original', Mesh = glasses.at_path,
         Variants = {{Mesh = glasses.at_path, Materials = {}}}},
     ['SB.FaceAccessory_029'] = {Slot = 'Glasses', Origin = 'original', Mesh = glasses2.at_path,
         Variants = {{Mesh = glasses2.at_path, Materials = {}}}},
     ['p.hat'] = {Slot = 'Headwear', Origin = 'custom', Mesh = hat.at_path,
         Variants = {{Mesh = hat.at_path, Materials = {}}, {Mesh = hat.at_path, Materials = {band.at_path}}}},
-    ['p.mask'] = {Slot = 'Mask', Origin = 'custom', Mesh = glasses.at_path,
+    -- A pack mask whose second slot is off by default (its pack's Toggles).
+    ['p.mask'] = {Slot = 'Mask', Origin = 'custom', Mesh = glasses.at_path, Toggles = {[0] = true, [1] = false},
         Variants = {{Mesh = glasses.at_path, Materials = {}}}},
 }
 local fits = {get = function(id)
@@ -257,6 +266,15 @@ local function part(eve_name, name, fields)
         rawset(self, 'visible', v); said(name, 'visible', tostring(v))
     end
     function c:IsVisible() return rawget(self, 'visible') end
+    -- Its material sections (closet/dress.lua's show_only): the slots hidden at LOD 0, one LOD.
+    function c:GetNumLODs() return 1 end
+    function c:ShowAllMaterialSections(lod) rawset(self, 'cut', {}); said(name, 'sections all', lod) end
+    function c:ShowMaterialSection(i, section, shown, lod)
+        local cut = rawget(self, 'cut') or {}
+        cut[i] = not shown or nil
+        rawset(self, 'cut', cut); said(name, 'section', i, section, tostring(shown), lod)
+    end
+    function c:IsMaterialSectionShown(i) return not (rawget(self, 'cut') or {})[i] end
     -- A made component's calls (closet/head/made.lua) and its tags (a write at 1 lands, as UE4SS's).
     c.ComponentTags = c.ComponentTags or {}
     function c:ComponentHasTag(t)
@@ -322,11 +340,18 @@ end
 -- A new world: an EVE, a head part on her, the dress's store and clock. o: eve_of's options.
 local function world(o)
     calls, chosen = {}, {}
+    -- Each world's fakes have their own assets: the paths closet/dress.lua kept as gone go with the last one.
+    local Dress = require('closet.dress')
+    for p in pairs(Dress.GONE) do Dress.GONE[p] = nil end
+    for p in pairs(Dress.LATE) do Dress.LATE[p] = nil end
+    Dress.log = function() end
     local w = {logs = {}, now = 0, paused = false, told = {}}
     w.eve = eve_of('EVE_1', o)
     player = w.eve
     local words = {closet = {head = {face_rig = 'FACE_RIG'}}}
+    w.on, w.reads = {}, {} -- closet/options.lua's toggles(); the fits handed to read_parts.
     w.head = Head.new({log = function(m) w.logs[#w.logs + 1] = m end, fits = fits,
+        toggles = function() return w.on end, read_parts = function(id) w.reads[#w.reads + 1] = id end,
         paused = function() return w.paused end, clock = function() return w.now end,
         tell = function(build) w.told[#w.told + 1] = build(words) end})
     -- closet/dress.lua's order: the file first (field 6), then the head part's wear, then the file again (the marks).
@@ -341,6 +366,11 @@ local function world(o)
     return w
 end
 local function hair(id) return {fit = id, slot = 'Hair'} end
+local function count(lines, line)
+    local n = 0
+    for _, l in ipairs(lines) do if l == line then n = n + 1 end end
+    return n
+end
 local function tail(id) return {fit = id, slot = 'Ponytail'} end
 -- Her followers never got a call. Nothing read anything else on EVE.
 local function clean(e)
@@ -350,7 +380,271 @@ local function clean(e)
     end
 end
 
+-- The Equipment page's studio actor (BP_Studio_GameMenu_C): its own component names, its body Mesh_Body (read only
+-- through MeshBody), no SBPonytailShort. Strict as EVE: no Mesh field read.
+local STUDIO_NAMES = {SBHair = 'Mesh_Frindge', SBPonytail = 'Mesh_Ponytail', Mesh_Face = 'Mesh_Face_Jali',
+    SBAccSlot1 = 'Mesh_Acc1'}
+local function studio_of()
+    local name = 'BP_Studio_GameMenu_2'
+    local s = object()
+    local parts = {part(name, 'Mesh_Body', {SkeletalMesh = eve08}),
+        part(name, 'Mesh_Face_Jali', {SkeletalMesh = jali}),
+        part(name, 'Mesh_Frindge', {SkeletalMesh = hr01, AnimClass = hr01_anim}),
+        part(name, 'Mesh_Ponytail', {SkeletalMesh = pony2}),
+        part(name, 'Mesh_Acc1', {})}
+    s.MeshBody, s.parts, s.read = parts[1], parts, {}
+    function s:GetFullName() return 'BP_Studio_GameMenu_C /Game/Map.Map:PersistentLevel.' .. name end
+    function s:K2_GetComponentsByClass() return parts end
+    function s:AddComponentByClass()
+        local c = part(name, 'SBSkeletalMeshComponent_0', {})
+        parts[#parts + 1] = c
+        return c
+    end
+    return setmetatable(s, {__index = function(_, k)
+        s.read[#s.read + 1] = k
+        error('studio.' .. tostring(k) .. ' read', 0)
+    end})
+end
+
 local tests = {
+    -- Hair parts (Schizo 1 Dec 2026): a worn hair's parts turned off (closet/options.lua's toggles) are hidden by
+    -- slot on SBHair after its mesh and materials; a toggle change hides them again (rewear); all on shows every
+    -- section; taking the hair off shows them before SB's own mesh comes back. Its parts are read first.
+    a_worn_hairs_parts_turned_off_are_hidden = function()
+        local w = world()
+        w.on['p.tri'] = {[0] = true, [1] = false, [2] = true}
+        ok(w.wear({hair('p.tri')}))
+        same(w.reads, {'p.tri'}, 'its parts read')
+        local n = #calls
+        ok(since(0):find('SBHair sections all 0|SBHair section 1 -1 false 0', 1, true), since(0))
+        same(w.eve.hair.cut, {[1] = true}, 'slot 1 hidden')
+        w.on['p.tri'] = {[0] = false, [1] = false, [2] = true}
+        ok(w.head.rewear('p.tri'))
+        same(w.eve.hair.cut, {[0] = true, [1] = true}, 'a toggle change: hidden again')
+        w.on['p.tri'] = nil
+        ok(w.head.rewear('p.tri'))
+        same(w.eve.hair.cut, {}, 'all on: every section shows')
+        w.on['p.tri'] = {[2] = false}
+        ok(w.head.rewear('p.tri'))
+        n = #calls
+        ok(w.head.give_back())
+        ok(since(n):find('^SBHair sections all 0|SBHair mesh CH_P_EVE_Hair01'), since(n))
+        same(w.eve.hair.cut, {}, 'taken off: every section shows')
+        -- The game set its own mesh meanwhile (SB's salon): nothing to give back, every section shows all the same.
+        ok(w.wear({hair('p.tri')}))
+        same(w.eve.hair.cut, {[2] = true})
+        w.eve.hair.SkeletalMesh = hr01
+        n = #calls
+        w.head.give_back()
+        ok(since(n):find('SBHair sections all 0', 1, true), since(n))
+        ok(not since(n):find('SBHair mesh', 1, true), since(n))
+        same(w.eve.hair.cut, {}, 'the game\'s own mesh: every section shows')
+        w.on = {}
+        n = #calls
+        ok(w.wear({hair('p.banded')})) ok(not since(n):find('section', 1, true), 'a hair with no part off: no call')
+    end,
+    -- Map rank 4 (Schizo, 3 Dec 2026: hide options on custom outfits did nothing): a pack Face fit's parts turned off are
+    -- hidden on Mesh_Face after its mesh as a hair's; a toggle on again shows its section; another face fit shows every
+    -- section first. A made piece's pack default off is hidden on its own component. SB's own pieces with none off get
+    -- no section call.
+    a_head_pieces_parts_turned_off_are_hidden = function()
+        local w = world()
+        w.on['p.klukai'] = {[0] = true, [1] = false}
+        ok(w.wear({{fit = 'p.klukai', slot = 'Face'}}))
+        same(w.eve.face.cut, {[1] = true}, 'slot 1 hidden')
+        ok(since(0):find('Mesh_Face sections all 0|Mesh_Face section 1 -1 false 0', 1, true), since(0))
+        ok(w.last():find('Mesh_Face p.klukai (parts 1 hidden)', 1, true), w.last())
+        w.on['p.klukai'] = {[0] = true, [1] = true}
+        ok(w.head.rewear('p.klukai'))
+        same(w.eve.face.cut, {}, 'toggled on again: shown')
+        w.on['p.klukai'] = {[1] = false}
+        ok(w.head.rewear('p.klukai'))
+        same(w.eve.face.cut, {[1] = true})
+        ok(w.wear({{fit = 'p.fitface', slot = 'Face'}}))
+        same(w.eve.face.cut, {}, 'another face fit: every section shows')
+        ok(w.wear({{fit = 'p.mask', slot = 'Mask'}}))
+        same(w.eve.made[1].cut, {[1] = true}, "the pack's default off hidden")
+        w = world()
+        ok(w.wear({{fit = 'SB.Earring_001', slot = 'EarringL'}}))
+        ok(not since(0):find('section', 1, true), 'no part off: no section call')
+    end,
+    -- SB's own hair (no closet hair, o.own_parts: EVE's head only): the stock hair fit wearing its mesh has its parts
+    -- off hidden once a second, again when the game shows one again; shown again once none is off, by a closet hair
+    -- and by coop off.
+    sbs_own_hair_hides_its_parts_turned_off = function()
+        local w = world()
+        local function tick() w.now = w.now + 1; w.head.parts_tick() end
+        player = nil
+        tick() eq(w.eve.hair.cut, nil, 'no toggle kept: no call') eq(#w.logs, 0, 'and no EVE read')
+        player = w.eve
+        w.on['SB.Hair_Own'] = {[0] = false}
+        tick()
+        same(w.eve.hair.cut, {[0] = true}, 'its part hidden') same(w.reads, {'SB.Hair_Own'})
+        eq(count(w.logs, "head: SB's own hair CH_P_EVE_Hair01: parts 0 hidden"), 1)
+        local n = #calls
+        tick() eq(#calls, n, 'still hidden: no call')
+        w.eve.hair.cut = {} -- The game shows it again.
+        tick() same(w.eve.hair.cut, {[0] = true}, 'hidden again')
+        eq(count(w.logs, "head: SB's own hair CH_P_EVE_Hair01: parts 0 hidden"), 1, 'said once')
+        w.on = {}
+        tick() same(w.eve.hair.cut, {}, 'none off: shown again')
+        w.on['SB.Hair_Own'] = {[0] = false}
+        tick() same(w.eve.hair.cut, {[0] = true})
+        ok(w.wear({hair('p.tri')})) same(w.eve.hair.cut, {}, 'a closet hair: every section shows')
+        ok(w.head.give_back()) tick() same(w.eve.hair.cut, {[0] = true}, "SB's own again")
+        w.head.stop() same(w.eve.hair.cut, {}, 'coop off: shown again')
+        w.paused = true
+        tick() same(w.eve.hair.cut, {}, 'paused: no call')
+    end,
+    -- Game check of 68a56f21 (Schizo, 3 Dec 2026: the ponytail stayed after it was turned off). A closet hair taken off
+    -- by a wear that keeps another piece on (the file's line reads SB's look back at once), SB's salon's own hair with
+    -- no ponytail (Poppin' Twin Tails: EVE_HR_Nikke_06, SBPonytail hidden), a closet hair again: taking that one off
+    -- gives back SB's look as it was before it, not the earlier read.
+    sbs_own_look_changed_between_two_wears_is_the_one_given_back = function()
+        local w = world()
+        local nikke = mesh('00_HR/EVE_HR_Nikke_06/EVE_HR_Nikke_06', {material('00_HR/EVE_HR_Nikke_06/MI_Nikke_06')})
+        local ear = {fit = 'SB.Earring_001', slot = 'EarringL'}
+        ok(w.wear({hair('p.tri'), ear}))
+        ok(w.wear({ear}))
+        eq(w.eve.pony.visible, true, 'the first look back: its ponytail shown')
+        eq(w.eve.hair.SkeletalMesh, hr01)
+        w.eve.hair.SkeletalMesh, w.eve.pony.visible = nikke, false -- SB's salon.
+        ok(w.wear({hair('p.tri'), ear}))
+        eq(count(w.logs, "head: SB's own look of a component the closet does not wear is read again before each wear"), 1)
+        local n = #calls
+        ok(w.wear({ear}))
+        ok(since(n):find('SBHair mesh EVE_HR_Nikke_06 true', 1, true), since(n))
+        ok(not since(n):find('SBHair mesh CH_P_EVE_Hair01', 1, true), 'not the hair first read: ' .. since(n))
+        eq(w.eve.pony.visible, false, "SB's ponytail stays hidden")
+        eq(w.eve.hair.SkeletalMesh, nikke)
+    end,
+    -- Game check of 216ba002 (Schizo, 3 Dec 2026: SB's default ponytail stayed over SB's Poppin' Twin Tails). SB's
+    -- salon puts its own hair on SBHair under a closet hair. Taking the closet hair off: SB's ponytails stay hidden
+    -- when that hair has none (HidePonytail); the ponytail read before comes back when it has one.
+    sbs_new_hair_under_ours_decides_the_ponytail = function()
+        local w = world()
+        local ear = {fit = 'SB.Earring_001', slot = 'EarringL'}
+        ok(w.wear({hair('p.tri'), ear}))
+        eq(w.eve.pony.visible, false) eq(w.eve.short.visible, false)
+        w.eve.hair.SkeletalMesh = nier -- SB's salon: a hair with no ponytail under ours.
+        local n = #calls
+        ok(w.wear({ear}))
+        eq(w.eve.pony.visible, false, "SB's new hair has no ponytail: it stays hidden")
+        eq(w.eve.short.visible, false, 'its short ponytail too')
+        ok(not since(n):find('SBPonytail mesh', 1, true), since(n))
+        ok(w.last():find("SBPonytail left hidden: SB's new hair", 1, true), w.last())
+        eq(w.eve.hair.SkeletalMesh, nier, "SB's hair stays")
+        -- A hair with a ponytail (SB.Hair_001) under ours: the ponytail read before (shown) comes back.
+        w = world()
+        ok(w.wear({hair('p.tri'), ear}))
+        eq(w.eve.pony.visible, false)
+        w.eve.hair.SkeletalMesh = h07
+        ok(w.wear({ear}))
+        eq(w.eve.pony.visible, true, 'a hair with a ponytail: shown')
+    end,
+    -- SB's ponytail as she shows it now (a preset's snapshot): long, short (its mesh's name), none while hidden; nil
+    -- with no EVE.
+    ponytail_reads_her_ponytail_as_shown = function()
+        local w = world()
+        eq(w.head.ponytail(), 'SB.Ponytail_Long')
+        w.eve.pony.SkeletalMesh = pony_short
+        eq(w.head.ponytail(), 'SB.Ponytail_Short')
+        w.eve.pony.visible = false
+        eq(w.head.ponytail(), 'SB.Ponytail_None')
+        -- Shown with no mesh (the game can clear the slot's mesh): none shows, so none is saved.
+        w.eve.pony.visible, w.eve.pony.SkeletalMesh = true, nil
+        eq(w.head.ponytail(), 'SB.Ponytail_None')
+        player = nil
+        local id, why = w.head.ponytail()
+        eq(id, nil) eq(why, 'no EVE in the world')
+    end,
+    -- An empty earring slot in a preset (SB.EarringL_None): SB's SBAccSlot1 hidden by SetVisibility (SB's equip step
+    -- FUN_1424c12e0 never writes its visibility), kept hidden when SB puts another earring on it, shown again by
+    -- give_back; an earring worn on it later shows.
+    no_earring_hides_sbs_earring_until_given_back = function()
+        local w = world()
+        w.eve.acc.SkeletalMesh = ear01 -- SB's earring.
+        ok(w.wear({{fit = 'SB.EarringL_None', slot = 'EarringL'}}))
+        eq(w.eve.acc.visible, false, 'hidden')
+        eq(w.eve.acc.SkeletalMesh, ear01, 'its mesh left as SB set it')
+        ok(w.head.line():find('|SBAccSlot1;-;', 1, true), w.head.line())
+        w.eve.acc.SkeletalMesh = nil -- SB clears its earring: read as SB's own from now on, still hidden.
+        w.tick(1) w.tick(1)
+        eq(w.eve.acc.visible, false)
+        ok(w.wear({{fit = 'SB.Earring_001', slot = 'EarringL'}}))
+        eq(w.eve.acc.visible, true, 'an earring worn shows') eq(w.eve.acc.SkeletalMesh, ear01)
+        ok(w.wear({{fit = 'SB.EarringL_None', slot = 'EarringL'}}))
+        eq(w.eve.acc.visible, false)
+        ok(w.head.give_back())
+        eq(w.eve.acc.visible, true, 'given back: shown') eq(w.eve.acc.SkeletalMesh, nil, "SB's own (none) back")
+        -- SB shows it again on its own: the watchdog hides it again after 2 s.
+        ok(w.wear({{fit = 'SB.EarringL_None', slot = 'EarringL'}}))
+        w.eve.acc.visible = true
+        w.tick(1) w.tick(1)
+        eq(w.eve.acc.visible, false, 'hidden again')
+    end,
+    -- An empty face accessory slot (SB.Glasses_None): SB's face accessory has no Blueprint component (FUN_1424c12e0
+    -- makes one for slot 10 per equip), so the components of hers wearing a stock Glasses fit's mesh are hidden: not
+    -- the closet's own (tagged), not her named ones. A new one SB makes is hidden at the next second; give_back and
+    -- another choice show them again.
+    no_face_accessory_hides_sbs_own = function()
+        local w = world()
+        local sb = part('EVE_1', 'SBSkeletalMeshComponent_7', {SkeletalMesh = glasses})
+        local ours = part('EVE_1', 'SBSkeletalMeshComponent_8', {SkeletalMesh = glasses2,
+            ComponentTags = {'SBO_ClosetHead'}})
+        w.eve.parts[#w.eve.parts + 1] = sb
+        w.eve.parts[#w.eve.parts + 1] = ours
+        ok(w.wear({{fit = 'SB.Glasses_None', slot = 'Glasses'}}))
+        eq(sb.visible, false, "SB's hidden") eq(ours.visible, true, "the closet's tagged one left")
+        eq(#w.eve.made, 0, 'no component made')
+        ok(w.last():find("SB's face accessory hidden (1)", 1, true), w.last())
+        -- SB drops it and makes a new one (an equip): hidden at the next second.
+        sb.destroyed = true
+        local again = part('EVE_1', 'SBSkeletalMeshComponent_9', {SkeletalMesh = glasses2})
+        w.eve.parts[#w.eve.parts + 1] = again
+        w.tick(1)
+        eq(again.visible, false, 'the new one hidden')
+        -- Another choice: shown again.
+        ok(w.wear({hair('SB.Hair_001')}))
+        eq(again.visible, true, 'shown again')
+        ok(w.wear({{fit = 'SB.Glasses_None', slot = 'Glasses'}}))
+        eq(again.visible, false)
+        ok(w.head.give_back())
+        eq(again.visible, true, 'given back')
+        -- None of SB's on her: said once a wear.
+        w = world()
+        ok(w.wear({{fit = 'SB.Glasses_None', slot = 'Glasses'}}))
+        ok(w.last():find("SB's face accessory: none shown on her to hide", 1, true), w.last())
+    end,
+    -- o.names maps EVE's component names to the studio's; o.her and o.body pick the studio and its Mesh_Body. Its
+    -- missing SBPonytailShort is said once and left: the ponytail itself goes on Mesh_Ponytail.
+    names_map_the_studio_components = function()
+        local w = world()
+        local studio = studio_of()
+        local head = Head.new({log = function(m) w.logs[#w.logs + 1] = m end, fits = fits,
+            clock = function() return w.now end, her = function() return studio end,
+            body = function(a) return a.MeshBody end, names = STUDIO_NAMES})
+        local n = #calls
+        ok(head.wear({hair('SB.Hair_001')}))
+        local trace = since(n)
+        ok(trace:find('Mesh_Frindge mesh H07 true', 1, true), trace)
+        ok(trace:find('Mesh_Ponytail cloth CH_P_EVE_08_PonytailPhysicsAsset', 1, true),
+            'the collision named from the studio body: ' .. trace)
+        ok(not trace:find('SBHair', 1, true) and not trace:find('Mesh_Body ', 1, true), trace)
+        n = #calls
+        ok(head.wear({tail('SB.Ponytail_Short')}))
+        ok(head.wear({tail('SB.Ponytail_Long')}))
+        ok(since(n):find('Mesh_Ponytail mesh CH_P_EVE_Hair_PonyTail_Short true', 1, true), since(n))
+        local said_short = 0
+        for _, l in ipairs(w.logs) do if l:find('the target has no SBPonytailShort', 1, true) then said_short = said_short + 1 end end
+        eq(said_short, 1, 'the missing SBPonytailShort said once: ' .. table.concat(w.logs, '\n'))
+        n = #calls
+        ok(head.wear({{fit = 'SB.FaceAccessory_001', slot = 'Glasses'}}))
+        ok(since(n):find('SBSkeletalMeshComponent_0 attach Mesh_Body Bip001-Head', 1, true),
+            'a made piece on the studio body: ' .. since(n))
+        eq(#studio.read, 0, 'studio read: ' .. table.concat(studio.read, ' '))
+        eq(#w.eve.read, 0) eq(w.eve.hair.SkeletalMesh, hr01, 'EVE untouched')
+    end,
     a_stock_hair_goes_on_sbhair = function()
         local w = world()
         ok(w.wear({hair('SB.Hair_001')}))
@@ -436,6 +730,41 @@ local tests = {
         packages[PACK .. 'PH_BP.PH_BP'], registry[PACK .. 'PH_BP.PH_BP'] = was, nil
         assets[ph_anim.at_path] = nil
         ok(good, why)
+    end,
+
+    -- Review: an AnimBP class in Dress.LATE (closet/equip/studio.lua's warm: not in after its async wait) is
+    -- found once it is in, never loaded: not in, the hair is not worn, said as before; in, it is worn with no load.
+    a_late_animbp_is_found_never_loaded = function()
+        local w = world()
+        local Dress = require('closet.dress')
+        Dress.LATE[ph_anim.at_path] = true
+        assets[ph_anim.at_path] = nil
+        local loads, load = {}, LoadAsset
+        LoadAsset = function(path) loads[#loads + 1] = path; return load(path) end
+        local good, why = w.wear({hair('p.hair')})
+        eq(good, nil) ok(tostring(why):find('PH_BP is missing on this PC', 1, true), why)
+        same(loads, {}, 'not in: no load')
+        assets[ph_anim.at_path] = ph_anim -- Its async load came in.
+        good, why = w.wear({hair('p.hair')})
+        LoadAsset = load
+        ok(good, why) same(loads, {}, 'found: no load') eq(Dress.LATE[ph_anim.at_path], nil, 'out of Dress.LATE')
+        assets[ph_anim.at_path] = nil
+    end,
+
+    -- An AnimBP whose Blueprint is in Dress.GONE (Dress.resolve's load found nothing) is neither looked up nor
+    -- loaded: the hair is not worn, said as before.
+    a_gone_animbp_is_never_loaded = function()
+        local w = world()
+        local Dress = require('closet.dress')
+        Dress.GONE[PACK .. 'PH_BP.PH_BP'] = true
+        assets[ph_anim.at_path] = nil
+        local loads, load = {}, LoadAsset
+        LoadAsset = function(path) loads[#loads + 1] = path; return load(path) end
+        local good, why = w.wear({hair('p.hair')})
+        LoadAsset = load
+        eq(good, nil) ok(tostring(why):find('PH_BP is missing on this PC', 1, true), why)
+        same(loads, {}, 'no load')
+        Dress.GONE[PACK .. 'PH_BP.PH_BP'] = nil
     end,
 
     a_pack_hair_hides_both_ponytails = function()
@@ -567,6 +896,33 @@ local tests = {
         eq(#calls, n)
     end,
 
+    -- Measured in game (57 ms before the head restore's line after a save load): the line's EVE is found
+    -- as the EVE of now by her path, never by a StaticFindObject of the kept path (a walk of the object array for an
+    -- EVE a load took away). An EVE of another path: nothing given back, said once in the line.
+    the_restore_finds_her_by_path_with_no_walk = function()
+        local w = world()
+        ok(w.wear({hair('SB.Hair_001')}))
+        local line = w.file
+        local find, asked = StaticFindObject, {}
+        StaticFindObject = function(p) asked[#asked + 1] = p; return find(p) end
+        local good, why = pcall(function()
+            local logs = {}
+            Head.new({log = function(m) logs[#logs + 1] = m end, fits = fits}).restore(line)
+            for _, p in ipairs(asked) do ok(p ~= '/Game/Map.Map:PersistentLevel.EVE_1', 'no find of the kept EVE') end
+            ok(logs[1]:find('SBHair back', 1, true), logs[1])
+            -- A load: a new EVE of another path. Her pieces are the game's: nothing to give back, no walk.
+            w.wear({hair('SB.Hair_001')})
+            line = w.file:gsub('EVE_1', 'EVE_0')
+            asked, logs = {}, {}
+            Head.new({log = function(m) logs[#logs + 1] = m end, fits = fits}).restore(line)
+            for _, p in ipairs(asked) do ok(not p:find('EVE_0', 1, true), 'no find of the gone EVE: ' .. p) end
+            ok(logs[1]:find('^head: restore from coop%-closet%.txt: the EVE of the line is gone %(a load%), no walk for '
+                .. 'her; SBHair: nothing to give back'), logs[1])
+            eq(w.eve.hair.SkeletalMesh, h07, 'the new EVE keeps what she wears')
+        end)
+        StaticFindObject = find
+        ok(good, why)
+    end,
     restore_after_two_wears_gives_her_own_hair_back = function()
         local w = world()
         ok(w.wear({hair('SB.Hair_001')}))
@@ -630,6 +986,81 @@ local tests = {
         ok(w.head.line():find('|SBHair;;' .. nier.at_path, 1, true), w.head.line())
     end,
 
+    -- Measured in game (about 90 ms of the head's re-wear after a save load): with a preload route the
+    -- watchdog asks the changed pieces' meshes async first, polled each frame, then wears them again at the frame after
+    -- it ended. No route: at once (the_game_hair_comes_back_after_two_seconds).
+    the_game_hair_comes_back_after_an_async_preload = function()
+        local w = world()
+        local asked, steps = nil, 0
+        w.head = Head.new({log = function(m) w.logs[#w.logs + 1] = m end, fits = fits,
+            paused = function() return w.paused end, clock = function() return w.now end,
+            preload = function(paths, what)
+                asked, steps = {paths = paths, what = what}, 0
+                return function() steps = steps + 1; return steps >= 2 end
+            end})
+        ok(w.wear({hair('SB.Hair_001'), tail('SB.Ponytail_None')}))
+        w.eve.hair.SkeletalMesh = nier -- The game's own after a load.
+        w.tick(1) w.tick(1)
+        same(asked, {paths = {fits.get('SB.Hair_001').Mesh}, what = 'closet head again'}, "the hair's mesh asked")
+        eq(w.eve.hair.SkeletalMesh, nier, 'not worn while it loads')
+        ok(w.last():find("head: the pieces' meshes asked async first, worn again at a frame after they are in", 1,
+            true), w.last())
+        w.head.tick() w.head.tick()
+        eq(steps, 2, 'a step a frame') eq(w.eve.hair.SkeletalMesh, nier, 'ended: worn at the next frame')
+        w.head.tick()
+        eq(w.eve.hair.SkeletalMesh, h07, 'worn again')
+        ok(w.last():find('the game changed her head', 1, true), w.last())
+    end,
+    -- Review (78010ada's re-wear: head 6, options 4 and colour 6 in one frame): with o.frame the head part
+    -- holds the paint layers in the frame its watchdog wore the pieces again (closet/wiring.lua reads held).
+    the_watchdog_rewear_holds_the_paint_layers_a_frame = function()
+        local w = world()
+        local frame = 0
+        w.head = Head.new({log = function(m) w.logs[#w.logs + 1] = m end, fits = fits,
+            paused = function() return w.paused end, clock = function() return w.now end,
+            frame = function() return frame end})
+        ok(w.wear({hair('SB.Hair_001'), tail('SB.Ponytail_None')}))
+        ok(not w.head.held(), 'a wear of the dress holds nothing here (the dress holds its own stages)')
+        w.eve.hair.SkeletalMesh = nier
+        frame = 1 w.tick(1)
+        ok(not w.head.held(), 'nothing worn again yet')
+        frame = 2 w.tick(1)
+        eq(w.eve.hair.SkeletalMesh, h07, 'worn again') ok(w.head.held(), 'held in that frame')
+        ok(w.last():find('. The paint layers at the next frame', 1, true), w.last())
+        frame = 3
+        ok(not w.head.held(), 'the paint layers at the frame after')
+    end,
+    -- Review: a new wear drops the watchdog's re-wear preload. Its old step is not polled again. An ended
+    -- one does not skip the next re-wear's own ask.
+    a_new_wear_drops_the_rewear_preload = function()
+        local w = world()
+        local asks, steps, ends = 0, 0, false
+        w.head = Head.new({log = function(m) w.logs[#w.logs + 1] = m end, fits = fits,
+            paused = function() return w.paused end, clock = function() return w.now end,
+            preload = function()
+                asks = asks + 1
+                return function() steps = steps + 1; return ends end
+            end})
+        ok(w.wear({hair('SB.Hair_001'), tail('SB.Ponytail_None')}))
+        w.eve.hair.SkeletalMesh = nier
+        w.tick(1) w.tick(1)
+        eq(asks, 1, 'the re-wear asked its preload')
+        w.head.tick()
+        local polled = steps
+        ok(w.wear({hair('SB.Hair_024'), tail('SB.Ponytail_None')}))
+        w.head.tick() w.head.tick()
+        eq(steps, polled, 'the old step is not polled after the new wear')
+        -- A preload that ended, then a new wear: the next change asks its own preload.
+        ok(w.wear({hair('SB.Hair_001'), tail('SB.Ponytail_None')}))
+        w.eve.hair.SkeletalMesh = nier
+        ends = true
+        w.tick(1) w.tick(1)
+        eq(asks, 2) w.head.tick()
+        ok(w.wear({hair('SB.Hair_024'), tail('SB.Ponytail_None')}))
+        w.eve.hair.SkeletalMesh = nier
+        w.tick(1) w.tick(1)
+        eq(asks, 3, "the next re-wear asks its own preload, not the ended one's")
+    end,
     the_game_hair_comes_back_after_two_seconds = function()
         local w = world()
         ok(w.wear({hair('SB.Hair_001'), tail('SB.Ponytail_None')}))
@@ -785,6 +1216,45 @@ local tests = {
         ok(w.file:find('|SBHair;+;', 1, true) and w.file:find('|SBPonytail;+;', 1, true), w.file)
         ok(w.file:find('|SBPonytailShort;-;', 1, true), 'hidden by the closet: ' .. w.file)
     end,
+    -- Measured in game (the restore's body frame 'head 14-15' right after its head-pieces frame wore the same list):
+    -- the same list again with each piece on finds no asset. The game's change of one piece is found and put back.
+    the_same_list_again_finds_no_asset = function()
+        local w = world()
+        local list = {hair('SB.Hair_001'), tail('SB.Ponytail_None')}
+        ok(w.wear(list))
+        local find, finds = StaticFindObject, 0
+        StaticFindObject = function(p) finds = finds + 1; return find(p) end
+        local good, why = pcall(function()
+            ok(w.head.wear(list))
+            eq(finds, 0, 'no asset found')
+            w.eve.hair.SkeletalMesh = nier -- The game's own hair under the closet's.
+            ok(w.head.wear(list))
+            ok(finds > 0, 'a piece no longer on: its assets found') eq(w.eve.hair.SkeletalMesh, h07, 'put back')
+        end)
+        StaticFindObject = find
+        ok(good, why)
+    end,
+    -- Measured in game (the restore's head-pieces frame 17 ms): a wear over Dress.SLOW names its phases; a fast
+    -- one says nothing more.
+    a_slow_head_wear_names_its_phases = function()
+        local w = world()
+        local Dress = require('closet.dress')
+        local now, was = 0, Dress.now
+        Dress.now = function() now = now + 0.003; return now end
+        local good, why = pcall(function()
+            ok(w.wear({hair('SB.Hair_001')}))
+            local line
+            for _, l in ipairs(w.logs) do if l:find('^head: wear took') then line = l end end
+            eq(line, 'head: wear took 12.0 ms: capture 3.0, plan 3.0, assets 3.0, put 3.0')
+            ok(w.last():find('^head: SBHair'), 'the change line last: ' .. w.last())
+            w.logs = {}
+            Dress.now = function() return now end
+            ok(w.wear({hair('SB.Hair_024')}))
+            for _, l in ipairs(w.logs) do ok(not l:find('wear took', 1, true), l) end
+        end)
+        Dress.now = was
+        ok(good, why)
+    end,
 
     a_refusal_changes_nothing = function()
         local w = world()
@@ -792,6 +1262,7 @@ local tests = {
         assets[h07.at_path] = nil
         local good, why = w.wear({hair('SB.Hair_001')})
         assets[h07.at_path] = saved
+        require('closet.dress').GONE[h07.at_path] = nil -- Back in the game (the fake's own): kept as gone for the Lua load otherwise.
         eq(good, nil) ok(why:find('H07', 1, true), why)
         eq(since(0), 'save', 'no call')
         good, why = w.wear({hair('nope')})
@@ -865,6 +1336,24 @@ local tests = {
         ok(since(0):find('Mesh_Face material 7 MI_Face_7|save$'), since(0))
     end,
 
+    -- A game log: 'Mesh_Face shown back', then 'face no mesh': the face component read with no mesh gave back
+    -- none, a black face. Face: None puts SB's face back (the one read before any closet face, else
+    -- closet/head/stock.lua's FACE_MESH), never an empty component, on each round trip.
+    face_none_puts_sbs_face_back = function()
+        local w = world()
+        ok(w.wear({{fit = 'p.fitface', slot = 'Face'}}))
+        ok(w.wear({})) eq(w.eve.face.SkeletalMesh, jali, 'her face back')
+        ok(w.wear({{fit = 'p.fitface', slot = 'Face'}})) eq(w.eve.face.SkeletalMesh, fit_face, 'the closet face again')
+        ok(w.wear({})) eq(w.eve.face.SkeletalMesh, jali, 'her face back again')
+        -- The component read with no mesh (the studio before SB set it): SB's face all the same.
+        w = world()
+        rawset(w.eve.face, 'SkeletalMesh', nil)
+        ok(w.wear({{fit = 'p.fitface', slot = 'Face'}}))
+        ok(w.wear({})) eq(w.eve.face.SkeletalMesh, jali, 'never empty')
+        ok(w.wear({{fit = 'p.fitface', slot = 'Face'}})) eq(w.eve.face.SkeletalMesh, fit_face)
+        ok(w.wear({})) eq(w.eve.face.SkeletalMesh, jali, 'never empty again')
+    end,
+
     a_non_hair_slot_never_touches_the_ponytail = function()
         local w = world()
         ok(w.wear({hair('SB.Hair_001'), {fit = 'SB.Earring_001', slot = 'EarringL'}}))
@@ -892,7 +1381,6 @@ local tests = {
         local c = w.eve.made[1]
         eq(#w.eve.made, 1) eq(c.SkeletalMesh, glasses)
         same(w.head.worn(), {['SB.Hair_001'] = 'Hair', ['SB.FaceAccessory_001'] = 'Glasses'})
-        same(w.head.unworn(), {})
         local parts = w.head.parts()
         same(parts[#parts], {c = c, fit = 'SB.FaceAccessory_001', mesh = glasses.at_path,
             slots = {[0] = 'Glasses', [1] = 'Glasses'}, head = true})
@@ -1066,16 +1554,6 @@ local tests = {
         same(w.told, {'FACE_RIG'}, 'the watchdog says nothing')
     end,
 
-    -- The menu shows closet.head.face_rig on a face the part found on another skeleton: foreign_faces says which.
-    a_face_on_another_skeleton_is_remembered_for_the_menu = function()
-        local w = world()
-        same(w.head.foreign_faces(), {}, 'nothing worn: none known')
-        ok(w.wear({{fit = 'p.raven', slot = 'Face'}}))
-        same(w.head.foreign_faces(), {['p.raven'] = true})
-        ok(w.wear({{fit = 'p.fitface', slot = 'Face'}}))
-        same(w.head.foreign_faces(), {['p.raven'] = true}, 'an own-skeleton face is never listed')
-    end,
-
     -- EVE's own eyes: a colour-only part on Mesh_Face (its controls paint slots 4 and 7), while her face is her own.
     the_eyes_part_paints_mesh_face_slot_4 = function()
         local w = world()
@@ -1083,7 +1561,6 @@ local tests = {
         eq(since(0), 'save|save', 'no mesh call')
         same(w.head.parts(), {{c = w.eve.face, fit = 'SB.Eyes_Own', mesh = jali.at_path, slots = {[4] = 'Eyes',
             [7] = 'Eyes'}, head = true}})
-        eq(w.head.eyes_locked(), false)
         -- Off: a slot painted since gets the mesh's own material.
         w.eve.face:SetMaterial(4, material('P/MID_eyes'))
         local n = #calls
@@ -1098,17 +1575,22 @@ local tests = {
         same(parts[2].slots, {[4] = 'Eyes', [7] = 'Eyes'}) eq(parts[2].c, w.eve.face)
         -- Another face mesh locks them: the eyes skipped and said once, the face worn.
         w = world()
-        eq(w.head.eyes_locked('p.fitface'), true) eq(w.head.eyes_locked('p.klukai'), false)
         ok(w.wear({{fit = 'p.fitface', slot = 'Face'}, {fit = 'SB.Eyes_Own', slot = 'Eyes'}}))
         eq(w.eve.face.SkeletalMesh, fit_face)
-        same(w.head.worn(), {['p.fitface'] = 'Face'}) same(w.head.unworn(), {['SB.Eyes_Own'] = 'Eyes'})
+        same(w.head.worn(), {['p.fitface'] = 'Face'}, 'the eyes left unworn')
         eq(#w.head.parts(), 1, 'no Eyes part')
         local count = 0
         w.eve.face.SkeletalMesh = jali
         w.tick(1) w.tick(1)
         for _, l in ipairs(w.logs) do if l:find('not worn: SB.Eyes_Own', 1, true) then count = count + 1 end end
         eq(count, 1, 'said once: ' .. table.concat(w.logs, ' / '))
-        eq(w.head.eyes_locked(), true, 'the worn face is not hers')
+    end,
+    -- Measured in game ('plan 7.0' in the restore's head frame, the hair's parts read in it): prepare reads
+    -- the parts of a list's hair (read_parts) for a wear at a later frame; no other slot is read, nothing is worn.
+    prepare_reads_the_hairs_parts = function()
+        local w = world()
+        w.head.prepare({hair('p.hair'), {fit = 'SB.Eyes_Own', slot = 'Eyes'}})
+        same(w.reads, {'p.hair'}, 'the hair alone') eq(#calls, 0, 'no engine call')
     end,
 }
 

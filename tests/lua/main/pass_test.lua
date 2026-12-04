@@ -49,8 +49,14 @@ assert(errors('fight','fight_asks boom')==1 and menus==2,'Logged once a Lua load
 local function ghost_session() active,link_mode=false,'none'; quarter(); link_mode='host' end
 local function shared_changed() shared_v=(shared_v or 0)+1 end
 local function solid() M.settings.collide=true end -- sbo.active is read for a solid ghost only.
-local function refused() chat_out={'R02 line'}; say_refusal='busy' end -- Our line that link.say refuses.
-local function refused_end() chat_out,say_refusal={},nil end
+-- Our line that link.say refuses, with a linked member heard: hosting with nobody heard keeps a line on our screen.
+local members_was
+local function refused()
+    chat_out={'R02 line'}; say_refusal='busy'
+    members_was=members_was or M.link.members
+    M.link.members=function() return {{linked=true}} end
+end
+local function refused_end() chat_out,say_refusal={},nil; M.link.members,members_was=members_was,nil end
 local function enter() M.chat_asked=clock-0.2 end -- Enter asked for the chat's box 0.2 s ago.
 local frame=loops[1].f
 local CASES={{M,'quests_asks','quests'},{M,'world_asks','world'},{M,'scenes_asks','scenes'},
@@ -88,4 +94,19 @@ states_n=#states
 quarter(); quarter()
 M.sbo.active=was
 assert(#states==states_n+2 and errors('sbo','sbo.active off boom')==1,'After coop off: logged once, the state written')
+-- closet_off_always: D-pad Left tapped does nothing in the world (SB binds CrossKey_Left to it), so Lua asks closet
+-- off at the load's first 250 ms pass and never on, whether the kit or the closet module is up or not; nothing after
+-- coop off.
+;(function()
+    settings_text,status_text,link_mode,in_world,photo_mode,kit_off='',plain,'none',true,false,false
+    load_main(true)
+    assert(#closet_asks==0,'nothing asked before the first pass')
+    quarter(); assert(closet_asks[1]=='closet off' and #closet_asks==1,'the load asks closet off')
+    M.off_modules.closet='boom'; quarter()
+    kit_off=true; quarter(); quarter()
+    kit_off=false; quarter()
+    M.off_modules.closet=nil; quarter()
+    assert(#closet_asks==1,'never asked on, nor asked again')
+    coop('off'); quarter(); assert(#closet_asks==1,'nothing asked after coop off')
+end)()
 print('pass_test ok')

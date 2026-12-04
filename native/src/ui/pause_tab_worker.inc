@@ -71,8 +71,7 @@ void pause_tab_pass() {
     pause_tab_install();
   if (const uint32_t opens = pause_tab_opens; opens != pause_tab_opens_logged) {
     pause_tab_opens_logged = opens;
-    say("pause tab: RB on Settings or LB on the first tab opened the Online tab (" + std::to_string(opens) +
-        " this run)");
+    say("pause tab: RB or LB at an end of the ring opened an SBO tab (" + std::to_string(opens) + " this run)");
   }
   if (const uint64_t passed = pause_tab_passed; passed != pause_tab_passed_logged) {
     pause_tab_passed_logged = passed;
@@ -87,7 +86,7 @@ void pause_tab_pass() {
     while (step <= held / 10)
       step *= 10;
     if (pause_tab_held_logged < step)
-      say("pause tab: an action kept from SB on the Online page, Back or one SB ignores there (" +
+      say("pause tab: an action kept from SB on an SBO page, Back or one SB ignores there (" +
           std::to_string(held) + " this run)");
     pause_tab_held_logged = held;
   }

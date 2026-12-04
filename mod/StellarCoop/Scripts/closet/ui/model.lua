@@ -3,13 +3,12 @@
 -- SBO License 1.0 or later, in LICENSE and at github.com/MotherSphere/stellar-blade-coop; NOTICE adds a permission.
 -- Stellar Closet: the menu's data model. Pure Lua, no engine calls: what the tabs, rows and tiles list, and the edits
 -- of a list of choices {{fit=<UniqueFitID>, slots=<Slot ids, or nil for every piece the fit shows by default>}}
--- (the shape of Dress.plan's input). Edits never touch their input. The Colour tab lists closet/colour.lua's roles,
--- each role that is on followed by its channels.
--- The Body tab lists a shape row for each name of o.shapes (closet/shape.lua's rows) right below its Body row.
+-- (the shape of Dress.plan's input). Edits never touch their input.
 -- Full outfit lists every suit of closet/fits.lua's Fits.all (the installed packs' and the hand fits); the fitting tabs
 -- list the hand fits' pieces only. The head slots (Hair, Ponytail) list closet/fits.lua's Fits.heads (stock first,
 -- then the packs') with the None tile first; a head pick leaves the worn suit on.
-local Colour = require('closet.colour')
+-- display = true marks a stock suit or hair (Origin original): closet/equip/rows.lua shows it as a preview-only row
+-- unless SB's own list holds it.
 local Model = {}
 -- Words (lower case, in a toggle's name) -> the section of a piece with no hand map slot and no piece hint
 -- (closet/cns_import.lua's PIECE_WORDS found none), checked in order.
@@ -26,11 +25,11 @@ local function sorted_fits(fits, custom)
     return ids
 end
 
--- o = {slots=closet.slots, fits=closet.fits, installed=function(fit)->bool, adult=bool,
--- shapes=function()->morph names or nil, presets=closet/presets.lua's or nil (no Presets rows, filter or favourite
--- marks then), filter=function()->the filter row's list: 'all', 'favourites', 'original' (Shift Up's own suits) or
--- 'custom' (the pack and hand outfits), pictures=true with coop closet thumbs (a Clear preview pictures row then),
--- colour_on=function(role)->bool or nil (a role that is on gets its Red, Green and Blue rows below its row)}
+-- o = {slots=closet.slots, fits=closet.fits, installed=function(fit)->bool, presets=closet/presets.lua's or nil (its
+-- favourites: no filter row or favourite marks without it; presets live only on the Equipment page's Presets page),
+-- filter=function()->the filter row's list: 'all', 'favourites', 'original' (Shift Up's own suits) or 'custom' (the
+-- pack and hand outfits), pictures=true with coop closet thumbs (a Clear preview pictures row then)}
+-- rows('full') lists Full outfit's rows; any other tab lists none.
 function Model.new(o)
     local Slots, Fits = o.slots, o.fits
     local m = {}
@@ -53,31 +52,15 @@ function Model.new(o)
         return Fits.piece(fit_id, slot)
     end
 
-    function m.tabs()
-        local out = {beta = {}} -- beta: the ids of the fitting tabs, labelled "(Beta)".
-        for _, menu in ipairs(Slots.MENUS) do
-            if o.adult or not menu[2] then
-                out[#out + 1] = menu[1]
-                out.beta[menu[1]] = menu[3] or nil
-            end
-        end
-        return out
-    end
 
     local function is_head(slot) return Slots.group(slot) == 'head' end
 
     function m.rows(tab)
         local out = {}
         if tab == 'full' then
-            -- With presets: Save look as preset, each preset (locked: its outfit is not installed), the filter row.
+            -- With presets (their favourites): the filter row.
             local presets = o.presets
-            if presets then
-                out[1] = {save_preset = true}
-                for _, p in ipairs(presets.list()) do
-                    out[#out + 1] = {preset = p.n, name = p.name, fit = p.fit, locked = p.gone}
-                end
-                out[#out + 1] = {filter = true}
-            end
+            if presets then out[#out + 1] = {filter = true} end
             local show = presets and o.filter and o.filter() or 'all'
             -- Every suit (the pack fits and the hand fits, Fits.all) by name in any case, then by id; Shift Up's own
             -- suits after the others, under the Original header. The filter on Favourites keeps the favourites only,
@@ -102,38 +85,18 @@ function Model.new(o)
                     -- locked is read on first use, once: o.installed loads the outfit's mesh on the game thread,
                     -- so a menu of many packs loads only the rows it shows.
                     out[#out + 1] = setmetatable({whole = id, outfit = fit.Outfit, pack = fit.Pack,
-                        fav = presets and presets.is_fav(id) or nil}, {__index = function(row, k)
+                        fav = presets and presets.is_fav(id) or nil,
+                        display = origin == 'original' or nil}, {__index = function(row, k)
                             if k ~= 'locked' then return nil end
                             rawset(row, 'locked', not o.installed(id))
                             return row.locked
                         end})
                 end
             end
-            -- Clear preview pictures (the camera hint row's Preview picture makes them, closet/ui/menu.lua).
+            -- Clear preview pictures (the camera hint row's Preview picture makes them, closet/equip/page.lua).
             if o.pictures then out[#out + 1] = {clear_thumbs = true} end
             out[#out + 1] = {reset = true} -- Reset Stellar Closet, last.
             return out
-        end
-        if tab == 'colour' then
-            for _, role in ipairs(Colour.ROLES) do
-                out[#out + 1] = {role = role}
-                if o.colour_on and o.colour_on(role) then
-                    for _, c in ipairs(Colour.CHANNELS) do out[#out + 1] = {role = role, c = c, depth = 1} end
-                end
-            end
-            return out
-        end
-        for _, slot in ipairs(Slots.in_menu(tab)) do
-            local has = false
-            for _, id in ipairs(sorted_fits(Fits, true)) do
-                if m.piece(id, slot) then has = true break end
-            end
-            has = has or is_head(slot) and #Fits.heads(slot) > 0
-            local state = has and 'pieces' or (Slots.kind(slot) == 'mesh' and 'empty' or 'soon')
-            out[#out + 1] = {slot = slot, state = state}
-            if slot == 'BaseBody' and o.shapes then
-                for _, name in ipairs(o.shapes()) do out[#out + 1] = {morph = name} end
-            end
         end
         return out
     end
@@ -143,7 +106,8 @@ function Model.new(o)
     -- followed by its pieces ({toggle=<material slot>, name=, desc=, controls=true when a material control is on its
     -- slots}), sections in closet/slots.lua's order, Other last. A follower (ControlledBy) and a second toggle on one
     -- material slot get no row. A piece's section: the hand map's piece (or skin: Body) on its slot, else its piece
-    -- hint's slot, else a word of Model.SECTION_WORDS in its name, else Other.
+    -- hint's slot, else a word of Model.SECTION_WORDS in its name, else Other. A hair's pieces are all in Parts and
+    -- cover no control: its controls are rows of Other. A part made from a mesh slot carries part=<its place>.
     -- The piece whose toggle is open (open: its material slot) has its controls as rows right below it: each finish
     -- ({finish=n}, TextureOptions), colour ({colour=n}, VectorControls) and, when custom(n) says its colour is Custom,
     -- its channels ({channel=n, c='r'|'g'|'b'|'a'}, those its Sliders show: R, G, B when left out), each number
@@ -154,12 +118,17 @@ function Model.new(o)
     -- depth= says how deep a row sits under its section row (none: the header, Variant, a section, Reset this outfit):
     -- a piece, a loose control and a shape key 1, a piece's control 2 (of=its piece's name), a channel one more than
     -- its colour.
-    function m.options(fit_id, open, custom)
+    -- worn: the slots the shown look wears of the fit (nil: worn whole). A body slot named (the fit worn as pieces):
+    -- no toggle rows, as closet/dress.lua's Dress.plan puts the toggles on a fit worn whole only. Every control is
+    -- then a row of Other. A head slot named keeps them: the head part applies them.
+    function m.options(fit_id, open, custom, worn)
         local fit = Fits.get(fit_id)
         local cfg = fit and fit.Controls
         if not cfg then return {} end
         local function list_of(kind) return type(cfg[kind]) == 'table' and cfg[kind] or {} end
-        local list = list_of('MaterialToggles')
+        local pieces = false
+        for _, slot in ipairs(worn or {}) do pieces = pieces or Slots.group(slot) ~= 'head' end
+        local list = pieces and {} or list_of('MaterialToggles')
         local function text(v) return type(v) == 'string' and v ~= '' and v or nil end
         -- The control rows of each material slot: finishes, colours (with their channels), numbers.
         local on_slot, any = {}, #list > 0 or #(fit.Variants or {}) > 1
@@ -196,9 +165,10 @@ function Model.new(o)
             local i = type(t) == 'table' and type(t.MaterialIndex) == 'number' and math.tointeger(t.MaterialIndex)
             return i and i >= 0 and i or nil
         end
-        -- Each piece's slots: its own, then its followers'.
+        -- Each piece's slots: its own, then its followers'. A hair's parts cover none: its pack's controls stay rows
+        -- of Other (game check of 6baae99f: one part per mesh slot took every control of [BG3] Shadowheart).
         local covers, covered = {}, {}
-        for _, t in ipairs(list) do
+        for _, t in ipairs(fit.Slot == 'Hair' and {} or list) do
             local index, lead = index_of(t), type(t) == 'table' and index_of(Fits.leader(list, t))
             if index and lead and not covered[index] then
                 covers[lead] = covers[lead] or {}
@@ -212,13 +182,16 @@ function Model.new(o)
             if index and not seen[index] and Fits.leader(list, t) == t then
                 seen[index] = true
                 local name = type(t.DisplayName) == 'string' and t.DisplayName or ''
-                local id = hand[index] or hints[index]
+                -- A hair's toggles are its parts (closet/fits.lua's hair_parts): one Parts section.
+                local id = fit.Slot == 'Hair' and 'Parts' or hand[index] or hints[index]
                 for _, pair in ipairs(Model.SECTION_WORDS) do
                     if not id and name:lower():find(pair[1], 1, true) then id = pair[2] end
                 end
                 id = id or 'Other'
                 if not sections[id] then sections[id] = {}; sections[#sections + 1] = id end
-                local piece = {toggle = index, name = name, section = id, desc = text(t.Description), depth = 1}
+                -- part: a hair part made from a mesh slot (closet/fits.lua's hair_parts), its place; nil: the pack's.
+                local piece = {toggle = index, name = name, section = id, desc = text(t.Description), depth = 1,
+                    part = math.tointeger(t.Part)}
                 local rows = {}
                 for _, i in ipairs(covers[index] or {}) do
                     for _, row in ipairs(on_slot[i] or {}) do
@@ -273,7 +246,7 @@ function Model.new(o)
                 -- locked is read on first use, once (as a Full row's): o.installed loads the mesh. An empty Mesh
                 -- (SB.Ponytail_None) has nothing to load: installed.
                 out[#out + 1] = setmetatable({fit = id, name = fit.Pieces[1].Name, outfit = fit.Outfit,
-                    pack = fit.Pack}, {__index = function(tile, k)
+                    pack = fit.Pack, display = fit.Origin == 'original' or nil}, {__index = function(tile, k)
                         if k ~= 'locked' then return nil end
                         rawset(tile, 'locked', fit.Mesh ~= '' and not o.installed(id))
                         return tile.locked
@@ -285,8 +258,13 @@ function Model.new(o)
             local piece = m.piece(id, slot)
             if piece then
                 local fit = Fits.get(id)
-                out[#out + 1] = {fit = id, name = piece.Name, outfit = fit.Outfit, pack = fit.Pack, off = piece.Off,
-                    locked = not o.installed(id), covers = piece.Covers, also = piece.Occupies}
+                -- locked read on first use, as a head tile's (counting tiles loaded every mesh).
+                out[#out + 1] = setmetatable({fit = id, name = piece.Name, outfit = fit.Outfit, pack = fit.Pack,
+                    off = piece.Off, covers = piece.Covers, also = piece.Occupies}, {__index = function(tile, k)
+                        if k ~= 'locked' then return nil end
+                        rawset(tile, 'locked', not o.installed(id))
+                        return tile.locked
+                    end})
             end
         end
         return out

@@ -25,7 +25,7 @@ The host's start is refused, with nothing sent, in these cases:
 | `STOP: Only the host starts a fishing tournament.` | You are a guest |
 | `STOP: Nobody else is in the online session yet.` | No other player is past the handshake. A player still in hers, or lost, does not count |
 | `STOP: A fishing tournament is already on.` | One is on |
-| `STOP: Fishing tournament is off in Options.` | `fishing=off` |
+| `STOP: Fishing tournament is off in the SBO menu's Settings.` | `fishing=off` |
 | `STOP: Load a co-op save to fish in the tournament.` | Your game is not on a [co-op save](../../players/playing-with-a-friend.md#co-op-saves) |
 | `STOP: Could not read the fish table.` | SB's fish rows could not be read (see [Points](#points)) |
 | `STOP: Use: coop fish [status \| start [<minutes>] \| stop]` | The minutes are not a whole number from 1 to 60 |
@@ -36,7 +36,7 @@ nothing, shows no board and writes no record of it:
 
 | Notice | When |
 | --- | --- |
-| `Fishing tournament is off in Options.` | `fishing=off` |
+| `Fishing tournament is off in the SBO menu's Settings.` | `fishing=off` |
 | `Load a co-op save to fish in the tournament.` | Her game is not on a co-op save |
 | `Could not read the fish table.` | SB's fish rows could not be read |
 

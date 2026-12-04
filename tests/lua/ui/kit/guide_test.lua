@@ -77,8 +77,8 @@ end
 -- name OWN gives one in that language (its keyboard's, as ui/text.lua writes Strg, Maiusc, Invio, Maj or Intro).
 local KEEP={'coop nightop start','coop nightop shop','coop nightop buy <n>','coop challenge','coop race record <name>',
     'coop race save','coop race start <name>','coop leviathan show','coop leviathan off','coop-settings.txt',
-    'coop-report.txt','coop-link.log','UE4SS.log','discord.gg/tvFApEEVfj','F5','F6','F8','F9','F10','~','R2','View',
-    'W A S D','Z Q S D','Stellar Blade Online','Steam','Discord','EVE','Leviathan','Naytiba','Shift Up','Mother Sphere',
+    'coop-report.txt','coop-link.log','UE4SS.log','discord.gg/tvFApEEVfj','F1','F5','F6','F8','F9','F10','~','R2','View',
+    'W A S D','Z Q S D','D-pad Left','Stellar Blade Online','Steam','Discord','EVE','Leviathan','Naytiba','Shift Up','Mother Sphere',
     'timediffer24'}
 local KEYS={'B','C','E','Space','Ctrl','Shift','Enter'}
 local OWN={de={Space='Leertaste',Ctrl='Strg'},it={Space='Spazio',Shift='Maiusc',Enter='Invio'},no={Space='Mellomrom'},
