@@ -119,6 +119,7 @@ LoopInGameThreadWithDelay(1,function()
     if message then M.report(ok,message) end
     ok,message=M.guarded('gun',M.gun.tick)
     if message then M.report(ok,message) end
+    if M.realm_frame then M.guarded('realm',M.realm_frame) end -- The realm bodies' name tags turned to her camera.
     local raced=os.clock()
     if M.link and M.guarded('race',M.race.armed) then M.guarded('inbox',M.inbox) end
     ok,message=M.guarded('race',M.race.tick) -- After the look: its Doros and HUD from where EVE is drawn this frame.

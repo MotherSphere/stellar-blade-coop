@@ -5,7 +5,9 @@
 // thread's clock, drawn D late. Between two samples a linear blend, the yaw on the short arc; past the last one the
 // velocity carries it up to 300 ms, then it holds. A snap (no blend, a teleport) when the drawn root is more than 2 m
 // from the target or the two samples around it are more than 10 m apart (a warp). D is 100 ms plus the measured jitter,
-// at most 250 ms. Its own buffer, not game/pilot.h's Track: Track's constants (150 ms, 3 m) are fixed in shared game/.
+// at most 250 ms. A far body (the simple tier, DESIGN 10.4) is drawn 500 ms late between its 2 Hz samples; its speed
+// comes from its two newest places, as one of the locomotion blend space's buckets. Its own buffer, not game/pilot.h's
+// Track: Track's constants (150 ms, 3 m) are fixed in shared game/.
 // Pure: tests/native/online/mmo/bodies/smooth_test.cpp checks it.
 #pragma once
 
@@ -19,7 +21,7 @@ namespace coop::mmo::bodies {
 
 constexpr uint64_t kExtrapolateUs = 300'000;
 constexpr double kSnapCm = 200, kWarpCm = 1000;
-constexpr uint32_t kDelayBaseUs = 100'000, kDelayMaxUs = 250'000;
+constexpr uint32_t kDelayBaseUs = 100'000, kDelayMaxUs = 250'000, kFarDelayUs = 500'000;
 
 struct Sample {
   uint64_t stamp_us = 0;
@@ -64,6 +66,25 @@ inline double apart(double ax, double ay, double az, double bx, double by, doubl
 }
 inline int32_t mix(int32_t a, int32_t b, double f) { return int32_t(std::lround(a + (double(b) - a) * f)); }
 } // namespace smooth_detail
+
+// The simple tier's speeds in cm/s (IdleRun_BS_Peaceful's Speed axis): the nearest of 0, 150, 300, 500, 700.
+inline float speed_bucket(float cm_s) {
+  constexpr float kBuckets[] = {0, 150, 300, 500, 700};
+  float best = 0;
+  for (float b : kBuckets)
+    if (std::fabs(cm_s - b) <= std::fabs(cm_s - best))
+      best = b; // A tie goes up: 75 is 150.
+  return best;
+}
+// A far body's speed bucket from its two newest samples on the ground plane (far entries carry no velocity); 0 with
+// fewer than two (push keeps the stamps rising: no division by zero).
+inline float far_speed(const Samples &s) {
+  if (s.size() < 2)
+    return 0;
+  const Sample &p = s[s.size() - 2], &q = s[s.size() - 1];
+  const double dx = double(q.x) - p.x, dy = double(q.y) - p.y;
+  return speed_bucket(float(std::sqrt(dx * dx + dy * dy) * 1e6 / double(q.stamp_us - p.stamp_us)));
+}
 
 // The root at t_us (now - D). drawn: the root as last drawn; its snap is ignored.
 inline Sampled draw_at(const Samples &s, const Sampled &drawn, uint64_t t_us) {

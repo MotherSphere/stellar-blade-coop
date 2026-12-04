@@ -42,6 +42,23 @@ int main() {
     v.inside = true;
     assert(!hidden(slot(kStateInterior), v));
   }
+  { // far_interior_hidden_while_outside: a simple body (far set) with state bit 7 hides while she is outside, shows
+    // while she is inside; bit 7 alone decides, with or without the other bits.
+    BodySlot far = slot(kStateInterior);
+    far.tier = 2;
+    View v;
+    assert(hidden(far, v));
+    v.inside = true;
+    assert(!hidden(far, v));
+    far.state = kStateInterior | 0x01; // In combat too.
+    assert(!hidden(far, v));
+    v.inside = false;
+    assert(hidden(far, v));
+    far.state = 0x01; // Out of the interior: drawn outside.
+    assert(!hidden(far, v));
+    far.state = kStateCutscene; // A far stranger in her own cutscene hides too.
+    assert(hidden(far, v));
+  }
   assert(hidden(slot(kStateCutscene), none));          // hide_cutscene_bit
   assert(!hidden(slot(0x04), none) && !hidden(slot(0x20), none)); // photo_menu_bits_draw_idle
   assert(tagged(2999) && !tagged(3000));                 // tag_under_30m

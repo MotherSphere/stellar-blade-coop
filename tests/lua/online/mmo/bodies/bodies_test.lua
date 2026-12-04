@@ -7,7 +7,9 @@
 -- collision, the core clips at the first slot, rb_need, a name change with no rebuild, a session end, her Mesh's
 -- offset, realm view and realm display. The realm AnimBP: missing, every body is single-node with one log line; loaded,
 -- each body runs it (URO on, shadows on, EvePonytail on EVE bodies) and the display file carries one vars line read
--- once per class, the two UFunctions and the two slot FNames.
+-- once per class, the two UFunctions and the two slot FNames. Tiers (DESIGN 10.4): a simple body's setup, the flip
+-- back and forth on the same actor, the realm view word on each change. Name tags (10.7): on full bodies with a name,
+-- drawn and under 30 m from her camera only, the text kept up with the name.
 package.path='mod/StellarCoop/Scripts/?.lua;'..package.path
 local U=require('core.unreal')
 local calls={}
@@ -32,6 +34,7 @@ local function new(name,fields)
     for k,v in pairs(fields or {}) do o[k]=v end
     return setmetatable(o,{__index=function(t,k)
         if BASE[k] then return BASE[k] end
+        if k=='bHiddenInGame' then return false end
         return function(self,...)
             local a={...}
             for i=1,select('#',...) do a[i]=describe(a[i]) end
@@ -60,13 +63,14 @@ end
 BASE.GetAnimInstance=function(self) return rawget(self,'anim') end
 local abp_meshes={} -- The meshes given the realm class.
 BASE.SetAnimClass=function(self,c)
-    if c.name=='SBO_Realm_AnimBP_C' then
+    if c and c.name=='SBO_Realm_AnimBP_C' then
         abp_meshes[#abp_meshes+1]=self
         rawset(self,'anim',rawget(self,'anim') or new(self.name..'_anim'))
         rawset(rawget(self,'anim'),'class_of',c)
     end
-    calls[#calls+1]=self.name..' SetAnimClass '..c.name
+    calls[#calls+1]=self.name..' SetAnimClass '..(c and c.name or 'nil')
 end
+BASE.K2_GetComponentLocation=function(self) return rawget(self,'at') or {X=100,Y=200,Z=300} end
 BASE.SetSkeletalMesh=function(self,m) self.SkeletalMesh=m; calls[#calls+1]=self.name..' SetSkeletalMesh '..m.name end
 BASE.K2_DestroyActor=function(self) self.alive=false; calls[#calls+1]=self.name..' K2_DestroyActor' end
 BASE.ActorHasTag=function(self,tag)
@@ -118,6 +122,8 @@ asset(clips[1583].path..'.'..clips[1583].name) -- Proto_Run, for rb_need.
 local files,asks,logs,skel={},{},{},{}
 local status='realm_bodies slots=0 rb_need=-'
 local view=0
+local camera=nil -- Her camera's place, nil: none (no tag).
+local n_tag=0
 local Build=require('online.mmo.bodies.build')
 local function fresh()
     return Bodies.new({read=function(n) return files[n] end,write=function(n,t) files[n]=t; return true end,
@@ -125,10 +131,16 @@ local function fresh()
         address=U.address,valid=U.valid,status=function() return status end,
         skel={claim=function(who,body) skel[#skel+1]='claim '..who..' '..body.name; return true,'real size on' end,
             release=function(who) skel[#skel+1]='release '..who; return true,'real size off' end},
-        log=function(l) logs[#logs+1]=l end,view=function() return view end,
+        log=function(l) logs[#logs+1]=l end,view=function() return view end,camera=function() return camera end,
         outfit=require('online.mmo.bodies.outfit').new({rows=function() return {} end}),
         load=require('online.mmo.bodies.load'),
-        build=Build.new({find=class,valid=U.valid,value=function(v) return v end,identity=function() return {} end})})
+        build=Build.new({find=class,valid=U.valid,value=function(v) return v end,identity=function() return {} end,
+            label=function(actor,size)
+                n_tag=n_tag+1
+                local t=new('Tag'..n_tag)
+                calls[#calls+1]=actor.name..' label '..size..' '..t.name
+                return t
+            end})})
 end
 local ZERO='01'..string.rep('00',23)
 local function bodies_file(lines) return 'gen 1\n'..table.concat(lines,'\n')..'\n' end
@@ -337,5 +349,102 @@ do
     assert(not files['coop-realm-display.txt']:find('\nvars ',1,true),'no vars line')
     passes(B3,3)
     assert(count(logs,'the realm AnimBP does not load')==logs_said+1,'said once')
+end
+
+-- Tiers and name tags, with the realm AnimBP loaded.
+do
+    local function prop(name,offset,bool)
+        return {GetFName=function() return {ToString=function() return name end} end,
+            GetOffset_Internal=function() return offset end,GetByteMask=bool and function() return 1 end or nil}
+    end
+    local props={prop('Speed',0x2e8),prop('Direction',0x2ec),prop('Mode',0x2f0),prop('Sprint',0x2f1,true),
+        prop('Battle',0x2f2,true),prop('LockOn',0x2f3,true),prop('Rifle',0x2f4,true),prop('JumpKind',0x2f5)}
+    memory[Bodies.ANIMBP]=new('SBO_Realm_AnimBP_C',{ForEachProperty=function(_,f) for _,p in ipairs(props) do f(p) end end,
+        GetSuperStruct=function() return nil end})
+    FText=function(t) return t end
+    eve=her('EVE5')
+    camera={X=100,Y=200,Z=300} -- Her place: each body spawns there.
+    local B4=fresh()
+    view=0
+    status='realm_bodies slots=2 rb_need=-'
+    local function line(slot,tier,who,look,name)
+        return ('b %d %s %d %d %s %s'):format(slot,tier,who,look,ZERO,name or '-')
+    end
+    local function since(mark,pattern)
+        local n=0
+        for i=mark+1,#calls do if calls[i]:find(pattern,1,true) then n=n+1 end end
+        return n
+    end
+    local function body_line(slot) return files['coop-realm-display.txt']:match('\nbody '..slot..' [^\n]*') end
+    -- simple tier setup: a far Kaya (slot 20) built on the simple tier at once: single-node on the locomotion blend
+    -- space, no shadow and the last LOD on each of its three meshes, the hair AnimBP cleared, the post-process AnimBP
+    -- off; its display line s with no a, no tag. A full EVE (slot 21, named) beside it runs the AnimBP with a tag.
+    local mark=#calls
+    files['coop-realm-bodies.txt']=bodies_file({line(20,'s',20,3,'4b617961'),line(21,'f',21,0,'457665')})
+    passes(B4)
+    assert(body_line(20):find(' s$') and body_line(21):find(' f a$'),files['coop-realm-display.txt'])
+    assert(since(mark,'SetCastShadow false')==3 and since(mark,'SetForcedLOD 99')==3,'every mesh of the simple body')
+    assert(since(mark,'SetAnimClass nil')==1 and since(mark,'SetDisablePostProcessBlueprint true')==1)
+    assert(since(mark,'PlayAnimation IdleRun_BS_Peaceful true')==1,'the simple body on the locomotion blend space')
+    assert(#B4.tagged()==1 and since(mark,' label 18 ')==1,'one tag, on the full EVE')
+    assert(since(mark,'K2_SetText Eve')==1 and since(mark,'K2_SetRelativeLocation {X=0,Y=0,Z=200}')==1)
+    -- view word on photo change: sent at the first pass, again on each change only.
+    assert(asks[#asks]=='realm view 0' or count(asks,'realm view 0')>=1)
+    local views=count(asks,'realm view ')
+    view=1
+    B4.pass()
+    assert(asks[#asks]=='realm view 1' and count(asks,'realm view ')==views+1)
+    view=1|2|4 -- Photo mode in an SB solo area, inside.
+    B4.pass()
+    B4.pass()
+    assert(asks[#asks]=='realm view 7' and count(asks,'realm view ')==views+2)
+    view=0
+    B4.pass()
+    -- tier flip no rebuild: Kaya full, then simple again, on the same actor; EVE simple loses her tag.
+    local kaya,evea=actor_of(20),actor_of(21)
+    local destroyed=count(calls,'K2_DestroyActor')
+    mark=#calls
+    files['coop-realm-bodies.txt']=bodies_file({line(20,'f',20,3,'4b617961'),line(21,'s',21,0,'457665')})
+    passes(B4,2)
+    assert(actor_of(20)==kaya and actor_of(21)==evea and count(calls,'K2_DestroyActor')==destroyed,'no rebuild')
+    assert(body_line(20):find(' f a$') and body_line(21):find(' s$'),files['coop-realm-display.txt'])
+    assert(since(mark,'SetCastShadow true')==3 and since(mark,'SetForcedLOD 0')==3,'Kaya full again')
+    assert(since(mark,'SetAnimClass '..Looks[3].hair_anim:match('[^.]+$'))==1,'her hair AnimBP back')
+    assert(since(mark,'SetDisablePostProcessBlueprint false')==1 and since(mark,'SetAnimClass SBO_Realm_AnimBP_C')==1)
+    assert(since(mark,'K2_DestroyComponent')==1,'the simple EVE loses her tag')
+    assert(#B4.tagged()==1 and since(mark,'K2_SetText Kaya')==1,'Kaya full and named: her tag')
+    local anim_before=body_line(20):match('0x%x+ 0x%x+ (0x%x+)')
+    files['coop-realm-bodies.txt']=bodies_file({line(20,'f',20,3,'4b617961'),line(21,'f',21,0,'457665')})
+    passes(B4,2)
+    assert(body_line(20):match('0x%x+ 0x%x+ (0x%x+)')==anim_before,'the same tier: the same anim instance')
+    assert(#B4.tagged()==2)
+    -- A name change sets the text again; a tag is not set twice for the same name.
+    mark=#calls
+    files['coop-realm-bodies.txt']=bodies_file({line(20,'f',20,3,'4b6179'),line(21,'f',21,0,'457665')})
+    passes(B4,3)
+    assert(since(mark,'K2_SetText Kay')==1 and since(mark,'K2_SetText')==1)
+    -- Tags only under 30 m from her camera: 30 m away, none; back, they come again.
+    mark=#calls
+    camera={X=100+3000,Y=200,Z=300}
+    B4.pass()
+    assert(#B4.tagged()==0 and since(mark,'K2_DestroyComponent')==2)
+    camera={X=100+2900,Y=200,Z=300}
+    B4.pass()
+    assert(#B4.tagged()==2)
+    -- No name, no tag; a hidden body (the native part hid its root), no tag; no camera, no tag.
+    files['coop-realm-bodies.txt']=bodies_file({line(20,'f',20,3,'-'),line(21,'f',21,0,'457665')})
+    B4.pass()
+    assert(#B4.tagged()==1)
+    local root
+    for _,a in pairs(memory) do if a.addr==actor_of(21) then root=rawget(a,'root') end end
+    rawset(root,'bHiddenInGame',true)
+    B4.pass()
+    assert(#B4.tagged()==0,'a hidden body has no tag')
+    rawset(root,'bHiddenInGame',false)
+    B4.pass()
+    assert(#B4.tagged()==1)
+    camera=nil
+    B4.pass()
+    assert(#B4.tagged()==0)
 end
 print('online/mmo/bodies bodies_test ok')

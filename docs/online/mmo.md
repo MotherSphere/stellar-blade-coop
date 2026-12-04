@@ -36,8 +36,14 @@ Without that pak every body is single-node (SB's locomotion blend space, one log
 objects as addresses; with the AnimBP also `vars` with its variable offsets read through reflection, `fn play|stop`
 with the two montage UFunctions and `slot 0|1` with the FNames `DefaultSlot` and `UpperSlot`) and asks
 `realm display <gen>`. It sends `realm view <bits>` when her photo mode (1) or an SB solo area (2) changes. Bit 4,
-inside an interior, is not sent yet. The native part checks each object against the object array, places each root
-100 ms late and hides the bodies in her cutscene, her photo mode and SB solo areas. On an AnimBP body it writes
+inside an interior, is not sent yet: no module says when EVE is inside an SBO Xion room. A slot of the far set is a
+simple body on the same actor: single-node on the locomotion blend space, no shadow, the last LOD on every mesh, no
+hair AnimBP, no earrings or face accessory, the post-process AnimBP off, no moves. Its speed comes from its two newest
+places in steps of 0, 150, 300, 500 and 700 cm/s. A full body with a name gets a name tag while it is drawn and
+under 30 m from her camera; `realm_frame` (run by `main/frame.lua`) turns the tags to the camera each frame. The
+native part checks each object against the object array, places each root 100 ms late (a far body 500 ms late) and
+hides the bodies in her cutscene, her photo mode and SB solo areas. A stranger marked interior (state bit 7) hides
+while she is not inside. On an AnimBP body it writes
 `Speed`, `Direction`, `Mode`, `Sprint`, `Battle`, `LockOn`, `Rifle` and `JumpKind` each frame and plays each move as a
 dynamic montage (`PlaySlotAnimationAsDynamicMontage` through `ProcessEvent`, blend in 100 ms, out 150 ms); a stop is
 `Montage_Stop` with 150 ms, a jump sets `JumpKind` for 250 ms. A single-node body replays the moves with SB's

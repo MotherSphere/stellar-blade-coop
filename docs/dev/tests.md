@@ -33,7 +33,7 @@ The Lua tests (`vehicles/bike/`: `drive`, `drive_model`, `fetch`, `model`, `off`
 `off`, `options`, `packs`, `pin`, `presets`, `probe`, `shape`, `slots`, `suits`, `thumbs`, `wiring`; `closet/head/`:
 `made`, `stock`, `wear`; `cutmenus/`: `devmenu`, `mailbox`, `off`; `cutmenus/ui/`: `devmenu`; `story/scenes/`:
 `lines`, `off`, `scene`; `fight/enemies/`: `off`, `spectate`, `wiring`, `wiring_notices`;
-`online/auth/`: `auth`, `off`; `online/mmo/`: `hash`, `mmo`, `off`; `online/mmo/bodies/`: `bodies`, `load`, `outfit`, `ponytail`;
+`online/auth/`: `auth`, `off`; `online/mmo/`: `hash`, `mmo`, `off`; `online/mmo/bodies/`: `bodies`, `frame`, `load`, `outfit`, `ponytail`;
 `online/group/`: `group`, `off`, `region_tabs`, `travel`; `online/lobby/`: `arrival`, `commands`,
 `halls_rows`, `off`, `sbo`, `wiring`; `online/lobby/ui/`: `lobby`, `lobby_model`; `main/`: `bike`, `boot`, `collide`,
 `fishing`, `guide`, `gun`, `idle`, `input`, `keep`, `loader`, `match`, `menu`, `pass`, `photohunt`, `race_match`,

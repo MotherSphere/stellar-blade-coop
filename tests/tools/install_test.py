@@ -277,7 +277,7 @@ with tempfile.TemporaryDirectory() as tmp:
                               'online/mmo/bodies/clips', 'online/mmo/bodies/shows', 'online/mmo/bodies/paths',
                               'online/mmo/bodies/bodies', 'online/mmo/bodies/build', 'online/mmo/bodies/outfit',
                               'online/mmo/bodies/load', 'online/mmo/bodies/ponytail', 'online/mmo/bodies/display',
-                              'online/mmo/bodies/looks',
+                              'online/mmo/bodies/looks', 'online/mmo/bodies/frame',
                               'online/mmo/acts/items',
                               'online/lobby/arrival', 'online/lobby/sbo_maps', 'online/group/travel',
                               'world/daynight/daynight', 'world/daynight/lamps', 'world/daynight/rule',

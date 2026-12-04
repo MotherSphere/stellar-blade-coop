@@ -8,7 +8,13 @@ dofile('tests/lua/main/isolation.lua')('online.mmo')
 -- native worker's (online/mmo/bodies/feed.h): it writes none while no slot is drawn (feed_test's empty_never_writes),
 -- and with no realm mirror ask and no realm session none is. The realm bodies' pass (online/mmo/bodies/bodies.lua):
 -- on, its first pass sends realm view; off, no realm view, no realm display and no coop-realm-display.txt written,
--- even with a body in coop-realm-bodies.txt and a realm_bodies line that trusts it.
+-- even with a body in coop-realm-bodies.txt and a realm_bodies line that trusts it. The frame export realm_frame
+-- (the bodies' name tags): on, the bodies' frame work, a function; off, the loader's stub (main/frame.lua's call
+-- does nothing).
+local Loader=require('main.loader')
+local M
+local loader_run=Loader.run
+Loader.run=function(state,list) M=state; return loader_run(state,list) end
 local function run(off)
     local wiring='online.mmo.wiring'
     local real=package.loaded[wiring]
@@ -42,8 +48,11 @@ end
 local outfit,extra,probe,mirror,view=run(false)
 assert(outfit==1 and probe==1 and mirror==1 and view==1,
     'online.mmo on: '..outfit..' '..extra..' '..probe..' '..mirror..' '..view)
+assert(type(M.realm_frame)=='function','online.mmo on: realm_frame exported')
+M.realm_frame()
 local display,file
 outfit,extra,probe,mirror,view,display,file=run(true)
 assert(outfit==0 and extra==0 and probe==0 and mirror==0 and view==0 and display==0 and file==nil,
     'online.mmo off: '..outfit..' '..extra..' '..probe..' '..mirror..' '..view..' '..display..' '..tostring(file))
+assert(M.realm_frame==Loader.STUB,'online.mmo off: realm_frame is not exported')
 print('online.mmo_off_test ok')

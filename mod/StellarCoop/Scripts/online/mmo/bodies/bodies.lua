@@ -4,7 +4,8 @@
 -- The realm bodies' Lua pass (DESIGN 10.1, 10.2), each 250 ms: coop-realm-bodies.txt (the native worker's slots) is
 -- trusted only while the native status line realm_bodies says slots above 0, so a file of an earlier game run or a
 -- session that ended draws nothing. A body is built for each new slot, freed when its slot goes, rebuilt when its
--- who (another player in the slot), its look or its outfit changes; a name change keeps it (S8a's tags read the name).
+-- who (another player in the slot), its look or its outfit changes; a name or a tier change keeps it: the tier
+-- (DESIGN 10.4, f full, s simple) switches on the same actor (build.lua's tier), its display line follows.
 -- A body's assets resolve one a pass (the partner's pacing): look 0 from her outfit record (online/mmo/bodies/
 -- outfit.lua), 1 to 18 from looks.lua, an unknown look or a body mesh that does not load as EVE's base suit (one log
 -- line a look). Clips: the core set loads at the first slot, each id the native part asks (rb_need) after it, four a
@@ -15,14 +16,18 @@
 -- montage UFunctions and the slot FNames; missing, every body is single-node (one log line). A body with
 -- resize=true claims the real size (core/skeleton_size.lua) for online.mmo; the last one gone releases it. A new EVE
 -- (a map load, a respawn) frees every body and the clip cache. After a Lua reload the actors listed in
--- coop-realm-actors.txt are swept at the first pass.
+-- coop-realm-actors.txt are swept at the first pass. Name tags (DESIGN 10.7): a full body with a name, drawn and under
+-- 30 m from her camera (frame.lua's Frame.near) gets its tag at the pass, loses it when that no longer holds;
+-- tagged() lists them for frame.lua's turn each frame.
 -- o: read(name) -> text or nil; write(name, text) -> ok; ask(line) -> ok, why; her() -> EVE or nil; address(object)
 -- -> number; status() -> the native status text; skel (core.skeleton_size); log(line); view() -> bits (1 photo, 2 SB
--- solo area, 4 inside); valid(object) -> it or nil; outfit (outfit.lua's); load (load.lua); build (build.lua's).
+-- solo area, 4 inside); camera() -> her camera's place {X,Y,Z} or nil; valid(object) -> it or nil; outfit
+-- (outfit.lua's); load (load.lua); build (build.lua's).
 local Display=require('online.mmo.bodies.display')
 local Ponytail=require('online.mmo.bodies.ponytail')
 local Paths=require('online.mmo.bodies.paths')
 local Looks=require('online.mmo.bodies.looks')
+local Frame=require('online.mmo.bodies.frame')
 local Bodies={}
 Bodies.WHO='online.mmo'
 Bodies.ZERO='01'..string.rep('00',23)
@@ -48,7 +53,8 @@ local function clip_rows()
 end
 function Bodies.new(o)
     local self={}
-    local bodies={} -- [slot]={who, look, outfit, name, tier, steps, at, got, handle, resize, failed}
+    local bodies={} -- [slot]={who, look, outfit, name, tier, steps, at, got, handle, resize, failed, stuck}
+    local tags={} -- The tag components of the last pass.
     local clips={} -- [id]=object; clip 0 the locomotion blend space.
     local queue,queued,failed={},{},{}
     local her_addr,swept,gen,view_sent,claimed,cored,last_file=nil,false,0,nil,false,false,nil
@@ -167,7 +173,7 @@ function Bodies.new(o)
             for i,p in ipairs(parts.pieces) do
                 if g['piece'..i] then
                     local piece={mesh=g['piece'..i],anim=g['anim'..i],socket=p.socket,loc=p.loc,rot=p.rot,
-                        cloth=g['cloth'..i],materials={}}
+                        cloth=g['cloth'..i],materials={},acc=p.part=='ear' or p.part=='face'}
                     s.pieces[#s.pieces+1]=piece
                     by_part[p.part]=piece
                 end
@@ -182,6 +188,18 @@ function Bodies.new(o)
             end
         end
         return s
+    end
+    -- The body of b on b's tier; a switch that raises leaves it as it is (stuck, one log line a Lua load).
+    local function retier(slot,b)
+        if b.stuck or b.handle.tier==b.tier then return end
+        local ok,why=pcall(o.build.tier,b.handle,b.tier)
+        if not ok then
+            b.stuck=true
+            if not said.tier then
+                said.tier=true
+                log('slot '..slot..': the tier does not switch ('..tostring(why)..')')
+            end
+        end
     end
     -- One step of a building body; the spawn after its last.
     local function build(slot,b,eve)
@@ -218,6 +236,7 @@ function Bodies.new(o)
             return
         end
         b.handle=h
+        retier(slot,b)
         if h.why and not said.why then
             said.why=true
             log('slot '..slot..': '..h.why..': single-node')
@@ -228,6 +247,24 @@ function Bodies.new(o)
             claimed=done
             log(line)
         end
+    end
+    -- The tag of b: its name while it is a drawn full body under 30 m from cam, else none.
+    local function retag(b,cam)
+        local h=b.handle
+        local ok,why=pcall(function()
+            local want=cam and h.tier=='f' and b.name~='' and Frame.near(o.build.seen(h),cam) and b.name or nil
+            if want or h.tag then o.build.tag(h,want) end
+        end)
+        if not ok and not said.tag then
+            said.tag=true
+            log('name tag: '..tostring(why))
+        end
+        if h.tag then tags[#tags+1]=h.tag end
+    end
+    function self.tagged()
+        local out={}
+        for _,t in ipairs(tags) do if o.valid(t) then out[#out+1]=t end end
+        return out
     end
     function self.free_all(why)
         local any=false
@@ -302,10 +339,14 @@ function Bodies.new(o)
             end
         end
         local listed={}
+        tags={}
+        local cam=next(bodies) and o.camera()
         for slot,b in pairs(bodies) do
             if b.handle then
+                retier(slot,b)
+                retag(b,cam)
                 listed[#listed+1]={slot=slot,who=b.who,actor=o.address(b.handle.actor),mesh=o.address(b.handle.body),
-                    anim=o.address(b.handle.anim),tier=b.tier,abp=b.handle.abp}
+                    anim=o.address(b.handle.anim),tier=b.handle.tier,abp=b.handle.abp}
             end
         end
         table.sort(listed,function(a,b) return a.slot<b.slot end)

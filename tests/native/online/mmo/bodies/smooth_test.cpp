@@ -2,7 +2,8 @@
 // SPDX-License-Identifier: LicenseRef-SBO-1.0-or-later
 // SBO License 1.0 or later, in LICENSE and at github.com/MotherSphere/stellar-blade-coop; NOTICE adds a permission.
 // online/mmo/bodies/smooth.h: a blend between two samples, 300 ms of velocity then a hold, a snap past 2 m from the
-// drawn root, a warp past 10 m between samples, the yaw's short arc, the draw delay capped at 250 ms.
+// drawn root, a warp past 10 m between samples, the yaw's short arc, the draw delay capped at 250 ms; a far body's
+// speed from its two newest samples, as one of the simple tier's buckets.
 #include "online/mmo/bodies/smooth.h"
 
 #include <cassert>
@@ -73,5 +74,40 @@ int main() {
     assert(draw_delay_us(400'000) == 250'000);
     assert(draw_delay_us(0xffffffffu) == 250'000);
   }
+  { // far_speed_from_two_positions: 150 cm in 500 ms is 300 cm/s; one sample or none is 0; the height is left out.
+    Samples s;
+    assert(far_speed(s) == 0);
+    s.push(at(1'000'000, 0));
+    assert(far_speed(s) == 0);
+    Sample q = at(1'500'000, 150);
+    q.z = 400; // A stair: no speed from the height.
+    s.push(q);
+    assert(far_speed(s) == 300);
+    s.push(at(2'000'000, 150)); // Stood still since: idle.
+    assert(far_speed(s) == 0);
+  }
+  { // speed_bucket: the nearest of 0, 150, 300, 500, 700; past 700 stays 700.
+    assert(speed_bucket(0) == 0 && speed_bucket(74) == 0 && speed_bucket(75) == 150);
+    assert(speed_bucket(224) == 150 && speed_bucket(225) == 300 && speed_bucket(399) == 300);
+    assert(speed_bucket(400) == 500 && speed_bucket(599) == 500 && speed_bucket(600) == 700);
+    assert(speed_bucket(5000) == 700);
+  }
+  { // speed bucket only on change: the samples of a jog at 280 to 320 cm/s give one bucket, so the blend space input
+    // the game part writes on a change of the value is written once.
+    Samples s;
+    float set = -1;
+    int writes = 0;
+    uint64_t t = 1'000'000;
+    int32_t x = 0;
+    for (int i = 0; i < 8; ++i) {
+      s.push(at(t, x));
+      const float v = far_speed(s);
+      if (s.size() > 1 && v != set)
+        set = v, ++writes;
+      t += 500'000, x += i % 2 ? 140 : 160;
+    }
+    assert(set == 300 && writes == 1);
+  }
+  assert(kFarDelayUs == 500'000); // far_draw_delay: far bodies are drawn 500 ms late (DESIGN 10.5).
   std::puts("online/mmo/bodies smooth_test ok");
 }

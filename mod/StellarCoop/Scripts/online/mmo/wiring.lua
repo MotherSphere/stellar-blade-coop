@@ -7,10 +7,12 @@
 -- realm at's extra words, coop realm probe) is in online/mmo/mmo.lua. The realm bodies' pass (online/mmo/bodies/
 -- bodies.lua) runs at the end of each realm tick: SB's tables for her outfit (ItemTable, EquipmentTable,
 -- EquipmentMaterialTable) read once a session through UE4SS (ForEachRow, then FindRow, each field turned plain), her
--- view bits from photo mode and core/link.lua's Link.solo.
+-- view bits from photo mode and core/link.lua's Link.solo (bit 4, inside an interior, has no source yet: no module says
+-- when EVE is inside an SBO Xion room). realm_frame: the bodies' frame work (online/mmo/bodies/frame.lua, the name
+-- tags turned to her camera), run by main/frame.lua's loop.
 return {
 uses={},
-exports={'realm','name_block'},
+exports={'realm','name_block','realm_frame'},
 new=function(M)
 local U=require('core.unreal')
 local function her() -- EVE, or nil while no pawn stands (a loading screen, the tests' fixture).
@@ -49,20 +51,28 @@ local function ask(line)
     if not M.link then return false,'the shared world needs the native part' end
     return M.ask(line)()
 end
+-- Her camera's place, or nil while no player controller stands (a loading screen, the tests' fixture).
+local function camera()
+    local ok,at=pcall(function()
+        local v=U.value_of(require('UEHelpers').GetPlayerController().PlayerCameraManager:GetCameraLocation())
+        return {X=v.X,Y=v.Y,Z=v.Z}
+    end)
+    return ok and at or nil
+end
 local bodies=require('online.mmo.bodies.bodies').new({
     read=function(name) return M.link and M.link.read_file(name) end,
     write=function(name,text) return M.link~=nil and M.link.write_file(name,text) end,
     ask=ask,her=her,status=function() return M.link and M.link.status() end,
-    address=U.address,valid=U.valid,log=M.log,skel=require('core.skeleton_size'),
+    address=U.address,valid=U.valid,log=M.log,skel=require('core.skeleton_size'),camera=camera,
     view=function()
         local bits=M.photo_state()~='0' and 1 or 0
         local ok,solo=pcall(function() return M.link and Link.solo((M.link.zone())) end)
         if ok and solo then bits=bits|2 end
-        return bits -- Bit 2 (inside an interior) waits for S8a.
+        return bits
     end,
     outfit=require('online.mmo.bodies.outfit').new({rows=table_rows}),
     load=require('online.mmo.bodies.load'),
-    build=require('online.mmo.bodies.build').new({find=U.find,valid=U.valid,value=U.value_of,
+    build=require('online.mmo.bodies.build').new({find=U.find,valid=U.valid,value=U.value_of,label=U.label,
         identity=function() return U.find('/Script/Engine.Default__KismetMathLibrary'):MakeTransform({X=0,Y=0,Z=0},
             {Pitch=0,Yaw=0,Roll=0},{X=1,Y=1,Z=1}) end})})
 M.realm=require('online.mmo.mmo').new({
@@ -99,6 +109,7 @@ M.realm=require('online.mmo.mmo').new({
         return st,0,'-'
     end,
     tell=M.tell,log=M.log})
+M.realm_frame=require('online.mmo.bodies.frame').new({tagged=bodies.tagged,camera=camera}).tick
 -- The Online page's SBO name block (main/input.lua lists it).
 function M.name_block(w) return M.realm.name_block(w) end
 return require('online.mmo.commands').new({realm=M.realm})

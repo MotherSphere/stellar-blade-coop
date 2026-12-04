@@ -98,6 +98,7 @@ bool realm_bodies_said = false, realm_hook_said = false; // The worker's: the fa
 // The game thread's own.
 struct RealmBody {
   bool listed = false, ok = false; // In the display; its objects passed the first checks.
+  uint8_t tier = 0;                // The display's: 1 full, 2 simple (DESIGN 10.4: no moves), 0 not drawn yet.
   uint32_t who = 0;
   uint64_t actor = 0, mesh = 0, anim = 0;
   int32_t actor_index = 0, actor_serial = 0, mesh_index = 0, mesh_serial = 0;
@@ -192,12 +193,18 @@ __declspec(noinline) void realm_take(const mb::Display &d) {
   for (const mb::DisplayBody &b : d.bodies) {
     listed[b.slot] = true;
     RealmBody &rb = realm_bodies[b.slot];
-    if (rb.listed && rb.actor == b.actor && rb.mesh == b.mesh && rb.who == b.who) {
+    const bool same = rb.listed && rb.actor == b.actor && rb.mesh == b.mesh && rb.who == b.who;
+    if (same && rb.anim == b.anim && rb.tier == b.tier) {
       rb.animbp = b.animbp && realm_animbp.ok, rb.single = !b.animbp;
       continue; // The same body: its state stays.
     }
+    // A tier switch on the same actor (DESIGN 10.4: no rebuild) keeps the place and the hidden state; the anim
+    // instance (SetAnimationMode makes a new one) and its move state start again.
+    const RealmBody kept = rb;
     rb = RealmBody();
-    rb.listed = true, rb.who = b.who, rb.actor = b.actor, rb.mesh = b.mesh, rb.anim = b.anim;
+    if (same && kept.ok)
+      rb.hidden_now = kept.hidden_now, rb.placed = kept.placed, rb.drawn = kept.drawn;
+    rb.listed = true, rb.tier = b.tier, rb.who = b.who, rb.actor = b.actor, rb.mesh = b.mesh, rb.anim = b.anim;
     rb.animbp = b.animbp && realm_animbp.ok, rb.single = !b.animbp;
     rb.ok = pilot::live(acts_read, objects, b.actor, &rb.actor_index, &rb.actor_serial) &&
             pilot::live(acts_read, objects, b.mesh, &rb.mesh_index, &rb.mesh_serial) &&
@@ -224,9 +231,11 @@ void realm_locomotion(RealmBody &b) {
     b.on_loco = true, b.speed_set = -1, b.clip_end_us = 0;
   }
 }
-// The locomotion blend space's Speed, only while the mesh runs no parallel task and its instance has a proxy.
-void realm_speed(RealmBody &b, const mb::BodySlot &s) {
-  const float speed = std::min(kRealmTopSpeed, std::sqrt(float(s.vx) * s.vx + float(s.vy) * s.vy));
+// The locomotion blend space's Speed, only while the mesh runs no parallel task and its instance has a proxy. A far
+// body's (DESIGN 10.4) is a bucket from its two newest places, written only when the bucket changes.
+void realm_speed(RealmBody &b, const mb::BodySlot &s, const mb::Samples &samples) {
+  const float speed = s.tier == 2 ? mb::far_speed(samples)
+                                  : std::min(kRealmTopSpeed, std::sqrt(float(s.vx) * s.vx + float(s.vy) * s.vy));
   if (std::fabs(speed - b.speed_set) < 5)
     return;
   const uint64_t instance = at<uint64_t>(b.mesh + kRealmInstance);
@@ -383,7 +392,8 @@ __declspec(noinline) void realm_bodies_frame() {
     const bool hide = !s.tier || s.who != b.who || mb::hidden(s, realm_view) || !realm_samples[i].size();
     if (!hide) {
       const mb::Sampled was = b.drawn;
-      b.drawn = mb::draw_at(realm_samples[i], b.drawn, now > d_us ? now - d_us : 0);
+      const uint64_t d = s.tier == 2 ? mb::kFarDelayUs : d_us; // A far body: 500 ms late between 2 Hz samples.
+      b.drawn = mb::draw_at(realm_samples[i], b.drawn, now > d ? now - d : 0);
       if (!b.placed || b.drawn.snap || b.drawn.x != was.x || b.drawn.y != was.y || b.drawn.z != was.z ||
           b.drawn.yaw != was.yaw) {
         const float location[3] = {float(b.drawn.x), float(b.drawn.y), float(b.drawn.z)};
@@ -407,7 +417,7 @@ __declspec(noinline) void realm_bodies_frame() {
       if (!b.on_loco && b.clip_end_us && now >= b.clip_end_us)
         realm_locomotion(b);
       if (b.on_loco && !hide)
-        realm_speed(b, s);
+        realm_speed(b, s, realm_samples[i]);
     }
     if (s.tier == 1)
       ++full;
@@ -423,7 +433,8 @@ __declspec(noinline) void realm_bodies_frame() {
   const size_t due = realm_replay.due(now, plays, mb::Replay::kPerFrame);
   for (size_t k = 0; k < due; ++k) {
     RealmBody &b = realm_bodies[plays[k].slot];
-    if (b.ok && !b.hidden_now) // A body gone or hidden drops its move.
+    // A body gone or hidden drops its move; a simple body (either tier says so) plays none (DESIGN 10.4).
+    if (b.ok && !b.hidden_now && b.tier != 2 && realm_slots[plays[k].slot].tier != 2)
       realm_play(b, plays[k], now);
   }
   realm_gate_sets(listed.data(), n, realm_view);
