@@ -43,6 +43,7 @@ local function new(extra)
         store={load=function() return file end,save=function(id) rec('file '..id); file=id; return true end},
         unsent={load=function() return unsent end,save=function(id) unsent=id end,clear=function() unsent=nil end},
         put=function(id) rec('put '..id) end,off=function() rec('off') end,
+        known=function() return true end,
         waits=function(why) waited[#waited+1]=why end,log=function() end}
     for k,v in pairs(extra or {}) do o[k]=v end
     return Arrival.new(o)
@@ -187,6 +188,16 @@ check()
 assert(joined()=='file kaya, put kaya',tostring(table.concat(calls,', ')))
 check(3)
 assert(joined()=='' and opened==0)
+
+-- The server holds an id this mod's roster does not know (a newer mod picked it): the file keeps kaya, nothing worn.
+fresh(); a=new({known=function(id) return id~='olivia' end})
+file='kaya'
+status='auth=ok 76561198000000001'
+check()
+joined()
+answer('set','olivia')
+check(3)
+assert(joined()=='' and file=='kaya' and opened==0,tostring(table.concat(calls,', ')))
 
 -- The server holds eve, the file kaya: the file takes eve and the character comes off once.
 fresh(); a=new()

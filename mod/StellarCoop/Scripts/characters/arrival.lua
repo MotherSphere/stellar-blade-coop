@@ -17,7 +17,8 @@
 -- server's set answer, or a row that holds it, clears the mark.
 -- o: now(), guards (the creator's, each answering ok, why), creator() (the creator's screen or nil), mode() (the
 -- link's), lobby() (online.lobby's sbo or nil), realm() (online.mmo's realm or nil), status() (the native status
--- text), signed(), store (coop-creator.txt), unsent (coop-creator-unsent.txt), put(id), off(), waits(why), log(line).
+-- text), signed(), store (coop-creator.txt), unsent (coop-creator-unsent.txt), put(id), off(), waits(why), log(line),
+-- known(id) (eve or a roster id: a row a newer mod stored is not taken).
 -- An off module reads nil: its entry never fires.
 local Arrival={}
 Arrival.CHECK=1 -- s between two checks (the creator's own check).
@@ -66,6 +67,8 @@ function Arrival.new(o)
             elseif pick and mark==pick then
                 o.log('creator: the server holds '..s.id..': '..pick..' was not sent yet, sent again')
                 realm.character(pick)
+            elseif s.id~=pick and not o.known(s.id) then
+                o.log('creator: the server holds '..s.id..', which this mod does not know: coop-creator.txt kept')
             elseif s.id~=pick then
                 o.log('creator: the server holds '..s.id..': coop-creator.txt takes it')
                 o.store.save(s.id)

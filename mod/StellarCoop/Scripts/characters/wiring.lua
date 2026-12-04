@@ -159,6 +159,7 @@ if M.link and M.characters then
         status=function() return M.link.status() end,signed=function() return signed(M.link.status()) end,
         store=M.link.store('coop-creator.txt'),unsent=M.link.store('coop-creator-unsent.txt'),
         put=function(id) return front.character(id) end,
+        known=function(id) return id=='eve' or Roster.get(id)~=nil end,
         off=function() if M.characters.worn() then return front.character('off') end end,
         waits=function(why) if notice(why)=='no_stage' then tell(M,'no_stage') end end,
         log=function(m) M.print('[StellarCoop][CH] '..tostring(m)..'\n') end})
@@ -179,6 +180,7 @@ creator=function(M,Ui)
         put_character=function(id) return M.realm.character(id) end,
         store=store,unsent=M.link.store('coop-creator-unsent.txt'),
         put=function(id) return front.character(id) end,
+        known=function(id) return id=='eve' or Roster.get(id)~=nil end,
         -- EVE: the worn character off; nothing when none is worn (its notice would say so).
         off=function() if M.characters and M.characters.worn() then return front.character('off') end end,
         show=stage.show,restore=stage.off,leave=stage.leave})
