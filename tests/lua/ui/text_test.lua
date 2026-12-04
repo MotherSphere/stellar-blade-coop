@@ -293,8 +293,8 @@ for name in pairs(CULTURES) do
     for i=1,8 do fits(name..'.chat.quick.'..i,w.chat.quick[i],23) end -- A chip of 600 units: (600-60)//23.
     -- The chat box's hint (online/session/chat.lua's field, 1132 units, Mideum 34: about 18 units a column) names Tab.
     fits(name..'.chat.hint',w.chat.hint,1132//18); assert(w.chat.hint:find('Tab',1,true),name..'.chat.hint: no Tab')
-    -- The pad keyboard's row 5 (online/session/ui/chat_pad.lua): keys of 300 units, (300-60)//23 = 10 columns, the
-    -- button before the word included ('LB ', 'Y ', 'B '); Keyboard is a chip.
+    -- The pad keyboard's row 5 (online/session/ui/chat_pad.lua): keys of 300 units, (300-60)//23 = 10 columns; Shift,
+    -- Space and Delete start after their pad glyph's 56 units, (244-60)//23 = 8; Keyboard is a chip.
     local k=w.chat.keys
     fits(name..'.chat.keys.shift',k.shift,7); fits(name..'.chat.keys.space',k.space,8)
     fits(name..'.chat.keys.delete',k.delete,8); fits(name..'.chat.keys.send',k.send,10)

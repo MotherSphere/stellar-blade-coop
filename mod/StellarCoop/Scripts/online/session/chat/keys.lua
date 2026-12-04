@@ -38,4 +38,5 @@ function Keys.new()
     end
     return k
 end
+Keys.TAIL=TAIL -- Row 5 on every page (ui/chat_pad.lua places its pad glyphs by it).
 return Keys

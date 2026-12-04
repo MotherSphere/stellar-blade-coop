@@ -97,13 +97,12 @@ end
 local T=require('ui.text')
 local Keys=require('online.session.chat.keys')
 local ChatPad=require('online.session.ui.chat_pad')
-local BUTTON={shift='LB',space='Y',delete='B'} -- The pad button that does what the key does.
 local ROWS,SHOWN,FADE,WIDE,HIGH=12,6,8,70,44 -- Rows open, rows closed, seconds shown closed, columns a row, units.
 local BACK,REFOCUS,QUIET=0.15,0.05,10 -- Seconds: the game's input back; the box focused again; "needs a session" again.
 local COUNT=160 -- Bytes typed from which the box shows how many, of the MAX a line keeps (red past it: cut).
 local wrap=Line.wrap
 -- o: {kit=ui.kit.kit's, model=Chat.new's, settings= (main.lua's: chat, ui_language; the menu changes them in place),
--- theme=ui.THEME, covered=function() -> true while the menu is open over the feed}.
+-- theme=ui.THEME, covered=function() -> true while the menu is open over the feed, texture= ChatPad.new's (tests)}.
 function Chat.view(o)
     local kit,model,settings,theme=o.kit,o.model,o.settings,o.theme
     local self,open,now,back_at,refocus_at,said,covered,heard={},false,0,nil,nil,nil,false,nil
@@ -119,7 +118,7 @@ function Chat.view(o)
         for i=1,ROWS do rows[i]=b.text(24,32+(i-1)*HIGH,'','body') end
         return {rows=rows}
     end)
-    local pad_view=ChatPad.new{kit=kit,theme=theme}
+    local pad_view=ChatPad.new{kit=kit,theme=theme,texture=o.texture}
     local mode,chip,keyboard=nil,1,Keys.new() -- mode: nil (no pad layer), 'strip' or 'keys'.
     local pointing=false -- The mouse cursor shown with the box (open's mouse).
     local function pick() words=T.pick(kit.language(),settings.ui_language).chat end
@@ -169,19 +168,22 @@ function Chat.view(o)
     local function label(key,page)
         if utf8.len(key)==1 then return key end
         if key=='accents' then return page=='accents' and words.keys.letters or words.keys.accents end
-        return (BUTTON[key] and BUTTON[key]..' ' or '')..words.keys[key]
+        return words.keys[key]
     end
     local function pad_draw()
         if not mode then return end
         local chips={table.unpack(words.quick,1,8)}
         chips[9]=words.keys.keyboard
         local row,col,page=keyboard.at()
-        local keys={}
+        local keys,buttons={},{}
         for r,list in ipairs(keyboard.rows()) do
-            keys[r]={}
-            for c,key in ipairs(list) do keys[r][c]=label(key,page) end
+            keys[r],buttons[r]={},{}
+            for c,key in ipairs(list) do
+                keys[r][c]=label(key,page)
+                buttons[r][c]=ChatPad.BUTTON[key] and key or nil -- Its pad button's glyph beside it (ui/chat_pad.lua).
+            end
         end
-        pad_view.draw({mode=mode,chips=chips,chip=chip,keys=keys,row=row,col=col})
+        pad_view.draw({mode=mode,chips=chips,chip=chip,keys=keys,buttons=buttons,row=row,col=col})
     end
     function self.is_open() return open end
     -- The newest notice under 8 s old, or nil: the menu shows it while it covers the feed (UI-DESIGN 4.4).

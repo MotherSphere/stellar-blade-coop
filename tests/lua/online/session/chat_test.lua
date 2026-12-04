@@ -193,6 +193,12 @@ function kit.add(name,place,build)
             focus=function() box.focuses=box.focuses+1 end,hint=function(s) box.hint=s end}
     end
     function b.row() local r={}; r.set=function(l,_,st) r.l,r.st=l,st end; r.hovered=function() return r.hover end; return r end
+    function b.image()
+        local i={on=true}
+        i.show=function(on) i.on=on end
+        i.texture=function(t) i.tex=t; return true end
+        return i
+    end
     built[name]={place=place,view=build(b)}
 end
 function kit.ready() return state.ready and not state.off end
@@ -215,7 +221,11 @@ end
 local TH={text='white',grey='grey',teal='teal',error='red'}
 local settings,menu_open={chat=true,ui_language='game'},false
 local model=Chat.new()
-local view=Chat.view({kit=kit,model=model,settings=settings,theme=TH,covered=function() return menu_open end})
+-- SB's PlayStation glyphs for the pad keyboard's L1, Triangle and Circle keys: none found until glyphs_found.
+local glyphs_found=false
+local function texture(path) return glyphs_found and {path=path} or nil end
+local view=Chat.view({kit=kit,model=model,settings=settings,theme=TH,covered=function() return menu_open end,
+    texture=texture})
 assert(placed[1]=='chat' and placed[2]=='feed' and placed[3]=='chat_quick' and placed[4]=='chat_keys'
     and built.chat.place.hit and not built.chat.place.shown
     and built.feed.place.shown and not built.feed.place.hit,
@@ -443,7 +453,12 @@ view.pad('select'); assert(model.take(60)=='\u{E000}3 Ready' and rows[12].s=='[2
 view.pad('up'); assert(chips[3].st=='focus','up on the top row stays')
 view.pad('down'); assert(chips[6].st=='focus'); view.pad('down'); assert(chips[9].st=='focus' and view.is_open())
 view.pad('down'); assert(calls[#calls]=='show chat_quick false' and since(n):find('show chat_keys true',1,true))
-assert(keys[1][1].l=='1' and keys[5][1].l=='LB Shift' and keys[5][4].l=='B Delete' and keys[5][3].l=='Y Space')
+-- The pad buttons are named the PlayStation way on every pad (one scheme, Schizo 3 Dec 2026): SB's glyph images, or
+-- their names while a glyph texture is missing (game run of 4 Dec 2026: "LB Shift", "Y Space" on a DualSense).
+local glyphs=built.chat_keys.view.glyphs
+assert(keys[1][1].l=='1' and keys[5][1].l=='L1 Shift' and keys[5][4].l=='Circle Delete'
+    and keys[5][3].l=='Triangle Space','no glyph texture: the PlayStation names')
+assert(not glyphs[1].on and not glyphs[3].on and not glyphs[4].on and not glyphs[2].on,'no glyph shown')
 assert(keys[1][1].st=='focus' and keys[5][2].l=='àé¿' and keys[5][5].l=='Send' and keys[5][6].l=='Replies')
 view.pad('down'); view.pad('select'); assert(box.text=='q')
 view.pad('tab_left'); view.pad('right'); view.pad('select'); assert(box.text=='qW')
@@ -464,6 +479,17 @@ view.pad('back'); assert(not view.is_open(),'B on the strip closes')
 clock=43; view.tick(clock); n=#calls
 assert(view.open_pad('keys')==true and since(n):find('show chat_keys true',1,true)
     and not since(n):find('show chat_quick true',1,true),'open_pad keys: straight on the keyboard')
+-- The glyph textures found later: the keyboard shown again looks for them again; the words alone beside them.
+glyphs_found=true
+keys[5][6].hover=true; view.pad('click'); keys[5][6].hover=nil -- Replies: the strip.
+for _=1,3 do view.pad('down') end -- Past the strip's last row: the keyboard again.
+local DS='/Game/Art/UI/Texture/Interaction/DualSense/KeyIcon_DualSense_Gamepad_'
+assert(keys[5][1].l=='Shift' and keys[5][3].l=='Space' and keys[5][4].l=='Delete','glyphs found: the words alone')
+assert(glyphs[1].on and glyphs[1].tex.path==DS..'LeftShoulder.KeyIcon_DualSense_Gamepad_LeftShoulder'
+    and glyphs[3].on and glyphs[3].tex.path==DS..'FaceButton_Top.KeyIcon_DualSense_Gamepad_FaceButton_Top'
+    and glyphs[4].on and glyphs[4].tex.path==DS..'FaceButton_Right.KeyIcon_DualSense_Gamepad_FaceButton_Right'
+    and not glyphs[2].on and not glyphs[5].on and not glyphs[6].on,'L1, Triangle and Circle drawn')
+n=#calls
 keys[5][6].hover=true; view.pad('click'); keys[5][6].hover=nil
 assert(since(n):find('show chat_quick true',1,true),'its Replies key: the strip')
 view.pad('back'); assert(not view.is_open())
