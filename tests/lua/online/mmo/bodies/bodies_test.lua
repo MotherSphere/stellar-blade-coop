@@ -481,6 +481,7 @@ do
             if c then return c end
         end
     end
+    local start=#calls
     files['coop-realm-bodies.txt']=bodies_file({line('f',0)})
     passes(B5)
     local actor=actor_of(30)
@@ -527,7 +528,7 @@ do
     files['coop-realm-bodies.txt']=bodies_file({line('f',0)})
     passes(B5,2)
     assert(since(mark,sword..' SetVisibility false false')==1)
-    assert(actor_of(30)==actor and not comp(0,'CH_W_Sword_01 '),'the gear never rebuilds the body')
+    assert(actor_of(30)==actor and since(start,'SetSkeletalMesh CH_W_Sword_01')==1,'the gear never rebuilds the body')
     -- A gear mesh that does not load: said once, never drawn.
     eve=her('EVE7')
     memory[Paths.BIKE]=nil

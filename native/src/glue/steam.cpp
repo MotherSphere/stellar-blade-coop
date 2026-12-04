@@ -964,8 +964,8 @@ void realm_bodies() {
     realm_link.bodies(slots, ids, names);
   const uint64_t now_us = coop::pose::realm_clock_us();
   const uint32_t look = switched_off ? coop::kRealmMirrorOff : realm_link.mirror();
-  if (look == coop::kRealmMirrorOff)
-    bodies_has_latest = false; // A later mirror waits for a fresh read, never an old map's place.
+  if (look == coop::kRealmMirrorOff) // A later mirror waits for a fresh read, never an old map's place.
+    bodies_has_latest = false, bodies_has_mirror_presence = false;
   else if (coop::mmo::acts::LatestValue v; coop::pose::realm_latest(v)) // Refused while the game thread writes:
     bodies_latest = v, bodies_has_latest = true;                         // the last whole one stands in.
   if (bodies_has_latest) {
