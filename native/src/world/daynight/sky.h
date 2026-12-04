@@ -381,7 +381,7 @@ public:
       Values night;
       if (t) {
         night = take(static_cast<uintptr_t>(t->night) + kPreset);
-        c.lit = true; // A covered element draws its twin too, and so gets its originals back at an off.
+        c.lit = true; // A covered element draws its twin too. It gets its originals back at an off.
         ++twinned_;
       }
       write(c, e, s, t ? &night : nullptr);

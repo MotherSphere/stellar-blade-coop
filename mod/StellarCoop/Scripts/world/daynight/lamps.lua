@@ -55,7 +55,8 @@ function Lamps.new(o,t)
 
     local side,look,told=nil,0,nil
     -- One pass: live (the sky is ours), night (the sun at or under Rule.NIGHT_DOME_AT), held (Xion's story night: SB
-    -- owns the levels). Live: the night or day side, each level written only when its flag differs, and taken as ours.
+    -- owns the levels). Live: the night or day side, each level written only when its flag differs.
+    -- A written level counts as ours.
     -- Not live: the day side given back on the levels still as we left them (one SB changed is its), then nothing.
     function self.pass(live,night,held)
         local want=live and (night and 'night' or 'day') or held and 'story' or 'back'
