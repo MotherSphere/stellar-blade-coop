@@ -1573,6 +1573,11 @@ function EquipPage.new(o)
         self.hold(1)
         -- The Head page frames her head (Schizo 1 Dec 2026); its close puts the zoom from before back.
         if id=='head' and cam.frame then cam.frame(true) end
+        -- Game check of 4 Dec 2026: the Presets page opened on a slot's close-up. SB's list camera set FUN_141dbeed0
+        -- writes TargetSplineProgress and LastSplineProgress (+0x810, +0x814) to 0 or 1 by the slot and re-poses at
+        -- once (FUN_1424c5380) [V Ghidra 4 Dec 2026]. A click opens the page with no focus change, so the tile's top
+        -- view never ran. Her whole body again after the open, on every path.
+        if id=='presets' and cam.top_view then cam.top_view() end
         return true
     end
     local function on_region() local top=stack[#stack]; return top and top.region or nil end

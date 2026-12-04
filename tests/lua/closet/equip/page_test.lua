@@ -5063,7 +5063,8 @@ return run('page', {
         q.forget('test') same(c.frames, {true, false, true, false}, 'forget puts it back')
     end,
     -- Focus on our Presets tile on the top screen frames her whole body (cam.top_view), once a focus change; the Head
-    -- tile and a page over the grid do not; back on the tile after the Presets page frames it again.
+    -- tile does not. The Presets page's open frames it again after SB's list open (its camera set FUN_141dbeed0
+    -- snaps to a slot's close-up); back on the tile after the Presets page frames it again.
     presets_tile_focus_frames_her_whole_body = function()
         local c = fake_cam()
         c.tops = 0
@@ -5072,8 +5073,25 @@ return run('page', {
         eq(c.tops, 1, 'focused: the top view') p.tick() eq(c.tops, 1, 'once a focus change')
         B.focus_id = 'head'; p.tick() eq(c.tops, 1, 'the Head tile: no top view')
         B.focus_id = 'presets'; p.tick() eq(c.tops, 2, 'back on Presets')
-        p.pad('select') p.tick() eq(c.tops, 2, 'the Presets page: none')
-        p.pad('back') p.tick() eq(c.tops, 3, 'the grid on the Presets tile again')
+        p.pad('select') eq(c.tops, 3, 'the Presets page frames her whole body at its open')
+        p.tick() eq(c.tops, 3, 'once an open')
+        p.pad('back') p.tick() eq(c.tops, 4, 'the grid on the Presets tile again')
+        -- The key and the mouse open the page the same way (a click opens it with no focus change).
+        for _, how in ipairs({'key', 'click'}) do
+            local d = fake_cam()
+            d.tops = 0
+            function d.top_view() d.tops = d.tops + 1 end
+            local q, s, _, _, _, QB = on_button({}, 'head', {cam = d})
+            if how == 'key' then
+                QB.focus_id = 'presets'; q.tick()
+                eq(d.tops, 1, how .. ': the tile') eq(q.key('select'), true)
+            else
+                s.now = 2
+                QB.focus_id, QB.hover_id = nil, 'presets'; q.tick()
+                eq(d.tops, 0, how .. ': no focus, no top view') eq(q.click('left'), true)
+            end
+            eq(d.tops, how == 'key' and 2 or 1, how .. ': the Presets page frames her whole body at its open')
+        end
     end,
     -- Each row change on the Head page logs the studio (cam.probe with the row's id); other pages do not.
     head_page_probes_the_studio_on_a_row_change = function()
