@@ -72,7 +72,7 @@ end
 
 -- o: link (core/link.lua's, or a fake), files (core/link.lua's read, write, remove, rename), folder (the mod's) and
 -- sp_folder (SP's), run (run/run.lua's: start, state), off() true after coop off, settings (main.lua's, optional),
--- log(m), after() (optional: called at the end of each pass), installed() (optional: true while SP is installed; the
+-- log(m), after() (optional: called at the end of each pass), after_off() (optional: called in the passes after coop off), installed() (optional: true while SP is installed; the
 -- relay's files wait for it).
 function C.new(o)
     local link,files,log=o.link,o.files,o.log or function() end
@@ -237,6 +237,7 @@ function C.new(o)
         local sp=not o.installed or o.installed()==true
         if sp then first() end
         if o.off and o.off() then -- SP reads the session's end. Nothing is relayed any more.
+            if o.after_off then o.after_off() end
             if not sp then return end
             head('link=down role=none n=1')
             return flush()

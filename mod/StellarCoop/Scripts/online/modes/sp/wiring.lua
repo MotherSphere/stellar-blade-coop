@@ -62,6 +62,8 @@ local notice=require('online.modes.sp.ui.notice').new({
     theme=require('ui.kit.kit').THEME,
     settings=M.settings or {},
     status=function() return M.sp.status end,
+    installed=economy.installed,
+    off=function() return M.off==true end,
     phase=function() return run.state().phase end,
     world=function() return M.hud_shown==true end,
     log=log,
@@ -78,6 +80,7 @@ M.sp=require('online.modes.sp.coop').new({
     settings=M.settings,
     log=log,
     after=function() run.tick(); notice.tick() end,
+    after_off=notice.tick, -- The pass after coop off skips after(): the line must still go.
     installed=economy.installed, -- Without SP its two files are neither read nor written.
 })
 -- The SBO lobby's B screen shows its Survival Protocol row only while this is true (online/lobby/wiring.lua).

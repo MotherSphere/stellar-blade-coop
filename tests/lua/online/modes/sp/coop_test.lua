@@ -253,6 +253,15 @@ out(1,4); D.tick()
 assert(#L._sent==sent+1 and L._sent[#L._sent]=='sp g sp line 4',tostring(L._sent[#L._sent]))
 L._mode,L._linked='none',false
 
+-- after_off: the passes after coop off call it (not after()), also with SP not installed; normal passes do not.
+local offs=0
+local OFF=C.new({link=L,files=files,folder='SBO',sp_folder='SP',run=run,log=function() end,off=function() return off end,
+    installed=function() return false end,after=function() afters=afters+1 end,after_off=function() offs=offs+1 end})
+local a_before=afters
+OFF.tick(); assert(offs==0 and afters==a_before+1)
+off=true; OFF.tick(); off=false
+assert(offs==1 and afters==a_before+1,offs)
+
 -- n: the head line carries the player count; a fake count counts only while no one is linked (coop sp players).
 L._mode,L._linked='none',false
 local P=C.new({link=L,files=files,folder='SBO',sp_folder='SP',run=run,log=function() end})

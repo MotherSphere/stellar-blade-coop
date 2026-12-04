@@ -8,7 +8,7 @@ package.path='mod/StellarCoop/Scripts/?.lua;'..package.path
 local Notice=require('online.modes.sp.ui.notice')
 
 local function fake()
-    local f={mode='host',linked=false,phase='idle',world=true,paused=false,shown={},groups={}}
+    local f={mode='host',linked=false,installed=true,off=false,phase='idle',world=true,paused=false,shown={},groups={}}
     local kit={}
     function kit.add(name,place,build)
         local b={text=function() return {set=function(t) f.line=t end,color=function() end} end}
@@ -25,6 +25,8 @@ local function fake()
         theme={text=0},
         settings={ui_language='english'},
         status=function() return {mode=f.mode,linked=f.linked} end,
+        installed=function() return f.installed end,
+        off=function() return f.off end,
         phase=function() return f.phase end,
         world=function() return f.world end,
         log=function(m) f.logged=m end,
@@ -58,6 +60,11 @@ hidden(function(g) g.world=false end)  -- title screen or own photo mode
 hidden(function(g) g.mode='guest' end)
 hidden(function(g) g.mode='none' end)
 hidden(function(g) g.phase='back' end)
+hidden(function(g) g.installed=false end) -- an SBO host without Survival Protocol
+hidden(function(g) g.off=true end)
+-- coop off takes a shown line away.
+f=fake(); f.notice.tick(); assert(f.shown.sp_notice==true)
+f.off=true; f.notice.tick(); assert(f.shown.sp_notice==false)
 -- It goes when the state changes.
 f=fake(); f.notice.tick(); assert(f.shown.sp_notice==true)
 f.linked=true; f.notice.tick(); assert(f.shown.sp_notice==false)

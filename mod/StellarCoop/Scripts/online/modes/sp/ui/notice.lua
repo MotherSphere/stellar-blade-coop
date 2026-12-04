@@ -11,14 +11,15 @@ local Notice={}
 local SIDE,TOP,W,H=96,60,1000,60 -- Kit layout units (3840 wide): in from the right edge, down from the top.
 local CAP=2 -- Stage 1's session size.
 local RIGHT={X=1,Y=0.5}
--- The line's key in the words (w.sp.notice), or nil for no line. st: the SP link's status ({mode, linked}).
-function Notice.which(st,phase)
-    if st.mode~='host' or st.linked then return nil end
+-- The line's key in the words (w.sp.notice), or nil for no line. st: the SP link's status ({mode, linked}); installed:
+-- false when Survival Protocol is not installed (link mode 'host' is true for any SBO host).
+function Notice.which(st,phase,installed)
+    if not installed or st.mode~='host' or st.linked then return nil end
     if phase=='idle' then return 'waiting' end
     if phase=='run' then return 'open' end
 end
 -- o: kit() (the UI kit or nil), theme (ui.kit.kit's THEME), settings (ui_language), status() (the SP relay's status),
--- phase() (the run's phase), world() (true while our HUD may show), log(line).
+-- installed() (true while SP is installed), off() (true after coop off: no line), phase() (the run's phase), world() (true while our HUD may show), log(line).
 function Notice.new(o)
     local self={}
     local added,failed,line,shown,drawn=false,false,nil,nil,nil -- drawn: the view that has the line.
@@ -31,7 +32,7 @@ function Notice.new(o)
                 return {line=b.text(W,H/2,'','body',o.theme.text,RIGHT)}
             end)
         end
-        local key=o.world() and not kit.paused() and Notice.which(o.status(),o.phase()) or nil
+        local key=not o.off() and o.world() and not kit.paused() and Notice.which(o.status(),o.phase(),o.installed()) or nil
         if shown~=(key~=nil) then shown=key~=nil; kit.show('sp_notice',shown) end
         local view=key and kit.view('sp_notice')
         if not view then return end
