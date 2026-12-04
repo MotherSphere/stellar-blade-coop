@@ -11,8 +11,27 @@ local Roster=require('characters.roster')
 local USE='Use: coop character [<name> [mix]|off|list]'
 assert(Roster.list[1]=='tachy' and Roster.list[2]=='raven' and Roster.list[3]=='kaya' and Roster.list[4]=='scarlet'
     and Roster.list[5]=='hazel' and Roster.list[6]=='kara' and Roster.list[7]=='enya' and Roster.list[8]=='mothersphere'
-    and Roster.list[9]=='rael' and Roster.list[10]=='roxanne' and #Roster.list==10,
-    'The roster: tachy, raven, kaya, scarlet, hazel, kara, enya, mothersphere, rael, roxanne')
+    and Roster.list[9]=='rael' and Roster.list[10]=='roxanne' and Roster.list[11]=='lily'
+    and Roster.list[12]=='lily_stargazer' and Roster.list[13]=='lily_rainy' and Roster.list[14]=='lily_shower'
+    and Roster.list[15]=='lily_offduty' and Roster.list[16]=='lily_dayoff' and Roster.list[17]=='lily_yorha'
+    and #Roster.list==17,
+    'The roster: tachy, raven, kaya, scarlet, hazel, kara, enya, mothersphere, rael, roxanne, then Lily\'s seven outfits')
+-- Lily: one row per outfit, each body and its face rebuilt in SBO's pak, all seven wearing the one hair cut on SB's
+-- EVE_HR_05 rig, her own size.
+local LILY={lily='Artemis',lily_stargazer='Stargazer',lily_rainy='Rainy',lily_shower='Shower',lily_offduty='OffDuty',
+    lily_dayoff='DayOff',lily_yorha='YoRHa'}
+for id,asset in pairs(LILY) do
+    local row=Roster.get(id); local d='/Game/Art/Character/SBO/Lily/SBO_Lily_'..asset
+    assert(row.body==d..'_Body.SBO_Lily_'..asset..'_Body' and row.face==d..'_Face.SBO_Lily_'..asset..'_Face'
+        and row.hide_face==nil and row.resize==true and row.hide_hair==true and row.physics==nil and row.materials==nil,id)
+    assert(row.hair.mesh=='/Game/Art/Character/SBO/Lily/SBO_Lily_Hair.SBO_Lily_Hair'
+        and row.hair.anim=='/Game/Art/Character/PC/00_HR/EVE_HR_05/EVE_HR_05_AnimBP.EVE_HR_05_AnimBP_C'
+        and row.hair.physics==nil and row.hair.rotation.Pitch==-90 and row.hair.rotation.Yaw==0
+        and row.hair.rotation.Roll==-90 and row.hair.location.X==0 and row.hair.location.Y==0
+        and row.hair.location.Z==0,id..' hair: her one hair on the EVE_HR_05 rig, its AnimBP, the Hair_*_Part1 frame')
+end
+assert(Roster.get('lily').name=='Lily' and Roster.get('lily_stargazer').name=='Lily (Stargazer Coat)'
+    and Roster.get('lily_yorha').name=='Lily (YoRHa No.9 Type S)','Lily names')
 -- Hazel: her body rebuilt in SBO's pak, her own size, no face of her own (Mesh_Face hidden), EVE's hair hidden.
 local hazel=Roster.get('hazel')
 assert(hazel.name=='Hazel' and hazel.body=='/Game/Art/Character/SBO/Hazel/SBO_Hazel_Body.SBO_Hazel_Body'
@@ -113,14 +132,14 @@ for _,words in ipairs({{'nobody'},{'tachy','now'},{'off','now'},{'list','now'}})
     assert(not ok and line==USE and #calls==5,tostring(line))
 end
 local ok,line=Cmd.character('list')
-assert(ok and line=='coop character: tachy (Tachy), raven (Raven), kaya (Kaya), scarlet (Scarlet), hazel (Hazel), kara (Kara), enya (Enya), mothersphere (Mother Sphere), rael (Rael), roxanne (Roxanne)' and #calls==5,line)
+assert(ok and line=='coop character: tachy (Tachy), raven (Raven), kaya (Kaya), scarlet (Scarlet), hazel (Hazel), kara (Kara), enya (Enya), mothersphere (Mother Sphere), rael (Rael), roxanne (Roxanne), lily (Lily), lily_stargazer (Lily (Stargazer Coat)), lily_rainy (Lily (Rainy Day)), lily_shower (Lily (Shower Day)), lily_offduty (Lily (Off-duty)), lily_dayoff (Lily (Day Off)), lily_yorha (Lily (YoRHa No.9 Type S))' and #calls==5,line)
 ok,line=Cmd.character('tachy','mix')
 assert(ok and calls[6]=='put tachy mix','mix reaches the wear')
 ok,line=Cmd.character('off','mix')
 assert(not ok and line==USE and #calls==6,'mix only follows a name')
 local bare=Commands.new({})
 ok,line=bare.character('list')
-assert(ok and line=='coop character: tachy (Tachy), raven (Raven), kaya (Kaya), scarlet (Scarlet), hazel (Hazel), kara (Kara), enya (Enya), mothersphere (Mother Sphere), rael (Rael), roxanne (Roxanne)',line)
+assert(ok and line=='coop character: tachy (Tachy), raven (Raven), kaya (Kaya), scarlet (Scarlet), hazel (Hazel), kara (Kara), enya (Enya), mothersphere (Mother Sphere), rael (Rael), roxanne (Roxanne), lily (Lily), lily_stargazer (Lily (Stargazer Coat)), lily_rainy (Lily (Rainy Day)), lily_shower (Lily (Shower Day)), lily_offduty (Lily (Off-duty)), lily_dayoff (Lily (Day Off)), lily_yorha (Lily (YoRHa No.9 Type S))',line)
 for _,word in ipairs({'tachy','off','status'}) do
     ok,line=bare.character(word)
     assert(not ok and line=='coop character needs the Steam link and the native part',line)

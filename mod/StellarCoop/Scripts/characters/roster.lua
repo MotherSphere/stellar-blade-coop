@@ -12,6 +12,18 @@
 -- path under /Game/Art/Character/SBO/ is in SBO's pak zSBO_Characters_P, read in its retoc listing. Every other path is
 -- a game path of build 26123051, read in its pak index (SB/Content/X is /Game/X).
 local Roster={}
+-- Lily's hair, worn by her seven rows: the MI_CH_HR_NPC_Lily slot of her bodies, cut once from CH_NPC_Lily_03.
+local LILY_HAIR={
+    -- Rebound on the skeleton of SB's short hair EVE_HR_05 (EVE_HR_05_Skeleton, referenced and not shipped): her ten
+    -- strands on its ten chains (tools/characters/maps/lily_hair.json). SBO's pak zSBO_Characters_P.
+    mesh='/Game/Art/Character/SBO/Lily/SBO_Lily_Hair.SBO_Lily_Hair',
+    -- EVE_HR_05's AnimBP, on its skeleton (its pak data): 10 KawaiiPhysics nodes, no RigidBody node. SB's own class.
+    anim='/Game/Art/Character/PC/00_HR/EVE_HR_05/EVE_HR_05_AnimBP.EVE_HR_05_AnimBP_C',
+    -- No physics asset: the AnimBP has no RigidBody node.
+    physics=nil,
+    -- RelativeRotation and RelativePosition of all 14 Hair_*_Part1 rows of
+    -- SB/Content/Local/Data/EquipmentTable.uasset, as for Kaya.
+    rotation={Pitch=-90,Yaw=0,Roll=-90},location={X=0,Y=0,Z=0}}
 local ROWS={
     {id='tachy',name='Tachy',
         -- Tachy's NPC body, made on EVE's skeleton by SB (hair included).
@@ -199,7 +211,67 @@ local ROWS={
             -- RelativeRotation and RelativePosition of all 14 Hair_*_Part1 rows of
             -- SB/Content/Local/Data/EquipmentTable.uasset, as for Kaya.
             rotation={Pitch=-90,Yaw=0,Roll=-90},location={X=0,Y=0,Z=0}},
-        resize=true,hide_hair=true}}
+        resize=true,hide_hair=true},
+    {id='lily',name='Lily',
+        -- Lily's Artemis body (CH_NPC_01/CH_NPC_01_Body, worn by CH_NPC_01_Blueprint) rebuilt on EVE's skeleton with
+        -- her bone lengths along EVE's rest directions (tools/characters/maps/lily.json), her hair slot cut out. SBO's
+        -- pak zSBO_Characters_P, not the game's paks.
+        body='/Game/Art/Character/SBO/Lily/SBO_Lily_Artemis_Body.SBO_Lily_Artemis_Body',
+        -- Her own face (CH_NPC_01_Face_JALI2, 166 JALI morphs) rebuilt on EVE's skeleton with this body. Same pak.
+        face='/Game/Art/Character/SBO/Lily/SBO_Lily_Artemis_Face.SBO_Lily_Artemis_Face',
+        hair=LILY_HAIR,resize=true,hide_hair=true},
+    {id='lily_stargazer',name='Lily (Stargazer Coat)',
+        -- Lily's Stargazer Coat body (CH_NPC_01_DX/CH_NPC_Lilly_DX) rebuilt on EVE's skeleton with her bone lengths
+        -- along EVE's rest directions (tools/characters/maps/lily_stargazer.json), her hair slot cut out. Her skirt is
+        -- laid on skirt chains of SB's suit CH_P_EVE_50. The mesh names that suit's post-process AnimBP
+        -- (/Game/Art/Character/PC/CH_P_EVE_50/Blueprints/CH_P_EVE_50_AnimBP, SB's own class, not shipped), which moves
+        -- them. SBO's pak zSBO_Characters_P, not the game's paks.
+        body='/Game/Art/Character/SBO/Lily/SBO_Lily_Stargazer_Body.SBO_Lily_Stargazer_Body',
+        -- Her own face (CH_NPC_01_Face_JALI2, 166 JALI morphs) rebuilt on EVE's skeleton with this body. Same pak.
+        face='/Game/Art/Character/SBO/Lily/SBO_Lily_Stargazer_Face.SBO_Lily_Stargazer_Face',
+        hair=LILY_HAIR,resize=true,hide_hair=true},
+    {id='lily_rainy',name='Lily (Rainy Day)',
+        -- Lily's Rainy Day body (CH_NPC_Lily_02/CH_NPC_Lily_02_TypeB) rebuilt on EVE's skeleton with her bone lengths
+        -- along EVE's rest directions (tools/characters/maps/lily_rainy.json), her hair slot cut out. SBO's pak
+        -- zSBO_Characters_P, not the game's paks.
+        body='/Game/Art/Character/SBO/Lily/SBO_Lily_Rainy_Body.SBO_Lily_Rainy_Body',
+        -- Her own face (CH_NPC_01_Face_JALI2, 166 JALI morphs) rebuilt on EVE's skeleton with this body. Same pak.
+        face='/Game/Art/Character/SBO/Lily/SBO_Lily_Rainy_Face.SBO_Lily_Rainy_Face',
+        hair=LILY_HAIR,resize=true,hide_hair=true},
+    {id='lily_shower',name='Lily (Shower Day)',
+        -- Lily's Shower Day body (CH_NPC_Lily_02/CH_NPC_Lily_TypeC) rebuilt on EVE's skeleton with her bone lengths
+        -- along EVE's rest directions (tools/characters/maps/lily_shower.json), her hair slot cut out. SBO's pak
+        -- zSBO_Characters_P, not the game's paks.
+        body='/Game/Art/Character/SBO/Lily/SBO_Lily_Shower_Body.SBO_Lily_Shower_Body',
+        -- Her own face (CH_NPC_01_Face_JALI2, 166 JALI morphs) rebuilt on EVE's skeleton with this body. Same pak.
+        face='/Game/Art/Character/SBO/Lily/SBO_Lily_Shower_Face.SBO_Lily_Shower_Face',
+        hair=LILY_HAIR,resize=true,hide_hair=true},
+    {id='lily_offduty',name='Lily (Off-duty)',
+        -- Lily's Off-duty body (CH_NPC_Lily_03/CH_NPC_Lily_03) rebuilt on EVE's skeleton with her bone lengths along
+        -- EVE's rest directions (tools/characters/maps/lily_offduty.json), her hair slot cut out. SBO's pak
+        -- zSBO_Characters_P, not the game's paks.
+        body='/Game/Art/Character/SBO/Lily/SBO_Lily_OffDuty_Body.SBO_Lily_OffDuty_Body',
+        -- Her own face (CH_NPC_01_Face_JALI2, 166 JALI morphs) rebuilt on EVE's skeleton with this body. Same pak.
+        face='/Game/Art/Character/SBO/Lily/SBO_Lily_OffDuty_Face.SBO_Lily_OffDuty_Face',
+        hair=LILY_HAIR,resize=true,hide_hair=true},
+    {id='lily_dayoff',name='Lily (Day Off)',
+        -- Lily's Day Off body (CH_NPC_Lily_03/CH_NPC_Lily_03_TypeB) rebuilt on EVE's skeleton with her bone lengths
+        -- along EVE's rest directions (tools/characters/maps/lily_dayoff.json), her hair slot cut out. SBO's pak
+        -- zSBO_Characters_P, not the game's paks.
+        body='/Game/Art/Character/SBO/Lily/SBO_Lily_DayOff_Body.SBO_Lily_DayOff_Body',
+        -- Her own face (CH_NPC_01_Face_JALI2, 166 JALI morphs) rebuilt on EVE's skeleton with this body. Same pak.
+        face='/Game/Art/Character/SBO/Lily/SBO_Lily_DayOff_Face.SBO_Lily_DayOff_Face',
+        hair=LILY_HAIR,resize=true,hide_hair=true},
+    {id='lily_yorha',name='Lily (YoRHa No.9 Type S)',
+        -- Lily's YoRHa No.9 Type S body (DLC_1 CH_NPC_Lily_Nier_01) without its proxy section, rebuilt on EVE's
+        -- skeleton with her bone lengths along EVE's rest directions (tools/characters/maps/lily_yorha.json), her hair
+        -- slot cut out. Her skirt (its cloth simulation lost) is laid on skirt chains of SB's suit CH_P_EVE_50. The
+        -- mesh names that suit's post-process AnimBP (/Game/Art/Character/PC/CH_P_EVE_50/Blueprints/CH_P_EVE_50_AnimBP,
+        -- SB's own class, not shipped), which moves them. SBO's pak zSBO_Characters_P, not the game's paks.
+        body='/Game/Art/Character/SBO/Lily/SBO_Lily_YoRHa_Body.SBO_Lily_YoRHa_Body',
+        -- Her own face (CH_NPC_01_Face_JALI2, 166 JALI morphs) rebuilt on EVE's skeleton with this body. Same pak.
+        face='/Game/Art/Character/SBO/Lily/SBO_Lily_YoRHa_Face.SBO_Lily_YoRHa_Face',
+        hair=LILY_HAIR,resize=true,hide_hair=true}}
 local BY_ID={}
 Roster.list={}
 for i,row in ipairs(ROWS) do

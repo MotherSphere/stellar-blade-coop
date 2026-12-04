@@ -91,7 +91,7 @@ w.f.character('off')
 assert(told(w)=='off Tachy' and w.gave==0,'Nothing kept: off says only hers')
 w=world()
 w.f.character('list')
-assert(told(w)=='list Tachy, Raven, Kaya, Scarlet, Hazel, Kara, Enya, Mother Sphere, Rael, Roxanne','list names the roster on screen')
+assert(told(w)=='list Tachy, Raven, Kaya, Scarlet, Hazel, Kara, Enya, Mother Sphere, Rael, Roxanne, Lily, Lily (Stargazer Coat), Lily (Rainy Day), Lily (Shower Day), Lily (Off-duty), Lily (Day Off), Lily (YoRHa No.9 Type S)','list names the roster on screen')
 w=world()
 w.answer={false,'Use: coop character [<name>|off|list]'}
 w.f.character('nobody')
