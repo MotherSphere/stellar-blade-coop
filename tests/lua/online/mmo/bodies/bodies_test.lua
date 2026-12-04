@@ -319,4 +319,23 @@ do
     passes(B2,5)
     assert(walks==1)
 end
+
+-- animbp lookup error falls back: the class loads but reading its layout raises (a UE4SS without one of the calls):
+-- the bodies are still built single-node, one log line, no vars line.
+do
+    memory[Bodies.ANIMBP]=new('SBO_Realm_AnimBP_C',{ForEachProperty=function() error('no ForEachProperty') end,
+        GetSuperStruct=function() return nil end})
+    eve=her('EVE4')
+    local logs_said=count(logs,'the realm AnimBP does not load')
+    local single=count(calls,'SetAnimationMode 1')
+    local B3=fresh()
+    status='realm_bodies slots=1 rb_need=-'
+    files['coop-realm-bodies.txt']=bodies_file({b(12,12,0)})
+    passes(B3)
+    assert(count(calls,'SetAnimationMode 1')>single,'a single-node body built')
+    assert(count(logs,'the realm AnimBP does not load')==logs_said+1,'one fallback line')
+    assert(not files['coop-realm-display.txt']:find('\nvars ',1,true),'no vars line')
+    passes(B3,3)
+    assert(count(logs,'the realm AnimBP does not load')==logs_said+1,'said once')
+end
 print('online/mmo/bodies bodies_test ok')

@@ -87,29 +87,31 @@ function Bodies.new(o)
         release_size()
     end
     -- The realm AnimBP, looked up once a Lua load: its class and the display file's lines, or false (one log line).
+    local function lookup()
+        local class=o.load.class_of(Bodies.ANIMBP)
+        if not class then return nil end
+        local vars,why=o.build.layout(class)
+        local play,stop=o.valid(StaticFindObject(Bodies.PLAY)),o.valid(StaticFindObject(Bodies.STOP))
+        if vars and play and stop then
+            local slots={}
+            for i,name in pairs(Bodies.SLOTS) do
+                local index=tonumber(FName(name):GetComparisonIndex()) or 0
+                -- 0 is None: the native part would refuse the whole display file.
+                if index<=0 then return nil,'a montage slot name is not in the name table' end
+                slots[i]={index,0}
+            end
+            return {class=class,lines={vars=vars,play=o.address(play),stop=o.address(stop),slots=slots}}
+        end
+        return nil,why or 'no AnimInstance montage function'
+    end
     local function realm_of()
         if realm~=nil then return realm or nil end
-        local class=o.load.class_of(Bodies.ANIMBP)
-        local why
-        if class then
-            local vars
-            vars,why=o.build.layout(class)
-            local play,stop=o.valid(StaticFindObject(Bodies.PLAY)),o.valid(StaticFindObject(Bodies.STOP))
-            if vars and play and stop then
-                local slots,named={},true
-                for i,name in pairs(Bodies.SLOTS) do
-                    local index=tonumber(FName(name):GetComparisonIndex()) or 0
-                    named=named and index>0 -- 0 is None: the native part would refuse the whole display file.
-                    slots[i]={index,0}
-                end
-                if named then
-                    realm={class=class,lines={vars=vars,play=o.address(play),stop=o.address(stop),slots=slots}}
-                    return realm
-                end
-                why='a montage slot name is not in the name table'
-            end
-            why=why or 'no AnimInstance montage function'
+        local ok,got,why=pcall(lookup) -- A raise here would stop every pass: single-node bodies instead.
+        if ok and got then
+            realm=got
+            return realm
         end
+        if not ok then why=tostring(got) end
         realm=false
         log('the realm AnimBP does not load ('..(why or 'no '..Bodies.ANIMBP)..'): single-node bodies')
         return nil
