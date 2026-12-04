@@ -244,9 +244,15 @@ R.tick()
 L._members={{id='11',linked=true},{id='22',linked=true}}
 R.tick()
 assert(#L._sent==sent+1,'relink of 22 in the same run is not told again')
+-- announce_two_new_guests: a run that reaches phase run with 2 guests linked and none told sends nothing: the start
+-- line goes to every member, so both would start (pair-only). Logged once. When one leaves, the other gets the start.
 trip={phase='run',tier=5,run='R5'}
+R.tick(); R.tick()
+assert(#L._sent==sent+1,'two new guests: no start line')
+assert(has('2 guests linked at the start of run R5: no start')==1,table.concat(logs,' / '))
+L._members={{id='11',linked=true},{id='22',linked=false}}
 R.tick()
-assert(L._sent[#L._sent]=='spstart 5 R5' and #L._sent==sent+2,'new run: one line for the group')
+assert(L._sent[#L._sent]=='spstart 5 R5' and #L._sent==sent+2,'the pair gets the start')
 R.tick()
 assert(#L._sent==sent+2)
 trip={phase='idle'}

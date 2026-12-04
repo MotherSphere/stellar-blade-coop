@@ -198,6 +198,14 @@ function C.new(o)
         end
         if #new==0 and not pending then return end
         if not tier then return end
+        if #new>=2 then -- The start line goes to every member: both would start. Pair-only until one leaves.
+            if not held.two then
+                held.two=true
+                log('2 guests linked at the start of run '..tostring(st.run)..': no start (Survival Protocol takes 2 '
+                    ..'players for now)')
+            end
+            return
+        end
         if link.mode_line(C.START_WORD,tier..' '..tostring(st.run))~=false then
             for _,id in ipairs(new) do told[id]=true end
             log(string.format('start sent to the guest: tier %d, run %s',tier,tostring(st.run)))
