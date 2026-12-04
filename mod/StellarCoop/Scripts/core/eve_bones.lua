@@ -2,7 +2,7 @@
 -- SPDX-License-Identifier: LicenseRef-SBO-1.0-or-later
 -- SBO License 1.0 or later, in LICENSE and at github.com/MotherSphere/stellar-blade-coop; NOTICE adds a permission.
 -- Written by tools/characters/bonetree.py from CH_P_EVE_01_Skeleton of build 26123051. Do not edit by hand.
--- count: BoneTree slots. scaled: {first,last} runs of 1-based slots size.lua sets to AnimationScaled.
+-- count: BoneTree slots. scaled: {first,last} runs of 1-based slots skeleton_size.lua sets to AnimationScaled.
 -- modes: the slots whose byte is not Animation, by byte.
 return {count=3765,
 modes={[1]={194,195,196,197,198,199,200,201},[3]={313}},
