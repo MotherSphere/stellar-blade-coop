@@ -84,6 +84,13 @@ int main() {
       assert(uint8_t(b.act.aseq - first[j]) == 3 && b.act.action >= kFirstClip);
       assert(b.act_arrival_us > 1'000'000 && b.act_arrival_us <= 2'000'000 && b.act.ago_ms == 0);
     }
+    // A run started again after 60 s with no pass (bench off, then on): still 3 a second, no catch-up burst.
+    for (size_t j = 0; j < 4; ++j)
+      first[j] = p->slots[kBenchFirst + j].act.aseq;
+    for (uint64_t t = 0; t < 1'000'000; t += 50'000)
+      bench.fill(s, her(), kOutfit, 62'000'000 + t, p->slots, p->ids);
+    for (size_t j = 0; j < 4; ++j)
+      assert(uint8_t(p->slots[kBenchFirst + j].act.aseq - first[j]) <= 3);
     s.acts = 0;
     Bench quiet;
     for (uint64_t t = 0; t <= 1'000'000; t += 50'000)

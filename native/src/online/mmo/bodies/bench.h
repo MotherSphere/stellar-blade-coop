@@ -88,7 +88,8 @@ public:
       b.z = her.z, b.yaw = her.yaw, b.stamp_us = now_us;
       if (!period) {
         next_us_[j] = 0;
-      } else if (!next_us_[j] || next_us_[j] > now_us + period) { // A first pass or a new rate: staggered.
+      } else if (!next_us_[j] || next_us_[j] > now_us + period || next_us_[j] + period <= now_us) {
+        // A first pass, a new rate or a run started again after a pause (no burst of missed records): staggered.
         next_us_[j] = now_us + period * j / n;
       } else if (now_us >= next_us_[j]) {
         next_us_[j] += period;
