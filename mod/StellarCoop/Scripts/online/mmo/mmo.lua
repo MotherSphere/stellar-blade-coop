@@ -9,11 +9,12 @@
 -- name_state() reads the answer; character() reads or sets her stored character and character_state() reads its chr=
 -- line (online/mmo/character.h): the character creator's calls. look(n) gives the native part the worn character's
 -- look for the realm wire (0 for EVE; online/mmo/session.h). The join, the UDP session and the clock are
--- native (online/mmo/, glue/realm.h). o: ask(line) -> ok, why; status() -> the native status text; her() -> EVE or
--- nil; map_of(eve); place(eve) -> x, y, z (cm), yaw (degrees); tell(fn(words) -> text); log(line).
+-- native (online/mmo/, glue/realm.h). coop realm spike goes to online/mmo/bodies/spike.lua. o: ask(line) -> ok, why;
+-- status() -> the native status text; her() -> EVE or nil; map_of(eve); place(eve) -> x, y, z (cm), yaw (degrees);
+-- tell(fn(words) -> text); log(line); spike(arg) -> ok, text.
 local Rule=require('online.mmo.rule')
 local Mmo={}
-Mmo.USE='Use: coop realm [on|off|status|with <steamid>|with off]'
+Mmo.USE='Use: coop realm [on|off|status|with <steamid>|with off|spike [speed|off]]'
 Mmo.REFUSED='realm on: the shared world needs the SBO sign-in of the local test build'
 Mmo.NAME_REFUSED='coop name: SBO names need the SBO sign-in of the local test build'
 Mmo.NAME_BYTES=48 -- api.md: at most 48 bytes of UTF-8.
@@ -133,6 +134,7 @@ function Mmo.new(o)
         end}}}
     end
     function self.command(sub,arg)
+        if sub=='spike' then return o.spike(arg) end
         if sub=='with' then -- A member bot's SteamID listed in her join, or none: the one-PC group test.
             if arg~='off' and not (arg and arg:match('^%d+$') and #arg==17) then return false,Mmo.USE end
             local ok,why=o.ask('realm with '..arg)

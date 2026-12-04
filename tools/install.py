@@ -6,7 +6,9 @@
 What an install replaces or removes is backed up first; --uninstall backs up the whole folder, then removes it.
 --zip writes a release zip that the same commit always gives byte for byte, with a CHANGELOG.md from the commits made
 after the last GPL-3.0 commit. --pak also copies the hall lobby pak, kept on this PC and never in the zip, into
-SB/Content/Paks/~mods; --uninstall backs up and removes its three files there, and nothing else in ~mods. --ue4ss
+SB/Content/Paks/~mods; --uninstall backs up and removes its three files there, and nothing else in ~mods. --realm-pak
+copies the realm bodies' pak zSBO_Realm_P (tools/realm/) into ~mods/SBORealm the same way; --uninstall removes it too.
+--ue4ss
 also installs SBO's UE4SS package (tools/ue4ss.py) into SB/Binaries/Win64: the official UE4SS v4.0.0 with SBO's build
 of UE4SS.dll (tools/ue4ss_build.py), SBO's settings and the files of the game's build. A UE4SS.dll that is not the
 pinned build stops it before the tests. It backs up what it replaces or removes. --auth-local builds the owner's test
@@ -41,6 +43,8 @@ CLOSE_GAME = 'Close Stellar Blade first: its mods must not change under it.'
 LAST_GPL = '051ab5090a2ea6832279345524e9cdaa816ee736'
 ART = 'Assets/MotherSphere.png'  # timediffer24's art, not under the SBO License (NOTICE): installed, never zipped.
 PAK = ('zSBO_Lobby.pak', 'zSBO_Lobby.ucas', 'zSBO_Lobby.utoc')  # The only files --pak and --uninstall touch in ~mods.
+REALM_PAK = ('zSBO_Realm_P.pak', 'zSBO_Realm_P.ucas', 'zSBO_Realm_P.utoc')  # --realm-pak's, in ~mods/REALM_DIR.
+REALM_DIR = 'SBORealm'
 UE4SS_OLD = ('ue4ss/Changelog.md',)  # The 1.3 package's UE4SS 3.0.1 changelog: --ue4ss moves it into the backup.
 # How many tests run side by side: STELLAR_JOBS, else half the CPUs this process may use (a native test built with the
 # sanitizers takes a GB of RAM). STELLAR_JOBS=1 runs them one at a time, in the old order.
@@ -236,11 +240,11 @@ def subjects():
     return git('log', '--no-merges', '--format=%s', f'{LAST_GPL}..HEAD').splitlines()
 
 
-def pak_sources(folder):
-    """The three hall lobby pak files of folder; a folder without one of them is refused."""
-    if missing := [name for name in PAK if not (folder / name).is_file()]:
+def pak_sources(folder, names=PAK):
+    """The three pak files of folder (the hall lobby's, or names); a folder without one of them is refused."""
+    if missing := [name for name in names if not (folder / name).is_file()]:
         sys.exit(f'No {", ".join(missing)} in {folder}')
-    return [folder / name for name in PAK]
+    return [folder / name for name in names]
 
 
 def sha256(path):
@@ -256,7 +260,7 @@ def install_pak(sources, paks, dry_run):
         return print(f'Dry run: would install {len(sources)} pak files into {paks}')
     if running_game(): sys.exit(CLOSE_GAME)
     if old: backup(paks, old, 'Paks')
-    paks.mkdir(exist_ok=True)
+    paks.mkdir(parents=True, exist_ok=True)
     for path in sources:
         shutil.copyfile(path, paks / path.name)
         if sha256(paks / path.name) != sha256(path):
@@ -264,9 +268,9 @@ def install_pak(sources, paks, dry_run):
     print(f'Installed {len(sources)} pak files into {paks}')
 
 
-def uninstall_pak(paks, dry_run):
-    """Backs up, then removes the hall lobby pak files in paks (~mods). Silent when none is there."""
-    if not (old := [name for name in PAK if (paks / name).is_file()]): return
+def uninstall_pak(paks, dry_run, names=PAK):
+    """Backs up, then removes the hall lobby pak files (or names) in paks (~mods). Silent when none is there."""
+    if not (old := [name for name in names if (paks / name).is_file()]): return
     if dry_run: return print(f'Dry run: would back up {len(old)} pak files into {BACKUPS} and remove them from {paks}')
     if running_game(): sys.exit(CLOSE_GAME)
     backup(paks, old, 'Paks')
@@ -344,11 +348,16 @@ def main(argv=None):
                            '(default: into build/) instead of installing. Needs a clean tree, no game folder.')
     mode.add_argument('--uninstall', action='store_true',
                       help='Back up the StellarCoop folder into ~/StellarCoop-install-backups, then remove it, and '
-                           'the same for the hall lobby pak files in ~mods. No checks or build; saves are never '
+                           'the same for the hall lobby and realm pak files in ~mods. No checks or build; saves are '
+                           'never '
                            'touched.')
     mode.add_argument('--pak', type=Path, metavar='DIR',
                       help=f'After the install, also copy {", ".join(PAK)} from DIR into SB/Content/Paks/~mods, '
                            'backing up the ones they replace')
+    parser.add_argument('--realm-pak', type=Path, metavar='DIR',
+                        help=f'After the install, also copy {", ".join(REALM_PAK)} from DIR into '
+                             f'SB/Content/Paks/~mods/{REALM_DIR}, backing up the ones they replace. Not with --zip or '
+                             '--uninstall')
     parser.add_argument('--auth-local', action='store_true',
                         help="The owner's test build: the DLL's SBO sign-in goes to http://127.0.0.1:8787, her own "
                              'sbo-api, never to the SBO server. Built in build/windows-auth-local. Never with --zip')
@@ -359,6 +368,8 @@ def main(argv=None):
     args = parser.parse_args(argv)
     if args.ue4ss and (args.zip or args.uninstall):
         parser.error('argument --ue4ss: not allowed with --zip or --uninstall')
+    if args.realm_pak and (args.zip or args.uninstall):
+        parser.error('argument --realm-pak: not allowed with --zip or --uninstall')
     if args.auth_local and args.zip:
         parser.error('argument --auth-local: not allowed with --zip: a release never carries the local sign-in')
     # Only a committed tree: the zip, its version and its changelog all name one commit.
@@ -370,10 +381,14 @@ def main(argv=None):
     paks = args.game / 'SB/Content/Paks/~mods'
     if args.uninstall:
         uninstall_pak(paks, args.dry_run)
+        uninstall_pak(paks / REALM_DIR, args.dry_run, REALM_PAK)
         return uninstall(mods / 'StellarCoop', args.dry_run)
     if args.pak:  # Before the tests and the build: a wrong folder fails in a second, not after six minutes.
         if not paks.parent.is_dir(): sys.exit(f'No Paks folder at {paks.parent}')
         sources = pak_sources(args.pak)
+    if args.realm_pak:
+        if not paks.parent.is_dir(): sys.exit(f'No Paks folder at {paks.parent}')
+        realm_sources = pak_sources(args.realm_pak, REALM_PAK)
     if args.ue4ss:  # Also before: an unknown build or a refused zip stops it in a second.
         ue4ss_files = ue4ss.package(win64 / 'SB-Win64-Shipping.exe')
     # The game embeds Lua 5.4.
@@ -412,6 +427,7 @@ def main(argv=None):
         install_files(target, files)
     if args.ue4ss: install_ue4ss(win64, ue4ss_files, args.dry_run)
     if args.pak: install_pak(sources, paks, args.dry_run)
+    if args.realm_pak: install_pak(realm_sources, paks / REALM_DIR, args.dry_run)
 
 
 if __name__ == '__main__':

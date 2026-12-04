@@ -174,4 +174,11 @@ for _,bad in ipairs({-1,4294967296,1.5,'3',nil}) do
     assert(not ok and why_look==Mmo.LOOK_BAD)
 end
 assert(#asks==3)
+-- coop realm spike [speed|off]: the word reaches online/mmo/bodies/spike.lua with its argument, nothing asked.
+local spiked={}
+local ms=Mmo.new({ask=function(l) asks[#asks+1]=l return true end,status=function() return '' end,
+    spike=function(arg) spiked[#spiked+1]=arg or '-' return true,'spiked' end})
+asks={}
+assert(select(2,ms.command('spike'))=='spiked' and ms.command('spike','300') and ms.command('spike','off'))
+assert(spiked[1]=='-' and spiked[2]=='300' and spiked[3]=='off' and #asks==0)
 print('online.mmo mmo_test ok')
