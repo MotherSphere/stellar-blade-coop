@@ -91,7 +91,7 @@ w.f.character('off')
 assert(told(w)=='off Tachy' and w.gave==0,'Nothing kept: off says only hers')
 w=world()
 w.f.character('list')
-assert(told(w)=='list Tachy, Raven, Kaya, Scarlet, Hazel, Kara, Enya, Mother Sphere','list names the roster on screen')
+assert(told(w)=='list Tachy, Raven, Kaya, Scarlet, Hazel, Kara, Enya, Mother Sphere, Rael','list names the roster on screen')
 w=world()
 w.answer={false,'Use: coop character [<name>|off|list]'}
 w.f.character('nobody')
