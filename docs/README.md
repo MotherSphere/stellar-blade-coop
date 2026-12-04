@@ -25,6 +25,7 @@ start with `coop`.
 | --- | --- |
 | [SBO sign-in](online/auth.md) | When public play signs in to the SBO server, what the mod sends and keeps, bans, an outage, the notices |
 | [SBO shared world](online/mmo.md) | `coop realm`, `coop name`, the join, her character, what the game sends (the look among it), the map hash, the server's answers, the status lines |
+| [Realm bodies for modders](online/realm-bodies.md) | How other players are drawn in the shared world: the action and outfit records, the events, the rates, the body build, adding a move or a character, the debug words and status lines |
 | [Staff tools](online/staff.md) | `coop gm` for staff: profiles, kick, mute, ban, warn, note, unban, name reset, weather, the hidden watch |
 | [SBO lobby and matches](online/lobby.md) | The recruiter's Join, the lobby menu, Search, private matches, the countdown, leaving, the hall lobbies, the PvP test, the link protocol |
 | [Ghost](online/partner.md) | The ghost's looks, .pak mods and CNS outfits, the solid partner |

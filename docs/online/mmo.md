@@ -24,8 +24,15 @@ code is written from those pages.
   `coop-realm-bodies.txt` (`gen <n>`, then one `b <slot> <f|s> <who> <look> <outfit hex> <name hex|-> <gear>` line a
   slot), at most twice a second. `coop realm mirror off` empties the slot. The mirror takes `realm at`'s state bits,
   gun stance and gun shots as her presence does, so her bike, her rifle and her shots show on it.
+- `coop realm bench <0-64> [full|simple|mix]` puts that many test bodies in slots 192 to 255 on a ring around her,
+  with or without a session, with one `realm bench:` line a second of frame times in `coop-link.log`.
+  `coop realm benchset <word> <value>` changes one bench setting until `coop realm bench off`. The words are on
+  [Realm bodies for modders](realm-bodies.md#debug-words).
 
 ## Realm bodies
+
+[Realm bodies for modders](realm-bodies.md) gives the wire records, the events, the rates, the body build and how to
+add a move or a character.
 
 Each realm slot the native part draws becomes a plain actor built by Lua (`online/mmo/bodies/bodies.lua`): look 0 is
 EVE built from the outfit record with SB's own tables (`ItemTable`, `EquipmentTable`, `EquipmentMaterialTable`),

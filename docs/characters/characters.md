@@ -174,8 +174,9 @@ The pick reaches other players in two ways:
 - A friend over the Steam link: no new message. The ghost copies the meshes EVE wears, once the friend's game has
   `zSBO_Characters_P`. This comes from reading the code. No two-PC test has checked it.
 - The shared world: the worn row's look number (0 for EVE) goes in `hello` and `presence`. A change while seated sends
-  one `profile`. See [SBO shared world](../online/mmo.md#what-the-game-sends). Other players are not drawn in the
-  shared world yet. The looks the game receives stay unread.
+  one `profile`. See [SBO shared world](../online/mmo.md#what-the-game-sends). Each viewer draws that player as the
+  look's character ([Realm bodies for modders](../online/realm-bodies.md#the-body-build)). No game test has
+  checked it yet.
 
 ## How it works
 
