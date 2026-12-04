@@ -6,7 +6,9 @@ SP file. Without SP's SBO mode the module opens no file of its own, shows no row
 `tiers off` only.
 
 Its lines go to `UE4SS.log` as `[StellarCoop][WT]`. It has not been tested in game. The native job that raises the
-enemies and watches their deaths is not built yet: `native/src/fight/tiers/tiers.h` holds its rules with no game call.
+enemies and watches their deaths is `native/src/fight/tiers/tiers_game.inc`. It runs on SB's logic thread as the
+shared enemies' job does, behind its own latch: the first fault ends world tiers until the game restarts. Its rules
+are in `native/src/fight/tiers/tiers.h`, which makes no game call.
 
 ## When it is on
 
@@ -18,7 +20,8 @@ World tiers are on by default on every co-op save. `coop tiers off` turns them o
 - a race is armed;
 - EVE is not on a co-op save.
 
-The native part also holds new rolls by itself in a zone, in a theater scene, in photo mode and during a map load.
+The native part also holds new rolls by itself outside a Public zone (SB's zone row type is not `Zone_Public`), in a
+theater scene, in photo mode, in a net mode other than 0 and during a map load.
 
 Lua sends the native part its lines one a pass: `tiers off`, one `tiers set <n> <hp> <atk> <e1> <e2> <e3>` per SP line
 (1 to 3 for the tier enemies, 4 to 6 for the boss lines up to SP's highest open tier), then `tiers on`.
@@ -48,4 +51,5 @@ setting over, says why the tiers are off or held, or pays now.
 
 `tests/lua/fight/tiers/`: `pay_test` (the journal, first kills, the cap, the batches), `tiers_test` (on and off, the
 lines one a pass, the kill intake), `commands_test`, `ui/page_test`, `wiring_test` and `off_test`.
-`tests/native/fight/tiers/tiers_test.cpp` checks the native rules.
+`tests/native/fight/tiers/tiers_test.cpp` checks the native rules. `tests/native/fight/tiers/beat_test.cpp` checks the
+job's arm, its beat, the stale and doubled runs and its latch.

@@ -44,6 +44,7 @@ start with `coop`.
 | --- | --- |
 | [Shared enemies](fight/enemies.md) | Shared enemies, same place, same spawns, the spawn filter, extra enemies, shared bosses |
 | [Cut enemies](fight/bosses.md) | The cut model viewer and its free camera, the Lion as a boss, the Gardener and Tendril fights |
+| [World tiers](fight/tiers.md) | Open-world enemies raised by Survival Protocol's world tier lines, their kills paid in Beta Seeds, `coop tiers`, the page under MODES. Shown only with SP's SBO mode installed |
 | [Gun mode](fight/gunmode.md) | The NIKKE rifle outside its missions: parked while it is rebuilt, the rifle layer and its pak, the tables it changes, the keys, firing mode, the rounds, the frame cost, `coop gun`, the settings, credits |
 
 ## World
@@ -55,6 +56,7 @@ start with `coop`.
 | [Lily's signal](world/lily-signal.md) | The mod's two quests that lead through Matrix XIII, their talks, lines and status lines |
 | [Team shop](world/teamshop.md) | `coop teamshop`: outfits made by the SBO team for gold in the game's own shop screen on a co-op save; when it refuses |
 | [SBO Xion](world/maps/sboxion.md) | An empty Xion in a world of SBO's own (experimental): `coop xion`, its test pak, its rows, the warp, the light, the log lines of its first test |
+| [Raid bosses](world/raids.md) | Survival Protocol's raid lines fought for Beta Seeds: SP's arena, the warp price, the pay, the hour a boss stays down, `coop raid`, the page under MODES. The open-world spots and the SBO Xion kiosk have no place yet. Shown only with SP's SBO mode installed |
 | [Weather](world/weather.md) | Each region's weather from the shared clock (experimental, nothing drawn yet): the regions, `weather=off` in solo only, `coop weather` |
 | [Xion lift](world/xionlift.md) | A lift between SB's Xion and SBO Xion built from SB's own cabin (experimental): `coop lift`, placing its ends, the rides |
 
