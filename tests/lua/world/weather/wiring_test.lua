@@ -61,6 +61,11 @@ assert(M.forecast(require('ui.text').en)==nil)
 assert(got.sb_sand()==false,'SB\'s story sandstorm read from the sand part')
 assert(aur.fade()==0.5 and aur.host()=='dome','The aurora reads the star fade and the host from day/night')
 assert(wanted[AURORA_PATH],'The keep holds the aurora\'s mesh')
+-- Every path the weather wants passes the keep's rule: SB's rain and snow system under /SkyCreatorPlugin/ too, so
+-- the falling rain is not refused at boot.
+local Rain=require('world.weather.rain.rain')
+assert(wanted[Rain.SYSTEM] and Keep.path_ok(Rain.SYSTEM),Rain.SYSTEM)
+for p in pairs(wanted) do assert(Keep.path_ok(p),p) end
 M.daynight.sky_host=function() return 'dome','root' end
 assert(select(2,aur.host())=='root','The dome\'s root comes with the host')
 -- A dome's sphere: its root's place and its smallest scale (B07's X is negative) times the mesh's 4096.
