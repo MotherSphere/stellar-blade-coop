@@ -57,7 +57,7 @@ Clerk.LABEL={sp=function(w) return w.spmenu.cabinet end,raid=function(w) return 
 Clerk.KIOSK={X=-484.6,Y=6624.0,Z=-962.0,yaw=159}
 -- s: between looks for him after the spawn, then the last one; after a pick, before the page opens (his goodbye
 -- first); how long a pick waits for the game to stop pausing; how long the swap may take to read on; between two
--- spclerk on asks while it reads otherwise.
+-- spclerk on asks while it reads otherwise (before and after he comes).
 Clerk.LOOK_EVERY,Clerk.LOOK_UNTIL,Clerk.AFTER,Clerk.WAIT,Clerk.ARM_UNTIL,Clerk.ASK_EVERY=3,30,3,30,10,2
 local NEAR=1.5 -- metres: "at the point" or "at the kiosk".
 -- The only zone events this module may fire: his spawn row (0) and its despawn filter (5).
@@ -247,6 +247,8 @@ function Clerk.new(o)
             elseif now>=st.until_at then
                 stop('his list did not read on within '..Clerk.ARM_UNTIL..' s (spclerk='..tostring(line)
                     ..'): no clerk, so his graph\'s own rows never show')
+            elseif now-asked_at>=Clerk.ASK_EVERY then -- Refused while SBO Xion loads (gate shut, cache unread).
+                ask('on')
             end
             return
         end

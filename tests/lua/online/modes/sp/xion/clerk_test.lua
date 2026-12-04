@@ -187,6 +187,20 @@ do
     assert(select(2,c.status()):find('^SP clerk: stopped'))
 end
 
+-- The first on refused (the gate shut while SBO Xion loads): on asked again every ASK_EVERY, the spawn once it reads
+-- on within ARM_UNTIL.
+do
+    fresh()
+    local c=new()
+    tick(c)
+    f.line='spclerk=off asks=1 want=on why=busy'
+    tick(c,4*Clerk.ASK_EVERY+1)
+    assert(#f.asks==2 and f.asks[2]=='spclerk on' and count('spawn')==0,'A refused on is asked again')
+    f.line='spclerk=on asks=2 want=on why=none'
+    tick(c)
+    assert(count('spawn')==1)
+end
+
 -- A row that is not the one we know: a STOP, no on asked, no spawn.
 do
     fresh()

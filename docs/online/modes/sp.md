@@ -94,7 +94,8 @@ and saves nothing:
 2. `spclerk on`: the native part points the cache entry of his choice list `TS_Xion_Barry_Choice_TEST` at those three
    rows and Barry's End Conversation `TS_Xion_Barry_Choice_TEST_4` (`native/src/online/modes/sp/xion/clerk.h`, a copy
    of Night Operation's `roxanne.h`). He comes only once the `spclerk` line reads `on`, so the list's own rows (Barry's
-   shop and two SubQuest017 rows) never show. After 10 s without `on` the clerk stops for that load.
+   shop and two SubQuest017 rows) never show. Until it reads `on` Lua asks `on` again every 2 s (a load can keep the
+   rows' gate shut). After 10 s without `on` the clerk stops for that load.
 3. The unused spawn row `Test_Dialogue_01_E_CharS_022` (ID 75024022) becomes a ZoneEvent spawn of `N_XionGuardA` in
    zone `Zone_SBO_Xion`, at `TeleportPoint_Xion_MultiPlay`, with SaveType 0, no path and the graph
    `Xion00_NPC_Barry_Test`. Its despawn filter `LV_TempTestMap_LevelTargetFilter_001` (ID 6604001) is pointed at it.
