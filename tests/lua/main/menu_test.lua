@@ -105,7 +105,7 @@ key('ESCAPE'); assert(menu_view.title.s=='CO-OP' and focus()=='Survival Protocol
 key('ESCAPE'); assert(kit_calls[#kit_calls]=='show false')
 -- toggle(at,p): the menu opens on that page, as Select on its row opens it.
 clock=clock+1
-the_menu.toggle(nil,menu_o.sp())
+the_menu.toggle(nil,menu_o.modes()[1])
 assert(menu_view.title.s=='Survival Protocol' and focus()=='Not available now',focus())
 key('ESCAPE'); assert(focus()=='Survival Protocol'); key('ESCAPE')
 -- Without SP (no catalogue), the row goes.
@@ -879,12 +879,18 @@ end)()
     key('ESCAPE')
     in_world,kit_ready,status_text=false,false,plain
 end)()
--- Survival Protocol's spots in SBO Xion (online/modes/sp/xion/spots.lua for real; its coordinates made up here, the
--- shipped ones are nil): at the cabinet the hint reads "F5  Survival Protocol" and F5 or View held opens SP's page on
--- its first tier row; at the vending kiosk "F5  Beta Seeds shop" and its first shop row. Out of reach, without SP or
--- with the spots' shipped nil coordinates: no hint and F5 opens the main page.
+-- Survival Protocol's spots in SBO Xion (online/modes/sp/xion/spots.lua for real; its coordinates made up here): at
+-- the cabinet the hint reads "F5  Survival Protocol" and F5 or View held opens SP's page on its first tier row; at the
+-- vending kiosk "F5  Beta Seeds shop" and its first shop row. Away from the shipped spots, out of reach or without SP:
+-- no hint and F5 opens the main page. The spots come in main/input.lua's order: SP's first, then the raid kiosk (a
+-- made-up export here), which takes the hint and the press only where SP's spots do not. A spot that raises is logged
+-- once; the others go on.
 ;(function()
     local Spots=require('online.modes.sp.xion.spots')
+    local Loader=require('main.loader')
+    local run,M=Loader.run,nil
+    Loader.run=function(state,list) M=state; return run(state,list) end
+    local shipped={Spots.LIST[1].at,Spots.LIST[2].at}
     local function pad(...) for _,e in ipairs({...}) do pd.q[#pd.q+1]=e end; loops[1].f() end
     local CATALOGUE='mod/StellarCoop\\..\\RoguelikeMode\\sbo-catalogue.txt'
     local MAP='/game/sbo_world/xion_p'
@@ -894,9 +900,10 @@ end)()
     status_text=with_slot('slot=coop index=4 marker=4\n'):gsub('steam=ready','steam=ready steamid=7')
     bt.me={at={X=1000,Y=2000,Z=-100},map=MAP}
     load_main(true)
+    Loader.run=run
     in_world,kit_ready=true,true; clock=clock+2.5; quarter()
-    assert(not kit_shown.line_hint,'Shipped spots: no coordinates, no hint')
-    key('F5'); assert(menu_view.title.s=='CO-OP','Shipped spots: F5 opens the main page'); key('F5')
+    assert(not kit_shown.line_hint,'Away from the shipped spots: no hint')
+    key('F5'); assert(menu_view.title.s=='CO-OP','Away from the shipped spots: F5 opens the main page'); key('F5')
     clock=clock+1
     Spots.LIST[1].at,Spots.LIST[2].at={1000,2000,-100},{1600,2000,-100}
     quarter()
@@ -916,7 +923,25 @@ end)()
     bt.me.at.X=1000; disk.files[CATALOGUE]=nil; clock=clock+2.5; quarter()
     assert(not kit_shown.line_hint,'Without SP: no hint')
     key('F5'); assert(menu_view.title.s=='CO-OP' and not screen():find('MODES',1,true),screen()); key('F5')
-    Spots.LIST[1].at,Spots.LIST[2].at=nil,nil
+    -- The raid kiosk, after SP's spots: where they give no hint, its own shows and its press is taken.
+    local kiosk={hint=function() return {say=function() return 'Raid kiosk' end} end,presses=0}
+    function kiosk.press() kiosk.presses=kiosk.presses+1; return true end
+    M.raid_kiosk=kiosk
+    clock=clock+1; quarter()
+    assert(kit_views.line_hint.text.s=='F5  Raid kiosk',kit_views.line_hint.text.s)
+    key('F5'); assert(kiosk.presses==1 and not the_menu.is_open(),'The kiosk took the press')
+    disk.files[CATALOGUE]='version=1\nsbo=1\ntier=1|1|Stage_a|One\n'; clock=clock+2.5; quarter()
+    assert(kit_views.line_hint.text.s=='F5  Survival Protocol','SP\'s spot comes first')
+    key('F5'); assert(menu_view.title.s=='Survival Protocol' and kiosk.presses==1); key('F5'); clock=clock+1
+    local said=#printed
+    kiosk.hint=function() error('kiosk boom',0) end
+    bt.me.at.X=3000; quarter(); quarter()
+    local boom=0
+    for i=said+1,#printed do if printed[i]:find('raid_kiosk: error',1,true) then boom=boom+1 end end
+    assert(boom==1 and not kit_shown.line_hint,'A kiosk that raises: logged once, no hint')
+    M.raid_kiosk=nil
+    disk.files[CATALOGUE]=nil
+    Spots.LIST[1].at,Spots.LIST[2].at=shipped[1],shipped[2]
     in_world,kit_ready,status_text,bt.me=false,false,plain,{at={X=0,Y=0,Z=0},map='/game/e04'}
 end)()
 io.stdout:write('menu_test ok\n')

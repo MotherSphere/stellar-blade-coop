@@ -402,9 +402,8 @@ return {
     -- there.
     lobby={sub='PvP LOBBY · SBO',page='LOBBY · SBO',mode={race='Doro race',
             scoreattack='Score attack',
-            ffa='Free-for-all',sp='Survival Protocol'},
+            ffa='Free-for-all'},
         desc={
-            sp='2 players. The match plays in the lobby room.',
             race='2 to 8 players race as Doros on the same track. The shortest time wins.',
             scoreattack='2 to 8 players play the same challenge at once. The best score wins, then the shortest time.',
             ffa='2 to 8 players. First to 20 kills, or the best score after 10 minutes. You respawn after 4 s.',
@@ -429,7 +428,7 @@ return {
             ranking='Best score, then shortest time',
             damage='None',host_pick="Host's pick",
             random='Random',
-            players='2 to 8',sp_players='2',finish='20 kills or 10 min',
+            players='2 to 8',finish='20 kills or 10 min',
             tie='Sudden death, 60 s at most',respawn='4 s',protection='6 s, ends when you attack',
             difficulty='Normal for everyone',equipment='The same for everyone',
             start='10 s from 2 players, 5 s when full',public='Public',private='Private, code %s',
@@ -733,6 +732,20 @@ return {
         host='Host (2 players)',join='Join a friend',unavailable='Not available now',seeds='Beta Seeds: %d',
         tier='Tier %d',price='%d Beta Seeds',owned='Owned',no_sale='Not for sale',needs='Needs another reward',
         confirm='Select again within 3 s to buy for %d Beta Seeds.',bought='Bought. It shows after a game restart.',
-        restart='Outfits show after a game restart',
-        cabinet='Survival Protocol',vending='Beta Seeds shop',no_tier='Survival Protocol lists no tier'},
+        restart='Outfits show after a game restart',cabinet='Survival Protocol',vending='Beta Seeds shop',
+        no_tier='Survival Protocol lists no tier'},
+    -- World tiers (fight/tiers/tiers.lua): the name of the module and of its page; paid, a batch of kills paid (the
+    -- seeds, the new total, SP's name of the best kill); cap, the hourly cap of respawned enemies' seeds reached.
+    tiers={title='World tiers',paid='World tiers: +%d Beta Seeds, %d in all (%s).',
+        cap='World tiers: the Beta Seeds cap of this hour is reached. Respawned enemies pay again next hour.'},
+    -- Raid bosses (world/raids/ui/page.lua): the page's title (also the kiosk's hint in SBO Xion), its headings, a
+    -- raid's row and state, the Leave the raid and Co-op menu rows, the confirm notes and why a row refuses.
+    raids={title='Raid bosses',seeds='Beta Seeds: %d',wasteland='Wasteland',desert='Great Desert',tier='Tier %d  %s',
+        price='%d Beta Seeds',back='Back in %d:%02d',locked='Locked',arena='Arena',unavailable='Not available now',
+        missing='Survival Protocol is not installed',no_raid='No raid boss in Survival Protocol',
+        under_way='Raid under way',leave='Leave the raid',menu='Co-op menu',
+        confirm='Select again within 3 s to warp for %d Beta Seeds.',
+        confirm_leave='Select again within 3 s to leave the raid.',
+        locked_why='This raid is locked: clear its tier in Survival Protocol first.',
+        down_why='This boss is back in %d:%02d.'},
 }

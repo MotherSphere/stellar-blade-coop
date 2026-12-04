@@ -228,8 +228,8 @@ Races in a match have not been tested in game. Their code has run only in the te
 ### Starting a round
 
 1. In the SBO lobby, open the lobby menu (F5, or View held for 1 s). Its first four rows are the modes: Free-for-all,
-   Score attack, Doro race and Survival Protocol. Select on Doro race picks it for Search and Private match until the
-   mod reloads, marked `picked`. Score attack stays the mode picked when the menu first opens.
+   Score attack, Doro race and More modes. Select on Doro race picks it for Search and Private match until the mod
+   reloads, marked `picked`. Score attack stays the mode picked when the menu first opens.
 2. Search joins an open public race lobby, or hosts one
    (`No race match found (SBO protocol <n>, build 26123051): hosting one.`). Private match hosts one that only its
    join code opens (`Hosting a private race match. Your join code is <code>.`). Search for a race never finds a lobby
