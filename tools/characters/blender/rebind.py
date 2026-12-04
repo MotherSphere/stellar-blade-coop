@@ -170,10 +170,11 @@ BKIDS = collections.defaultdict(list)
 for k, (pn, _) in KB.items():
     if pn: BKIDS[pn].append(k)
 def her_chain(kr, what):
-    kp = [kr]
-    while BKIDS[kp[-1]]:
-        if len(BKIDS[kp[-1]]) > 1: FAIL.append(f'{what}: {kp[-1]} branches'); break
-        kp.append(BKIDS[kp[-1]][0])
+    kp = [kr]; ends = set(MAP.get('to_nearest_chain', []))   # a ribbon hung on the chain's last bone (Iberis) ends the chain
+    while [c for c in BKIDS[kp[-1]] if c not in ends]:
+        kids = [c for c in BKIDS[kp[-1]] if c not in ends]
+        if len(kids) > 1: FAIL.append(f'{what}: {kp[-1]} branches'); break
+        kp.append(kids[0])
     return kp
 def lay(pts, kp, npth):
     """Rig bones npth at equal arc lengths on her joints pts (of her bones kp); her bone's weight goes to the rig bones by

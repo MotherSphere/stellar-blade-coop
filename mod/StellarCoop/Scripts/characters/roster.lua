@@ -271,7 +271,31 @@ local ROWS={
         body='/Game/Art/Character/SBO/Lily/SBO_Lily_YoRHa_Body.SBO_Lily_YoRHa_Body',
         -- Her own face (CH_NPC_01_Face_JALI2, 166 JALI morphs) rebuilt on EVE's skeleton with this body. Same pak.
         face='/Game/Art/Character/SBO/Lily/SBO_Lily_YoRHa_Face.SBO_Lily_YoRHa_Face',
-        hair=LILY_HAIR,resize=true,hide_hair=true}}
+        hair=LILY_HAIR,resize=true,hide_hair=true},
+    {id='iberis',name='Iberis',
+        -- Iberis's NPC mesh (CH_NPC_Iberis, worn by CH_NPC_Iberis_Blueprint) without its head slots, rebuilt on EVE's
+        -- skeleton with her bone lengths along EVE's rest directions (tools/characters/maps/iberis.json), her hair slot
+        -- cut out. Her six skirt chains are laid on the skirt chains of SB's suit CH_P_EVE_50. The mesh names that
+        -- suit's post-process AnimBP (/Game/Art/Character/PC/CH_P_EVE_50/Blueprints/CH_P_EVE_50_AnimBP, SB's own class,
+        -- not shipped), which moves them. SBO's pak zSBO_Characters_P, not the game's paks.
+        body='/Game/Art/Character/SBO/Iberis/SBO_Iberis_Body.SBO_Iberis_Body',
+        -- Lily's face (CH_NPC_01_Face_JALI2, 166 JALI morphs: her head slots are that mesh) rebuilt on her armature with
+        -- her eye material MI_CH_NPC_Iberis_Eyes and the lash, tearline and teeth materials of her head. Same pak.
+        face='/Game/Art/Character/SBO/Iberis/SBO_Iberis_Face.SBO_Iberis_Face',
+        hair={
+            -- Her own hair (CH_NPC_Iberis's MI_CH_NPC_Iberis_Hair slot) rebound on the skeleton of SB's hair
+            -- CH_P_EVE_Hair25 (CH_P_EVE_Hair25_Skeleton, referenced and not shipped): her six strands on six of its
+            -- chains (tools/characters/maps/iberis_hair.json). Same pak.
+            mesh='/Game/Art/Character/SBO/Iberis/SBO_Iberis_Hair.SBO_Iberis_Hair',
+            -- CH_P_EVE_Hair25's AnimBP, on its skeleton (its pak data): 11 KawaiiPhysics nodes, no RigidBody node.
+            -- SB's own class.
+            anim='/Game/Art/Character/PC/00_HR/EVE_HR_25/CH_P_EVE_Hair25_AnimBP.CH_P_EVE_Hair25_AnimBP_C',
+            -- No physics asset: the AnimBP has no RigidBody node.
+            physics=nil,
+            -- RelativeRotation and RelativePosition of all 14 Hair_*_Part1 rows of
+            -- SB/Content/Local/Data/EquipmentTable.uasset, as for Kaya.
+            rotation={Pitch=-90,Yaw=0,Roll=-90},location={X=0,Y=0,Z=0}},
+        resize=true,hide_hair=true}}
 local BY_ID={}
 Roster.list={}
 for i,row in ipairs(ROWS) do
