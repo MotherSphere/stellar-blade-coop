@@ -1,13 +1,14 @@
 -- Copyright (C) 2026 MotherSphere and the Stellar Blade Online contributors
 -- SPDX-License-Identifier: LicenseRef-SBO-1.0-or-later
 -- SBO License 1.0 or later, in LICENSE and at github.com/MotherSphere/stellar-blade-coop; NOTICE adds a permission.
--- Copied from closet/ui/hud.lua (November 2026), the SBO menu's entry: the chat glyph (icons/chat.png), then the key
--- that opens the chat.
+-- Copied from closet/ui/hud.lua (November 2026), the SBO menu's entry: the chat glyph (icons/chat.png), then the
+-- buttons that open the chat.
 -- The SBO menu's entry in the HUD's item column, where gun mode's entry would start (gun mode's moves right of it by
--- lead()): the chat glyph (a speech bubble), then the key that opens the chat on the keyboard (Enter). A pad shows no
--- button: D-pad Left tapped opens nothing, the chat is the function wheel's Chat there. The glyph is imported at run
--- time with ImportFileAsTexture2D as closet/ui/view.lua imports its glyphs. The key follows the game's own D-pad
--- marker: the chat key's icon on the game's own key cell (btn_PcEmpty), the way the marker shows Q and R. Sizes come
+-- lead()): the chat glyph (a speech bubble), then the buttons that open the chat: on a pad SB's PlayStation LB glyph,
+-- then its D-pad Left glyph (pad chat, LB held then D-pad Left: main/input.lua), on every pad (one scheme, Schizo
+-- 3 Dec 2026); on the keyboard its key (Enter). D-pad Left alone stays the game's. The glyph is imported at run time
+-- with ImportFileAsTexture2D as closet/ui/view.lua imports its glyphs. The key follows the game's own D-pad marker:
+-- the chat key's icon on the game's own key cell (btn_PcEmpty), the way the marker shows Q and R. Sizes come
 -- from the game's own widgets (the key icon from btn_up, the hanger from the heal item's icon), so the entry scales
 -- with the HUD. It is the HUD's own child (Overlay_ItemSlot), so it shows and hides with the HUD. Its parts are found
 -- by name in the HUD's widget trees (Hud.PARTS, ed6385e6), so the look for the HUD on screen is the only walk of the
@@ -59,10 +60,19 @@ Hud.ICON_FILE=HERE..'icons'..HERE:sub(-1)..Hud.ICON..'.png'
 -- with GetFullName (Ghidra, build 26123051, 26 Nov 2026).
 local RENDER='/Script/Engine.Default__KismetRenderingLibrary'
 
--- The glyph texture for our entry from the one the game shows on its D-pad marker's up button: a keyboard key icon
--- becomes the chat key's (KeyIcon_KeyBoard_<key>). nil: a pad (no button opens the chat there), no change known, or no
--- key on the keyboard.
+-- SB's PlayStation glyphs for pad chat's two buttons. In pakchunk0 of 26123051 (listed with retoc on 27 Nov 2026,
+-- a0de2736) the folder /Game/Art/UI/Texture/Interaction/DualSense/ holds KeyIcon_DualSense_Gamepad_DPad_Left and
+-- KeyIcon_DualSense_Gamepad_LeftShoulder (SB's UIKeyImageAssetTable rows Default_PS5_<key> give that folder,
+-- closet/equip/hints.lua).
+Hud.PAD_LEFT='/Game/Art/UI/Texture/Interaction/DualSense/KeyIcon_DualSense_Gamepad_DPad_Left.'
+    ..'KeyIcon_DualSense_Gamepad_DPad_Left'
+Hud.PAD_LB='/Game/Art/UI/Texture/Interaction/DualSense/KeyIcon_DualSense_Gamepad_LeftShoulder.'
+    ..'KeyIcon_DualSense_Gamepad_LeftShoulder'
+-- The glyph textures for our entry from the one the game shows on its D-pad marker's up button: 'pad' (its gamepad
+-- layer up) gives PAD_LEFT, then PAD_LB second; a keyboard key icon gives the chat key's (KeyIcon_KeyBoard_<key>)
+-- alone. nil: no change known, or no key on the keyboard.
 function Hud.glyph_path(up_path,key)
+    if up_path=='pad' then return Hud.PAD_LEFT,Hud.PAD_LB end
     if type(up_path)~='string' then return nil end
     local dir=up_path:match('^(.*/)KeyIcon_KeyBoard_[%w_]+%.KeyIcon_KeyBoard_[%w_]+$')
     if dir and key then return dir..'KeyIcon_KeyBoard_'..key..'.KeyIcon_KeyBoard_'..key end
@@ -218,6 +228,7 @@ function Hud.new(g)
             local again=inside(overlay,'ClosetSlot','HorizontalBox')~=nil
             local C=function(cls,outer,name) return part(cls,outer,name,again) end
             local box=C('HorizontalBox',overlay,'ClosetSlot')
+            local lb=C('Image',box,'ClosetPadLB')       -- the pad's LB glyph, before the D-pad Left one
             local keyo=C('Overlay',box,'ClosetKey')     -- the key cell (keyboard) under the glyph
             local bg=C('Image',keyo,'ClosetKeyCell')
             local glyph=C('Image',keyo,'ClosetKeyGlyph')
@@ -230,9 +241,11 @@ function Hud.new(g)
             -- key, gun key, rifle
             local si=box:AddChildToHorizontalBox(img)
             local sa=box:AddChildToHorizontalBox(arrow)
+            local sl=box:AddChildToHorizontalBox(lb)
             local sk=box:AddChildToHorizontalBox(keyo)
-            for _,sl in ipairs({sk,sa,si}) do pcall(function() sl:SetVerticalAlignment(2) end) end
+            for _,s in ipairs({sk,sl,sa,si}) do pcall(function() s:SetVerticalAlignment(2) end) end
             pcall(function() sa:SetPadding({Left=Hud.GAP,Top=0,Right=0,Bottom=0}) end)
+            pcall(function() sl:SetPadding({Left=Hud.GAP,Top=0,Right=0,Bottom=0}) end)
             pcall(function() sk:SetPadding({Left=Hud.GAP,Top=0,Right=0,Bottom=0}) end)
             -- held in a size box exactly the marker's laid-out size, so the marker never grows (a larger child, or a
             -- canvas, grew it and pushed the whole item column off the screen). The row inside keeps its own sizes and
@@ -246,11 +259,12 @@ function Hud.new(g)
             box:SetVisibility(4); holder:SetVisibility(4) -- SelfHitTestInvisible
             -- Collapsed until follow shows them: a new Image with no brush draws a white square
             bg:SetVisibility(1); glyph:SetVisibility(1); img:SetVisibility(1); arrow:SetVisibility(1)
+            lb:SetVisibility(1)
             ui.holder=holder
             ui.overlay,ui.dpad,ui.up,ui.thumb,ui.box,ui.slot=overlay,dpad,up,thumb,box,slot
             ui.box_at,ui.overlay_at,ui.holder_at=g.path(box),g.path(overlay),g.path(holder)
             ui.pad_layer=pad_layer
-            ui.keyo,ui.bg,ui.glyph,ui.img,ui.arrow,ui.key_slot=keyo,bg,glyph,img,arrow,sk
+            ui.keyo,ui.bg,ui.glyph,ui.img,ui.arrow,ui.key_slot,ui.lb=keyo,bg,glyph,img,arrow,sk,lb
             ui.cell=cell~=nil
             ui.k,ui.i=Hud.KEY_SIZE,Hud.ICON_SIZE
             -- what follow last applied was applied to the last HUD's widgets: a new HUD gets its glyph, cell, icon,
@@ -302,6 +316,7 @@ function Hud.new(g)
         if ui.k~=k or ui.i~=i or not ui.sized then
             ui.k,ui.i,ui.sized=k,i,true
             pcall(function() ui.glyph:SetBrushSize({X=k,Y=k}) end)
+            pcall(function() ui.lb:SetBrushSize({X=k,Y=k}) end)
             pcall(function() ui.bg:SetBrushSize({X=k*1.25,Y=k*1.25}) end)
             pcall(function() ui.img:SetBrushSize({X=i,Y=i}) end)
         end
@@ -318,24 +333,33 @@ function Hud.new(g)
             end
         end
         -- the glyph: the chat key's twin of what the game's marker shows. The marker's keyboard icons stay set while a
-        -- gamepad is used (its gamepad layer, Overlay_ps, is shown instead), so a shown gamepad layer shows no glyph:
-        -- no pad button opens the chat.
+        -- gamepad is used (its gamepad layer, Overlay_ps, is shown instead), so a shown gamepad layer shows the
+        -- PlayStation LB and D-pad Left glyphs, whatever the pad.
         local up=g.try(function()
             local r=ui.up.Brush.ResourceObject
             return r and r:GetFullName():match('^%S+ (.+)$')
         end)
         local vis=ui.pad_layer and g.try(function() return ui.pad_layer:GetVisibility() end)
-        -- not Collapsed or Hidden: the gamepad layer is up; glyph_path gives no glyph for 'pad'
+        -- not Collapsed or Hidden: the gamepad layer is up; glyph_path gives LB and D-pad Left for 'pad'
         if vis~=nil and vis~=1 and vis~=2 then up='pad' end
         if up and (up~=ui.up_path or key~=ui.key) then
             ui.up_path,ui.key=up,key
-            local path=Hud.glyph_path(up,key)
+            local path,lb_path=Hud.glyph_path(up,key)
             local t=path and g.asset(path)
+            local lt=lb_path and g.asset(lb_path)
+            -- on a pad both glyphs or none: D-pad Left alone would point at the game's own Hint key
+            if lb_path and not lt then t=nil end
             if t then
                 pcall(function() ui.glyph:SetBrushFromTexture(t,false); ui.glyph:SetBrushSize({X=ui.k,Y=ui.k}) end)
             end
+            if lt and t then
+                pcall(function() ui.lb:SetBrushFromTexture(lt,false); ui.lb:SetBrushSize({X=ui.k,Y=ui.k}) end)
+            end
+            ui.lb_on=(lt and t) and true or false
+            pcall(function() ui.lb:SetVisibility(ui.lb_on and 4 or 1) end)
             if path and not t and not ui.glyph_logged then
-                ui.glyph_logged=true; g.log('hud: no glyph for '..tostring(path)..' (from '..up..')')
+                ui.glyph_logged=true
+                g.log('hud: no glyph for '..tostring((lb_path and not lt) and lb_path or path)..' (from '..up..')')
             end
             -- no glyph (no closet key on the keyboard, or no texture): neither glyph nor cell shows. The key cell only
             -- with the keyboard (the marker's own cells belong to its keyboard layer). Never without the marker's
@@ -355,7 +379,8 @@ function Hud.new(g)
             ui.arrow_on=a and true or false
             pcall(function() ui.arrow:SetVisibility(a and 4 or 1) end)
             pcall(function()
-                ui.key_slot:SetPadding({Left=a and Hud.ARROW_PAD or Hud.GAP,Top=0,Right=0,Bottom=0})
+                local left=a and Hud.ARROW_PAD or ui.lb_on and Hud.SPACE or Hud.GAP
+                ui.key_slot:SetPadding({Left=left,Top=0,Right=0,Bottom=0})
             end)
             g.log('hud: glyph '..tostring(path)..(t and '' or ' (missing)'))
         end
@@ -391,11 +416,13 @@ function Hud.new(g)
     end
 
     -- HUD units the entry takes at the start of gun mode's row (the hanger, GAP, the arrow and ARROW_PAD on the
-    -- keyboard, the key cell, SPACE): gun mode's entry (fight/gunmode/ui/dpad.lua) starts that far right, so the row
-    -- reads hanger, closet key, gun key, rifle. nil while the entry is not placed on a HUD or after hide.
+    -- keyboard, the LB glyph and SPACE on a pad, the key cell, SPACE): gun mode's entry (fight/gunmode/ui/dpad.lua)
+    -- starts that far right, so the row reads hanger, chat buttons, gun key, rifle. nil while the entry is not placed
+    -- on a HUD or after hide.
     function self.lead()
         if gone or not (ui.placed and alive(ui.box,ui.box_at)) then return nil end
-        return ui.i+Hud.GAP+(ui.arrow_on and Hud.ARROW_W+Hud.ARROW_PAD or 0)+ui.k*1.25+Hud.SPACE
+        return ui.i+Hud.GAP+(ui.arrow_on and Hud.ARROW_W+Hud.ARROW_PAD or 0)+(ui.lb_on and ui.k+Hud.SPACE or 0)
+            +ui.k*1.25+Hud.SPACE
     end
 
     -- Taken off the HUD (coop off). The Construct hook stays registered: it does nothing from then on.

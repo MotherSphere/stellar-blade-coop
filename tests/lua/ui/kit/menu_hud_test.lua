@@ -2,17 +2,26 @@
 -- SPDX-License-Identifier: LicenseRef-SBO-1.0-or-later
 -- SBO License 1.0 or later, in LICENSE and at github.com/MotherSphere/stellar-blade-coop; NOTICE adds a permission.
 -- Copied from tests/lua/closet/hud_test.lua (November 2026), the SBO menu's entry.
--- The closet's HUD entry: the Left twin of the pad glyph the game shows, or the closet key's keyboard icon, then the
--- hanger icon, right of gun mode's entry. The real entry over a fake UMG: on the keyboard the key's glyph sits on the
--- D-pad marker's own key cell; with no such cell or no closet key the entry shows none (an Image with no brush draws a
--- white square). After a Lua reload the entry takes an earlier load's widgets again and makes none over them.
+-- The SBO menu's HUD entry: the chat glyph, then on a pad SB's PlayStation LB and D-pad Left glyphs (pad chat, every
+-- pad: one scheme), on the keyboard the chat key's icon, right of gun mode's entry. The real entry over a fake UMG: on
+-- the keyboard the key's glyph sits on the D-pad marker's own key cell; with no such cell or no closet key the entry
+-- shows none (an Image with no brush draws a white square). After a Lua reload the entry takes an earlier load's widgets again and makes none over them.
 package.path='mod/StellarCoop/Scripts/?.lua;'..package.path
 local H=require('ui.kit.menu_hud')
 local P='/Game/Art/UI/Texture/Interaction/'
--- A pad: no button glyph. D-pad Left tapped opens nothing; the chat is the function wheel's Chat there.
+-- A pad (the marker's gamepad layer up): SB's PlayStation D-pad Left, then its LB, whatever the pad and the key. The
+-- marker's own pad textures give nothing: a pad is told by the marker's gamepad layer.
+local DS=P..'DualSense/KeyIcon_DualSense_Gamepad_'
+assert(H.PAD_LEFT==DS..'DPad_Left.KeyIcon_DualSense_Gamepad_DPad_Left'
+    and H.PAD_LB==DS..'LeftShoulder.KeyIcon_DualSense_Gamepad_LeftShoulder')
+do
+    local left,lb=H.glyph_path('pad','Enter')
+    assert(left==H.PAD_LEFT and lb==H.PAD_LB,'LB and D-pad Left on a pad')
+    left,lb=H.glyph_path('pad',nil)
+    assert(left==H.PAD_LEFT and lb==H.PAD_LB,'the same with no key')
+end
 assert(H.glyph_path(P..'XB/KeyIcon_XboxOne_Gamepad_DPad_Up.KeyIcon_XboxOne_Gamepad_DPad_Up','F1')==nil)
-assert(H.glyph_path(P..'PS/KeyIcon_DualShock4_Gamepad_DPad_Up.KeyIcon_DualShock4_Gamepad_DPad_Up',nil)==nil,
-    'no pad glyph with no key')
+assert(H.glyph_path(P..'PS/KeyIcon_DualShock4_Gamepad_DPad_Up.KeyIcon_DualShock4_Gamepad_DPad_Up',nil)==nil)
 assert(H.glyph_path(P..'PC/KeyIcon_KeyBoard_Q.KeyIcon_KeyBoard_Q','F1')
     ==P..'PC/KeyIcon_KeyBoard_F1.KeyIcon_KeyBoard_F1')
 assert(H.glyph_path(P..'PC/KeyIcon_KeyBoard_Q.KeyIcon_KeyBoard_Q',nil)==nil,'no keyboard glyph with no closet key')
@@ -114,7 +123,7 @@ end
 local function parts(h)
     local box=h.overlay.named.closetslot
     local key=box.named.closetkey.named
-    return key.closetkeycell,key.closetkeyglyph,box.named.closeticon,box
+    return key.closetkeycell,key.closetkeyglyph,box.named.closeticon,box,box.named.closetpadlb
 end
 local function new_g(logs)
     local g={log=function(m) logs[#logs+1]=m end}
@@ -151,13 +160,15 @@ do
     local g=new_g(logs)
     local d=H.new(g)
     ticks(d,1,'F1')
-    local cell,glyph,img,box=parts(h)
+    local cell,glyph,img,box,lb=parts(h)
     assert(glyph.tex==W.kf1 and glyph.vis==4,'the F1 key icon')
+    assert(lb.vis==1,'no LB glyph on the keyboard')
     assert(cell.brush==h.cell.Brush and cell.vis==4,'the F1 icon on the marker\'s key cell')
     assert(img.tex==W.hanger and img.vis==4 and g.imported==H.ICON_FILE,'the hanger icon')
     assert(said(logs,'hud: menu entry built, key cell found')==1,table.concat(logs,'\n'))
     local arrow=box.named.closetarrow
-    assert(box.kids[1]==img and box.kids[2]==arrow and box.kids[3]==glyph.outer,'the hanger, the arrow, then the key')
+    assert(box.kids[1]==img and box.kids[2]==arrow and box.kids[3]==lb and box.kids[4]==glyph.outer,
+        'the hanger, the arrow, the pad\'s LB, then the key')
     assert(arrow.tex==W.arrow and arrow.vis==4 and arrow.angle==90,'the arrow points left, at the hanger')
     assert(arrow.bsize.X==H.ARROW_W and arrow.bsize.Y==H.ARROW_W/2,'the arrow\'s size')
     -- marker 100 wide, key 32 (cell 40), icon 40: at gun mode's own start, 100+GAP; gun mode's row moves right by
@@ -167,22 +178,35 @@ do
     assert(math.abs(d.lead()-(40+H.GAP+H.ARROW_W+H.ARROW_PAD+32*1.25+H.SPACE))<0.01,'its lead: '..tostring(d.lead()))
     assert(h.overlay.named.closetholder and not h.overlay.named.gunmoderifleslot,'Closet-named widgets only')
 end
--- 2. No closet key (none): the keyboard shows neither glyph nor key cell. The pad shows no glyph either.
+-- 2. No closet key (none): the keyboard shows neither glyph nor key cell. A pad (an Xbox one here) shows SB's
+--    PlayStation LB, then its D-pad Left (pad chat): no key cell, no arrow. Without one of the two textures it shows
+--    neither, with one line. Back on the keyboard the LB glyph goes.
 do
     now=0; world()
     local h=hud()
-    local d=H.new(new_g({}))
+    local logs={}
+    local d=H.new(new_g(logs))
     ticks(d,1,nil)
-    local cell,glyph=parts(h)
+    local cell,glyph,_,_,lb=parts(h)
     assert(glyph.vis==1 and cell.vis==1,'no glyph or key cell on the keyboard without a closet key')
-    local xb_left=W.new('Texture2D',nil,P..'XB/KeyIcon_XboxOne_Gamepad_DPad_Left.KeyIcon_XboxOne_Gamepad_DPad_Left')
     W.new('Texture2D',nil,P..'XB/KeyIcon_XboxOne_Gamepad_DPad_Up.KeyIcon_XboxOne_Gamepad_DPad_Up')
+    local ds_left=W.new('Texture2D',nil,H.PAD_LEFT)
     h.pad.vis=4
     ticks(d,10,nil)
-    assert(glyph.tex~=xb_left and glyph.vis==1,'no D-pad Left glyph on the pad: the tap opens nothing')
+    assert(glyph.vis==1 and lb.vis==1,'no LB texture: neither glyph')
+    assert(said(logs,'hud: no glyph for '..H.PAD_LB)==1,table.concat(logs,'\n'))
+    local ds_lb=W.new('Texture2D',nil,H.PAD_LB)
+    h.pad.vis=1; ticks(d,10,nil); h.pad.vis=4; ticks(d,10,nil)
+    assert(lb.tex==ds_lb and lb.vis==4,'the PlayStation LB on an Xbox pad')
+    assert(glyph.tex==ds_left and glyph.vis==4,'then the PlayStation D-pad Left')
+    assert(lb.bsize.X==32 and lb.bsize.Y==32,'LB at the key glyph\'s size')
     assert(cell.vis==1,'no key cell on the pad')
     assert(h.overlay.named.closetslot.named.closetarrow.vis==1,'no arrow on the pad: its glyph points by itself')
-    assert(math.abs(d.lead()-(40+H.GAP+32*1.25+H.SPACE))<0.01,'the pad\'s lead has no arrow: '..tostring(d.lead()))
+    assert(math.abs(d.lead()-(40+H.GAP+32+H.SPACE+32*1.25+H.SPACE))<0.01,
+        'the pad\'s lead: LB, no arrow: '..tostring(d.lead()))
+    h.pad.vis=1
+    ticks(d,10,'F1')
+    assert(lb.vis==1 and glyph.vis==4 and glyph.tex==W.kf1,'the keyboard: no LB, the key\'s own glyph')
 end
 -- 3. No marker key cell: the glyph shows alone, never an empty cell (a white square).
 do
