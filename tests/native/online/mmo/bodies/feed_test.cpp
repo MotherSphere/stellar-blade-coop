@@ -110,6 +110,15 @@ int main() {
     assert(gear(b) == kGearRifle); // rifle while bit 5
     b.state = 0x09;
     assert(gear(b) == kGearBike); // bike while bit 3
+    // gun_record_no_sword: her last gun shot or reload stays the newest record once the rifle is away (no stop record
+    // follows a realm at shot): no sword. The same id as a show record is a move.
+    b.state = 0, b.anim = 0, b.act.arg = 0;
+    b.act.action = clip_id("P_Eve_GunNikke_Shoot");
+    assert(b.act.action && gear(b) == 0);
+    b.act.action = clip_id("P_Eve_GunNikke_Reload");
+    assert(b.act.action && gear(b) == 0);
+    b.act.arg = coop::mmo::acts::kArgShow;
+    assert(gear(b) == kGearSword);
   }
   { // gear_change_rewrites: the gear is part of the file; a change gives a rewrite, the same gear none.
     Feed feed;

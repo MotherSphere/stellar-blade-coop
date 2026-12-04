@@ -43,11 +43,11 @@ hair AnimBP, no earrings or face accessory, the post-process AnimBP off, no move
 places in steps of 0, 150, 300, 500 and 700 cm/s. A full body with a name gets a name tag while it is drawn and
 under 30 m from her camera; `realm_frame` (run by `main/frame.lua`) turns the tags to the camera each frame. The gear
 number of each `b` line adds pieces on the same actor (no rebuild): 1 EVE's sword `LightSword1` at the hand socket
-`Weapon` while the slot is in combat or plays a move (a clip or show record), 2 gun mode's rifle there while its
-animation byte has the rifle bit, 4 SB's bike under it while its state has the bike bit. The bike leaves out the
-weapons and the rifle the sword. A simple body draws the bike only. Each mesh loads the first time a body wants it.
-One that does not load gives one log line. The
-native part checks each object against the object array, places each root 100 ms late (a far body 500 ms late) and
+`Weapon` while the slot is in combat or plays a move (a clip or show record other than gun mode's shot or reload clip),
+2 gun mode's rifle there while its animation byte has the rifle bit, 4 SB's bike under it while its state has the bike
+bit. The bike leaves out the weapons and the rifle the sword. A simple body draws the bike only. Each mesh loads the
+first time a body wants it. One that does not load gives one log line. The native part checks each object against the
+object array, places each root 100 ms late (a far body 500 ms late) and
 hides the bodies in her cutscene, her photo mode and SB solo areas. A stranger marked interior (state bit 7) hides
 while she is not inside. On an AnimBP body it writes
 `Speed`, `Direction`, `Mode`, `Sprint`, `Battle`, `LockOn`, `Rifle` and `JumpKind` each frame and plays each move as a
