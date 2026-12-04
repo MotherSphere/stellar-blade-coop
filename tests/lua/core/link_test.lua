@@ -484,8 +484,8 @@ assert(#notes==1 and notes[1]=='settings: F2 is set for two actions: default key
     and s.emote_key.name=='F2',notes[1])
 s,notes=Link.parse_settings('emote_key=Shift+F2\n')
 assert(#notes==0 and s.emote_key.key=='F2' and s.emote_key.mod=='SHIFT',notes[1])
--- The closet menu (closet/ui/menu.lua): closet_key F1 unless set, or none, in the two-actions rule; a file from before
--- closet_key whose own keys hold F1: closet_key has none.
+-- The function wheel's key (main/keys.lua): closet_key F1 unless set, or none, in the two-actions rule. A file from
+-- before closet_key whose own keys hold F1: closet_key has none.
 s,notes=Link.parse_settings('')
 assert(#notes==0 and s.closet_key.key=='F1' and s.closet_key.mod==nil and s.closet_key.name=='F1')
 s,notes=Link.parse_settings('closet_key=none\n')
@@ -2218,6 +2218,16 @@ do
     assert(l.wait()==nil,'Let in, or gone; never from a name')
     files[STATUS]='mod=v steam=ready\nlink=guest lobby=7\nwait=60 Ho st\n'
     assert(has(l.changes(),'wait=60 Ho st'),'A new wait is logged again')
+    -- The friend picker's rows (friends): pal= lines after their pals= line, the name last and whole (empty too),
+    -- kept out of the log; nil without a pals= line.
+    files[STATUS]='mod=v steam=ready\nlink=host lobby=7\npals=2\npal=9001 1 Ann B\npal=9002 3 \n'
+    new=l.changes()
+    local pals=l.pals()
+    assert(#pals==2 and pals[1].id=='9001' and pals[1].state==1 and pals[1].name=='Ann B' and pals[2].name==''
+        and pals[2].state==3 and has(new,'pals=2') and not has(new,'pal=9001 1 Ann B'),'The friends, not logged')
+    files[STATUS]='mod=v steam=ready\nlink=host lobby=7\npal=9001 1 Ann B\n'
+    l.changes()
+    assert(l.pals()==nil,'No pals= line: no friends, never a row alone')
     -- where and rules: asked only when changed; a word the native part would refuse is never asked.
     files[STATUS],files[REQUEST]=nil,nil
     assert(l.where('b07','WLB10_Camp_01') and files[REQUEST]=='where b07 WLB10_Camp_01\n')

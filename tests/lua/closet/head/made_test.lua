@@ -154,6 +154,28 @@ local tests = {
         eq(Made.sweep(e, {[glasses.name] = true}), 1)
         eq(a:IsValid(), false) eq(bad:IsValid(), true)
     end,
+
+    -- The Equipment page's studio actor: its body is Mesh_Body, not a Mesh field (closet/equip/'s studio target).
+    put_attaches_to_the_given_body = function()
+        for _, on_body in ipairs({true, false}) do
+            calls = {}
+            local e = eve_of()
+            local studio = component('Mesh_Body', mesh('/Game/Body.Body'))
+            studio.label = 'studio'
+            Made.put(e, glasses, on_body, studio)
+            local trace = table.concat(calls, '|')
+            ok(trace:find('attach studio', 1, true), trace)
+            ok(not trace:find(' body', 1, true), 'nothing on the actor Mesh: ' .. trace)
+            if on_body then ok(trace:find('master studio true', 1, true), trace) end
+        end
+    end,
+
+    sweep_defaults_to_the_actor_mesh = function()
+        local e = eve_of()
+        local a = Made.put(e, glasses, true)
+        eq(Made.sweep(e, {[glasses.name] = true}), 1)
+        eq(a:IsValid(), false) eq(e.Mesh:IsValid(), true, 'the actor Mesh stays')
+    end,
 }
 
 run('head_made_test', tests)

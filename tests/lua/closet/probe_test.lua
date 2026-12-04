@@ -669,6 +669,22 @@ local tests = {
         ok(has(r, '(X=1.00 Y=2.00 Z=3.00)'), 'its relative location')
         ok(has(r, 'probe: END 10 4/4'))
     end,
+    test11_lists_the_dualsense_textures_that_load = function()
+        local Probe = require('closet.ui.probe')
+        local lines, asked = {}, {}
+        local left = '/Game/Art/UI/Texture/Interaction/DualSense_Item/KeyIcon_DualSense_Gamepad_DPad_Left.'
+            .. 'KeyIcon_DualSense_Gamepad_DPad_Left'
+        local ctx = {log = function(m) lines[#lines + 1] = m end,
+            find = function(p) asked[#asked + 1] = p; return p == left and {} or nil end}
+        local steps = Probe.TESTS['11'].steps
+        local pass, why = steps[#steps].run(ctx)
+        eq(pass, true)
+        ok(why:find('^1 of 24: Gamepad_DPad_Left$'), why)
+        eq(#asked, 24)
+        ok(table.concat(lines, '\n'):find('NOTE 11 dualsense Gamepad_FaceButton_Bottom absent', 1, true),
+            'a miss is logged')
+        ok(table.concat(lines, '\n'):find('NOTE 11 dualsense Gamepad_DPad_Left ' .. left, 1, true), 'the hit path')
+    end,
     commands = function()
         local calls = {}
         local probe = {run = function(n) calls[#calls + 1] = 'run ' .. n; return true, 'ran' end,
@@ -682,8 +698,8 @@ local tests = {
         ok((C.closet('probe', 'off', nil, nil, nil, nil)))
         eq((C.closet('probe', '3', 'x', nil, nil, nil)), false)
         same(calls, {'run 3', 'off'})
-        ok(require('closet.commands').USE:find('probe <1-10|off>', 1, true))
-        eq(Probe.USE, 'Use: coop closet probe <1-10|off>')
+        ok(require('closet.commands').USE:find('probe <1-11|off>', 1, true))
+        eq(Probe.USE, 'Use: coop closet probe <1-11|off>')
     end,
 }
 run('probe_test', tests)

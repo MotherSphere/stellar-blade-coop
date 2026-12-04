@@ -15,7 +15,8 @@
 --   Eyes, Ears                -> Mask, Glasses, EarringL or Headwear (CnsImport.head_slot)
 --   Hair                      -> Hair, or Ponytail when MeshSubType is PonyTail (any case)
 -- Its variants (OutfitPaths, or OutfitDatas, which wins when it has entries) stay together on the item, as do its
--- UserConfigs. Entries for other characters are skipped (Stellar Closet dresses EVE only for now).
+-- UserConfigs. Entries for EVE, Lily, Adam and the Drone are imported (a comrade's outfits show on its Clothes list).
+-- A comrade's other pieces (hair, head) and entries for other characters are skipped.
 -- A Body outfit's MaterialToggles become PieceHints: a guess, from each toggle's name, at which slot that material
 -- slot's piece belongs to. The options page sorts the outfit's pieces into sections by them (closet/ui/model.lua).
 -- On the outfit worn whole they give a closet slot to each material slot the hand fit map leaves without one
@@ -26,6 +27,8 @@ local Slots = require('closet.slots')
 local CnsImport = {}
 
 CnsImport.ID_PREFIX = 'cns:'
+-- The characters whose entries are imported (closet/equip/comrades.lua lists Lily's, Adam's and the Drone's lists).
+CnsImport.CHARACTERS = {EVE = true, LILY = true, ADAM = true, DRONE = true}
 
 local SLOT_OF = {body = Slots.FULL_OUTFIT, [''] = Slots.FULL_OUTFIT, face = 'Face', ears = 'Ears', eyes = 'Eyes',
     weapon = 'Weapon', hair = 'Hair'}
@@ -62,11 +65,11 @@ CnsImport.PIECE_WORDS = {
     {'eyebrow', 'BrowPiercing'}, {'lip piercing', 'LipPiercing'}, {'lip ring', 'LipPiercing'},
     {'lipstick', 'Makeup'}, {'makeup', 'Makeup'}, {'earring', 'EarringL'},
     {'dermal', 'Dermal'}, {'glow', 'Dermal'}, {'leds', 'Dermal'}, {'pubic', 'PubicHair'},
-    {'toenail', 'Toenails'}, {'nails foot', 'Toenails'}, {'nail', 'Fingernails'},
+    {'toenail', 'Toenails'}, {'nails foot', 'Toenails'}, {'nail-foot', 'Toenails'}, {'nail', 'Fingernails'},
     {'tan line', 'TanLines'}, {'tanline', 'TanLines'}, {'oil', 'SkinShine'}, {'tattoo', 'TattooFull'},
-    {'choker', 'Collar'}, {'collar', 'Collar'}, {'necklace', 'Necklace'}, {'neck', 'Collar'},
+    {'choker', 'Collar'}, {'chocker', 'Collar'}, {'collar', 'Collar'}, {'necklace', 'Necklace'}, {'neck', 'Collar'},
     {'harness', 'ChestHardware'}, {'harnais', 'ChestHardware'}, {'garter', 'Garter'}, {'anklet', 'AnkletL'},
-    {'stocking', 'Legs'}, {'tights', 'Legs'}, {'sock', 'Legs'}, {'leggings', 'Legs'},
+    {'stocking', 'Legs'}, {'pantyhose', 'Legs'}, {'tights', 'Legs'}, {'sock', 'Legs'}, {'leggings', 'Legs'},
     {'panties', 'UndergarmentBottom'}, {'panty', 'UndergarmentBottom'}, {'thong', 'UndergarmentBottom'},
     {'boot', 'Shoes'}, {'heel', 'Shoes'}, {'shoe', 'Shoes'}, {'sandal', 'Shoes'}, {'sneaker', 'Shoes'},
     {'glove', 'Gloves'}, {'gauntlet', 'Gloves'}, {'bracer', 'Gloves'}, {'bracelet', 'BraceletL'},
@@ -100,13 +103,18 @@ local function strings(v)
     return out
 end
 
--- The slot a toggle's name suggests, or nil.
-function CnsImport.piece_slot(name)
-    name = (text(name) or ''):lower()
+local function first_word(name)
     for _, pair in ipairs(CnsImport.PIECE_WORDS) do
         if name:find(pair[1], 1, true) then return pair[2] end
     end
     return nil
+end
+
+-- The slot a toggle's name suggests, or nil. The words outside brackets first: 'Hot pants(Offset-cooperate anal
+-- plug)' (TK_REKU251226A) is the pants, not the plug. The whole name only when they name nothing.
+function CnsImport.piece_slot(name)
+    name = (text(name) or ''):lower()
+    return first_word((name:gsub('%b()', ' '))) or first_word(name)
 end
 
 -- True for files Stellar Closet may read: any .dekcns.json except the ones that ship with DekCNS itself
@@ -223,9 +231,14 @@ function CnsImport.parse(text_in, source)
                 err(where, 'no UniqueFitID')
             elseif seen[id] then
                 err(where, 'UniqueFitID repeats ' .. seen[id])
-            elseif character ~= 'EVE' then
+            elseif not CnsImport.CHARACTERS[character] then
                 seen[id] = where
                 out.skipped[#out.skipped + 1] = ('%s: %s: %s is for %s'):format(source, where, id, character)
+            elseif character ~= 'EVE' and slot and slot ~= Slots.FULL_OUTFIT then
+                -- A comrade has only its Clothes list: its other pieces would land on EVE's lists.
+                seen[id] = where
+                out.skipped[#out.skipped + 1] = ('%s: %s: %s is a %s piece for %s'):format(source, where, id, slot,
+                    character)
             elseif not slot then
                 seen[id] = where
                 err(where, 'unknown FitMeshType ' .. tostring(entry.FitMeshType))
@@ -240,9 +253,16 @@ function CnsImport.parse(text_in, source)
                     Source = 'cns',
                     Pack = source,
                     UniqueFitID = id,
-                    DisplayName = text(entry.DisplayName) or id,
+                    DisplayName = (function()
+            local name = text(entry.DisplayName) or id
+            local key = type(name) == 'string' and (name:match('^<(.*)>$') or name) or name
+            if type(key) == 'string' and key:match('^Item_[%w_]+_Name$') then
+                return (key:gsub('^Item_', ''):gsub('_Name$', ''):gsub('^BS_', ''):gsub('_', ' '))
+            end
+            return name
+        end)(),
                     Description = text(entry.Description) or '',
-                    CharacterID = 'EVE',
+                    CharacterID = character,
                     Slot = slot,
                     Requirement = text(entry.Requirement) or 'None',
                     OutfitTypes = strings(entry.OutfitTypes),

@@ -29,15 +29,17 @@ The Lua tests (`vehicles/bike/`: `drive`, `drive_model`, `fetch`, `model`, `off`
 `link`, `mask`, `pak_gate`, `picks`, `player`, `regions`, `row_edit`, `settings_file`, `ue4ss_settings`, `unreal`,
 `where`, `worlds`; `fight/bosses/`: `enemy`, `gardener`, `leviathan`, `lion`, `off`, `tendril`; `eve/`: `chainspin`, `emote`,
 `flight`, `glide`, `off`, `wear`, `wiring`; `eve/ui/`: `tools`, `wheel`; `fight/bosses/ui/`: `viewer`;
-`closet/`: `camera`, `closet`, `cns_import`, `colour`, `dress`, `fits`, `hud`, `json`, `lights`, `menu`, `model`,
-`off`, `options`, `packs`, `pin`, `presets`, `probe`, `shape`, `slots`, `suits`, `thumbs`, `wiring`; `closet/head/`:
-`made`, `stock`, `wear`; `cutmenus/`: `devmenu`, `mailbox`, `off`; `cutmenus/ui/`: `devmenu`; `story/scenes/`:
+`closet/`: `closet`, `cns_import`, `colour`, `comrade_world`, `dress`, `fits`, `json`, `model`, `off`, `options`,
+`pace`, `packs`, `pin`, `presets`, `probe`, `reads`, `shape`, `slots`, `suits`, `thumbs`, `timer`, `tints`, `wiring`;
+`closet/cache/`: `index`; `closet/head/`: `made`, `parts`, `stock`, `wear`; `closet/equip/`: `buttons`, `camera`,
+`frame_guide`, `hints`, `icons`, `layout`, `list`, `page`, `page_model`, `region_list`, `rows`, `salon`, `sb_tile`,
+`studio`; `cutmenus/`: `devmenu`, `mailbox`, `off`; `cutmenus/ui/`: `devmenu`; `story/scenes/`:
 `lines`, `off`, `scene`; `fight/enemies/`: `off`, `spectate`, `wiring`, `wiring_notices`;
 `online/auth/`: `auth`, `off`; `online/mmo/`: `hash`, `mmo`, `off`; `online/mmo/bodies/`: `spike`;
 `online/group/`: `group`, `off`, `region_tabs`, `travel`; `online/lobby/`: `arrival`, `commands`,
 `halls_rows`, `off`, `sbo`, `wiring`; `online/lobby/ui/`: `lobby`, `lobby_model`; `main/`: `bike`, `boot`, `collide`,
 `fishing`, `guide`, `gun`, `idle`, `input`, `keep`, `loader`, `match`, `menu`, `pass`, `photohunt`, `race_match`,
-`scoreattack`, `session_ui`, `settings`;
+`scoreattack`, `session_ui`, `settings`, `shops`;
 `world/maps/matrix13/`:
 `off`, `words`;
 `world/maps/matrix13/quest/`: `on_time`, `subtitles`, `zone_talks`; `world/maps/matrix13/talks/`: `zones`;
@@ -54,12 +56,13 @@ The Lua tests (`vehicles/bike/`: `drive`, `drive_model`, `fetch`, `model`, `off`
 `run`, `scoreattack`, `waves`; `online/modes/fishing/`: `board`, `fishing`, `game`, `model`, `off`, `records`, `round`;
 `online/modes/photohunt/`: `board`, `game`, `model`, `off`, `photohunt`, `records`, `round`, `targets`;
 `online/saves/`: `off`, `saves`; `online/session/`: `booth`, `chat`, `commands`, `join`, `off`,
-`wiring_cycle`, `wiring_dlc`; `online/session/ui/`: `create`, `create_model`, `sessions`, `sessions_model`;
+`wiring_cycle`, `wiring_dlc`; `online/session/chat/`: `keys`, `quick`; `online/session/ui/`: `create`, `create_model`, `sessions`, `sessions_model`;
 `world/daynight/`: `daynight`, `off`, `rule`, `wiring`; `world/weather/`: `aurora`, `clouds`, `commands`,
 `engine_fog`, `off`, `rain`, `rule`, `sand`, `storm`, `toxic`, `toxic_look`, `weather`, `wet`, `wind`, `wiring`;
 `story/together/`: `off`, `snapshot`, `wiring`, `wiring_dump`;
-`ui/`: `text`; `ui/kit/`: `guide`, `hud_parts`, `kit`, `model`, `notice`, `online_model`, `online_page`, `pause_tab`,
-`wheel`; `ui/text/`: `culture`;
+`ui/`: `text`; `ui/kit/`: `friend_picker`, `guide`, `hub`, `hub_help`, `hub_model`, `hub_online`, `hub_settings`,
+`hub_shop`, `hub_view`, `hud_parts`, `kit`, `menu_hud`, `model`, `notice`, `online_model`, `online_page`, `pause_tab`,
+`rows`, `shop_model`, `wheel`; `ui/text/`: `culture`;
 `world/objects/`: `off`, `wiring`; `world/teamshop/`: `off`, `shop`; `world/xionlift/`: `lift`, `off`, `spot`, `wiring`,
 `xionlift`;
 `fight/gunmode/`: `aimrot`, `cost`, `dpad`, `engine`, `g1_gates`, `helpers`, `ik_pin`, `input_memo`, `laser`, `morph`,
@@ -514,15 +517,15 @@ fails the test. The `main/` tests load `main/fixture.lua` first, with UE4SS stub
   tick, `coop off`'s stop, the restore alone after a Lua reload with `coop off` still on;
 - `main/bike_test` covers the bike's wiring (`vehicles/bike/wiring.lua`) through `main.lua` with a fake
   `vehicles/bike/ride.lua`: the load line, what the ride gets (its asks, `coop-bike.txt`, the driving, the settings,
-  SBO's busy reasons with coop fly, gun mode's rifle and our open screens), `coop bike` and its words, F3 and the pad's
-  D-pad Right hold with a refusal on screen, the hold ignored with its reason logged at the title, with one of our
-  screens open or with the game paused, the restore, the frame and the 250 ms pass with an end said on screen, the
-  Options rows, `coop off`; `riding()` as `coop emote`, the race, the hall seats, `coop fly on` and `coop glide on` read
-  it; the ride's `idle_part` as the capture's `leave_out` and its `pose_source` as the capture's; what the parked bike
-  gets (the menu's words, a notice, SB's text by table path, the travel worlds, its record through the link's files,
-  `coop-bike-stand.txt`, its bike line through `link.bike`, the paid fetch with `coop gift`'s FName and pause rules, the
-  follow's `camp_near`); the other players' parked bikes built, restored at the first tick, run after the ride's pass
-  and cleared at `coop off`;
+  SBO's busy reasons with coop fly, gun mode's rifle and our open screens), `coop bike` and its words, F3 with a refusal
+  on screen, the pad's D-pad Right hold opening the function wheel, the hold ignored with its reason logged at the
+  title, with one of our screens open or with the game paused, the restore, the frame and the 250 ms pass with an end
+  said on screen, the Options rows, `coop off`; `riding()` as `coop emote`, the race, the hall seats, `coop fly on` and
+  `coop glide on` read it; the ride's `idle_part` as the capture's `leave_out` and its `pose_source` as the capture's;
+  what the parked bike gets (the menu's words, a notice, SB's text by table path, the travel worlds, its record through
+  the link's files, `coop-bike-stand.txt`, its bike line through `link.bike`, the paid fetch with `coop gift`'s FName
+  and pause rules, the follow's `camp_near`); the other players' parked bikes built, restored at the first tick, run
+  after the ride's pass and cleared at `coop off`;
 - `world/daynight/wiring_test` covers the day and night cycle's wiring (`world/daynight/wiring.lua`) through `main.lua`
   with a fake `world/daynight/daynight.lua`: what it is built with (the native asks and status, the `daynight` setting
   (no cutscene or screen read), photo mode, Night Operation, the SBO lobby in Xion's training room only, the third-party
@@ -667,7 +670,8 @@ fails the test. The `main/` tests load `main/fixture.lua` first, with UE4SS stub
   logged under the module's name. So do `chat.fail` after a line `link.say` refused, the four `is_open` reads given to
   the menu's slow pass (`box`, `code_box`, `approval`, `saves_ui`) and, in the frame after Enter asked for the chat's
   box, `approval.is_open`, `lobby.is_open` and `box.open`. Each run still reaches the menu's slow pass or the end of
-  the frame;
+  the frame. `closet off` is asked at the load's first pass and never `closet on`, whether the kit or the closet
+  module is up or not, nothing after `coop off`;
 - `main/boot_test` checks that the usage line names `coop guide`, `coop teamshop` and `coop spectate`, which
   `docs/usage.md` lists as player commands;
 - `main/loader_test` covers `main/loader.lua` alone with fake modules: every export the stub before any `new` runs (also
@@ -685,10 +689,13 @@ fails the test. The `main/` tests load `main/fixture.lua` first, with UE4SS stub
 - `main/input_test` covers the controller's events from a fake `coop_pad` (routed to the menu, the co-op saves'
   question, the two boxes and the host's question, which ignores them for 1 s and never takes View held; LB, RB and Y
   taken and doing nothing there; the Online tab's event 12 going to the pause tab only, the open menu and the host's
-  question keeping their focus; at most 8 a frame; an older DLL without it; the closet's event 14 toggling the closet
-  menu, closed under the bike's refusals and not while spectate watches, open as its Back paused or not, nothing under
-  the host's question; `closet on` asked at the load's first pass while the closet module is on, `closet off` once it
-  is off, each change once, nothing after `coop off`), the Online tab's close from a fake
+  question keeping their focus; at most 8 a frame; an older DLL without it; event 14 (D-pad Left tapped) opening
+  nothing and saying nothing, only a log line, the chat box's left while it is open; event 15 (LB held, then D-pad
+  Left) opening the chat box on its pad keyboard through `M.chat_wheel`, refused with one log line while the game is
+  paused, one of our screens is open, our HUD is hidden or in a fight, the box's refusal said, a quiet refusal logged
+  only, the pad keyboard while SB's device still reads a keyboard, the chat module off logged, coop off reported; View
+  held opening nothing with nothing open), the Online tab's
+  close from a fake
   `coop_pause_close` (its three answers, an older DLL without it), the mouse in the menu and on the host's question (a
   left click going to the pause menu's Online tab while a pause menu holds it), the focus watchdog's reset, the Lua
   frame time line with its longest frame and 250 ms pass, their counts over 16 ms and over 50 ms, and the longest call
@@ -715,6 +722,9 @@ fails the test. The `main/` tests load `main/fixture.lua` first, with UE4SS stub
   reason. For spectate it covers the pad's left and right that nothing else took switching the member watched (the co-op
   menu open takes them first), the Left and Right arrows the same way (never A, Q or D, nothing while it does not watch)
   and the camera's frame call right after the ghost's place;
+- `main/functions_test` covers the function wheel's page (an off, absent or raising entry blank, Chat in slot 5), the
+  open on a pad and a key, its refusals, the run at the release with the opener's device, a quiet refusal not said and
+  an entry off since the open;
 - `main/match_test` covers `coop match` (search, create, cancel, end, join with a code, leave), search and create with
   the SBO lobby's room and hall words, `coop mute` and `coop unmute` with their usage line, `coop block`,
   `coop unblock` (a SteamID or `all`) with their usage lines and `coop blocked` (the count from the status for one
@@ -724,9 +734,10 @@ fails the test. The `main/` tests load `main/fixture.lua` first, with UE4SS stub
 - `online/lobby/wiring_test` covers `coop sbo` and the SBO lobby's wiring (the arm at the recruiter, the tick, the
   title's put-back, coop off) and the recruiter's auto spawn pass every 250 ms on any save; then the lobby's input
   routing (menu_key, the pad's View, LB and RB, the keys with C's tabs on QWERTY and AZERTY, the mouse), the hall seats
-  (menu_key and View held 1 s stand EVE up while she sits, sit her near a seat SB's chairs left to menu_key, else open
-  B; the hint says Sit or Stand up, and hides while B is open; a seat read that raises is logged once and the rest of
-  the 250 ms pass runs), the engine calls behind SB's chairs (the class found in memory or loaded once, with LoadAsset's
+  (menu_key and View held 1 s stand EVE up while she sits, sit her near a seat SB's chairs left to menu_key, else
+  menu_key opens B and View held does nothing; the hint says Sit or Stand up and hides while B is open; a seat read
+  that raises is logged once and the rest of the 250 ms pass runs), the engine calls behind SB's chairs (the class
+  found in memory or loaded once, with LoadAsset's
   own error when it does not load, the deferred spawn in EVE's world with AlwaysSpawn, EnvActorName set before
   FinishSpawningActor, each part hidden with its collision off, the actor destroyed when a step raises, and the zone and
   row SB bound it to), its view and what its rows ask for (Search with the SBO lobby's room and hall words, Private with
@@ -854,6 +865,10 @@ fails the test. The `main/` tests load `main/fixture.lua` first, with UE4SS stub
   until +30 s with a guard who comes at +9 s, one who never comes and one 4 m off the point;
 - `online/modes/nightop/recruiter_text_test` also checks that `ui/text/culture.lua`'s `CULTURES` holds exactly the
   culture names of the recruiter's `TEXT`, the names `ui/text_test` reads;
+- `ui/kit/menu_hud_test` covers the SBO menu's HUD entry (`ui/kit/menu_hud.lua`) over a fake UMG; among its checks:
+  on a controller (any pad, an Xbox one in the test) SB's PlayStation LB glyph, then its D-pad Left glyph, for pad
+  chat, with no key cell and no arrow; neither glyph when one of the two textures is missing, with one line; the LB
+  glyph gone back on the keyboard; the lead counting the LB glyph.
 - `ui/kit/wheel_test` covers the wheel (`ui/kit/wheel.lua`) on a fake kit: the slot under a direction for 3 to 6
   slots, the stick's sectors, the pages split (11 emotes as 6 and 5), the game's piece sizes and pivots at 80 %, the
   open (the input taken with no cursor, the mouse centred), pointing with the stick and the mouse (past 60 units, once
@@ -874,7 +889,7 @@ fails the test. The `main/` tests load `main/fixture.lua` first, with UE4SS stub
   at once, and a hidden world's root left collapsed), the menu's mouse cursor, the focus put back after a click, the
   focus watchdog and the focus line it logs as it fires, text shadows and wrap, fixed groups, SB parts and the keyboard
   layout from the game's device. When the game clears the cursor and takes the input back, only a holder that asked for
-  it (the closet menu) takes the input again, at most once each half second; the menu, the guide and the chat box do
+  it (the SBO menu) takes the input again, at most once each half second; the menu, the guide and the chat box do
   not. It also checks that a root built while its look warms holds each texture it wanted once
   warmed, so a GC before the next build frees none of them. With the keep, every asset path and part class is wanted,
   no warm-up lookup runs until the keep settled (the root is built in its flat look meanwhile) and no `LoadAsset` runs
@@ -950,7 +965,9 @@ fails the test. The `main/` tests load `main/fixture.lua` first, with UE4SS stub
   second warp under the hold (a guest following her host), which keeps the black and counts the cap from its own
   controller; a disarm (a refused warp, coop off); the 60 s arm cap; a black that does not show; and a lift the native
   part cannot take, which still removes the veil;
-- `online/session/chat_test` covers the Thai leading vowels at a row's end;
+- `online/session/chat_test` covers the Thai leading vowels at a row's end and the function wheel's Chat entry (its
+  title, the box opened on its pad keyboard for a pad or no device and for typing for a key, a refusal's words, a
+  quiet refusal that says nothing, no box);
 - `online/session/join_test` covers the code box, then the join popups on a fake SB popup and on the kit panel that
   stands in for it. For the host's question: the popup filled before its Construct, SB's Accept and Decline, the cursor
   as its hover look, the seconds and a late name written on change only, the alert then SB's popup cues, the 1 s with no
@@ -1901,11 +1918,12 @@ vectors, a flipped tag bit, another session and the other direction refused, the
   `none fault`, an ask not taken yet);
 - `ui_pad_test`: the controller's events for the co-op menu (each press, up and down repeating while held, a D-pad
   diagonal read as up or down and the stick along its main axis, which keeps its pressed axis near 45 degrees, the
-  stick's thresholds, View held 1 s, D-pad Right held 1 s for the bike, LB, RB and Y once a press and in event order
-  with up's repeat going on, a disconnect, the event queue), which XInput slots each poll asks, `PadKeys` (a held
+  stick's thresholds, View held 1 s, D-pad Right held 1 s for the function wheel, LB, RB and Y once a press and in event
+  order with up's repeat going on, a disconnect, the event queue), which XInput slots each poll asks, `PadKeys` (a held
   button in every read until its release, a press and release inside one poll counted once, a repeat ignored, two
   controllers ORed, the stick pushed furthest, clamped values, unknown keys and ids outside 0 to 7 ignored, `clear()`,
-  the events from `PadKeys` as from XInput), Slate's handler slots pinned to the vtable and the Online tab's event
+  the events from `PadKeys` as from XInput), `PadFocus` (the hooks read with another window in front, a View hold there
+  giving the menu, a hold across a change of focus forgotten either way, XInput read only in front), Slate's handler slots pinned to the vtable and the Online tab's event
   posted into the queue in order with the pad's, a full queue dropping the newest; the emote wheel's reads: the right
   stick's sector (0 inside half its range, 1 to 72 clockwise from up), D-pad Left held 300 ms making event 13 once a
   hold (not at 299 ms, again after a release, forgotten with no pad), the right stick from XInput's slots and from
@@ -1913,7 +1931,10 @@ vectors, a flipped tag bit, another session and the other direction refused, the
   (let go before 0.3 s, no other D-pad direction held) making event 14 once at the release and never the wheel's
   event, D-pad Left held 0.3 s the wheel's only, LB held making no difference, another D-pad direction held during the
   press no tap, the stick held left no tap, a disconnect no tap, from `PadKeys` too; without `closet on`, a tap makes
-  no event 14, the tap from the next press once it is on;
+  no event 14, the tap from the next press once it is on; pad chat: D-pad Left pressed while LB was held at the last
+  step making event 15 once a press after its left (closet on or off), that hold making no event 13 at 0.3 s and no
+  event 14 at its release, the next D-pad Left alone the wheel's again, LB pressed after D-pad Left or in the same step
+  no event 15, from `PadKeys` too;
   X, L3 and R3 in the buttons from XInput's slots and `PadKeys`; the triggers from XInput's first pad and from
   `PadKeys` (0 to 1 as 0 to 255, clamped, the one pulled furthest, `clear()`);
 - `closet_keys_test`: the closet's reads as the DLL hands them to Lua (`closet/keys.h`): the camera's held keys as
@@ -1926,6 +1947,22 @@ vectors, a flipped tag bit, another session and the other direction refused, the
   window's, kept under another procedure put on top of ours, nothing for a window gone), X, L3 and R3 as `pad_bits`
   (1, 2, 4) and the right stick and triggers as `pad_level`'s `1 + 65 * which + level` (at rest, the ends, 260 at
   most);
+- `closet_equip_hold_test`: the closet's hold on the game's Equipment and Hair Salon input (`closet/equip_hold.h`):
+  `all` keeps every action but the pause key from the game, `camera` keeps the two triggers and Cancel, `pick` keeps
+  Confirm and the two triggers and passes Cancel, `off` and a level never sent keep nothing, coop off keeps nothing at
+  any level; the event's FName mapped against the pause key, the two triggers and the Cancel and Confirm names (any
+  other name and NAME_None are `other`); both pinned slots (each logic's
+  vtable slot 14), their functions and the FName globals (the hooks chain through `ui/pause_tab.h`'s `may_swap`, which
+  `pause_tab_test` checks);
+- `closet_pause_open_test`: the open of the game's pause menu on its Equipment page for the SBO menu's Closet row
+  (`closet/pause_open.h`): the four answer codes Lua reads, the plan for each state (no menu and playing: the game's
+  request; not playing or a request waiting: nothing; the menu open on Equipment: nothing; on another tab: the game's
+  tab change; the tab lock on: nothing), the answer read back after the request and the pinned addresses;
+- `closet_sb_equip_test`: the game's equipped suit, hair, earring and face accessory of our EVE for the closet's presets
+  (`closet/sb_equip.h`) over a fake memory: EVE through the world's actor manager, the map lookup (a bucket, a chain,
+  the hash pointer or the inline hash, an empty map), the text Lua reads (`<type>=<row>:<variation>`, `-` for no item
+  or a None name, `?` for a name that does not read, `none` with no EVE), the stream of one character a call and the
+  pinned offsets;
 - `closet_packs_test`: the CNS pack list for `closet/packs.lua` (`closet/packs.h`, `coop-cns-packs.txt`): only CNS
   packs, `<size> <time> <path>` in decimal, sorted by path, the path's spaces and `\` kept, empty text without packs,
   256 lines at most; a path with letters outside ASCII ending in a tab and its copy's name (`coop-cns-pack-<n>.json`,

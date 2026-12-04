@@ -4,7 +4,7 @@
 -- Group play's wiring (online/group/): the teleport screen's tabs, the friend's revive and the follow.
 return {
 uses={'online.partner','online.modes.nightop','world.maps.sboxion'},
-exports={'region_tabs','group','travel'},
+exports={'region_tabs','group','travel','camp_wheel'},
 new=function(M)
 local print,log=M.print,M.log
 -- The teleport screen's extra tabs (online/group/region_tabs.lua), logging [RT] lines. Their records come from the
@@ -37,6 +37,8 @@ if M.link then
         night=function() return M.night.running() end,cutscene=function() return M.group.cutscene_playing() end,
         back=function() return M.group.back() end,xion=xion})
 end
+-- The function wheel's Warp to last camp (main/functions.lua gathers it): busy without the Steam link (no M.travel).
+M.camp_wheel=require('online.group.travel').entry(function() return M.travel end,M.words)
 return require('online.group.commands').new({coop_slot=M.coop_slot,group=function() return M.group end,
     travel=function() return M.travel end})
 end,

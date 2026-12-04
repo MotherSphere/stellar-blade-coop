@@ -10,7 +10,7 @@ Score attack has not been tested in game yet. Its code has run only in the tests
 
 ## Starting a round
 
-1. In the SBO lobby, open the lobby menu (F5, or View held for 1 s). Its first four rows are the modes: Free-for-all,
+1. In the SBO lobby, open the lobby menu (F5). Its first four rows are the modes: Free-for-all,
    Score attack, Doro race and More modes. Score attack is picked when the menu first opens, marked `picked`. Select on
    Free-for-all, Score attack or Doro race picks that mode for Search and Private match until the mod reloads.
 2. Search joins an open public score attack lobby, or hosts one
@@ -67,7 +67,7 @@ sends nothing:
 
 | Notice | When |
 | --- | --- |
-| `Score attack is off in Options: you sit out this round.` | `scoreattack=off` |
+| `Score attack is off in the SBO menu's Settings: you sit out this round.` | `scoreattack=off` |
 | `Get off the bike to play the next round.` | EVE rides the [bike](../../vehicles/bike.md) |
 | `Get up from your seat to play the next round.` | Stellar Blade's own chair seats EVE in a [hall lobby](../lobby.md#hall-lobbies) |
 | `A Night Operation run is on: you sit out this round.` | A [Night Operation](nightop.md) run or a challenge of `coop challenge` is on |

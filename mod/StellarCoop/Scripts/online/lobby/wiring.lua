@@ -216,13 +216,14 @@ end
 -- The lobby's screens closed, the view back to EVE and the room's overlay on (design-lobby 2.7): Back and "Waiting
 -- room" on B, menu_key or View held 1 s while B or C is open.
 function M.lobby_room() M.lobby.close(); M.sbo.to_room(); M.lobby.room(true) end
--- In the lobby world, menu_key and View held 1 s away from a seat: B, then the view on the menu camera.
+-- In the lobby world, menu_key away from a seat: B, then the view on the menu camera.
 local function lobby_menu()
     local ok,why=M.lobby.open('menu')
     if ok then M.sbo.to_menu() else M.report(false,why) end
 end
--- In the lobby world with no lobby screen open, menu_key and View held 1 s: EVE stands up while she sits on a hall seat,
--- sits on one within reach that SB's chairs left to menu_key (no chair bound there), else B opens.
+-- In the lobby world with no lobby screen open, menu_key: EVE stands up while she sits on a hall seat, sits on one within
+-- reach that SB's chairs left to menu_key (no chair bound there), else B opens. View held 1 s comes here only while
+-- seat_hint has a word (seated or near a seat); away from a seat it does nothing (main/input.lua).
 function M.lobby_key()
     if M.sbo.seated() then return M.report(M.sbo.stand()) end
     local seat=M.sbo.near_seat()

@@ -28,14 +28,15 @@ quarter()
 assert(kit_shown.line_hint and kit_views.line_hint.text.s=='F5  '..T.en.lift_operate,
     tostring(kit_views.line_hint and kit_views.line_hint.text.s))
 key('F5')
-assert(lift.presses==1 and not kit_shown.menu and last()=='[StellarCoop] OK: coop lift: the ride down to SBO Xion starts\n',
+assert(lift.presses==1 and not kit_shown.sbo_menu
+    and last()=='[StellarCoop] OK: coop lift: the ride down to SBO Xion starts\n',
     last())
 pd.q[#pd.q+1]=7 -- View held 1 s.
 loops[1].f()
 assert(lift.presses==2,'View held 1 s presses it too')
 lift.near_now=false
 key('F5')
-assert(lift.presses==2 and kit_shown.menu,'Away from the cabin menu_key opens the co-op menu')
+assert(lift.presses==2 and kit_shown.sbo_menu,'Away from the cabin menu_key opens the SBO menu')
 coop('off')
 assert(lift.stops==1,'coop off stops the lift')
 io.stdout:write('xionlift_wiring_test ok\n') -- The fixture's print keeps lines for last().

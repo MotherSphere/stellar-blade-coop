@@ -102,6 +102,13 @@ public:
              (r.ping < 0 ? std::string("-") : std::to_string(r.ping)) + " " + (r.pal ? "1 " : "0 ") + word(r.zone) +
              " " + word(r.camp) + " " + word(r.rules) + " " + r.name + "\n";
     }
+    // The friend picker (friends): "pals=<n>", then each online Steam friend in Steam's order: "pal=<SteamID>
+    // <EPersonaState 1 to 6> <name>", the name last.
+    if (pals_on_) {
+      s += "pals=" + std::to_string(pals_.size()) + "\n";
+      for (const Pal &p : pals_)
+        s += "pal=" + std::to_string(p.id) + " " + std::to_string(p.state) + " " + p.name + "\n";
+    }
     for (auto &p : peers_)
       s += "peer=" + std::to_string(p.id) + " name=" + p.name + " hello=" + (p.hello_received ? "1" : "0") +
            " accepted=" + (p.accepted ? "1" : "0") + " compatible=" + (p.compatible ? "1" : "0") +

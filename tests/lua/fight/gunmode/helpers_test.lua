@@ -28,6 +28,14 @@ do
     local t={}
     Input.tap(t,true,0,0.4); assert(Input.tap(t,false,0.2,0.4)==true)
     Input.tap(t,true,1,0.4); assert(Input.tap(t,false,1.9,0.4)==false)
+    -- The function wheel's 1 s hold of D-pad Right, released: no toggle (the tap window, cfg.pad_tap, is 0.4 s).
+    local s,pad=Input.state(),true
+    local function down(n) return n==Input.TOGGLE_PAD and pad end
+    Input.read(s,down,10,Config.DEFAULTS,nil)
+    pad=false
+    assert(Input.read(s,down,11,Config.DEFAULTS,nil).toggle==false,'A released 1 s hold is not gun mode')
+    pad=true; Input.read(s,down,20,Config.DEFAULTS,nil); pad=false
+    assert(Input.read(s,down,20.2,Config.DEFAULTS,nil).toggle==true,'A 0.2 s tap still toggles')
 end
 
 -- 3. The crosshair point in EVE's yaw frame: forward, right, up.

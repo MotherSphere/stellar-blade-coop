@@ -106,74 +106,135 @@ function Parser:number()
     return n
 end
 
-function Parser:value(depth)
-    if depth > 64 then self:fail('nested too deep') end
-    local c = self:peek()
-    if c == '{' then
-        local object = {}
-        self.at = self.at + 1
-        if self:peek() == '}' then self.at = self.at + 1 return object end
-        while true do
-            if self:peek() ~= '"' then self:fail('expected a key') end
-            local key = self:string()
-            if self:peek() ~= ':' then self:fail('expected : after key "' .. key .. '"') end
-            self.at = self.at + 1
-            object[key] = self:value(depth + 1)
-            c = self:peek()
+-- The words a literal may be.
+local WORDS = {['true'] = true, ['false'] = false, null = Json.null}
+-- The scalar at self.at (c: its first character, after skip): a string, a number, true, false or null.
+function Parser:scalar(c)
+    if c == '"' then return self:string() end
+    if c == '-' or c:match('%d') then return self:number() end
+    for word, result in pairs(WORDS) do
+        if self.text:sub(self.at, self.at + #word - 1) == word then
+            self.at = self.at + #word
+            return result
+        end
+    end
+    self:fail(c == '' and 'unexpected end of text' or 'unexpected character ' .. c)
+end
+
+-- An object's key and its colon.
+function Parser:key()
+    if self:peek() ~= '"' then self:fail('expected a key') end
+    local key = self:string()
+    if self:peek() ~= ':' then self:fail('expected : after key "' .. key .. '"') end
+    self.at = self.at + 1
+    return key
+end
+
+-- Measured in game ('packs' passes of 16 to 51 ms, a large pack decoded in one pass; a 929 KB pack
+-- decodes in about 156 ms): the decode is a loop over its own stack of open containers (no recursion), so it can stop
+-- between two values and go on at its next call. Its state: depth, ts (the open tables), objs (whether each is an
+-- object), keys (each object's key), state ('value': one to read, 'put': self.v to place, 'next': after a value). run
+-- answers true and the value once the text ended; false once budget s went by (clock given, read every Json.EVERY
+-- values placed).
+Json.EVERY = 64
+function Parser:run(budget, clock)
+    local ts, objs, keys = self.ts, self.objs, self.keys
+    local began, n = clock and clock(), 0
+    while true do
+        local state, d = self.state, self.depth
+        if state == 'value' then
+            if d > 64 then self:fail('nested too deep') end
+            local c = self:peek()
+            if c == '{' or c == '[' then
+                self.at = self.at + 1
+                local object = c == '{'
+                if self:peek() == (object and '}' or ']') then
+                    self.at = self.at + 1
+                    self.v, self.state = {}, 'put'
+                else
+                    d = d + 1
+                    self.depth, ts[d], objs[d] = d, {}, object
+                    if object then keys[d] = self:key() end
+                end
+            else
+                self.v, self.state = self:scalar(c), 'put'
+            end
+        elseif state == 'put' then
+            if d == 0 then
+                if self:peek() ~= '' then self:fail('text after the value') end
+                return true, self.v
+            end
+            local t = ts[d]
+            if objs[d] then t[keys[d]] = self.v else t[#t + 1] = self.v end
+            self.v, self.state = nil, 'next'
+            n = n + 1
+            if clock and n % Json.EVERY == 0 and clock() - began >= budget then return false end
+        else -- 'next': after a value in the open container d.
+            local object = objs[d]
+            local close = object and '}' or ']'
+            local c = self:peek()
             if c == ',' then
                 self.at = self.at + 1
-                if self:peek() == '}' then self.at = self.at + 1 return object end -- trailing comma
-            elseif c == '}' then
+                if self:peek() == close then
+                    c = close -- A trailing comma.
+                else
+                    if object then keys[d] = self:key() end
+                    self.state = 'value'
+                end
+            elseif c ~= close then
+                self:fail(object and 'expected , or }' or 'expected , or ]')
+            end
+            if c == close then
                 self.at = self.at + 1
-                return object
-            else
-                self:fail('expected , or }')
+                self.v, self.state, self.depth, ts[d], keys[d] = ts[d], 'put', d - 1, nil, nil
             end
         end
-    elseif c == '[' then
-        local array = {}
-        self.at = self.at + 1
-        if self:peek() == ']' then self.at = self.at + 1 return array end
-        while true do
-            array[#array + 1] = self:value(depth + 1)
-            c = self:peek()
-            if c == ',' then
-                self.at = self.at + 1
-                if self:peek() == ']' then self.at = self.at + 1 return array end
-            elseif c == ']' then
-                self.at = self.at + 1
-                return array
-            else
-                self:fail('expected , or ]')
-            end
-        end
-    elseif c == '"' then
-        return self:string()
-    elseif c == '-' or c:match('%d') then
-        return self:number()
-    else
-        for word, result in pairs({['true'] = true, ['false'] = false, null = Json.null}) do
-            if self.text:sub(self.at, self.at + #word - 1) == word then
-                self.at = self.at + #word
-                return result
-            end
-        end
-        self:fail(c == '' and 'unexpected end of text' or 'unexpected character ' .. c)
     end
 end
 
-function Json.decode(text)
-    if type(text) ~= 'string' then return nil, 'not text' end
+local function parser_of(text)
     if text:sub(1, 3) == '\239\187\191' then text = text:sub(4) end -- UTF-8 BOM
-    local parser = setmetatable({text = text, at = 1}, Parser)
-    local ok, result = pcall(function()
-        local value = parser:value(0)
-        if parser:peek() ~= '' then parser:fail('text after the value') end
-        return value
-    end)
-    if ok then return result end
-    if type(result) == 'table' and result.json_error then return nil, result.json_error end
-    return nil, tostring(result)
+    return setmetatable({text = text, at = 1, ts = {}, objs = {}, keys = {}, depth = 0, state = 'value'}, Parser)
+end
+-- A raise of run as decode's why.
+local function why_of(e)
+    if type(e) == 'table' and e.json_error then return e.json_error end
+    return tostring(e)
+end
+
+-- Json.steps' last answer {text, value, why}, given to the next Json.decode of that same text once.
+local kept = nil
+
+function Json.decode(text)
+    if kept and kept[1] == text then
+        local k = kept
+        kept = nil
+        return k[2], k[3]
+    end
+    if type(text) ~= 'string' then return nil, 'not text' end
+    local parser = parser_of(text)
+    local ok, _, value = pcall(parser.run, parser)
+    if ok then return value end
+    return nil, why_of(_)
+end
+
+-- Json.steps(text) -> step(budget, clock): the decode in steps. Each call decodes until budget s went by (clock:
+-- default os.clock) and answers false while text is left, else true and decode's answers (again at each later call).
+-- Its answer is kept for the next Json.decode of that same text (closet/cns_import.lua's parse after closet/packs.lua's
+-- steps), which then decodes nothing.
+function Json.steps(text)
+    local parser = type(text) == 'string' and parser_of(text) or nil
+    local answer = not parser and {nil, 'not text'} or nil
+    return function(budget, clock)
+        if not answer then
+            local ok, done, value = pcall(parser.run, parser, budget or math.huge, clock or os.clock)
+            if ok and not done then return false end
+            answer = ok and {value} or {nil, why_of(done)}
+            parser = nil
+            kept = {text, answer[1], answer[2]}
+        end
+        return true, answer[1], answer[2]
+    end
 end
 
 return Json

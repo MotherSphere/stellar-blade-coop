@@ -53,9 +53,10 @@ local path_of=Made.path_of
 
 -- A new component on EVE wearing mesh: master-posed to her body when on_body (the body mesh's skeleton), else on the
 -- head socket. Returns it and, when its tag did not hold, why (a Lua reload cannot sweep it then). Raises when none
--- is made or a call fails; a component made before the failing call is destroyed first.
-function Made.put(eve,mesh,on_body)
-    local body=assert(valid(eve.Mesh),'EVE has no body mesh')
+-- is made or a call fails; a component made before the failing call is destroyed first. body: the component it
+-- follows (eve.Mesh when nil; the studio's Mesh_Body for the Equipment page's preview).
+function Made.put(eve,mesh,on_body,body)
+    body=assert(valid(body or eve.Mesh),'EVE has no body mesh')
     local c=valid(eve:AddComponentByClass(find(Made.CLASS),true,
         {Translation={X=0,Y=0,Z=0},Rotation={X=0,Y=0,Z=0,W=1},Scale3D={X=1,Y=1,Z=1}},false))
     if not c then error('could not make a head component on EVE',0) end

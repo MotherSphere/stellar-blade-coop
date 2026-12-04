@@ -86,7 +86,7 @@ start with `coop`.
 
 | Page | What it covers |
 | --- | --- |
-| [Stellar Closet](closet/closet.md) | EVE's outfits as pieces in slots, `coop closet` |
+| [Stellar Closet](closet/closet.md) | EVE's outfits as pieces in slots on the pause menu's Equipment page, `coop closet` |
 | [Importing CNS-format packs](closet/cns-import.md) | How `*.dekcns.json` packs map to items, the clean-room rules |
 
 ## Characters

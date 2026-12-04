@@ -26,7 +26,8 @@ for _,words in ipairs({{'nope'},{'status','x'},{'stop','1'},{'start','1','2'},{'
 end
 ok,line=Cmd.fish('stop')
 assert(not ok and line=='No fishing tournament is on.',line)
-for why,words in pairs({off='Fishing tournament is off in Options.',slot='Load a co-op save to fish in the tournament.',
+for why,words in pairs({off="Fishing tournament is off in the SBO menu's Settings.",
+        slot='Load a co-op save to fish in the tournament.',
         table='Could not read the fish table.'}) do
     fish=why
     ok,line=Cmd.fish('start')

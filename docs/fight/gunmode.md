@@ -120,7 +120,7 @@ rifle changes:
 
 | Key | Pad | What it does |
 | --- | --- | --- |
-| G (`gun_key`) | A tap of D-pad Right | Rifle out or away. A hold of D-pad Right is the bike's |
+| G (`gun_key`) | A tap of D-pad Right | Rifle out or away. A hold of D-pad Right opens the [function wheel](../players/interface.md#function-wheel) |
 | RMB (held) | LT (held) | Firing mode: the camera comes over her shoulder, the laser sight and the reticle come up |
 | LMB | RT | In firing mode: full auto. Without RMB / LT: hip fire ([Firing mode](#firing-mode)) |
 | Space | A | In firing mode: jump, still firing |
@@ -350,6 +350,8 @@ While the rifle is out, `UE4SS.log` has a `[GM]` line every 10 s: `perf: tick <a
 | --- | --- |
 | `coop gun` | Rifle out or away, as `gun_key` does |
 | `coop gun status` | On or off, firing mode or not, the key, the rounds fired |
+
+The [function wheel](../players/interface.md#function-wheel) runs it too.
 
 ## Settings
 

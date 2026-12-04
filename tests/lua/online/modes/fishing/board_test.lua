@@ -190,7 +190,7 @@ board.notice('starts','ABCDEFGHIJKLMNOPQRS',10)
 board.notice('out','off'); board.notice('out','slot'); board.notice('out','table')
 board.notice('reloaded')
 assert(told[3]=='ABCDEFGHIJKLMNOP... starts a fishing tournament: 10 min.',told[3])
-assert(told[4]=='Fishing tournament is off in Options.' and told[5]=='Load a co-op save to fish in the tournament.')
+assert(told[4]=="Fishing tournament is off in the SBO menu's Settings." and told[5]=='Load a co-op save to fish in the tournament.')
 assert(told[6]=='Could not read the fish table.' and told[7]==en.fishing.reloaded and #told==7)
 -- With the kit off: GO, each change of our place or points, our end, the first three, our place and a new personal
 -- best, each once.

@@ -46,7 +46,8 @@
 -- (ready), then probes its own camp, which is in no table, without the activation read: the camp achievements count
 -- only named ZoneEnvSpawn rows turned On, and none names its row. coop mxiii leave takes camps() (the read's travel
 -- camps and the camp EVE respawns at) and probes one of them as coop travel probe does. A Lua error turns the follow
--- off for the run.
+-- off for the run. rested(), the function wheel's Warp to last camp, probes the camp EVE respawns at the same way, for
+-- the host too: his guests follow him as after any travel of his. A guest's press is refused.
 -- coop travel spot [<world>] <x> <y> <z> (a test tool): the spot warp alone, under coop travel probe's guards; a world
 -- of core/worlds.lua puts its FName in the warp's record.
 -- SBO Xion (world/maps/sboxion, read through o.xion): its zone row has type 5 for SB's arrival rules, so the host on
@@ -700,11 +701,13 @@ function Travel.new(o)
         end)
     end
     -- Why coop travel probe cannot call now, or nil. any: a camp outside the table (coop mxiii's,
-    -- world/maps/matrix13/level/travel.lua).
-    local function refusal(alias,any)
+    -- world/maps/matrix13/level/travel.lua). lead: the host may call too (rested(), the group follows him).
+    local function refusal(alias,any,lead)
         local mode=link.mode()
         if mode==nil then return 'the Steam link is not ready yet: try again in a moment' end
-        if mode~='none' then return 'coop travel probe is solo only: leave the session first (coop leave)' end
+        if mode~='none' and not (lead and mode=='host') then
+            return 'coop travel probe is solo only: leave the session first (coop leave)'
+        end
         local slot=line('slot')
         if not slot:find('^slot=coop ') then
             return 'coop travel probe runs on a co-op save only (name slot 04 in StellarCoopSlot.txt); now '
@@ -856,10 +859,11 @@ function Travel.new(o)
             return text==nil,text
         end)
     end
-    -- coop travel probe <camp>: the native call alone, for one of the table's camps (any: any camp, coop mxiii's).
-    function self.probe(alias,any)
+    -- coop travel probe <camp>: the native call alone, for one of the table's camps (any: any camp, coop mxiii's;
+    -- lead: the host may call too, as refusal says).
+    function self.probe(alias,any,lead)
         return guard(function()
-            local text=refusal(alias,any)
+            local text=refusal(alias,any,lead)
             if text then return false,text end
             local c=name_of(alias)
             if not c then return false,alias..' is not a name in this game yet (FNAME_Find)' end
@@ -868,6 +872,36 @@ function Travel.new(o)
             return true,'travel '..alias..' asked: the result follows in this log and in coop-link.log'
         end)
     end
+    -- The function wheel's Warp to last camp: solo or the host (the guests follow him through the follow), on a co-op
+    -- save, to the camp EVE respawns at when the read lists it among the table's camps, through probe. true,'going', or
+    -- false and guest (the host leads), coop, none (no such camp, no fallback) or busy (no link, no read, probe's guards).
+    function self.rested()
+        return guard(function()
+            local mode=link.mode()
+            if mode==nil then return false,'busy' end
+            if mode=='guest' then return false,'guest' end
+            if not line('slot'):find('^slot=coop ') then return false,'coop' end
+            local camps,rested=self.camps()
+            if not camps then return false,'busy' end
+            local listed=false
+            for _,alias in ipairs(camps) do listed=listed or alias==rested end
+            if not listed then return false,'none' end
+            local asked,said=self.probe(rested,nil,true)
+            log('travel: last camp '..rested..': '..tostring(said))
+            return asked==true,asked and 'going' or 'busy'
+        end)
+    end
     return self
+end
+-- The function wheel's entry (main/functions.lua gathers it as M.camp_wheel): Warp to last camp through rested().
+-- travel: function() -> the follow or nil (no Steam link); words: function() -> the player's words.
+function Travel.entry(travel,words)
+    return {title=function(w) return w.travel.camp end,run=function()
+        local t=travel()
+        local ok,key=false,'busy'
+        if t then ok,key=t.rested() end
+        local tr=words().travel
+        return ok==true,'last camp: '..tostring(key),tr['camp_'..tostring(key)] or tr.busy
+    end}
 end
 return Travel

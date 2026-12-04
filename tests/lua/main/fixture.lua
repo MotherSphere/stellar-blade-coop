@@ -190,6 +190,7 @@ fake_link={
     wait=function() return link_wait end,
     stranger=function() return link_stranger end,
     lobby=function() return link_lobby end,
+    pals=function() return link_pals end, -- The friend picker's (ui/kit/friend_picker.lua); link_pals: nil until set.
     ping=function() return friend_linked and ping_ms or nil end, -- The real one: none before she is linked.
     mate=function() return mate_v end,
     paks=function() return paks_v end,
@@ -422,9 +423,12 @@ package.loaded['fight.enemies.spectate']={new=function(o)
         test=function() return true,'spectate test asked' end,status=function() return 'spectate: native on' end}
 end}
 -- The follow (online/group/travel.lua): what travel.new got (o), its ticks' clocks, follow_key's presses, coop
--- travel probe's camps, coop travel spot's words and the member its go(id) got last (gone).
+-- travel probe's camps, coop travel spot's words and the member its go(id) got last (gone). Its wheel entry (entry,
+-- travel_test tests it) runs as busy.
 tv={o=nil,ticks={},presses=0,probes={},spots={}}
-package.loaded['online.group.travel']={new=function(o)
+package.loaded['online.group.travel']={entry=function(_,words)
+    return {title=function(w) return w.travel.camp end,run=function() return false,'last camp: busy',words().travel.busy end}
+end,new=function(o)
     tv.o=o
     return {tick=function(t) tv.ticks[#tv.ticks+1]=t end,
         press=function() tv.presses=tv.presses+1; return true,'asked the host for camps' end,
@@ -560,7 +564,10 @@ package.loaded['closet.dress']={USE='Use: coop closet wear',parse=function(w) re
     cl.o=o
     return {wear=function(c) cl.wears[#cl.wears+1]=c; return true,'cl wear' end,off=function() return true,'cl off' end,
         restore=function() cl.restores=cl.restores+1 end,tick=function() cl.ticks=cl.ticks+1 end,
-        stop=function() cl.stops=cl.stops+1 end,status=function() return 'closet: nothing worn' end}
+        stop=function() cl.stops=cl.stops+1 end,status=function() return 'closet: nothing worn' end,
+        installed=function() return true end,game_look=function() end,previewing=function() return false end,
+        choices=function() return {} end,plan=function() end,parts=function() return {} end,
+        revert=function() return true end}
 end}
 -- coop character's wear (characters/wear.lua; characters/wear_test tests it): what new got, its ticks and stops. No
 -- character is worn. It never runs: link.store here gives a name, not a file.
@@ -571,25 +578,16 @@ package.loaded['characters.wear']={new=function(o)
         status=function() return true,'ch status' end,worn=function() end,
         tick=function() ch.ticks=ch.ticks+1 end,stop=function() ch.stops=ch.stops+1 end}
 end}
--- The closet menu's camera (closet/ui/camera.lua; closet/camera_test tests it, closet/menu_test its wiring): what new
--- got. It never runs: link.store here gives a name, not a file.
-cc={}
-package.loaded['closet.ui.camera']={FILE='coop-closet-camera.txt',region=function() return 'full' end,new=function(o)
-    cc.o=o
-    return {open=function() end,close=function() end,stop=function() end,tick=function() end,word=function() end,
-        running=function() return false end,mode=function() return 'region' end,
-        hold_back=function() return false end,take_back=function() return false end}
-end}
--- coop closet thumbs (closet/thumbs.lua; closet/thumbs_test tests it, closet/menu_test the tiles' pictures): what new
+-- coop closet thumbs (closet/thumbs.lua; closet/thumbs_test tests it): what new
 -- got, its ticks and stops. No picture is there. It never runs: link.store here gives a name, not a file.
 th={ticks=0,stops=0}
-package.loaded['closet.thumbs']={FILE='coop-closet-thumbs.txt',FULL='full',fs={exists=function() return false end},
+package.loaded['closet.thumbs']={FILE='coop-closet-thumbs.txt',FULL='full',fs={exists=function() return false end},prepare=function() end,framing_off=function() end,
     file=function(root,id,slot) return root..'\\closet-thumbs\\'..id..'\\'..slot..'.png' end,new=function(o)
     th.o=o
     return {run=function() return true,'th run' end,tick=function() th.ticks=th.ticks+1 end,
         stop=function() th.stops=th.stops+1 end,running=function() return false end}
 end}
--- The closet's colour layer (closet/colour.lua; closet/colour_test tests it, closet/menu_test its wiring): what new
+-- The closet's colour layer (closet/colour.lua; closet/colour_test tests it): what new
 -- got, its ticks and stops. Every role is off. It never runs: link.store here gives a name, not a file.
 co={ticks=0,stops=0}
 package.loaded['closet.colour']={FILE='coop-closet-colour.txt',ROLES={'primary','secondary','accent','glow'},
@@ -597,18 +595,20 @@ package.loaded['closet.colour']={FILE='coop-closet-colour.txt',ROLES={'primary',
     co.o=o
     return {tick=function() co.ticks=co.ticks+1 end,stop=function() co.stops=co.stops+1 end,
         get=function() return 'off' end,set=function() return true,'co set' end,step=function() return true end,
-        off=function() return true,'co off' end}
+        off=function() return true,'co off' end,painter=function() return function() return 0 end end,
+        words=function() return '' end}
 end}
--- The closet's shape layer (closet/shape.lua; closet/shape_test tests it, closet/menu_test its wiring): what new got,
+-- The closet's shape layer (closet/shape.lua; closet/shape_test tests it): what new got,
 -- its ticks and stops. No row, every value 0. It never runs: link.store here gives a name, not a file.
 sh={ticks=0,stops=0}
 package.loaded['closet.shape']={FILE='coop-closet-shape.txt',STEP=10,USE='Use: coop closet shape',new=function(o)
     sh.o=o
     return {tick=function() sh.ticks=sh.ticks+1 end,stop=function() sh.stops=sh.stops+1 end,
         rows=function() return {} end,get=function() return 0 end,set=function() return true,'sh set' end,
-        step=function() return true end,off=function() return true,'sh off' end}
+        step=function() return true end,off=function() return true,'sh off' end,
+        painter=function() return function() return 0 end end}
 end}
--- The closet's options layer (closet/options.lua; closet/options_test tests it, closet/menu_test its wiring): what new
+-- The closet's options layer (closet/options.lua; closet/options_test tests it): what new
 -- got, its ticks and stops. No outfit has a kept value. It never runs: link.store here gives a name, not a file.
 op={ticks=0,stops=0}
 package.loaded['closet.options']={FILE='coop-closet-options.txt',USE='Use: coop closet option',new=function(o)
@@ -616,20 +616,42 @@ package.loaded['closet.options']={FILE='coop-closet-options.txt',USE='Use: coop 
     return {tick=function() op.ticks=op.ticks+1 end,stop=function() op.stops=op.stops+1 end,
         toggles=function() return {} end,variant=function() return 1 end,get=function() end,
         set=function() return true,'op set' end,set_variant=function() return true,'op variant' end,
-        reset=function() return true,'op reset' end,off=function() return true,'op off' end}
+        reset=function() return true,'op reset' end,off=function() return true,'op off' end,
+        painter=function() return function() return 0 end,{} end}
 end}
--- The closet's presets and favourites (closet/presets.lua; closet/presets_test tests it, closet/menu_test its rows):
+-- The closet's presets and favourites (closet/presets.lua; closet/presets_test tests it):
 -- what new got. No preset and no favourite. It never reads: link.store here gives a name, not a file.
 pr={}
-package.loaded['closet.presets']={FILE='coop-closet-presets.txt',USE='Use: coop closet preset',new=function(o)
+package.loaded['closet.presets']={FILE='coop-closet-presets.txt',BACKUP='coop-closet-presets-v1.txt',
+    USE='Use: coop closet preset',new=function(o)
     pr.o=o
     return {list=function() return {} end,is_fav=function() return false end,fav=function() return true,'pr fav' end,
         save=function() return 1,'pr save' end,wear=function() return true,'pr wear' end,
-        delete=function() return true,'pr delete' end,rename=function() return true,'pr rename' end}
+        delete=function() return true,'pr delete' end,rename=function() return true,'pr rename' end,
+        overwrite=function() return true,'pr overwrite' end,choices=function() return nil end}
 end}
--- The closet's HUD entry (closet/ui/hud.lua; closet/hud_test tests it): the keys its ticks got and its hides.
+-- The studio camera (closet/equip/camera.lua; closet/equip/camera_test tests it): what new got. Each of its fields
+-- does nothing.
+cc={}
+package.loaded['closet.equip.camera']={FILE='coop-closet-studio.txt',new=function(o)
+    cc.o=o
+    return setmetatable({},{__index=function() return function() end end})
+end}
+-- The Equipment page's controller (closet/equip/page.lua; closet/equip/page_test tests it): what new got, shown()
+-- (ce.shown), the words its pad, key and click got while it shows and what they answer then (ce.answer), its forgets
+-- (ce.forgets).
+ce={}
+package.loaded['closet.equip.page']={TICK=0.1,new=function(o)
+    ce.o,ce.shown,ce.answer,ce.pads,ce.keys,ce.clicks,ce.forgets=o,false,true,{},{},{},0
+    local function got(list,w) if not ce.shown then return false end list[#list+1]=w; return ce.answer end
+    return {shown=function() return ce.shown end,pad=function(w) return got(ce.pads,w) end,
+        key=function(w) return got(ce.keys,w) end,click=function(b) return got(ce.clicks,b) end,
+        tick=function() end,forget=function() ce.forgets=ce.forgets+1 end,stop=function() end,filter=function() return 'all' end,
+        sorting=function() return ce.sorting==true end}
+end}
+-- The SBO menu's HUD entry (ui/kit/menu_hud.lua; ui/kit/menu_hud_test tests it): the keys its ticks got and its hides.
 hu={keys={},hides=0}
-package.loaded['closet.ui.hud']={helpers=function(env) hu.env=env; return {} end,new=function()
+package.loaded['ui.kit.menu_hud']={helpers=function(env) hu.env=env; return {} end,new=function()
     return {tick=function(key) hu.keys[#hu.keys+1]=key or 'none' end,hide=function() hu.hides=hu.hides+1 end}
 end}
 -- coop scene (story/scenes/scene.lua; scene_test tests it): what new got (log), its commands, restores, ticks and
@@ -890,7 +912,11 @@ package.loaded['online.lobby.ui.lobby']={new=function(o)
             lb.screen=which
             return true
         end,
-        close=function() said('close'); lb.screen,lb.ask=nil,nil end,
+        close=function() -- As the real one, the game's input given back.
+            said('close')
+            if lb.screen then o.kit.input(false,'lobby') end
+            lb.screen,lb.ask=nil,nil
+        end,
         nav=function(what) said('nav',what) end,
         popup=function(id,answer) said('popup',id); lb.ask=answer; return true end,
         count=function(left,now) said('count',left,now) end,
@@ -918,7 +944,7 @@ package.loaded['online.session.ui.sessions']={new=function(o)
             ss.open=true
             return true
         end,
-        close=function() said('close'); ss.open=false end,
+        close=function() said('close'); if ss.open then o.kit.input(false,'sessions') end; ss.open=false end,
         nav=function(what) said('nav',what) end,
         slow=function(shown) ss.slows[#ss.slows+1]=shown end,
         tick=function() end,
@@ -949,7 +975,7 @@ package.loaded['online.session.ui.create']={new=function(o)
             cr.open=true
             return true,'Create a session is open'
         end,
-        close=function() said('close'); cr.open=false end,
+        close=function() said('close'); if cr.open then o.kit.input(false,'create') end; cr.open=false end,
         nav=function(what) said('nav',what) end,
         slow=function(shown) cr.slows[#cr.slows+1]=shown end,
         tick=function() end}
@@ -961,7 +987,7 @@ end}
 -- gives the last one read). kit_slow_cost: the seconds its slow pass takes on the fake clock.
 kit_calls,kit_opts,menu_view,kit_ready,kit_off,kit_paused,kit_language,kit_sounds={},nil,nil,false,false,false,nil,{}
 language_reads=0 -- kit.language(): a game call.
-menu_place,kit_input,input_asks,input_refused=nil,false,0,false -- refused: the kit turns off as it takes it.
+menu_place,strip_view,kit_input,input_asks,input_refused=nil,nil,false,0,false -- refused: the kit turns off as it takes it.
 kit_language_seen=nil
 -- The groups' views by name; who holds the input (nil: the menu); the chat box's text and how often it was focused;
 -- the code box's text.
@@ -1017,7 +1043,9 @@ package.loaded['ui.kit.kit']={kit=function(opts)
             kit_order[#kit_order+1]=name
             kit_shown[name]=place.shown==true
             kit_views[name]=build(builder(name))
-            if name=='menu' then assert(place.hit); menu_place,menu_view=place,kit_views.menu end
+            -- The SBO menu's body (its rows, detail and status lines) and its strip (tabs and title).
+            if name=='sbo_menu_body' then assert(place.hit); menu_place,menu_view=place,kit_views[name] end
+            if name=='sbo_menu' then strip_view=kit_views[name] end
         end,
         slow=function(up,title)
             kit_calls[#kit_calls+1]='slow '..tostring(up)..(title and ' title' or '')
@@ -1030,10 +1058,10 @@ package.loaded['ui.kit.kit']={kit=function(opts)
         show=function(name,on) -- As the kit: on change only.
             if (kit_shown[name]==true)==(on==true) then return end
             kit_shown[name]=on==true
-            kit_calls[#kit_calls+1]='show '..(name=='menu' and '' or name..' ')..tostring(on)
+            kit_calls[#kit_calls+1]='show '..name..' '..tostring(on)
         end,
         input=function(on,who) -- As the kit: each once, given back only by who holds it.
-            if who==nil then input_asks=input_asks+1 end
+            if who==nil or who=='sbo_menu' then input_asks=input_asks+1 end
             if on and input_refused then kit_off=true; return end
             local word=' '..tostring(on)..(who and ' '..who or '')
             if on and not (kit_input and kit_holder==who) then kit_input,kit_holder=true,who
@@ -1049,8 +1077,9 @@ package.loaded['ui.kit.kit']={kit=function(opts)
             return kit_language_seen
         end,
         stop=said_kit('stop'),
-        reset=said_kit('reset'),veil=said_kit('veil'),
-        holding=function() return kit_input end,click=said_kit('click'),
+        -- As the kit: the game's input given back now, no holder.
+        reset=function(...) said_kit('reset')(...); kit_input,kit_holder=false,nil end,veil=said_kit('veil'),
+        holding=function(who) return kit_input and (who==nil or kit_holder==who) end,click=said_kit('click'),
         azerty=function() return opts.uidev~=nil and opts.uidev()==2 end, -- SB's last keyboard (no language here).
         lost=function() local who=kit_lost; kit_lost=nil; return who~=nil,who end,
         move=function() end,fade=function() end,
@@ -1104,10 +1133,12 @@ package.loaded['online.session.chat']={new=function(lines,on)
         if chat_feed then chat_feed[#chat_feed+1]={who='system',text=text,at=now,time='21:04'} end
     end
     return {session=spy('session'),fail=spy('fail'),clear=spy('clear'),system=spy('system',system),
-        receive=spy('receive',function(name,text) return {who='partner',name=name,text=text} end),
+        receive=spy('receive',function(name,text)
+            return {who='partner',name=name,text=text,quick=tonumber(text:match('^\u{E000}([1-8]) ')),plain=(text:gsub('^\u{E000}%d? ?',''))}
+        end),
         send=spy('send',function() return true end),active=function() return chat_active end,
         enable=function() end,lines=function() return chat_feed or {} end,take=function() return table.remove(chat_out,1) end}
-end,view=Chat.view,clean=Chat.clean,wrap=Chat.wrap}
+end,view=Chat.view,clean=Chat.clean,wrap=Chat.wrap,entry=Chat.entry}
 package.loaded.version='v9-test'
 USAGE='Use: coop puppet | host [public|friends|invitation|closed] | invite | list [public|friends] | '
     ..'join [lobby id|code|row] | copy | '
@@ -1137,14 +1168,15 @@ USAGE='Use: coop puppet | host [public|friends|invitation|closed] | invite | lis
 -- (q; 0 once empty), its event; calls: how often it was called; missing: an older DLL without it.
 pd={q={},calls=0,missing=false}
 -- The native part's emote wheel reads (coop_stick, coop_held, coop_fkey): each hands back that many of its arguments
--- (stick: the right stick's sector, held: D-pad Left's 1, fkey: the F-key held); missing: an older DLL without them.
+-- (stick: the right stick's sector, held: 1 D-pad Left, 3 D-pad Right, 4 both, fkey: the F-key held); missing: an older DLL
+-- without them.
 wh={stick=0,held=0,fkey=0,missing=false,mouse={1920,1080},centred=0}
--- The native part's pad reads for the closet: coop_padbits hands back 1 + bits of its 8 arguments (bits: 1 X, 2 L3, 4
--- R3), coop_levels the next of levels in turn of its 260 (1 + 65 * which + the level, ui/pad.h's pad_level); calls:
+-- The native part's pad reads for the closet: coop_padbits hands back 1 + bits of its 16 arguments (bits: 1 X, 2 L3, 4
+-- R3, 8 Back), coop_levels the next of levels in turn of its 390 (1 + 65 * which + the level, closet/keys.h's pad_level); calls:
 -- coop_levels' calls; missing: an older DLL without them.
 pr={bits=0,levels={},calls=0,missing=false}
--- The native part's held keys for the closet camera: coop_keys hands back 1 + bits of its 512 arguments (bits: 1 right
--- mouse, 2 middle mouse, 4 Shift, 8 I, 16 J, 32 K, 64 L, 128 U, 256 O); missing: an older DLL without it.
+-- The native part's held keys for the closet camera: coop_keys hands back 1 + bits of its 1024 arguments (bits: 1 right
+-- mouse, 2 middle mouse, 4 Shift, 8 I, 16 J, 32 K, 64 L, 128 U, 256 O, 512 left mouse); missing: an older DLL without it.
 kh={bits=0,missing=false}
 -- The native part's mouse wheel for the closet camera: coop_wheel hands back 65 + notches of its 130 arguments (up
 -- positive, -64 to 64); missing: an older DLL without it.
@@ -1152,14 +1184,36 @@ mw={notches=0,missing=false}
 -- The native part's held menu keys: coop_nav hands back 1 + bits of its 4 arguments (1 up, 2 down); missing: an older
 -- DLL without it.
 nk={bits=0,missing=false}
+-- The native part's Up and Down arrow presses: coop_navpress hands back answer of its 290 arguments (2 + up + 17 *
+-- down; 1 not in front or no subclass); missing: an older DLL without it.
+np={answer=2,missing=false}
+-- The native part's left mouse button presses: coop_clicks hands back answer of its 18 arguments (2 + the presses; 1
+-- not in front or no subclass); missing: an older DLL without it.
+lc={answer=2,missing=false}
+-- coop_navdrop (1 argument, answers 1): drops counts its calls; missing: an older DLL without it.
+nd={drops=0,missing=false}
 -- The native part's pause menu close (coop_pause_close): each call hands back answer of its three arguments (1 closed,
 -- 2 no pause menu, 3 off); calls: how often it was called; missing: an older DLL without it.
 pc={answer=1,calls=0,missing=false}
--- The native part's Online page entry (coop_pause_enter) and tab read (coop_pause_page): each call hands back answer of
--- its 5 or 12 arguments (enter: 1 entered to 5 off; page: 1 to 9 the tab, 10 other, 11 no pause menu, 12 off); calls:
--- how often it was called; missing: an older DLL without it.
+-- The native part's Online and Shop page entries (coop_pause_enter, coop_pause_enter_shop), tab read (coop_pause_page)
+-- and asked tab (coop_pause_asked): each call hands back answer of its 5, 5, 13 or 10 arguments (enter: 1 entered to 5
+-- off; page: 1 to 10 the tab, 11 other, 12 no pause menu, 13 off; asked: 9 or 10, 0 none); calls: how often it was
+-- called; missing: an older DLL without it.
 pe={answer=1,calls=0,missing=false}
-pp={answer=11,calls=0,missing=false}
+ps={answer=1,calls=0,missing=false}
+pp={answer=12,calls=0,missing=false}
+pa={answer=9,calls=0,missing=false}
+-- The native part's closet hold (coop_equip_hold_off, _all, _camera, _pick, coop_equip_top_on, _off,
+-- coop_equip_sticks_on, _off): each call hands
+-- back answer of its 2 arguments (1 set, 2 off); coop_equip_top_read top of its 18; names: the exports called, in
+-- order; missing: an older DLL without them.
+eh={answer=1,names={},missing=false,top=2}
+-- The native part's open of the pause menu on Equipment (coop_pause_open_equip): answer of its 4 arguments (1 opened,
+-- 2 shown, 3 locked, 4 off); calls: how often it was called; missing: an older DLL without it.
+po={answer=1,calls=0,missing=false}
+-- The native part's read of the game's equipped items for the closet (coop_closet_sb): one character of text a call
+-- (1 + its byte of 129 arguments), 1 at its end; off: 0 back; missing: an older DLL without it.
+cs={text='5=BS_05:0 8=- 10=- 11=-',off=false,missing=false,at=0}
 -- source: the chunk name main.lua gets instead of its path in the repository, as UE4SS gives it ('@<path>'), which sets
 -- the mod folder.
 function load_main(with_native,no_folder,source)
@@ -1175,8 +1229,10 @@ function load_main(with_native,no_folder,source)
                 return table.unpack({...},1,pc.answer)
             end
         end
-        if name=='coop_pause_enter' or name=='coop_pause_page' then
-            local fake,most=name=='coop_pause_enter' and pe or pp,name=='coop_pause_enter' and 5 or 12
+        local pause_fakes={coop_pause_enter={pe,5},coop_pause_enter_shop={ps,5},coop_pause_page={pp,13},
+            coop_pause_asked={pa,10},coop_pause_open_equip={po,4}}
+        if pause_fakes[name] then
+            local fake,most=table.unpack(pause_fakes[name])
             if fake.missing then return nil,'not exported' end
             return function(...)
                 assert(select('#',...)==most,name..': '..most..' arguments, the most it hands back')
@@ -1184,9 +1240,35 @@ function load_main(with_native,no_folder,source)
                 return table.unpack({...},1,fake.answer)
             end
         end
+        if name=='coop_closet_sb' then
+            if cs.missing then return nil,'not exported' end
+            return function(...)
+                assert(select('#',...)==129,name..': 129 arguments, the most it hands back')
+                if cs.off then return end
+                cs.at=cs.at+1
+                if cs.at>#cs.text then cs.at=0; return (...) end
+                return table.unpack({...},1,1+cs.text:byte(cs.at))
+            end
+        end
+        if name=='coop_equip_top_read' then
+            if eh.missing then return nil,'not exported' end
+            return function(...)
+                assert(select('#',...)==18,name..': 18 arguments, the most it hands back')
+                eh.names[#eh.names+1]=name
+                return table.unpack({...},1,eh.top)
+            end
+        end
+        if name:find('^coop_equip_hold_') or name:find('^coop_equip_top_') or name:find('^coop_equip_sticks_') then
+            if eh.missing then return nil,'not exported' end
+            return function(...)
+                assert(select('#',...)==2,name..': 2 arguments, the most it hands back')
+                eh.names[#eh.names+1]=name
+                return table.unpack({...},1,eh.answer)
+            end
+        end
         if name=='coop_stick' or name=='coop_held' or name=='coop_fkey' then
             if wh.missing then return nil,'not exported' end
-            local word,most=name:match('_(%a+)$'),({coop_stick=73,coop_held=2,coop_fkey=13})[name]
+            local word,most=name:match('_(%a+)$'),({coop_stick=73,coop_held=4,coop_fkey=13})[name]
             return function(...)
                 assert(select('#',...)==most,name..': '..most..' arguments, the most it hands back')
                 return table.unpack({...},1,wh[word])
@@ -1194,19 +1276,41 @@ function load_main(with_native,no_folder,source)
         end
         if name=='coop_padbits' or name=='coop_levels' then
             if pr.missing then return nil,'not exported' end
-            local most=name=='coop_padbits' and 8 or 260
+            local most=name=='coop_padbits' and 16 or 390
             return function(...)
                 assert(select('#',...)==most,name..': '..most..' arguments, the most it hands back')
                 if name=='coop_padbits' then return table.unpack({...},1,1+pr.bits) end
                 pr.calls=pr.calls+1
-                return table.unpack({...},1,pr.levels[(pr.calls-1)%4+1])
+                return table.unpack({...},1,pr.levels[(pr.calls-1)%6+1])
             end
         end
         if name=='coop_nav' then
             if nk.missing then return nil,'not exported' end
             return function(...)
-                assert(select('#',...)==4,'coop_nav: 4 arguments, the most it hands back')
+                assert(select('#',...)==16,'coop_nav: 16 arguments, the most it hands back')
                 return table.unpack({...},1,1+nk.bits)
+            end
+        end
+        if name=='coop_navdrop' then
+            if nd.missing then return nil,'not exported' end
+            return function(...)
+                assert(select('#',...)==1,'coop_navdrop: 1 argument')
+                nd.drops=nd.drops+1
+                return ...
+            end
+        end
+        if name=='coop_clicks' then
+            if lc.missing then return nil,'not exported' end
+            return function(...)
+                assert(select('#',...)==18,'coop_clicks: 18 arguments, the most it hands back')
+                return table.unpack({...},1,lc.answer)
+            end
+        end
+        if name=='coop_navpress' then
+            if np.missing then return nil,'not exported' end
+            return function(...)
+                assert(select('#',...)==290,'coop_navpress: 290 arguments, the most it hands back')
+                return table.unpack({...},1,np.answer)
             end
         end
         if name=='coop_wheel' then
@@ -1219,14 +1323,14 @@ function load_main(with_native,no_folder,source)
         if name=='coop_keys' then
             if kh.missing then return nil,'not exported' end
             return function(...)
-                assert(select('#',...)==512,'coop_keys: 512 arguments, the most it hands back')
+                assert(select('#',...)==1024,'coop_keys: 1024 arguments, the most it hands back')
                 return table.unpack({...},1,1+kh.bits)
             end
         end
         if name=='coop_pad' then
             if pd.missing then return nil,'not exported' end
             return function(...)
-                assert(select('#',...)==14,'Fourteen arguments: the most the native part hands back')
+                assert(select('#',...)==15,'Fifteen arguments: the most the native part hands back')
                 pd.calls=pd.calls+1
                 return table.unpack({...},1,table.remove(pd.q,1) or 0)
             end
@@ -1234,7 +1338,8 @@ function load_main(with_native,no_folder,source)
         return true
     end
     pd.q,pd.calls,pc.calls,kit_lost={},0,0,nil
-    pe.calls,pp.calls=0,0
+    pe.calls,pp.calls,ps.calls,pa.calls,po.calls=0,0,0,0,0
+    eh.names={}
     wh.stick,wh.held,wh.fkey,wh.mouse,wh.centred=0,0,0,{1920,1080},0
     pr.bits,pr.levels,pr.calls=0,{1+32,1+65+32,1+130,1+195},0 -- At rest: the sticks centred, the triggers let go.
     kh.bits=0
@@ -1290,7 +1395,7 @@ function load_main(with_native,no_folder,source)
     ra.tick_raise,ra.steer_raise=nil,nil
     ra.steers,ra.steered_at,dv.restores=0,nil,0
     kit_calls,kit_opts,menu_view,kit_ready,kit_off,kit_paused,kit_language,kit_sounds={},nil,nil,false,false,false,nil,{}
-    menu_place,kit_input,input_asks,kit_language_seen=nil,false,0,nil
+    menu_place,strip_view,kit_input,input_asks,kit_language_seen=nil,nil,false,0,nil
     kit_views,kit_holder,box_text,box_focuses,said_lines,say_refusal,chat_out,code_text={},nil,'',0,{},nil,{},''
     kit_order,kit_projects,her_anchor,markers,mate_v,kit_shown={},0,nil,{},nil,{}
     fake_link.Q={notes={}}
@@ -1359,12 +1464,39 @@ function cycles_tick(mine,list)
     return table.concat(out,'|')
 end
 function key(k,modifier) press(k,modifier); flush() end
-function screen() -- The rows drawn, 'label|value|state', blank slots left out.
+-- The SBO menu's tabs as the strip draws them (its kit texts: SB's tab parts are never made here), joined by '|', '*'
+-- after the active (teal) one.
+function tabs()
     local out={}
-    for _,r in ipairs(menu_view.rows) do if r.l~='' then out[#out+1]=r.l..'|'..r.v..'|'..r.st end end
+    for _,t in ipairs(strip_view.tabs) do if t.s~='' then out[#out+1]=t.s..(t.c=='teal' and '*' or '') end end
+    return table.concat(out,'|')
+end
+function tab(label) -- E until that tab is the active one.
+    for _=1,6 do if tabs():find(label..'*',1,true) then return end key('E') end
+    error('no tab '..label)
+end
+-- The Settings tab is the active one: its section list is drawn (the other tabs clear it as they leave). In any
+-- language, unlike its tab's word.
+local function settings_shown()
+    for _,r in ipairs(menu_view.list) do if r.l and r.l~='' then return true end end
+    return false
+end
+local function drawn(rows) -- The rows drawn, 'label|value|state', blank slots left out.
+    local out={}
+    for _,r in ipairs(rows) do if r.l and r.l~='' then out[#out+1]=r.l..'|'..r.v..'|'..r.st end end
     return table.concat(out,'\n')
 end
-function focus() for _,r in ipairs(menu_view.rows) do if r.st=='focus' then return r.l,r.v end end end
+-- The rows drawn: on the Settings tab its rows on the right (side), else the main rows.
+function screen() return drawn(settings_shown() and menu_view.side or menu_view.rows) end
+function sections() return drawn(menu_view.list) end -- The Settings tab's sections on the left.
+-- The label and value of the row with the focus. On the Settings tab, with no row on the right focused (the cursor in
+-- the section list), the focused section's label.
+function focus()
+    for _,r in ipairs(settings_shown() and menu_view.side or menu_view.rows) do
+        if r.st=='focus' then return r.l,r.v end
+    end
+    if settings_shown() then for _,r in ipairs(menu_view.list) do if r.st=='focus' then return r.l,r.v end end end
+end
 function to(label) -- Down until that row has the focus.
     for _=1,80 do if focus()==label then return end key('DOWN_ARROW') end
     error('no row '..label)

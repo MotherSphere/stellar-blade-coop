@@ -123,6 +123,7 @@ end
 local menu={open=false}
 function menu.is_open() return menu.open end
 function menu.close() menu.open=false; calls[#calls+1]='menu closed' end
+function menu.tab() return menu.on end -- The SBO menu's tab (ui/kit/hub.lua's tab()).
 local chat={open=false}
 function chat.is_open() return chat.open end
 local settings={ui_language='game'}
@@ -247,7 +248,7 @@ no_parts=true
 link.m,link.at='host','7000'
 ask.slow(true); assert(not ask.is_open(),'Nobody asks')
 link.waiting={id='76561198000000009',name='Stranger'}
-menu.open=true
+menu.open,menu.on=true,'online'
 n=#calls
 ask.slow(true)
 assert(ask.is_open() and since(n)=='show ask_popup true|show ask_popup false|menu closed|show ask true|input true ask|'
@@ -588,4 +589,22 @@ assert(Join.feed('Kaanta joined.',function() return nil end)==nil)
 assert(Join.feed('Kaanta joined.',function() return 'Joined.' end)==nil)
 -- The name and feed helpers live in core/line.lua: these names are its functions.
 assert(Join.name==require('core.line').name and Join.feed==require('core.line').feed)
+
+-- The host's question over the SBO menu's Shop tab: the menu closes, as on every tab (the SBO menu has no Closet tab
+-- since Stellar Closet moved to the pause menu's Equipment page).
+local pc=Join.ask({kit=kit,link=link,settings=settings,run=run,say=function(t) said[#said+1]=t end,log=log,
+    game_text=function(key) return sb[key] end,menu=menu,chat=chat})
+link.m,link.at,link.joined,link.waiting='host','7500',nil,{id='76561198000000021',name='Shop'}
+menu.open,menu.on,clock=true,'shop',200
+n=#calls
+pc.slow(true)
+assert(pc.is_open() and menu.open==false,'the Shop tab closes under the question: '..since(n))
+-- No tab keeps the SBO menu open under the question: the hub has no Closet tab (the closet is SB's Equipment page).
+local pc2=Join.ask({kit=kit,link=link,settings=settings,run=run,say=function(t) said[#said+1]=t end,log=log,
+    game_text=function(key) return sb[key] end,menu=menu,chat=chat})
+link.m,link.at,link.joined,link.waiting='host','7600',nil,{id='76561198000000022',name='Closet'}
+menu.open,menu.on,clock=true,'closet',300
+n=#calls
+pc2.slow(true)
+assert(pc2.is_open() and menu.open==false,'a tab named closet closes too: '..since(n))
 print('join_test ok')

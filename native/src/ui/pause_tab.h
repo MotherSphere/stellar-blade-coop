@@ -6,19 +6,21 @@
 // The first walks the enabled tabs upward from the current one and wraps to the first, so RB on the last tab (Settings)
 // goes to Equipment. The second walks them downward to 0, which FUN_141d926d0 turns into the highest enabled tab, so LB
 // on the lowest enabled tab goes to Settings. The hook in its slot (ui/pause_tab_game.inc) asks Gate first: with SB's
-// tab lock off, RB on the highest enabled tab and LB on the lowest one open SBO's page in place of the wrap, so the row
-// reads as one ring of nine tabs; every other action goes on to what the slot held before ours (may_swap): SB's input
-// or another mod's hook. To open SBO's menu, the Online tab closes
+// tab lock off, RB on the highest enabled tab opens the Online page (tab 9) and LB on the lowest one opens the Shop page
+// (tab 10) in place of the wrap. RB on 9 opens 10 and LB on 10 opens 9, so the row reads as one ring: Settings, Online,
+// Shop, Equipment. Every other action goes on to what the slot held before ours (may_swap): SB's input or another
+// mod's hook. To open SBO's menu, the Online tab closes
 // the pause menu with SB's own close, FUN_141d90b80(logic, 0), as SB's Back (FUN_141d91500) and pause key
 // (FUN_141fcac70) do: it runs the menu-close save when a tab asked for one (+0x18a) and the shown tab's deactivate
 // before the UI manager hides the menu. glue/tick.cpp's coop_pause_close finds the logic as the pause key does: the UI
 // manager's open entry of type 0x51 (FUN_141fc93f0), its logic at +0x60, checked by its vtable.
-// The Online page (stage 1) is tab 9, a tab SB maps to no page: its init FUN_141d90210 fills the tab -> page TMap with
-// tabs 1 to 8 only. coop_pause_enter does what SB's tab change FUN_141d926d0 does for the tab it leaves: it finds the
-// shown tab's page in that map (page_of), runs the page's deactivate and writes 9 as the current tab. From tab 9 SB's
-// previous asks 8, its next asks 10 (FUN_141d926d0 turns it into the lowest enabled tab) and a tab click asks its own
-// tab. SB's close finds no page for 9. While tab 9 shows, the hook holds every action of SB's but the shoulders
-// and the pause key: in slot 14 that only keeps Back from SB, so Lua takes Back on its page. coop_pause_page answers
+// The Online page is tab 9 and the Shop page is tab 10, two tabs SB maps to no page: its init FUN_141d90210 fills the
+// tab -> page TMap with tabs 1 to 8 only. coop_pause_enter (9) and coop_pause_enter_shop (10) do what SB's tab change
+// FUN_141d926d0 does for the tab it leaves: they find the shown tab's page in that map (page_of), run the page's
+// deactivate and write the tab as the current one. From tab 9 or 10 SB's previous walks down to the highest enabled tab
+// (Settings), its next from 10 asks 11 (FUN_141d926d0 turns it into the lowest enabled tab) and a tab click asks its
+// own tab. SB's close finds no page for 9 or 10. While tab 9 or 10 shows, the hook holds every action of SB's but the
+// shoulders and the pause key: in slot 14 that only keeps Back from SB, so Lua takes Back on its page. coop_pause_page answers
 // the open menu's tab for Lua's poll. The addresses and offsets are for Stellar Blade's Steam build 26123051. This
 // part has no Windows call; tests/native/ui/pause_tab_test.cpp checks it.
 #pragma once
@@ -44,7 +46,8 @@ constexpr size_t kEntryLogic = 0x60;             // A UI manager entry's logic.
 constexpr uint64_t kClose = 0x141d90b80;         // SB's close of the pause menu: (logic, 0 as Back passes).
 constexpr uint64_t kLeftShoulder = 0x146f52ed8;  // The FName global of UI_LeftShoulder (FUN_14076ec90 fills it).
 constexpr uint64_t kGameMenu = 0x146f52f38;      // The FName global of UI_GameMenu, the pause key (FUN_14076f4d0).
-constexpr int32_t kPage = 9;                     // SBO's page: a tab FUN_141d926d0 maps to no page of SB's.
+constexpr int32_t kPage = 9;                     // SBO's Online page: a tab FUN_141d926d0 maps to no page of SB's.
+constexpr int32_t kShop = 10;                    // SBO's Shop page: the same, past the Online page in the ring.
 // The tab -> page logic TMap<int32, page *> at +0xc8, read as FUN_141d926d0 and FUN_141d90b80 read it.
 constexpr size_t kPages = 0xc8;                  // Its entry array.
 constexpr size_t kPagesNum = 0xd0, kPagesFree = 0xfc; // Equal: no entry, SB skips the lookup.
@@ -60,21 +63,22 @@ enum class Close : uint8_t { closed = 1, none = 2, off = 3 };
 // What coop_pause_enter hands Lua: the page entered, already shown, SB has no pause menu open, SB's tab lock is on, or
 // off (not the pinned build, coop off, or after the tab's fault).
 enum class Enter : uint8_t { entered = 1, shown = 2, none = 3, locked = 4, off = 5 };
-// What coop_pause_page hands Lua past the tabs 1 to 9: another number, SB has no pause menu open, or off.
-enum class Tab : uint8_t { other = 10, none = 11, off = 12 };
-inline int tab_answer(int32_t current) { return current >= 1 && current <= kPage ? current : int(Tab::other); }
+// What coop_pause_page hands Lua past the tabs 1 to 10: another number, SB has no pause menu open, or off.
+enum class Tab : uint8_t { other = 11, none = 12, off = 13 };
+inline int tab_answer(int32_t current) { return current >= 1 && current <= kShop ? current : int(Tab::other); }
 
 // The action's FName against SB's globals: UI_RightShoulder, UI_LeftShoulder, UI_GameMenu (passes), or any other.
 enum class Action : uint8_t { right_shoulder, left_shoulder, passes, other };
 // SB's function runs, SBO's menu opens, nothing happens, or an SB action is kept from SBO's page (nothing happens).
 enum class Verdict : uint8_t { pass, open, drop, held };
 
-// One a hook, on the game thread only.
+// One a hook, on the game thread only. target() is the SBO tab the last open asked for, 9 or 10.
 class Gate {
 public:
   Verdict decide(int32_t current, const int32_t *enabled, int32_t count, uint8_t lock, Action action,
                  uint64_t now_ms) {
-    if (current == kPage && action == Action::other)
+    const bool ours = current == kPage || current == kShop;
+    if (ours && action == Action::other)
       return Verdict::held;
     const bool next = action == Action::right_shoulder;
     // SB's tab change refuses only while its lock byte is 1 (0x141d926db: cmp byte ptr [rcx+0x188], 1). Any other
@@ -83,22 +87,31 @@ public:
     if ((!next && action != Action::left_shoulder) || lock == 1)
       return Verdict::pass;
     if (opened_ && action == opened_by_ && now_ms - opened_at_ < kLatchMs)
-      return Verdict::drop; // On any tab: the release of the press that opened, once Lua has entered tab 9.
-    if (!enabled || count < 1 || count > kMaxTabs)
+      return Verdict::drop; // On any tab: the release of the press that opened, once Lua has entered the tab.
+    int32_t target = 0;
+    if (ours) { // RB on Online: Shop; LB on Shop: Online. LB on Online and RB on Shop are SB's.
+      target = next && current == kPage ? kShop : !next && current == kShop ? kPage : 0;
+    } else {
+      if (!enabled || count < 1 || count > kMaxTabs)
+        return Verdict::pass;
+      int32_t edge = enabled[0]; // RB: the highest enabled tab; LB: the lowest.
+      for (int32_t i = 1; i < count; ++i)
+        edge = (next ? enabled[i] > edge : enabled[i] < edge) ? enabled[i] : edge;
+      if (current == edge)
+        target = next ? kPage : kShop;
+    }
+    if (!target)
       return Verdict::pass;
-    int32_t edge = enabled[0]; // RB: the highest enabled tab; LB: the lowest.
-    for (int32_t i = 1; i < count; ++i)
-      edge = (next ? enabled[i] > edge : enabled[i] < edge) ? enabled[i] : edge;
-    if (current != edge)
-      return Verdict::pass;
-    opened_ = true, opened_by_ = action, opened_at_ = now_ms;
+    opened_ = true, opened_by_ = action, opened_at_ = now_ms, target_ = target;
     return Verdict::open;
   }
+  int32_t target() const { return target_; } // Valid after Verdict::open.
 
 private:
   bool opened_ = false;
   Action opened_by_ = Action::right_shoulder;
   uint64_t opened_at_ = 0;
+  int32_t target_ = 0;
 };
 
 // The worker's swap of kSlot, once a run, from the value the slot holds now: SB's input kInput, or another mod's hook

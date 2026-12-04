@@ -83,6 +83,17 @@ local tests = {
         r.p.fit(r.eve, r.body, r.own)
         same(r.pin.attaches, {}, 'never attached') same(r.pin.transforms, {}, 'never moved')
     end,
+    -- Own as a lookup (the dress's, which can load the mesh) is called only for a body with no socket.
+    own_as_a_lookup_runs_only_with_no_socket = function()
+        local r = rig()
+        local looks = 0
+        local function own() looks = looks + 1; return r.own end
+        r.body.sockets.SC_HairACC = true
+        r.p.fit(r.eve, r.body, own) eq(looks, 0, 'the socket: no lookup')
+        r.body.sockets.SC_HairACC = nil
+        ok(r.p.fit(r.eve, r.body, own)) eq(looks, 1, 'no socket: one lookup')
+        same(r.pin.transforms, {{compose = {OWN_T, SOCKET_T}}}, 'on the bone as with the mesh given')
+    end,
     give_back_puts_it_on_its_socket_again = function()
         local r = rig()
         ok(r.p.fit(r.eve, r.body, r.own))

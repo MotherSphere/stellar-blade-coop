@@ -18,16 +18,27 @@
 --     as it is (see below). A face mesh on another skeleton than the body mesh's is worn and said once per wear
 --     (closet.head.face_rig).
 --   Eyes: a colour-only part on Mesh_Face (no call here): parts() lists it with the slots its controls paint (4 and 7
---     on EVE's own face), the options layer paints them. Only while the face worn is EVE's own (eyes_locked); else
---     left unworn (unworn()) and logged once per wear.
+--     on EVE's own face), the options layer paints them. Only while the face worn is EVE's own; else left unworn and
+--     logged once per wear.
 --   SBAccSlot1: an EarringL fit's mesh, AnimBP class (a stock row's AnimAssetPath) and physics asset by SBHair's rule.
+--     An EarringL fit with no mesh (closet/head/stock.lua's EARRING_NONE, a preset's empty earring slot) hides it by
+--     SetVisibility: SB's own earring stays on it unseen until the piece goes (give_back shows it again).
 --   Glasses, Headwear, Mask: one component each that the closet makes (closet/head/made.lua): on the head socket, or
 --     master-posed to her body for a piece on the body mesh's skeleton. A new piece in the slot makes a new one and
 --     destroys the last (never two of one slot, no material of the last). It has no game original: taking it off,
 --     coop closet off, coop off and a new EVE destroy it. The line names its mesh, so the next Lua load (restore)
 --     sweeps a leftover by the closet's component tag and that mesh before the dress wears the kept look again.
+--     A Glasses fit with no mesh (closet/head/stock.lua's FACE_NONE, a preset's empty face accessory slot) makes none:
+--     it hides SB's own face accessory, each skinned component of hers that wears a stock Glasses fit's mesh and is
+--     neither one of her named components nor tagged as the closet's, at the wear and again each second (SB makes a
+--     new one at each equip). Another choice, give_back, coop closet off and coop off show them again.
+--     shortcut: a Lua reload while one is hidden leaves it hidden until SB equips again or the kept look hides it
+--     again; write them in line() if that shows in game.
 -- Giving a component back puts the game's own mesh, AnimBP class and materials back: none clears the class and the
 -- closet's material overrides.
+-- Parts turned off: every head piece with a mesh (hair, face, earring, glasses, headwear, mask) has the material slots
+-- its toggles turn off (the options layer's, else its pack's Toggles) hidden after its mesh and materials (cut()).
+-- Every slot shows again for a piece with none off after one with some. A piece with none off after none gets no call.
 -- Before the first change the game's own pieces are read (line(), which the dress writes as field 6 of
 -- coop-closet.txt before each wear), so give_back, coop off and the next Lua load (restore) put them back.
 -- Once a second (tick), unless the game is paused or shows one of its screens: a worn component the game changed (the
@@ -46,6 +57,13 @@
 --     vtable +0xa08. FUN_1424c12e0 sets a row's AnimAssetPath class through FUN_14411af10.
 --   USceneComponent.K2_SetRelativeRotation(NewRotation, bSweep, SweepHitResult, bTeleport): entry 0x14664bb90 (name
 --     0x1466487c0), exec 0x14490f950.
+--   SB's earring and face accessory (read 30 Nov 2026): the studio copy FUN_141cab890 clears mesh slot 9
+--     (ESBSkelMeshSlot Accessory1) when EVE has no ESBEquipType 10 (earring) and slot 10 (Accessory2) when she has no
+--     type 11 (face accessory), through FUN_14c891900. The per-slot apply FUN_1424c12e0 makes a slot's component when
+--     its record (owner +0x2e0, stride 0x2f0) has none (+0x28) with FUN_14213a400 (an object made with the slot owner
+--     as its outer), writes the slot byte at component +0x1340 (no reflected name: Lua cannot read it) and never
+--     writes bVisible or bHiddenInGame. So a closet SetVisibility(false) survives SB's equip on a kept component
+--     (SBAccSlot1); a made one (the face accessory) is new at each equip and is hidden again by the watchdog.
 --   USceneComponent.SetVisibility(bNewVisibility, bPropagateToChildren): entry 0x14664bca0 (name 0x1461b8380), exec
 --     0x14490b360 -> FUN_14410dfb0. How the game hides the ponytail: FUN_14203bb10 stores bHidePonyTail (character
 --     +0x2f88, property params 0x145d7a840; IsHidePonyTail exec 0x1426853f0 reads it) and calls FUN_14410dfb0(slot 3's
@@ -113,13 +131,16 @@ end
 local function same_rotation(a,b)
     return a and b and a.Pitch==b.Pitch and a.Yaw==b.Yaw and a.Roll==b.Roll or a==b
 end
--- EVE's head components by name (eve/wear.lua's component, for NAMES).
-local function components(eve)
+-- EVE's head components by name (eve/wear.lua's component, for NAMES). names: {[known name]=component name} for an
+-- actor whose components are named otherwise (the studio's, Head.new's o.names); none: EVE's own names.
+local function components(eve,names)
+    local known={}
+    for n in pairs(KNOWN) do known[names and names[n] or n]=n end
     local out={}
     each(eve:K2_GetComponentsByClass(find(SKINNED)),function(_,c)
         c=valid(c)
-        local n=c and text(c:GetFName())
-        if n and KNOWN[n] and not out[n] then out[n]=c end
+        local n=c and known[text(c:GetFName())]
+        if n and not out[n] then out[n]=c end
     end)
     return out
 end
@@ -135,6 +156,11 @@ end
 local function class_of(path)
     local cls=path:match('_C$') and path or path..'_C'
     local bp=cls:sub(1,-3)
+    -- A Blueprint in Dress.GONE (Dress.resolve's load found nothing) is never looked up or loaded again; three
+    -- lookups of a class not in memory each walked and loaded before. review: a class not in after its
+    -- async wait (Dress.LATE, closet/equip/studio.lua's warm) is found once it is in (Dress.resolve), never loaded.
+    if Dress.GONE[bp] then return nil end
+    if Dress.LATE[cls] then return resolve(cls,CLASS) end
     local c=resolve(cls,CLASS)
     if c then return c end
     pcall(LoadAsset,bp)
@@ -157,9 +183,9 @@ local function named_physics(path)
     local dir,name=(path or ''):match('^(.*)/([^/]+)%.[^/]*$')
     return dir and dir..'/'..name..'_PhysicsAsset.'..name..'_PhysicsAsset' or nil
 end
--- The ponytail collision the game names from the body mesh (see the header), or nil.
-local function body_collision(eve)
-    local body=valid(eve.Mesh)
+-- The ponytail collision the game names from the body mesh (see the header), or nil. body: the body component.
+local function body_collision(body)
+    body=valid(body)
     local package=(body and mesh_of(body) or ''):match('^(.-)%.') or ''
     local dir,name=package:match('^(.*)/([^/]+)$')
     return dir and dir..'/'..name..'_PonytailPhysicsAsset.'..name..'_PonytailPhysicsAsset' or nil
@@ -172,7 +198,7 @@ end
 local function read(c,n,was)
     local before=was and was.own
     local own={materials={},mesh=n~=SHORT and mesh_of(c) or nil}
-    if n==PONY or n==SHORT then
+    if n==PONY or n==SHORT or n==ACC1 then
         own.visible=visible(c)
         if before and was.visible==own.visible then own.visible=before.visible end
     end
@@ -246,6 +272,7 @@ local function give_back(c,n,own)
         c:K2_SetRelativeRotation(own.rotation,false,{},false)
     end
     if n==PONY then c:SetVisibility(own.visible==true,false) end
+    if n==ACC1 and own.visible~=nil and visible(c)~=own.visible then c:SetVisibility(own.visible,false) end
     return missed
 end
 
@@ -278,6 +305,24 @@ end
 
 -- The material slots a colour-only part paints, from its controls (MaterialIndices, else MaterialIndex):
 -- {[index]=slot id}.
+-- A head fit's parts turned off (a hair's read by closet/head/parts.lua, another's its pack's Toggles): the options
+-- layer's toggles of it (on: {[fit]={[slot]=shown}}, closet/options.lua's toggles()), else its pack's defaults. Sorted
+-- slot indices.
+local function parts_off(f,id,on)
+    local out={}
+    for i,shown in pairs(on[id] or f.Toggles or {}) do if shown==false then out[#out+1]=i end end
+    table.sort(out)
+    return out
+end
+-- Every material section of c shown, then each slot of off hidden (closet/dress.lua's show_only, every LOD). Read in
+-- Ghidra (build 26123051, 1 Dec 2026): ShowAllMaterialSections native entry 0x14665f230 (name 0x14665bb60), exec
+-- 0x144927630; ShowMaterialSection entry 0x14665f240 (name 0x14665bad8), exec 0x144927700.
+local function cut(c,count,off)
+    local show={}
+    for i=0,count-1 do show[i]=true end
+    for _,i in ipairs(off) do show[i]=nil end
+    Dress.show_only(c,count,show)
+end
 local function slots_of(f,slot)
     local out={}
     for _,list in pairs(type(f.Controls)=='table' and f.Controls or {}) do
@@ -291,22 +336,34 @@ local function slots_of(f,slot)
 end
 -- Whether a face mesh is EVE's own (closet/head/stock.lua's FACE_MESH): her eyes' slots are only there.
 local function own_face(path) return path~=nil and name_of(path)==name_of(Stock.FACE_MESH) end
--- Whether a mesh's skeleton is the body mesh's: true, false, or nil when either does not read.
-local function body_skeleton(eve,mesh)
+-- Whether a mesh's skeleton is the body mesh's (body: the body component): true, false, or nil when either does not
+-- read.
+local function body_skeleton(body,mesh)
     local ok,theirs,ours=pcall(function()
-        local body=valid(valid(eve.Mesh).SkeletalMesh)
+        body=valid(valid(body).SkeletalMesh)
         return path_of(valid(mesh.Skeleton)),path_of(valid(body.Skeleton))
     end)
     if not (ok and theirs and ours) then return nil end
     return theirs==ours
 end
 -- Whether a mesh's skeleton is another than the body mesh's (both read; an unread one says no).
-local function foreign(eve,mesh) return body_skeleton(eve,mesh)==false end
+local function foreign(body,mesh) return body_skeleton(body,mesh)==false end
 
 -- o: log (the [CL] lines), fits (closet/fits.lua: get), paused (no re-wear while true), clock (seconds), tell (main/
--- base.lua's M.tell: an on-screen text built from ui/text).
+-- base.lua's M.tell: an on-screen text built from ui/text), her (the actor dressed, default EVE), body(actor) (its
+-- body component, default actor.Mesh), names ({[known name]=component name}, default EVE's own). The Equipment page's
+-- studio (BP_Studio_GameMenu_C) names them {SBHair='Mesh_Frindge',SBPonytail='Mesh_Ponytail',Mesh_Face=
+-- 'Mesh_Face_Jali',SBAccSlot1='Mesh_Acc1'} and has no SBPonytailShort. preload(paths, what) (or nil):
+-- closet/wiring.lua's async route (closet/dress.lua's o.preload), its step or nil. frame (or nil): a number that
+-- changes once a frame (closet/wiring.lua's, as closet/dress.lua's o.frame): self.held.
 function Head.new(o)
     local log=o.log
+    local her=o.her or her
+    local body_of=o.body or function(eve) return eve.Mesh end
+    local names=o.names
+    local all=components
+    local function components(eve) return all(eve,names) end
+    local no_short_said=false
     local tell=o.tell or function() end
     local fits=o.fits or require('closet.fits')
     local paused=o.paused or function() return false end
@@ -320,20 +377,77 @@ function Head.new(o)
     -- it.
     local hide_pony=false
     local due,wrong,fights,stopped,applied=0,0,{},false,0
+    -- Waiting: the step of the re-wear's preload (o.preload) going on; preloaded: that preload ended.
+    local waiting,preloaded=nil,false
+    local held_at=nil -- The frame (o.frame) of the watchdog's last re-wear (self.held).
     local said={} -- Variant materials that did not load, said once.
+    -- Hair parts: o.toggles (closet/options.lua's toggles()), o.read_parts(fit) (closet/head/parts.lua's read), and
+    -- own_cut {c=, path=, sig=}: SB's own hair's parts this hid (parts_tick: EVE's head only).
+    local toggles=o.toggles or function() return {} end
+    local read_parts=o.read_parts
+    local own_cut=nil
     local unworn={} -- 'fit:slot' -> slot: the choices of list the last wear left off (plan's skipped).
-    local foreign_faces={} -- fit -> true: faces found on another skeleton (the menu's note).
+    -- SB's face accessories hidden while a Glasses fit with no mesh is worn (hide_face): path -> component.
+    local face_hidden,hide_face={},false
+    -- Each face accessory of SB's on eve that shows, hidden (see the header). Returns how many.
+    local function hide_faces(eve)
+        local meshes,named={},{}
+        for _,id in ipairs(fits.heads and fits.heads('Glasses') or {}) do
+            local f=fits.get(id)
+            if f and f.Origin=='original' and (f.Mesh or '')~='' then meshes[f.Mesh]=true end
+        end
+        for n in pairs(KNOWN) do named[names and names[n] or n]=true end
+        local count=0
+        each(eve:K2_GetComponentsByClass(find(SKINNED)),function(_,c)
+            c=valid(c)
+            if not c or named[text(c:GetFName())] or not meshes[mesh_of(c) or ''] or not visible(c) then return end
+            if select(2,pcall(c.ComponentHasTag,c,FName(Made.TAG)))==true then return end -- The closet's own.
+            c:SetVisibility(false,false)
+            face_hidden[path_of(c)]=c
+            count=count+1
+        end)
+        return count
+    end
+    local function show_faces()
+        for path,c in pairs(face_hidden) do
+            local cc=Doro.same(c,path)
+            if cc then pcall(function() cc:SetVisibility(true,false) end) end
+        end
+        face_hidden={}
+    end
 
-    -- The game's own look of each head component not read yet (all again on a new EVE).
-    local function capture(eve)
+    -- SB's face mesh on this EVE as first read (path), or nil. A game log: the studio's Mesh_Face_Jali read with no
+    -- mesh gave none back on Face: None ('Mesh_Face shown back', then 'face no mesh'): a black face.
+    local face_own=nil
+    local reread_said=false
+    -- The game's own look of each head component the closet does not wear (all again on a new EVE). keep: names left
+    -- as read (the watchdog's re-wear).
+    local function capture(eve,keep)
         local path=path_of(eve)
         if path~=eve_path then
             for n in pairs(Head.MADE) do if parts[n] then pcall(Made.destroy,parts[n].c) end end -- The old EVE's.
-            parts,eve_path={},path
+            parts,eve_path,face_own={},path,nil
         end
         for n,c in pairs(components(eve)) do
-            if not parts[n] then parts[n]={c=c,c_path=path_of(c),own=read(c,n)} end
+            local p=parts[n]
+            if not p then parts[n]={c=c,c_path=path_of(c),own=read(c,n)}
+            elseif not p.worn and not p.made and not (keep and keep[n]) then
+                -- Game check of 68a56f21 (Schizo, 3 Dec 2026: a ponytail stayed after it was turned off): a wear took a
+                -- closet hair off with other pieces kept on, the file's line read SB's look back at once (EVE_HR_01,
+                -- the ponytail shown), then SB's salon put Poppin' Twin Tails on (SBHair EVE_HR_Nikke_06, SBPonytail
+                -- hidden). The next closet hair gave back that earlier read: SB's ponytail showed over SB's hair. A
+                -- component the closet does not wear is read again at each capture. keep: the watchdog's re-wear
+                -- (dress_up's force), whose components still show the closet's pieces (tick read them with read's was).
+                if not reread_said then
+                    reread_said=true
+                    log("head: SB's own look of a component the closet does not wear is read again before each wear")
+                end
+                p.c,p.c_path,p.own=c,path_of(c),read(c,n)
+            end
         end
+        -- SB's face kept from the first read that has one (no closet face on it then), for a Face: None.
+        local f=parts[FACE]
+        if f and not f.worn and f.own.mesh then face_own=face_own or f.own.mesh end
     end
 
     -- What each component should wear for list: {[name]={fit=, slot=, mesh=, anim=, physics=, rotation=, materials=,
@@ -352,8 +466,9 @@ function Head.new(o)
         local out={}
         local stock_hair=hair and hair.f.Origin=='original'
         if hair then
+            if read_parts then pcall(read_parts,hair.id); hair.f=fits.get(hair.id) or hair.f end
             out[HAIR]={fit=hair.id,slot='Hair',mesh=hair.f.Mesh,anim=hair.f.AnimationBP,physics=hair.f.PhysicsAsset,
-                rotation=hair.f.Rotation,materials=hair.f.Materials or {}}
+                rotation=hair.f.Rotation,materials=hair.f.Materials or {},off=parts_off(hair.f,hair.id,toggles())}
         end
         if not pony and stock_hair and not hair.f.HidePonytail and hair.f.Ponytail then
             local game=parts[PONY] and parts[PONY].own.mesh or ''
@@ -369,21 +484,26 @@ function Head.new(o)
                 materials=v and v.Materials or materials
             end
             out[PONY]={fit=pony.id,slot='Ponytail',mesh=pony.f.Mesh,materials=materials,
-                cloth=collision or body_collision(eve)}
+                cloth=collision or body_collision(body_of(eve))}
         elseif pony or hair then
             if pony or hair.f.HidePonytail or not stock_hair then out[PONY]={hide=true,cloth=collision} end
         end
         -- Under a suit that hides the ponytail only a ponytail picked on purpose shows.
         if hide_pony and not got.Ponytail then out[PONY]={hide=true,cloth=collision} end
         if out[PONY] then out[SHORT]={hide=true} end
+        -- No mesh: nothing in the slot (stock.lua's EARRING_NONE hides SBAccSlot1, FACE_NONE SB's face accessory).
+        if ear and (ear.f.Mesh or '')=='' then out[ACC1]={fit=ear.id,slot='EarringL',hide=true}; ear=nil end
+        local no_face=got.Glasses~=nil and (got.Glasses.f.Mesh or '')==''
+        if no_face then got.Glasses=nil end
         local own={face and {face,'Face',FACE} or false,ear and {ear,'EarringL',ACC1} or false}
         for _,n in ipairs({'Glasses','Headwear','Mask'}) do own[#own+1]=got[n] and {got[n],n,n} or false end
+        local on=toggles()
         for _,x in ipairs(own) do
             if x then
                 local f=x[1].f
                 if (f.Mesh or '')=='' then return nil,x[1].id..' has no mesh' end
                 out[x[3]]={fit=x[1].id,slot=x[2],mesh=f.Mesh,anim=f.AnimationBP,physics=f.PhysicsAsset,
-                    materials=f.Materials or {}}
+                    materials=f.Materials or {},off=parts_off(f,x[1].id,on)}
             end
         end
         if eyes then -- Her eyes' slots exist only on her own face mesh (closet/head/stock.lua's EYES).
@@ -396,7 +516,7 @@ function Head.new(o)
                 else out[FACE]={fit=eyes.id,slot='Eyes',mesh=worn,eyes=e,colour_only=true} end
             end
         end
-        return out,nil,skipped
+        return out,nil,skipped,no_face
     end
 
     -- A target's assets, loaded before anything changes: {mesh=, anim=, physics=, cloth=, materials={[slot]=obj}},
@@ -460,7 +580,7 @@ function Head.new(o)
             Made.destroy(p.c)
             p.c=nil
             local untagged
-            p.c,untagged=Made.put(eve,a.mesh,body_skeleton(eve,a.mesh)==true)
+            p.c,untagged=Made.put(eve,a.mesh,body_skeleton(body_of(eve),a.mesh)==true,body_of(eve))
             p.c_path=path_of(p.c)
             if untagged then log('head: '..n..' is untagged ('..untagged..'): a Lua reload leaves it') end
         end
@@ -470,6 +590,7 @@ function Head.new(o)
             if a.cloth then c.OverrideClothPhysicsAsset=a.cloth; w.cloth=path_of(a.cloth) end
             c:SetVisibility(false,false)
             w.visible=false
+            if n==ACC1 then w.mesh=mesh_of(c) end -- SB's earring under it: a change of SB's is read again (holds).
             return
         end
         local mesh=a.mesh or valid(c.SkeletalMesh)
@@ -500,25 +621,50 @@ function Head.new(o)
             c:K2_SetRelativeRotation(p.own.rotation,false,{},false) -- A stock row's rotation off a hair with none.
         end
         if n==PONY then c:SetVisibility(true,false); w.visible=true end
+        if n==ACC1 then -- Shown again after a piece with no mesh hid it.
+            if not visible(c) then c:SetVisibility(true,false) end
+            w.visible=true
+        end
         local count=0
         each(mesh.Materials,function(index) count=math.max(count,index) end)
         w.count=count
+        -- Its parts turned off hidden; shown again for none off after a piece (or SB's own hair) with some. A piece
+        -- with none off after none (SB's own pieces) gets no section call.
+        local off=t.off or {}
+        if #off>0 or was and was.off or n==HAIR and own_cut then
+            cut(c,count,off)
+            if n==HAIR then own_cut=nil end
+        end
+        w.off=#off>0 and off or nil
     end
 
     -- Whether component n still shows what the closet put there.
     local function holds(n,p)
         local c=Doro.same(p.c,p.c_path)
         if not (c and p.worn) then return false end
-        if p.worn.hidden then return not visible(c) end
+        if p.worn.hidden then return not visible(c) and (n~=ACC1 or mesh_of(c)==p.worn.mesh) end
         return mesh_of(c)==p.worn.mesh and (n~=PONY or visible(c))
     end
     local function key(t)
         local m={}
         for i,x in ipairs(t.materials or {}) do m[i]=x end
-        return table.concat({t.fit or '',tostring(t.hide),t.mesh or '',table.concat(m,','),t.eyes and t.eyes.fit or ''},
-            '\n')
+        return table.concat({t.fit or '',tostring(t.hide),t.mesh or '',table.concat(m,','),t.eyes and t.eyes.fit or '',
+            table.concat(t.off or {},',')},'\n')
     end
 
+    -- Game check of 216ba002 (Schizo, 3 Dec 2026: SB's default ponytail stayed over SB's Poppin' Twin Tails). With a
+    -- closet hair on, SB's salon put its own hair on SBHair (EVE_HR_Nikke_06, a hair with no ponytail). Taking the
+    -- closet hair off then gave the ponytail back as read under SB's earlier hair (CH_P_EVE_Hair_PonyTail_2 shown): the
+    -- game had left SBPonytail as the closet hid it. game_hair: the mesh SB put on SBHair under the closet's hair, set by
+    -- take_off(SBHair) for the take-offs after it in NAMES order. Its stock hair fit says whether SB hides the ponytail.
+    local game_hair=nil
+    local function hides_pony(mesh)
+        for _,id in ipairs(fits.heads and fits.heads('Hair') or {}) do
+            local f=fits.get(id)
+            if f and f.Origin=='original' and f.Mesh==mesh then return f.HidePonytail==true or not f.Ponytail end
+        end
+        return false
+    end
     -- The game's own look back on component n when it still shows the closet's piece. Returns the words.
     local function take_off(n,p)
         if not p.worn then return nil end
@@ -527,79 +673,140 @@ function Head.new(o)
             p.worn,p.c=nil,nil
             return n..' removed'
         end
-        if not holds(n,p) then return n..': nothing to give back (the game set its own meanwhile, or EVE is gone)' end
+        -- Every part shown before SB's own mesh comes back, and on a mesh the game set meanwhile (its hidden
+        -- sections can stay on the component after a mesh swap).
+        local c=p.worn.off and Doro.same(p.c,p.c_path)
+        if c then pcall(cut,c,0,{}) end
+        if not holds(n,p) then
+            if n==HAIR then
+                local cc=Doro.same(p.c,p.c_path)
+                game_hair=cc and mesh_of(cc) or nil
+            end
+            return n..': nothing to give back (the game set its own meanwhile, or EVE is gone)'
+        end
+        if (n==PONY or n==SHORT) and game_hair and hides_pony(game_hair) then
+            p.worn=nil -- Left hidden, as SB's new hair has it.
+            return n.." left hidden: SB's new hair "..name_of(game_hair)..' has no ponytail'
+        end
+        if n==FACE and not p.own.mesh then -- Never an empty face: SB's as first read, else her stock face.
+            p.own.mesh=face_own or Stock.FACE_MESH
+            log('head: Mesh_Face was read with no mesh: '..name_of(p.own.mesh)..' given back')
+        end
         local missed=give_back(p.c,n,p.own)
         p.worn=nil
         return n..' '..(p.own.mesh and name_of(p.own.mesh) or 'shown')..' back'
             ..(#missed>0 and ' ('..table.concat(missed,', ')..' not found)' or '')
     end
 
+    -- Whether each target is on with its key (put_on's) and no other piece is worn: dress_up has nothing to change.
+    -- A target with no component (the studio's SBPonytailShort) changes nothing either.
+    local function unchanged(targets)
+        for _,n in ipairs(NAMES) do
+            local p,t=parts[n],targets[n]
+            local w=p and p.worn
+            if t and p then
+                if not (w and w.fit==t.fit and w.hidden==(t.hide or nil) and (w.colour_only or not t.colour_only)
+                    and w.key==key(t) and holds(n,p)) then return false end
+            elseif t and n~=SHORT or not t and w then
+                return false
+            end
+        end
+        return true
+    end
     -- list on EVE: force names the components put on again even when they hold the same piece (rewear, the
     -- watchdog); say: a face put on that is not on the body's skeleton is said on screen (a wear, once).
     -- Returns true and whether anything changed, or nil and why (nothing changed then).
     local function dress_up(eve,force,say)
-        capture(eve)
-        local targets,why,skipped=plan(eve)
+        -- Measured in game (the restore's head-pieces frame 17 ms): a wear over Dress.SLOW names its phases.
+        local t0=Dress.now()
+        game_hair=nil
+        capture(eve,force)
+        local t1=Dress.now()
+        local targets,why,skipped,no_face=plan(eve)
         if not targets then return nil,why end
-        local assets={}
-        for n,t in pairs(targets) do
-            if not parts[n] and Head.MADE[n] then parts[n]={made=true,own={materials={}}} end
-            if not parts[n] then
-                if n~=SHORT then return nil,'EVE has no '..n end
-                targets[n]=nil
-            else
-                assets[n],why=assets_of(t)
-                if not assets[n] then return nil,why end
+        local t2,t3=Dress.now(),nil
+        local changed,lines,rig=false,{},nil
+        -- Measured in game (the restore's body frame 'head 14-15' right after its head-pieces frame wore the same
+        -- list): with each target on with its key and nothing to take off, no asset is found and nothing called.
+        if force or not unchanged(targets) then
+            local assets={}
+            for n,t in pairs(targets) do
+                if not parts[n] and Head.MADE[n] then parts[n]={made=true,own={materials={}}} end
+                if not parts[n] then
+                    if n~=SHORT then return nil,'EVE has no '..n end
+                    if not no_short_said then
+                        no_short_said=true
+                        log('head: the target has no '..n..': it is left as it is')
+                    end
+                    targets[n]=nil
+                else
+                    assets[n],why=assets_of(t)
+                    if not assets[n] then return nil,why end
+                end
+            end
+            t3=Dress.now()
+            local ok,e=pcall(function()
+                for _,n in ipairs(NAMES) do
+                    local p,t=parts[n],targets[n]
+                    if t and t.colour_only and p.worn and not p.worn.colour_only then
+                        lines[#lines+1]=take_off(n,p) -- Her own face mesh back under her eyes.
+                        changed=true
+                    end
+                    if t then
+                        t.key=key(t)
+                        local same_piece=p.worn and p.worn.fit==t.fit and p.worn.hidden==(t.hide or nil) and holds(n,p)
+                        if not same_piece or p.worn.key~=t.key or (force and force[n] and not t.hide) then
+                            local only_paint=same_piece and not t.hide and p.worn.mesh==t.mesh
+                            put_on(eve,n,p,t,assets[n],only_paint)
+                            p.worn.key=t.key
+                            changed=true
+                            local m=assets[n].mesh
+                            if say and n==FACE and not only_paint and m and foreign(body_of(eve),m) then rig=t.fit end
+                            lines[#lines+1]=n..' '
+                                ..(t.hide and 'hidden' or t.fit..(only_paint and ' (materials)' or ''))
+                                ..(t.off and #t.off>0 and ' (parts '..table.concat(t.off,',')..' hidden)' or '')
+                        end
+                    elseif p and p.worn then
+                        lines[#lines+1]=take_off(n,p)
+                        parts[n]=nil -- Read again before the next change.
+                        changed=true
+                    end
+                end
+            end)
+            if not ok then
+                local back={}
+                for _,n in ipairs(NAMES) do
+                    local p=parts[n]
+                    if p and p.worn then
+                        local done,w=pcall(take_off,n,p)
+                        back[#back+1]=done and w or n..' not given back: '..tostring(w)
+                    end
+                end
+                log('head: wear failed: '..tostring(e)..(back[1] and '; '..table.concat(back,'; ') or ''))
+                return nil,'EVE could not wear the head pieces: '..tostring(e)
             end
         end
-        local changed,lines,rig=false,{},nil
-        local ok,e=pcall(function()
-            for _,n in ipairs(NAMES) do
-                local p,t=parts[n],targets[n]
-                if t and t.colour_only and p.worn and not p.worn.colour_only then
-                    lines[#lines+1]=take_off(n,p) -- Her own face mesh back under her eyes.
-                    changed=true
-                end
-                if t then
-                    t.key=key(t)
-                    local same_piece=p.worn and p.worn.fit==t.fit and p.worn.hidden==(t.hide or nil) and holds(n,p)
-                    if not same_piece or p.worn.key~=t.key or (force and force[n] and not t.hide) then
-                        local only_paint=same_piece and not t.hide and p.worn.mesh==t.mesh
-                        put_on(eve,n,p,t,assets[n],only_paint)
-                        p.worn.key=t.key
-                        changed=true
-                        if say and n==FACE and not only_paint and assets[n].mesh and foreign(eve,assets[n].mesh) then
-                            rig=t.fit
-                        end
-                        lines[#lines+1]=n..' '..(t.hide and 'hidden' or t.fit..(only_paint and ' (materials)' or ''))
-                    end
-                elseif p and p.worn then
-                    lines[#lines+1]=take_off(n,p)
-                    parts[n]=nil -- Read again before the next change.
-                    changed=true
-                end
-            end
-        end)
-        if not ok then
-            local back={}
-            for _,n in ipairs(NAMES) do
-                local p=parts[n]
-                if p and p.worn then
-                    local done,w=pcall(take_off,n,p)
-                    back[#back+1]=done and w or n..' not given back: '..tostring(w)
-                end
-            end
-            log('head: wear failed: '..tostring(e)..(back[1] and '; '..table.concat(back,'; ') or ''))
-            return nil,'EVE could not wear the head pieces: '..tostring(e)
+        local t4=Dress.now()
+        if t4-t0>Dress.SLOW then
+            log(('head: wear took %.1f ms: capture %.1f, plan %.1f, assets %.1f, put %.1f'):format((t4-t0)*1000,
+                (t1-t0)*1000,(t2-t1)*1000,((t3 or t2)-t2)*1000,(t4-(t3 or t2))*1000))
         end
         if changed then log('head: '..table.concat(lines,', ')) end
+        hide_face=no_face==true
+        if hide_face then
+            local n=hide_faces(eve)
+            if n>0 then log("head: SB's face accessory hidden ("..n..')')
+            elseif say then log("head: SB's face accessory: none shown on her to hide") end
+        elseif next(face_hidden) then
+            show_faces()
+            log("head: SB's face accessory shown again")
+        end
         unworn={}
         for _,s in ipairs(skipped) do
             unworn[s.fit..':'..s.slot]=s.slot
             if say then log('head: not worn: '..s.fit..' ('..s.slot..'): '..s.why) end
         end
         if rig then
-            foreign_faces[rig]=true
             log('head: '..rig..'\'s face mesh is not on EVE\'s skeleton: it may not move')
             tell(function(t) return t.closet.head.face_rig end)
         end
@@ -636,8 +843,11 @@ function Head.new(o)
         end
         list=choices or {}
         hide_pony=opts~=nil and opts.hide_ponytail==true
-        -- A new list starts the fight count again; the dress's mix again with the same list does not.
-        if words(list)~=words(before) or hide_pony~=hid then stopped,fights,wrong=false,{},0 end
+        -- A new list starts the fight count again; the dress's mix again with the same list does not. Review of round
+        -- 16: it drops the re-wear's preload too (an old step polled, or an ended one that skips the next ask).
+        if words(list)~=words(before) or hide_pony~=hid then
+            stopped,fights,wrong,waiting,preloaded=false,{},0,nil,false
+        end
         if #list==0 and not hide_pony then return self.give_back() end
         local eve=her()
         if not eve then list,hide_pony=before,hid; return nil,'no EVE in the world' end
@@ -645,6 +855,13 @@ function Head.new(o)
         if not ok then list,hide_pony=before,hid; return nil,changed end
         if changed then applied=applied+1 end
         return true
+    end
+    -- Measured in game ('plan 7.0' in the restore's head frame): what a wear of choices reads before it plans
+    -- (the hair's parts, closet/head/parts.lua), read now so a wear at a later frame plans with it in memory.
+    function self.prepare(choices)
+        for _,c in ipairs(choices or {}) do
+            if c.slot=='Hair' and read_parts then pcall(read_parts,c.fit) end
+        end
     end
 
     -- The component(s) wearing fit (a stock ponytail following that hair among them) put on again: its materials only
@@ -667,6 +884,9 @@ function Head.new(o)
     end
 
     function self.give_back()
+        game_hair=nil
+        if next(face_hidden) then show_faces(); log("head: SB's face accessory shown again") end
+        hide_face=false
         local lines,failed={},nil
         for _,n in ipairs(NAMES) do
             local p=parts[n]
@@ -721,8 +941,13 @@ function Head.new(o)
         if not field or field=='' then return end
         local f={}
         for x in (field..'|'):gmatch('([^|]*)|') do f[#f+1]=x end
-        local eve=U.her(valid(StaticFindObject(f[1])))
+        -- Measured in game (57 ms before this line after a save load): the EVE the line names is looked
+        -- for as the EVE of now by her path. A StaticFindObject of the kept path walked the whole object array: after a
+        -- load that EVE is gone (a path not in memory).
+        local now=her()
+        local eve=now and path_of(now)==f[1] and now or nil
         local lines={}
+        if now and not eve then lines[1]='the EVE of the line is gone (a load), no walk for her' end
         -- The made pieces first: their sweep needs only the mesh the line names.
         for i=2,#f do
             local n,state,own=decode(f[i])
@@ -780,36 +1005,40 @@ function Head.new(o)
         return out
     end
 
-    -- Whether the Eyes row is locked (no tile wears): the face worn (face, a Face fit's id; else the closet's Face
-    -- piece, else her Mesh_Face's mesh now) is not EVE's own.
-    function self.eyes_locked(face)
-        local mesh
-        if face then
-            local f=fits.get(face)
-            mesh=f and f.Mesh
-        else
-            local w=parts[FACE] and parts[FACE].worn
-            mesh=w and not w.colour_only and w.mesh
-            local eve=not mesh and her()
-            local c=eve and components(eve)[FACE]
-            if c then mesh=mesh_of(c) end
-        end
-        return not own_face(mesh or nil)
-    end
-
     -- Once a second while a piece is worn (see the header).
     local function check(now)
         local eve=her()
         if not eve then return end -- A load: the pieces wait for her.
+        if hide_face then -- SB makes a new face accessory at each equip.
+            local n=hide_faces(eve)
+            if n>0 then log("head: SB's face accessory hidden again ("..n..')') end
+        end
         local new_eve=path_of(eve)~=eve_path
         local changed,which={},{}
         for _,n in ipairs(NAMES) do
             local p=parts[n]
             if p and p.worn and (new_eve or not holds(n,p)) then changed[n]=true; which[#which+1]=n end
         end
-        if not next(changed) then wrong=0; return end
+        if not next(changed) then wrong,preloaded=0,false; return end
         wrong=wrong+1
         if wrong<2 then return end
+        -- Measured in game (about 90 ms of this re-wear before its first line after a save load, the
+        -- pieces' meshes no longer in memory): their meshes asked async first (o.preload); the re-wear goes on at the
+        -- frame after they are in. No route: at once, as before.
+        if o.preload and not preloaded then
+            local paths={}
+            for _,choice in ipairs(list) do
+                local f=changed[COMPONENT[choice.slot]] and fits.get(choice.fit)
+                if f and (f.Mesh or '')~='' then paths[#paths+1]=f.Mesh end
+            end
+            local asked,step=pcall(o.preload,paths,'closet head again')
+            if asked and type(step)=='function' then
+                waiting=step
+                log("head: the pieces' meshes asked async first, worn again at a frame after they are in")
+                return
+            end
+        end
+        preloaded=false
         wrong=0
         fights[#fights+1]=now
         while now-fights[1]>Head.FIGHT.within do table.remove(fights,1) end
@@ -834,13 +1063,78 @@ function Head.new(o)
         local ok,why=dress_up(eve,changed)
         if ok then
             applied=applied+1
-            log('the game changed her head ('..tostring(what)..'): the closet\'s pieces again')
+            -- Review (78010ada's re-wear: head 6, options 4 and colour 6 in one frame): the paint layers
+            -- wait for the frame after it (self.held).
+            held_at=o.frame and o.frame()
+            log('the game changed her head ('..tostring(what)..'): the closet\'s pieces again'
+                ..(held_at and '. The paint layers at the next frame' or ''))
         else
             log('head: not worn again: '..tostring(why))
         end
     end
+    -- SB's own hair (no closet hair on SBHair): the parts turned off of the stock hair fit wearing its mesh hidden
+    -- as on a closet hair, again when the game showed one again; every part shown again once none is off.
+    local function own_parts()
+        if parts[HAIR] and parts[HAIR].worn then return end -- put_on keeps a closet hair's.
+        local on=toggles()
+        if not own_cut and next(on)==nil then return end -- No toggle kept, nothing hidden: no engine read.
+        local eve=her()
+        local c=eve and components(eve)[HAIR]
+        local m=c and mesh_of(c)
+        local off={}
+        if m then
+            for _,id in ipairs(fits.heads and fits.heads('Hair') or {}) do
+                local f=fits.get(id)
+                if f and f.Origin=='original' and f.Mesh==m then
+                    if read_parts then pcall(read_parts,id); f=fits.get(id) or f end
+                    off=parts_off(f,id,on)
+                    if #off>0 then break end
+                end
+            end
+        end
+        if #off==0 then
+            if own_cut then
+                local cc=Doro.same(own_cut.c,own_cut.path)
+                if cc then cut(cc,0,{}) end
+                own_cut=nil
+                log("head: SB's own hair shows all its parts again")
+            end
+            return
+        end
+        local sig=path_of(c)..'|'..m..'|'..table.concat(off,',')
+        local held=own_cut~=nil and own_cut.sig==sig
+        -- IsMaterialSectionShown(slot, LOD 0): native entry 0x14665f110 (name 0x14665bf58), exec 0x144927490.
+        for _,i in ipairs(held and off or {}) do
+            if select(2,pcall(c.IsMaterialSectionShown,c,i,0))==true then held=false end
+        end
+        if held then return end
+        local count=0
+        each(valid(c.SkeletalMesh).Materials,function(index) count=math.max(count,index) end)
+        cut(c,count,off)
+        if not (own_cut and own_cut.sig==sig) then
+            log("head: SB's own hair "..name_of(m)..': parts '..table.concat(off,',')..' hidden')
+        end
+        own_cut={c=c,path=path_of(c),sig=sig}
+    end
+    -- Once a second while the game is not paused, with or without a closet look (closet/wiring.lua's tick): SB's own
+    -- hair's parts (own_parts). A raise is said once.
+    local parts_due=0
+    function self.parts_tick()
+        local now=clock()
+        if now<parts_due then return end
+        parts_due=now+1
+        if paused() then return end
+        local ran,e=pcall(own_parts)
+        if not ran and not said['own parts'] then said['own parts']=true; log('head: hair parts failed: '..tostring(e)) end
+    end
     function self.tick()
-        if stopped or #list==0 then return end
+        if stopped or #list==0 then waiting=nil; return end
+        if waiting then -- Polled each frame; the check at the next frame once it ended.
+            local fine,ended=pcall(waiting)
+            if fine and not ended then return end
+            waiting,preloaded,due=nil,true,0
+            return
+        end
         local now=clock()
         if now<due then return end
         due=now+1
@@ -850,9 +1144,28 @@ function Head.new(o)
     end
     function self.stop()
         self.give_back()
+        local c=own_cut and Doro.same(own_cut.c,own_cut.path)
+        if c then pcall(cut,c,0,{}) end
+        own_cut=nil
         list,stopped,hide_pony={},false,false
     end
     function self.applied() return applied end
+    -- True in the frame (o.frame) the watchdog wore the pieces again, as closet/dress.lua's held:
+    -- closet/wiring.lua paints the options, colour and shape layers at a later frame. Always false with no o.frame.
+    function self.held() return held_at~=nil and held_at==o.frame() end
+    -- Her ponytail as she shows it now, as the stock fit that shows the same (closet/presets.lua's snapshot):
+    -- SB.Ponytail_None while SBPonytail is hidden (bHidePonyTail, a suit's row, the closet's hide) or has no mesh,
+    -- SB.Ponytail_Short while it wears the short mesh (the game marks it by that name, see the header), else
+    -- SB.Ponytail_Long. nil and why with no EVE or no SBPonytail.
+    function self.ponytail()
+        local eve=her()
+        if not eve then return nil,'no EVE in the world' end
+        local c=components(eve)[PONY]
+        if not c then return nil,'EVE has no '..PONY end
+        local m=mesh_of(c)
+        if not visible(c) or not m then return Stock.PONYTAIL_NONE end -- No mesh (the game can clear it): none shows.
+        return m:find(SHORT_MESH,1,true) and SHORT_ID or LONG_ID
+    end
     function self.worn()
         local out,any={},false
         for _,p in pairs(parts) do any=any or p.worn~=nil end
@@ -860,19 +1173,6 @@ function Head.new(o)
         for _,choice in ipairs(list) do
             if not unworn[choice.fit..':'..choice.slot] then out[choice.fit]=choice.slot end
         end
-        return out
-    end
-    -- {[fit]=true} for each face a wear found on another skeleton than EVE's: the mesh is read at the wear, so the menu
-    -- knows no face before it was worn once.
-    function self.foreign_faces()
-        local out={}
-        for fit in pairs(foreign_faces) do out[fit]=true end
-        return out
-    end
-    -- {[fit]=slot} for each choice of the list worn that is not on her (a made slot, Eyes on another face).
-    function self.unworn()
-        local out={}
-        for k,slot in pairs(unworn) do out[k:sub(1,-#slot-2)]=slot end
         return out
     end
     return self

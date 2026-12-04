@@ -13,14 +13,16 @@
 -- never take a role; a pack suit
 -- worn whole: its PieceHints' slot, else FullOutfit, closet/dress.lua's parts), so mixed
 -- outfits from different packs share one palette. Primary, Secondary and Accent set 'Base Color Tint' to the colour
--- (the slot's alpha kept). Glow sets 'EmissiveColor' on the slots of its own role (Dermal: body glows) whose glow is on
+-- (the slot's alpha kept), or the parameter a part's tints name for that slot ({[index]=name}: closet/equip/studio.lua
+-- names BaseTint, Base Color Tint or Tint as read on a stock suit's material). Glow sets 'EmissiveColor' on the slots of its own role (Dermal: body glows) whose glow is on
 -- (not black): the colour times the glow's brightness (its largest channel), alpha kept. A slot whose glow is off keeps
 -- it off. The glow of a piece in another role's slot (a jacket's, a watch's) keeps the pack's colour.
 -- tick (each frame, on the game thread, menu open or not) puts the palette on when dress.applied() changes (the dress
 -- made its materials and components again: the closet's instances went with them) and when the palette changes. On
 -- each shown material slot of each worn component (dress.parts()) that a set role reaches:
--- CreateDynamicMaterialInstance with the slot's material (an instance already there is reused), its values read, then
--- the role's values set. A slot no set role reaches any more gets its values and its material from before back.
+-- CreateDynamicMaterialInstance with the slot's material (an instance already there is reused), then the role's values
+-- set, each parameter's value read once before its first write. A slot no set role reaches any more gets its values
+-- and its material from before back.
 -- Nothing while the dress is paused (Tachy Mode) or stopped (an outside fight): the body wears another look.
 -- The palette is kept in coop-closet-colour.txt (link.store) as words, one a role with a colour
 -- (primary=on:0.515,0.007,0.021 glow=off:0.888,0.888,0.888), apart from the look. It is read once at new: it survives a
@@ -57,6 +59,7 @@
 -- Tint' is the cloth tint of 446 controls in 37 packs, 'EmissiveColor' the glow of 117 controls in 15 packs.
 local U=require('core.unreal')
 local Slots=require('closet.slots')
+local Pace=require('closet.pace')
 local Colour={}
 Colour.FILE='coop-closet-colour.txt'
 Colour.ROLES={'primary','secondary','accent','glow'} -- The Colour tab's rows, in order.
@@ -106,6 +109,7 @@ for role,list in pairs(Colour.SLOTS) do
 end
 for _,role in ipairs(Colour.ROLES) do IS_ROLE[role]=true end
 local TINT,GLOW='Base Color Tint','EmissiveColor'
+local round18=false -- 's line said this Lua load.
 local names={} -- FNames by text, made at their first use (puppet.lua's value_name; three names only).
 local function fname(text)
     names[text]=names[text] or FName(text)
@@ -114,6 +118,40 @@ end
 
 -- A slot's role, nil for none.
 function Colour.role(slot) return ROLE[slot] end
+
+-- A Global role -> the pack VectorControl ParamName it should write (note 30).
+-- Primary maps to Root Color / RootColor, Secondary to Tip Color / TipColor, when those controls exist.
+-- Accent and Glow map only when a control of that name exists. Names are compared without spaces or case.
+local function norm_param(s)
+    return (tostring(s or ''):lower():gsub('[^%w]',''))
+end
+Colour.MAP_NAMES={
+    primary={'rootcolor','rootcolour','primary'},
+    secondary={'tipcolor','tipcolour','secondary'},
+    accent={'accent','accentcolor','accentcolour'},
+    glow={'glow','emissivecolor','emissivecolour'},
+}
+function Colour.maps_for(fit)
+    local f=type(fit)=='table' and fit or require('closet.fits').get(fit)
+    local ctrls=f and f.Controls and f.Controls.VectorControls
+    local out={}
+    if type(ctrls)~='table' then return out end
+    for _,role in ipairs(Colour.ROLES) do
+        for _,c in ipairs(ctrls) do
+            if type(c)=='table' and not out[role] then
+                local names={norm_param(c.ParamName),norm_param(c.DisplayName)}
+                for _,want in ipairs(Colour.MAP_NAMES[role]) do
+                    for _,n in ipairs(names) do
+                        if n==want then
+                            out[role]=c.ParamName or c.DisplayName
+                        end
+                    end
+                end
+            end
+        end
+    end
+    return out
+end
 -- A swatch's linear R, G, B; nothing for off or an unknown id.
 function Colour.swatch(id)
     for _,s in ipairs(Colour.SWATCHES) do if s[1]==id then return s[2],s[3],s[4] end end
@@ -132,7 +170,7 @@ function Colour.new(o)
     local palette={} -- Role -> {on=bool, R, G, B}; a role left out is off with no colour yet.
     -- 'part:index' (dress.parts()'s order, the same until applied() changes) -> {c, index, original, mid,
     -- was={[name]=the value before}, set={[name]=the closet's value while it is on}}.
-    local slots={}
+    local tick_state={slots={}} -- The tick's painter's (self.painter gives a paint with slots of its own).
     -- The palette's words; applied(), the words, shown() and options.revision() as last put on.
     local wanted,seen,drawn,viewed,revised='',nil,nil,nil,nil
     local function words()
@@ -145,14 +183,39 @@ function Colour.new(o)
         end
         return table.concat(out,' ')
     end
-    for role,value in (store.load() or ''):gmatch('(%w+)=(%S+)') do
-        local state,r,g,b=value:match('^(%a+):([%d.]+),([%d.]+),([%d.]+)$')
-        r,g,b=tonumber(r),tonumber(g),tonumber(b)
-        if not r then state,r,g,b='on',Colour.swatch(value) end -- The swatch file before.
-        if IS_ROLE[role] and r and (state=='on' or state=='off') then
-            palette[role]={on=state=='on',R=tidy(r),G=tidy(g),B=tidy(b)}
+    -- The palette from words (the file's form); a word that does not read is left out.
+    local function parse(text)
+        palette={}
+        for role,value in (text or ''):gmatch('(%w+)=(%S+)') do
+            local state,r,g,b=value:match('^(%a+):([%d.]+),([%d.]+),([%d.]+)$')
+            r,g,b=tonumber(r),tonumber(g),tonumber(b)
+            if not r then state,r,g,b='on',Colour.swatch(value) end -- The swatch file before.
+            if IS_ROLE[role] and r and (state=='on' or state=='off') then
+                palette[role]={on=state=='on',R=tidy(r),G=tidy(g),B=tidy(b)}
+            end
         end
     end
+    -- The file read once it reads (closet/presets.lua's rule): a read refused (a lock of another program, errno not 2)
+    -- leaves the palette unread, logged once. It is read again before each change; until then a change is refused, so
+    -- the file is never overwritten by the one role changed.
+    local unread=false
+    local function load()
+        local line,why,code=store.load()
+        if line==nil and code~=nil and code~=2 then
+            if not unread then
+                log('colour: '..Colour.FILE..' not read ('..tostring(why)..'): read again at the next change')
+            end
+            unread=true
+            return false
+        end
+        if unread then log('colour: '..Colour.FILE..' read') end
+        unread=false
+        parse(line)
+        return true
+    end
+    local UNREAD='closet: '..Colour.FILE..' is not read yet: try again'
+    local function ready() return not unread or load() end
+    load()
     wanted=words()
     local function keep()
         wanted=words()
@@ -160,24 +223,64 @@ function Colour.new(o)
         local saved,why=store.save(wanted)
         if saved==false then log('colour: '..Colour.FILE..' not written: '..tostring(why)) end
     end
+    -- The palette as words (closet/presets.lua's snapshot) and those words back: every role they leave out is off with
+    -- no colour; kept in the file.
+    function self.words() return words() end
+    function self.wanted() return wanted end -- The palette's words as kept (no rebuild): the studio's signature.
+    function self.take(text)
+        if not ready() then return false,UNREAD end
+        parse(text)
+        keep()
+        return true
+    end
 
-    -- A slot's dynamic instance (an instance already there is reused), its material before and the values it had;
-    -- nil when the slot has no material or the engine refuses (said in the log).
+    -- The worn hair (or other head) fit's Global -> ParamName map, or empty.
+    local function hair_maps()
+        local choices=dress.choices and dress.choices()
+        if not choices then return {} end
+        local found={}
+        for _,c in ipairs(choices) do
+            local maps=Colour.maps_for(c.fit)
+            for role,param in pairs(maps) do found[role]=param end
+        end
+        return found
+    end
+    -- A slot's dynamic instance (an instance already there is reused) and its material before; nil when the slot has
+    -- no material or the engine refuses (said in the log). Measured in game ('eve steps (ms): differs
+    -- 2.0, colour 18.0', then 'colour 19.0', a row move with every role off): each slot a hair's maps reached got an
+    -- instance and eight parameter reads, with nothing to write. No value is read here now: before() reads one at its
+    -- first write.
     local function instance(c,index)
         local made,got=pcall(function()
             local original=U.valid(c:GetMaterial(index))
             if not original then return nil end
             local mid=U.valid(c:CreateDynamicMaterialInstance(index,original,fname('None')))
             if not mid then return nil end
-            local was={}
-            for _,name in ipairs({TINT,GLOW}) do
-                local v=mid:K2_GetVectorParameterValue(fname(name))
-                was[name]={R=v.R,G=v.G,B=v.B,A=v.A}
-            end
-            return {c=c,index=index,original=original,mid=mid,was=was,set={}}
+            return {c=c,index=index,original=original,mid=mid,was={},set={}}
         end)
         if not made then log('colour: slot '..index..' not coloured: '..tostring(got)) end
         return made and got or nil
+    end
+    local function said18()
+        if round18 then return end
+        round18=true
+        log("colour: an instance only where a value is written, each value read at its first write; a new look takes"
+            .." a kept slot's instance again")
+    end
+    -- A parameter's value on a slot's instance before the closet wrote it, read once at its first write. Ghidra
+    -- 26123051, exec 0x144883460 (K2_GetVectorParameterValue): the instance's own value (array +0xf0), else its
+    -- Parent's (+0xd0, virtual +0x3c8), so the read before our first write gives the value from before. nil when the
+    -- read raises (said in the log): nothing is written on that parameter then.
+    local function before(s,name)
+        local v=s.was[name]
+        if v then return v end
+        local ok,got=pcall(function()
+            local x=s.mid:K2_GetVectorParameterValue(fname(name))
+            return {R=x.R,G=x.G,B=x.B,A=x.A}
+        end)
+        if not ok then log('colour: '..name..' not read on slot '..s.index..': '..tostring(got)); return nil end
+        s.was[name]=got
+        return got
     end
     -- One parameter of a slot: value set, or (nil) its value from before put back when the closet set it. A value
     -- already on is not sent again (puppet.lua's s.done).
@@ -192,12 +295,12 @@ function Colour.new(o)
         if not done then log('colour: '..name..' not set on slot '..s.index..': '..tostring(why)) end
     end
     -- A slot no set role reaches: its values from before, then its material from before (not on a slot the options
-    -- layer also writes: its instance stays).
-    local function give_back(s)
+    -- layer also writes: its instance stays). options: the options answers of the painter that coloured it.
+    local function give_back(s,options)
         -- Gone with the old world (a map change): nothing to give back.
         if not (U.valid(s.c) and U.valid(s.mid)) then return end
         for name in pairs(s.set) do put(s,name,nil) end
-        if o.options and o.options.holds and o.options.holds(s.c,s.index) then return end
+        if options and options.holds and options.holds(s.c,s.index) then return end
         local done,why=pcall(function() s.c:SetMaterial(s.index,s.original) end)
         if not done then log('colour: slot '..s.index..' not given back: '..tostring(why)) end
     end
@@ -209,36 +312,157 @@ function Colour.new(o)
         end)
         return s and ok and same and s or nil
     end
-    local function owned(c,index) return o.options~=nil and o.options.owns(c,index) end
-    -- The palette on the worn parts; the slots it no longer reaches given back.
-    local function paint(parts)
-        local kept,coloured,back={},0,0
+    -- A record of the look before (st.old, by component address and slot, set by a painter's again)
+    -- taken again when its slot still wears its instance: a row move that keeps the hair makes no instance and reads
+    -- no value there. Ghidra 26123051: GetMaterial's exec 0x1448f4d90 answers the slot's material (vtable +0x588);
+    -- CreateDynamicMaterialInstance's body 0x1440e9330 gives back an instance already on the slot. A slot the dress
+    -- gave a new material: nil (a new instance, as before).
+    local function taken(st,c,index)
+        local old=st.old
+        if not old then return nil end
+        local ok,at=pcall(U.address,c)
+        local k=ok and tostring(at)..':'..index
+        local s=k and old[k]
+        if not s then return nil end
+        old[k]=nil
+        local fine,on=pcall(function() return U.address(c:GetMaterial(index))==U.address(s.mid) end)
+        s=fine and on and mine(s,c) or nil
+        if s then said18() end
+        return s
+    end
+    -- The palette on the worn parts; the slots it no longer reaches given back. st.slots: the slots this painter
+    -- coloured ('part:slot' -> its record); st.options: the options answers it asks (o.options when none). Returns how
+    -- many parts it coloured.
+    -- (closet/options.lua's paint_in): r keeps the paint's place, a slot a unit; nil when it stopped at
+    -- closet/pace.lua's budget (the next call with r goes on), else how many parts it painted.
+    local function paint_in(st,parts,r)
+        local options=st.options or o.options
+        local function owned(c,index) return options~=nil and options.owns(c,index) end
+        r=r or {}
+        if not r.kept then
+            r.kept,r.hits,r.coloured,r.done={},{},0,0
+            -- The worn hair's maps, read once a paint (twice a slot before). A head slot gets an
+            -- instance only while a role they map is on.
+            r.maps,r.mapped=hair_maps(),false
+            for role in pairs(r.maps) do r.mapped=r.mapped or (palette[role]~=nil and palette[role].on==true) end
+        end
+        local kept,back,n=r.kept,0,0
+        local u,worked=0,false
         for i,part in ipairs(parts) do
             for index,slot in pairs(part.slots) do
-                local role=Colour.role(slot)
-                local p=role and palette[role]
-                p=p and p.on and p or nil
-                local tint=role~='glow' and p
-                local glow=role=='glow' and p
-                local key=i..':'..index
-                local s=(tint or glow) and not owned(part.c,index)
-                    and (mine(slots[key],part.c) or part.c and instance(part.c,index))
-                if s then
-                    kept[key],coloured=s,coloured+1
-                    put(s,TINT,tint and {R=tint.R,G=tint.G,B=tint.B,A=s.was[TINT].A} or nil)
-                    local was=s.was[GLOW]
-                    local bright=math.max(was.R,was.G,was.B)
-                    put(s,GLOW,glow and bright>0 and {R=glow.R*bright,G=glow.G*bright,B=glow.B*bright,A=was.A} or nil)
+                u=u+1
+                if u>r.done then
+                    if worked and Pace.over() then return nil end
+                    worked,r.done=true,u
+                    local role=Colour.role(slot)
+                    local p=role and palette[role]
+                    p=p and p.on and p or nil
+                    local tint=role~='glow' and p
+                    local glow=role=='glow' and p
+                    local maps=Slots.group(slot)=='head' and r.maps or nil
+                    local hair_paint=maps~=nil and r.mapped
+                    if maps and next(maps)~=nil and not hair_paint then said18() end
+                    local key=i..':'..index
+                    local name=part.tints and part.tints[index] or TINT -- A stock material's own tint (studio.lua).
+                    local s=nil
+                    if (tint or glow or hair_paint) and not owned(part.c,index) then
+                        s=mine(st.slots[key],part.c)
+                        if not s then
+                            s=taken(st,part.c,index)
+                            -- A slot the options layer also writes (held) may wear its values now: ours sent again.
+                            if s and options and options.holds and options.holds(part.c,index) then s.force=true end
+                            s=s or part.c and instance(part.c,index)
+                        end
+                    end
+                    if s then
+                        kept[key],r.coloured,r.hits[i]=s,r.coloured+1,true
+                        if hair_paint then
+                            -- Head slots: Global roles write the pack's real params (note 30), not Base Color Tint.
+                            for map_role,param in pairs(maps) do
+                                local rp=palette[map_role]
+                                rp=rp and rp.on and rp or nil
+                                local was=rp and before(s,param)
+                                put(s,param,was and {R=rp.R,G=rp.G,B=rp.B,A=was.A} or nil)
+                            end
+                        else
+                            local was=tint and before(s,name)
+                            put(s,name,was and {R=tint.R,G=tint.G,B=tint.B,A=was.A} or nil)
+                            local g=glow and before(s,GLOW)
+                            local bright=g and math.max(g.R,g.G,g.B) or 0
+                            put(s,GLOW,bright>0 and {R=glow.R*bright,G=glow.G*bright,B=glow.B*bright,A=g.A} or nil)
+                        end
+                        s.force=nil
+                    end
                 end
             end
         end
-        for key,s in pairs(slots) do
-            if not kept[key] and not owned(s.c,s.index) then give_back(s); back=back+1 end
+        for _ in pairs(r.hits) do n=n+1 end
+        local coloured=r.coloured
+        for key,s in pairs(st.slots) do
+            if not kept[key] and not owned(s.c,s.index) then give_back(s,options); back=back+1 end
         end
-        slots=kept
+        st.slots,st.old=kept,nil -- A record of the look before not taken is forgotten, as before.
         if coloured+back>0 then
             log(('colour: %d slot(s) coloured, %d given back (%s)'):format(coloured,back,
                 wanted~='' and wanted or 'every role off'))
+        end
+        return n
+    end
+    local function paint(parts) return paint_in(tick_state,parts) end
+    -- A paint of the palette on another parts list (the Equipment page's studio) with its own slots: it never gives
+    -- back or replaces what the tick set, and the reverse. options: the answers (owns, holds) of that parts list's
+    -- options painter (closet/options.lua's painter), o.options when none. paint(parts,again) -> how many parts it
+    -- coloured; again (a new look on those parts: its materials are new) forgets its slots first, as the tick does.
+    -- What a paint depends on, as one string: the palette, the worn look (hair maps), each part's component, mesh and
+    -- fit, its slots and which of them its options own. Game check of 77d1e14c: the studio painted every frame.
+    local function paint_key(parts,options)
+        local bits={wanted,tostring(dress.applied and dress.applied())}
+        for _,part in ipairs(parts) do
+            local ok,at=pcall(U.address,part.c)
+            bits[#bits+1]=tostring(ok and at)..'|'..tostring(part.mesh)..'|'..tostring(part.fit)
+            for index,slot in pairs(part.slots) do
+                local own=options and options.owns(part.c,index)
+                bits[#bits+1]=tostring(index)..'='..tostring(slot)..(own and '*' or '')
+            end
+        end
+        return table.concat(bits,';')
+    end
+    -- Paint(parts,again,go_on) also answers more: 'budget' when the paint stopped at closet/pace.lua's
+    -- budget (a later call with go_on and the same key goes on from there, again ignored), else false.
+    function self.painter(options)
+        local own={slots={},options=options}
+        local drawn_key,n,run,run_key=nil,0,nil,nil
+        -- The last whole paint's inputs: the same parts table (closet/tints.lua makes a new one for a new body or
+        -- mesh), palette, look and options revision answer at once, with no key built (the world tint each frame).
+        local same_parts,same_w,same_gen,same_rev=nil,nil,nil,nil
+        return function(parts,again,go_on)
+            local opt=options or o.options
+            local gen=dress.applied and dress.applied()
+            local rev=opt and opt.revision and opt.revision()
+            if not again and not go_on and run==nil and parts==same_parts and wanted==same_w and gen==same_gen
+                and rev==same_rev then return n,false end
+            local key=paint_key(parts,opt)
+            if not (go_on and run and key==run_key) then
+                if not again and key==drawn_key then return n,false end -- Nothing changed: no engine call, no line.
+                if again then
+                    -- The look before's records (an unended run's too) kept by component and slot for
+                    -- taken; the ones not taken are forgotten when this paint ends.
+                    local old=own.old or {}
+                    local function keep_old(s)
+                        local ok,at=pcall(U.address,s.c)
+                        if ok then old[tostring(at)..':'..s.index]=s end
+                    end
+                    for _,s in pairs(own.slots) do keep_old(s) end
+                    for _,s in pairs(run and run.kept or {}) do keep_old(s) end
+                    own.old,own.slots=old,{}
+                end
+                run,run_key={},key
+            end
+            local got=paint_in(own,parts,run)
+            if got==nil then return n,'budget' end
+            n,drawn_key,run=got,key,nil
+            same_parts,same_w,same_gen,same_rev=parts,wanted,gen,rev
+            return n,false
         end
     end
 
@@ -251,14 +475,14 @@ function Colour.new(o)
         if gen==seen and wanted==drawn and view==viewed and rev==revised then return end
         local parts=dress.parts()
         if not parts then return end -- Paused or stopped: the body wears another look.
-        if gen~=seen then slots={} end -- The dress made its materials and components again: ours went with them.
+        if gen~=seen then tick_state.slots={} end -- The dress made its materials and components again: ours went with them.
         -- An options paint may have written over a slot both layers write (held): its values are sent again
         -- (force), its record kept, so a role turned off still gives its value from before back.
         if rev~=revised and o.options and o.options.holds then
-            for _,s in pairs(slots) do if o.options.holds(s.c,s.index) then s.force=true end end
+            for _,s in pairs(tick_state.slots) do if o.options.holds(s.c,s.index) then s.force=true end end
         end
         paint(parts)
-        for _,s in pairs(slots) do s.force=nil end
+        for _,s in pairs(tick_state.slots) do s.force=nil end
         seen,drawn,viewed,revised=gen,wanted,view,rev
     end
     -- A role's record, made at DEFAULT (off) when it has none.
@@ -282,6 +506,7 @@ function Colour.new(o)
     -- A role on or off (its colour kept), kept in the file at once.
     function self.turn(role,on)
         if not IS_ROLE[role] then return false,Colour.USE end
+        if not ready() then return false,UNREAD end
         record(role).on=on==true
         return changed(role)
     end
@@ -289,6 +514,7 @@ function Colour.new(o)
     function self.channel(role,ch,x)
         local key=({r='R',g='G',b='B'})[ch]
         if not (IS_ROLE[role] and key and type(x)=='number') then return false,Colour.USE end
+        if not ready() then return false,UNREAD end
         local p=record(role)
         p.on,p[key]=true,tidy(x)
         return changed(role)
@@ -320,18 +546,20 @@ function Colour.new(o)
                     ', on, off or R G B)'
             end
         end
+        if not ready() then return false,UNREAD end
         palette[role]={on=true,R=tidy(r),G=tidy(g),B=tidy(b)}
         return changed(role)
     end
     -- Every role off and the file cleared (Reset Stellar Closet, coop closet colour off).
     function self.off()
+        if not ready() then return false,UNREAD end
         palette={}
         keep()
         log('colour: every role off')
         return true,'closet: colours off'
     end
     -- coop off: the instances forgotten (the dress gave back what wore them); the palette stays for the next look.
-    function self.stop() slots,seen,drawn,viewed,revised={},nil,nil,nil,nil end
+    function self.stop() tick_state.slots,seen,drawn,viewed,revised={},nil,nil,nil,nil end
     return self
 end
 

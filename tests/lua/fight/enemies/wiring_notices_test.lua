@@ -255,7 +255,7 @@ for _,step in ipairs({
         {HOST_ON..' her=own-save','Shared enemies wait: Kaanta plays their own save. They can switch at the title '
             ..'screen with Convert and play co-op (or Play co-op).'},
         {HOST_ON..' her=own-save',''},
-        {HOST_ON..' her=off','Shared enemies wait: Kaanta has them off (co-op menu, Options, Combat).'},
+        {HOST_ON..' her=off','Shared enemies wait: Kaanta has them off (SBO menu, Settings, Combat).'},
         {HOST_ON..' her=stopped',"Shared enemies stopped for this run in Kaanta's game. Their coop-link.log says why."},
         {HOST_ON..' her=waiting',''},
         {HOST_ON..' her=?',''},
@@ -307,7 +307,7 @@ for _,name in ipairs({'','\u{202E}'}) do
     friend_name=name
     local got=fight_step(HOST_ON..(name=='' and ' her=stopped' or ' her=off'))
     assert(got==(name=='' and "Shared enemies stopped for this run in your friend's game. Their coop-link.log says why."
-        or 'Shared enemies wait: your friend has them off (co-op menu, Options, Combat).'),got)
+        or 'Shared enemies wait: your friend has them off (SBO menu, Settings, Combat).'),got)
 end
 friend_name='Kaanta'
 link_mode,saves_info,kit_language='none',{},nil

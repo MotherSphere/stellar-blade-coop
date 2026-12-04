@@ -114,6 +114,11 @@ struct Fake {
   std::set<uint64_t> mute_data;
   float ping_age = 2.5f;
   std::map<std::string, int> ping_ms;
+  // The friend picker: each friend's EPersonaState (0 Offline when absent), each InviteUserToLobby (lobby, invitee),
+  // whether Steam accepts it.
+  std::map<uint64_t, int> states;
+  std::vector<std::pair<uint64_t, uint64_t>> invited;
+  bool invite_ok = true;
 };
 inline Fake F;
 
@@ -185,6 +190,11 @@ template <int N> Api make_api() {
     return F.client[N].friends.count(id) > 0;
   };
   a.invite_dialog = [](void *, uint64_t) { ++F.invites; };
+  a.friend_state = [](void *, uint64_t id) { return F.states.count(id) ? F.states[id] : 0; };
+  a.invite_user = [](void *, uint64_t l, uint64_t u) {
+    F.invited.push_back({l, u});
+    return F.invite_ok;
+  };
   a.call_done = [](void *, uint64_t call, bool *failed) {
     *failed = false;
     return F.calls.count(call) && F.calls[call].done;

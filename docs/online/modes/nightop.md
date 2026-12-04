@@ -300,7 +300,7 @@ When the run ends, a result panel takes the card's place for 10 s. Its heading i
 Operation Successful or Operation Failed in the game's language. The line under it says why a run did not succeed, or
 reads `New personal best.` after a success that set one. The rows give the waves cleared, the kills, the score, the time
 and the best run kept on this PC (`-` when none is). The card and the panel follow the game's language, or English with
-`ui_language=english` (see [players/interface.md](../../players/interface.md#options)).
+`ui_language=english` (see [players/interface.md](../../players/interface.md#settings-tab)).
 
 With `coop ui off`, the same facts come as notices: the start, each wave, each wave cleared, and the result.
 

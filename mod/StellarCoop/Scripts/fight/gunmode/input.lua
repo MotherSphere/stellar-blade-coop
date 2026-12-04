@@ -35,7 +35,7 @@ local function any(down,names) for _,n in ipairs(names) do if down(n) then retur
 function Input.read(s,down,now,cfg,key,out)
     out=out or {}
     out.key=key~=nil and Input.edge(s.key,down(key))
-    -- D-pad Right: a tap, not while R1 is held (Unified Projection Suit's R1+D-pad). Held, it is the bike's.
+    -- D-pad Right: a tap, not while R1 is held (Unified Projection Suit's R1+D-pad). Held, it is the function wheel's.
     local dr=down(Input.TOGGLE_PAD) and not down(Input.PAD_SHOULDER)
     out.toggle=Input.tap(s.dpad,dr,now,cfg.pad_tap)
     out.fire=any(down,Input.FIRE)

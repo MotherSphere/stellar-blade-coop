@@ -8,7 +8,7 @@ local print,log=M.print,M.log
 -- Operation's card and result panel (online/modes/nightop/run.lua's), score attack's card, board and result panel
 -- (online/modes/scoreattack/ui/board.lua), the fishing tournament's corner board and result panel
 -- (online/modes/fishing/ui/board.lua), the photo hunt's card and result panel (online/modes/photohunt/ui/board.lua),
--- the code box (online/session/join.lua), the co-op menu (ui/kit/menu.lua), the host's question
+-- the code box (online/session/join.lua), the SBO menu (ui/kit/hub.lua), the host's question
 -- (online/session/join.lua) and the co-op saves' question (online/saves/saves.lua) on the Uplink kit (ui/kit/kit.lua),
 -- with the Steam link only: its root is built in a world or on the title screen, after one lookup a 250 ms tick. The
 -- feed and the HUDs first: the menu draws over them, the questions over all.
@@ -45,15 +45,75 @@ if M.settings then
         end
         return list
     end
-    -- While the online sessions are off, Find a session's open refuses: the menu logs why.
-    M.menu=require('ui.kit.menu').new({kit=M.kit,link=M.link,settings=M.settings,look=M.look,
-        puppet=require('main.loader').view(M,'puppet'),run=M.run,log=log,version=M.VERSION,
+    -- The SBO menu's actions (ui/kit/menu.lua): a setting written, a row run in place or once the menu closed, a key
+    -- taken. While the online sessions are off, Find a session's open refuses: the log says why.
+    local actions=require('ui.kit.menu').new({kit=M.kit,link=M.link,settings=M.settings,look=M.look,
+        puppet=require('main.loader').view(M,'puppet'),run=M.run,log=log,
         chat=require('main.loader').view(M,'box'),code=require('main.loader').view(M,'code_box'),guide=M.guide,
-        pages=M.menu_pages,
         sessions=setmetatable({open=function(...)
             if M.off_modules['online.session'] then return false,'online sessions are off until the mod reloads' end
             return M.sessions.open(...)
         end},{__index=require('main.loader').view(M,'sessions')})})
+    -- The SBO menu's body (ui/kit/hub_view.lua) and its three sets of rows
+    -- (ui/kit/rows.lua): main for the Online and Help tabs, list and side for the Settings tab.
+    local HubView,Rows=require('ui.kit.hub_view'),require('ui.kit.rows')
+    HubView.body{kit=M.kit,theme=Ui.THEME}
+    local parts=require('ui.kit.parts').new(M.kit,log,'hub')
+    local function rows(slots,layout)
+        return Rows.new{kit=M.kit,parts=parts,group=HubView.BODY,slots=slots,layout=layout}
+    end
+    local main=rows('rows',{x=160,y=300,w=1640,count=11})
+    local side=rows('side',{x=600,y=300,w=1450,count=11})
+    local list=rows('list',{x=160,y=300,w=400,count=11})
+    local function guide_words()
+        return require('ui.text.guide').pick(M.kit and M.kit.language(),M.settings and M.settings.ui_language)
+    end
+    local function close() M.menu.close() end
+    local function sound(name) M.kit.sound(name) end -- Menu sounds off: the kit plays none.
+    local function booth() return M.booth.near(require('core.where').me()) end
+    local online=require('ui.kit.hub_online').new({rows=main,link=M.link,words=M.words,ctx=M.online_ctx,
+        actions=actions,chat=require('main.loader').view(M,'box'),booth=booth,
+        lobby_menu={shown=M.sbo.in_lobby,open=function()
+            local ok,why=M.lobby.open('menu')
+            if ok then M.sbo.to_menu() else M.report(false,why) end
+        end},
+        -- The Closet row (closet/wiring.lua's closet_open, read at call time): an off closet's stub answers nil.
+        closet_shown=function() return M.closet_open.shown()==true end,
+        closet=function() return M.closet_open.open() end,
+        close=close,sound=sound,log=log,mouse_wheel=function() return M.mouse_wheel and M.mouse_wheel() end})
+    local settings=require('ui.kit.hub_settings').new({rows=side,list=list,words=M.words,guide_words=guide_words,
+        ctx=M.online_ctx,actions=actions,sound=sound,log=log})
+    local help=require('ui.kit.hub_help').new({rows=main,words=M.words,guide_words=guide_words,actions=actions,
+        pages=M.menu_pages,close=close,sound=sound,version=M.VERSION,log=log})
+    -- The Shop tab's rows: the team shop and Night Operation's shop, an off module's left out (its stub opens nothing).
+    -- An open is read at call time and runs in pcall: a throw is a refusal, logged once per shop.
+    function M.shops()
+        local list={}
+        for _,s in ipairs({{'team','world.teamshop','teamshop'},{'night','online.modes.nightop','nightop_shop'}}) do
+            local id,mod,field=s[1],s[2],s[3]
+            if not M.off_modules[mod] and M[field]~=nil then
+                list[#list+1]={id=id,open=function()
+                    local ran,ok,msg=pcall(function() return M[field].open() end)
+                    if ran then return ok,msg end
+                    M.shop_logged=M.shop_logged or {}
+                    if not M.shop_logged[id] then M.shop_logged[id]=true; log('shop '..id..': open raised: '..tostring(ok)) end
+                    return false,tostring(ok)
+                end}
+            end
+        end
+        return list
+    end
+    local shop=require('ui.kit.hub_shop').new({rows=main,words=M.words,shops=M.shops,sound=sound,
+        coop_slot=function(what) return M.coop_slot(what) end,held=function() return M.kit.holding('sbo_menu') end,
+        say=function(text) M.say(text) end})
+    -- The SBO menu's tabs in order. Stellar Closet has a row on the Online tab, no tab.
+    function M.hub_tabs()
+        local tabs={online}
+        tabs[#tabs+1]=shop
+        tabs[#tabs+1]=settings
+        tabs[#tabs+1]=help
+        return tabs
+    end
     -- The kit's wheel (ui/kit/wheel.lua), over the menu: the emote wheel (eve/ui/wheel.lua) opens it. Built behind a
     -- guard: a wheel that does not load or build is off until the mod reloads. Its open refuses, its other calls do
     -- nothing (main/loader.lua's stub). The kit, the menu and the keys go on.
@@ -66,10 +126,58 @@ if M.settings then
             {__index=require('main.loader').STUB})
     end
     M.wheel=wheel
-    -- The closet menu before the host's question (online.session's create step adds it): the question draws over the
-    -- closet and takes its clicks.
-    require('main.loader').build(M,'closet','menu',Ui)
-    require('main.loader').build(M,'characters','creator',Ui) -- The character creator, under the question too.
+    -- The pause menu's Equipment page controller (M.closet_equip): main/input.lua's pad_event and main/keys.lua's
+    -- binds hand it their words while it shows.
+    require('main.loader').build(M,'closet','equip',Ui)
+    -- combat and cutscene copied from the closet's old menu (November 2026, since removed), each read in pcall: no EVE,
+    -- no fight.
+    local U,UE,Player=require('core.unreal'),require('UEHelpers'),require('core.player')
+    local NEAR=3000 -- cm: an engaged enemy that near is combat (the old closet menu's Menu.NEAR).
+    local function cutscene()
+        local ok,yes=pcall(function()
+            local theater=(M.link.status() or ''):match('theater=(%S+)')
+            if theater and theater~='none' and theater~='fault' then return true end
+            local eve=U.her(UE.GetPlayer())
+            return eve~=nil and eve:IsAttachedToLevelSequenceWithoutPlayable()==true
+        end)
+        return ok and yes==true
+    end
+    local function combat()
+        local ok,yes=pcall(function()
+            local eve=U.her(UE.GetPlayer())
+            return eve~=nil and (eve:IsBattle()==true or Player.engaged(eve,NEAR))
+        end)
+        return ok and yes==true
+    end
+    -- The function wheel (main/functions.lua) on the kit's wheel: D-pad Right held and closet_key open it. Its slots,
+    -- read at each open: an off module's stub gives no title, so a blank slot. A fight (read once a second, as the SBO
+    -- menu reads it) or a cutscene (each frame) refuses it and closes it.
+    local Functions=require('main.functions')
+    local fight=Functions.every(Functions.FIGHT,combat,os.clock)
+    M.functions=Functions.new({wheel=function() return M.wheel end,words=M.words,
+        entry=function(n) return M[n] end,
+        guard=function() return fight() and 'a fight' or cutscene() and 'a cutscene' or nil end,log=log,say=M.say})
+    -- Pad chat's guard (LB + D-pad Left, main/input.lua): a fight is an engaged enemy near only. EVE's own IsBattle
+    -- does not count: LB is SB's Guard and puts her in battle stance (game run of 4 Dec 2026).
+    local enemies=Functions.every(Functions.FIGHT,function()
+        local ok,yes=pcall(function()
+            local eve=U.her(UE.GetPlayer())
+            return eve~=nil and Player.engaged(eve,NEAR)
+        end)
+        return ok and yes==true
+    end,os.clock)
+    M.chat_guard=function() return enemies() and 'a fight' or cutscene() and 'a cutscene' or nil end
+    -- The SBO menu (ui/kit/hub.lua): it adds the booth hint and its strip (sbo_menu).
+    M.menu=require('ui.kit.hub').new({kit=M.kit,words=M.words,settings=M.settings,theme=Ui.THEME,actions=actions,
+        tabs=M.hub_tabs,combat=combat,cutscene=cutscene,photo=function() return M.photo_state()~='0' end,
+        loading=function() return not M.hud_shown end,booth=booth,log=log})
+    -- The SBO menu's HUD entry (ui/kit/menu_hud.lua), next to the D-pad marker: main/frame.lua ticks it. The shared entry
+    -- and the shared kit are never off, so its Construct hook's guard is coop off.
+    local MenuHud=require('ui.kit.menu_hud')
+    M.menu_hud=MenuHud.new(MenuHud.helpers({log=M.ui_log,hook_hud=function(path,cb)
+        RegisterHook(path..':Construct',function(ctx) if M.off then return end; cb(ctx) end)
+    end}))
+    require('main.loader').build(M,'characters','creator',Ui) -- The character creator, under the host's question.
     require('main.loader').build(M,'online.session','create',Ui)
     require('main.loader').build(M,'online.saves','saves',Ui)
     require('main.loader').build(M,'online.lobby','screens',Ui)
