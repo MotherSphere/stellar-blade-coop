@@ -46,7 +46,7 @@ if M.link then
         M.guarded('pause tab',M.pause_tab.slow) -- Asks pausetab on or off; nothing after coop off.
         if not M.off then M.guarded('popups',switch_pass,'hide_popups','popups') end -- Asks popups on or off.
         -- Asks closet off, once a load: a tap of D-pad Left opens nothing in the world (SB binds CrossKey_Left to it).
-        -- The chat keyboard is the function wheel's Chat (online/session/chat.lua's entry).
+        -- The pad opens the chat with LB + D-pad Left (main/input.lua) or the function wheel's Chat.
         if not M.off then M.guarded('menu tap',switch_pass,'closet','closet',false) end
         if not M.off then M.guarded('nightop',M.night.tick) end -- Night Operation's run, if any: it logs its own lines.
         -- Roxanne's Night Operation choices: likewise; after coop off, only her two choices and the rows back.
