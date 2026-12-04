@@ -8,6 +8,7 @@
 #     --eve-skeleton <CH_P_EVE_01_Skeleton.json> --eve-body <CH_P_EVE_08.glb> --eve-ref <CH_P_EVE_01_Body.glb>
 #     --map <maps/<id>.json> --sbfbx <folder holding io_scene_fbx of sbfbx_5> --out <folder>
 #     [--rest eve|kaya] [--joints eve|kaya] [--hair <maps/<id>_hair.json> --hair-skeleton <the hair rig's skeleton json>]
+#     [--hair-mesh <the hair rig's mesh glb>, for a hair map with weights_from]
 #
 # The glb and JSON inputs are eve-extract exports of the game's paks (export and json modes). Bones keep EVE's names,
 # parents and local rotations (CH_P_EVE_08's mesh ref pose, else the skeleton's). The 8 breast bones of mode Skeleton
@@ -26,6 +27,8 @@
 # EVE's SBHair at the map's socket and rotation. Its bones keep the rig's names, parents and local rotations. Each of
 # her hair chains is laid on one rig chain: the rig bones sit on her strand at equal arc lengths. A weight on her bone
 # goes to the rig bones by the share of her bone's span each one covers. Her root bone's weight goes to the rig root.
+# A hair map's weights_from (her hair has no strand bones) gives the vertices on her root bone the weights of the rig's
+# own mesh (--hair-mesh), moved by the map's fit, and puts the rig bones where that moved mesh's ref pose has them.
 # Without --face only the body is rebuilt (a character whose head is part of her body, as a helmet). A map's 'base' names
 # a skeleton family's map next to it (maps/<family>.json): its bones and drop apply under the map's own.
 # The script ends with a self-check and exits 1 when it fails.
@@ -704,6 +707,14 @@ if HAIR:
     if VB:   # the hair was posed with her weights; one rigid move keeps it equal to source_to_mesh
         for k in {k for vi in ROWS['hair'] for k, _ in RW[vi]}:
             if dict(owners(k)) != dict(owners(next(iter(HAIR['root'])))): FAIL.append(f'hair: {k} does not follow her head')
+    WF = HAIR.get('weights_from')
+    if WF:   # the rig's other bones sit where its mesh's ref pose has them (that mesh's frame), moved by the same fit
+        if '--hair-mesh' not in A: sys.exit('the hair map has weights_from: pass the rig mesh glb with --hair-mesh')
+        _, RW0, hg = glb_joints(arg('--hair-mesh')); fit = np.array(WF['fit'], float)
+        off = [n for i, n in enumerate(HN) if HPI[i] >= 0 and n not in target and n not in RW0]
+        for i, n in enumerate(HN):
+            if HPI[i] >= 0 and n not in target and n in RW0: target[n] = fit[:, :3] @ RW0[n][:3, 3] + fit[:, 3]
+        if off: log(f'hair: {len(off)} rig bones are not in the rig mesh and keep the skeleton offsets (no weight lands on them): {off}')
     HW, HBONES = {}, []
     for i, n in enumerate(HN):   # rotations and scales stay the rig's; chain bones move onto her strands
         t, q, s = ref_local(hj, i); pn = HN[HPI[i]] if HPI[i] >= 0 else None
@@ -723,6 +734,25 @@ if HAIR:
     dn = float(np.abs(n1.reshape(-1, 3) - n0.reshape(-1, 3) @ R.T).max())
     log(f'hair: moved into the hair component space, largest normal error {dn:.6f}')
     if dn > 1e-3: FAIL.append(f'hair: normals did not turn with the mesh ({dn})')
+    if WF:   # hair with no strand bones of its own: a vertex held by her root bone alone takes the rig mesh's weights
+        src = raw_co(hg) @ C3 * 100.0 @ fit[:, :3].T + fit[:, 3]; sws = raw_weights(hg)
+        kd = KDTree(len(src))
+        for i, p in enumerate(src): kd.insert(p, i)
+        kd.balance()
+        hco = np.zeros(len(me.vertices) * 3); me.vertices.foreach_get('co', hco); hco = hco.reshape(-1, 3) @ C3 * 100.0
+        roots = set(HAIR['root']); got, dist, moving = 0, [], 0
+        for vi, row in enumerate(ROWS['hair']):
+            if not {k for k, _ in RW[row]} <= roots: continue
+            acc = collections.defaultdict(float); tot = 0.0; near = kd.find_n(hco[vi], WF.get('neighbours', 8))
+            for _, i, d in near:   # inverse distance over the nearest rig mesh vertices
+                f = 1.0 / max(d, 1e-3); tot += f
+                for b_, w in sws[i]: acc[b_] += f * w
+            HWT[vi] = {b_: w / tot for b_, w in acc.items()}; got += 1; dist.append(near[0][2])
+            moving += HWT[vi].get(HAIR['root'][next(iter(roots))], 0.0) < 0.999
+        for b_ in {b_ for ws in sws for b_, _ in ws} - set(HI): FAIL.append(f'hair: the rig mesh weights {b_}, not a rig bone')
+        dist = np.array(dist or [0.0])
+        log(f'hair: {got} vertices take the rig mesh weights ({len(src)} vertices, fit scale {np.cbrt(np.linalg.det(fit[:, :3])):.4f}), '
+            f'distance to it p50 {np.median(dist):.2f} p95 {np.percentile(dist, 95):.2f} max {dist.max():.2f} cm; {moving} move with a chain')
     harm = bpy.data.objects.new('HairArmature', bpy.data.armatures.new('HairArmature'))
     bpy.context.scene.collection.objects.link(harm); bpy.context.view_layer.objects.active = harm
     bpy.ops.object.mode_set(mode='EDIT'); eb = {}

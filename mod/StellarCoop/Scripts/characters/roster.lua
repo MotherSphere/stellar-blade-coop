@@ -83,6 +83,29 @@ local ROWS={
         body='/Game/Art/Character/SBO/Hazel/SBO_Hazel_Body.SBO_Hazel_Body',
         -- No face: her head is the helmet of her body. EVE's face stays on Mesh_Face, hidden, as her hair components.
         hide_face=true,
+        resize=true,hide_hair=true},
+    {id='kara',name='Kara',
+        -- Kara's NPC body (CH_NPC_Kara slots 6 and 7, MI_ScavengerFemale_CV2) rebuilt on EVE's skeleton with her bone
+        -- lengths along EVE's rest directions (tools/characters/maps/kara.json on maps/scavenger.json), her head slots
+        -- left out. SBO's pak zSBO_Characters_P, not the game's paks.
+        body='/Game/Art/Character/SBO/Kara/SBO_Kara_Body.SBO_Kara_Body',
+        -- Her own head has no JALI morphs. This is her sister Kaya's face (CH_NPC_Kaya_Facial, 180 morphs, Kaya's head
+        -- materials) fitted on Kara's head and rebuilt on EVE's skeleton. Same pak.
+        face='/Game/Art/Character/SBO/Kara/SBO_Kara_Face.SBO_Kara_Face',
+        hair={
+            -- Her own hair (CH_NPC_Kara slot Hair_02, MI_CH_NPC_Kara_Hair) on the skeleton of EVE's short hair
+            -- EVE_HR_01 (EVE_HR_01_Skeleton, referenced and not shipped), with the weights of the EVE_HR_01 mesh
+            -- (tools/characters/maps/kara_hair.json). Same pak.
+            mesh='/Game/Art/Character/SBO/Kara/SBO_Kara_Hair.SBO_Kara_Hair',
+            -- EVE_HR_01's AnimBP, on its skeleton (its pak data): KawaiiPhysics on the four front VF chains and the
+            -- two side ex chains. SB's own class, no AnimBP shipped.
+            anim='/Game/Art/Character/PC/00_HR/EVE_HR_01/EVE_HR_01_AnimBP.EVE_HR_01_AnimBP_C',
+            -- No physics asset: EVE_HR_01_PhysicsAsset only holds kinematic bodies and the AnimBP has no RigidBody
+            -- node (both in its pak data).
+            physics=nil,
+            -- RelativeRotation and RelativePosition of all 14 Hair_*_Part1 rows of
+            -- SB/Content/Local/Data/EquipmentTable.uasset, as for Kaya.
+            rotation={Pitch=-90,Yaw=0,Roll=-90},location={X=0,Y=0,Z=0}},
         resize=true,hide_hair=true}}
 local BY_ID={}
 Roster.list={}

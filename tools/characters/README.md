@@ -14,7 +14,7 @@ work folder you name.
 | `maps/scavenger.json` | The bone map of SB's scavenger skeleton (`CH_NPC_ScavengerFemale_A_Skeleton`: Hazel, Olivia, Kara), by the place of the skin each bone carries along its limb segment. Its `about` field gives the measures behind each target |
 | `maps/<id>.json` | One file per character: the family map it builds on (`base`, its bones and drop under the character's own), output asset names and folder, material slots in order, bones to drop, bones EVE lacks or that must follow another EVE bone and the EVE bone (or bones, with shares) that gets their weight, the slot that goes rigid on one bone, the slots, bones and zones the joint zones leave alone (`joints`), the weight smoothing, the neck seam band, the spring weight settings |
 | `maps/joint_zones.json` | The joint zones of `--joints eve`, for any character: each zone's joint, its end joints, its main bones, its sizes in cm, the EVE body its weights come from and its diffusion time; the slots of `CH_P_EVE_08` that count as skin and the EVE spring and Kawaii bones no weight may land on |
-| `maps/<id>_hair.json` | The hair mesh: its asset name, the body slot it comes from, its material slot, the SB hair rig's skeleton, the socket and relative rotation the hair rows of `EquipmentTable` use on `SBHair` (all 14 `Hair_*_Part1` rows: `Bip001-Head`, position 0, rotation -90, 0, -90; no row wears `EVE_HR_Nier_03`), the rig's AnimBP class, the rig root for her head bone and one rig chain per hair chain of hers |
+| `maps/<id>_hair.json` | The hair mesh: its asset name, the body slot it comes from, its material slot, the SB hair rig's skeleton, the socket and relative rotation the hair rows of `EquipmentTable` use on `SBHair` (all 14 `Hair_*_Part1` rows: `Bip001-Head`, position 0, rotation -90, 0, -90; no row wears `EVE_HR_Nier_03`), the rig's AnimBP class, the rig root for her head bone and one rig chain per hair chain of hers, or `weights_from` for a hair without strand bones |
 | `unreal/import_cook.py` | Run with plain Python. Makes a content-only Unreal 4.26 project named `SB` when the folder has none, imports the FBX files on a stand-in of EVE's skeleton into the map's folder, then cooks that folder for `LinuxNoEditor` from an empty output folder. A cook whose log does not end in `Success - 0 error(s)` stops the run |
 | `unreal/refpatch.py` | Called by `import_cook.py` after the cook. Writes the manifest's local bone transforms into each cooked mesh's RefSkeleton. Unreal's import turns some spine and head bones by up to 1.6 degrees and drops the scale of 16 EVE helper bones |
 | `pack.py` | Packs the cooked `/Game/Art/Character/SBO/` folder into `zSBO_Characters_P` with retoc. Nothing outside that folder goes in. With `--install`, copies its three files into `SB/Content/Paks/~mods` (refused while the game runs) |
@@ -88,6 +88,11 @@ work folder you name.
 - Weights: her root bone's weight goes to the rig root. A weight on her chain bone goes to the rig bones by the share
   of her bone's span (from its joint to the next one) that each rig bone covers. Her last bone goes to the last rig
   bone.
+- A hair with no strand bones of its own (Kara's: every vertex on her head bone) names the rig's own mesh in the hair
+  map's `weights_from` and is run with `--hair-mesh <the rig mesh glb>`. A vertex held by her root bone alone then
+  takes the weights of the nearest vertices of that mesh (inverse distance over `neighbours`, 8). The map's `fit`
+  (3 x 4, component space, cm) first moves the rig mesh and its ref pose onto her hair. The rig bones then sit where
+  that moved ref pose has them. Rig bones the mesh lacks keep the skeleton's offsets and get no weight.
 - The rig's AnimBP then simulates her strands. No AnimBP is cooked: the mesh is worn with the game's own class.
 
 ## Commands

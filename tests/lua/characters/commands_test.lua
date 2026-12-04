@@ -10,12 +10,22 @@ local Commands=require('characters.commands')
 local Roster=require('characters.roster')
 local USE='Use: coop character [<name> [mix]|off|list]'
 assert(Roster.list[1]=='tachy' and Roster.list[2]=='raven' and Roster.list[3]=='kaya' and Roster.list[4]=='scarlet'
-    and Roster.list[5]=='hazel' and #Roster.list==5,'The roster: tachy, raven, kaya, scarlet, hazel')
+    and Roster.list[5]=='hazel' and Roster.list[6]=='kara' and #Roster.list==6,'The roster: tachy, raven, kaya, scarlet, hazel, kara')
 -- Hazel: her body rebuilt in SBO's pak, her own size, no face of her own (Mesh_Face hidden), EVE's hair hidden.
 local hazel=Roster.get('hazel')
 assert(hazel.name=='Hazel' and hazel.body=='/Game/Art/Character/SBO/Hazel/SBO_Hazel_Body.SBO_Hazel_Body'
     and hazel.face==nil and hazel.hide_face==true and hazel.resize==true and hazel.hide_hair==true and hazel.hair==nil
     and hazel.physics==nil and hazel.materials==nil,'Hazel row')
+-- Kara: her body rebuilt in SBO's pak, Kaya's face fitted on her head, her hair on EVE_HR_01's rig, her own size.
+local kara=Roster.get('kara')
+assert(kara.name=='Kara' and kara.body=='/Game/Art/Character/SBO/Kara/SBO_Kara_Body.SBO_Kara_Body'
+    and kara.face=='/Game/Art/Character/SBO/Kara/SBO_Kara_Face.SBO_Kara_Face' and kara.hide_face==nil
+    and kara.resize==true and kara.hide_hair==true and kara.physics==nil and kara.materials==nil,'Kara row')
+assert(kara.hair.mesh=='/Game/Art/Character/SBO/Kara/SBO_Kara_Hair.SBO_Kara_Hair'
+    and kara.hair.anim=='/Game/Art/Character/PC/00_HR/EVE_HR_01/EVE_HR_01_AnimBP.EVE_HR_01_AnimBP_C'
+    and kara.hair.physics==nil and kara.hair.rotation.Pitch==-90 and kara.hair.rotation.Yaw==0
+    and kara.hair.rotation.Roll==-90 and kara.hair.location.X==0 and kara.hair.location.Y==0
+    and kara.hair.location.Z==0,'Kara hair: her mesh on the EVE_HR_01 rig, its AnimBP, the Hair_*_Part1 frame')
 -- Kaya is rebuilt on EVE's skeleton in SBO's pak, keeps her own size and hides EVE's hair (hers is in her body).
 local kaya=Roster.get('kaya')
 assert(kaya.name=='Kaya' and kaya.resize==true and kaya.hide_hair==true and kaya.physics==nil,'Kaya row')
@@ -58,14 +68,14 @@ for _,words in ipairs({{'nobody'},{'tachy','now'},{'off','now'},{'list','now'}})
     assert(not ok and line==USE and #calls==5,tostring(line))
 end
 local ok,line=Cmd.character('list')
-assert(ok and line=='coop character: tachy (Tachy), raven (Raven), kaya (Kaya), scarlet (Scarlet), hazel (Hazel)' and #calls==5,line)
+assert(ok and line=='coop character: tachy (Tachy), raven (Raven), kaya (Kaya), scarlet (Scarlet), hazel (Hazel), kara (Kara)' and #calls==5,line)
 ok,line=Cmd.character('tachy','mix')
 assert(ok and calls[6]=='put tachy mix','mix reaches the wear')
 ok,line=Cmd.character('off','mix')
 assert(not ok and line==USE and #calls==6,'mix only follows a name')
 local bare=Commands.new({})
 ok,line=bare.character('list')
-assert(ok and line=='coop character: tachy (Tachy), raven (Raven), kaya (Kaya), scarlet (Scarlet), hazel (Hazel)',line)
+assert(ok and line=='coop character: tachy (Tachy), raven (Raven), kaya (Kaya), scarlet (Scarlet), hazel (Hazel), kara (Kara)',line)
 for _,word in ipairs({'tachy','off','status'}) do
     ok,line=bare.character(word)
     assert(not ok and line=='coop character needs the Steam link and the native part',line)
