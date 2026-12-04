@@ -566,7 +566,9 @@ typed while the strip shows.
 
 Hold LB, then press D-pad Left to open the box on its keyboard. The Chat entry of the [function wheel](#function-wheel)
 does the same. LB pressed after D-pad Left opens nothing. LB and D-pad Left open the box in a world with the HUD shown,
-none of the mod's screens open, the game neither paused nor on one of its menus and no fight or cutscene. Its Replies
+none of the mod's screens open, the game neither paused nor on one of its menus and no fight or cutscene. A fight here
+means an enemy engaged near EVE. LB is the game's Guard: EVE guards and takes her battle stance, which alone does not
+block the chat. Its Replies
 key opens the quick-reply strip. The mouse cursor shows,
 so the keys and the chips take clicks too. The box opened by Enter shows the strip at the first controller button, at
 Tab or at a left click.

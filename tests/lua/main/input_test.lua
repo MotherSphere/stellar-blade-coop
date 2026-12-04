@@ -895,8 +895,8 @@ end)()
 
 -- pad_chat_opens_the_box: LB held, then D-pad Left (the native part's event 15) opens the chat box on its pad keyboard
 -- through the chat module's export (the function wheel's Chat), with our HUD shown, none of our screens open, the game
--- neither paused nor on one of its screens and no fight or cutscene (the function wheel's guard). Otherwise one log
--- line and nothing opens. A refusal of the box (outside a session) is said. coop off: reported, nothing opens.
+-- neither paused nor on one of its screens and no fight or cutscene (M.chat_guard: an engaged enemy near). Otherwise
+-- one log line and nothing opens. A refusal of the box (outside a session) is said. coop off: reported, nothing opens.
 ;(function()
     local Loader=require('main.loader')
     local M
@@ -929,11 +929,16 @@ end)()
     pad(15)
     assert(#opened==1 and logged('pad: chat ignored: our HUD is not shown'))
     M.hud_shown=true
-    -- A fight (the function wheel's read of EVE, once a second).
+    -- A fight: an engaged enemy near (read once a second). EVE's own IsBattle is no fight here: LB, the chat's own
+    -- button, is SB's Guard and puts her in battle stance (game run of 4 Dec 2026: "pad: chat ignored: a fight" on
+    -- every LB + D-pad Left at the camp).
     do
-        local fight=true
-        local eve={IsA=function() return true end,IsBattle=function() return fight end,
+        local enemy=true
+        local eve={IsA=function() return true end,IsBattle=function() return true end,
             IsAttachedToLevelSequenceWithoutPlayable=function() return false end}
+        local Player=require('core.player')
+        local engaged=Player.engaged
+        Player.engaged=function(e) return e==eve and enemy end
         local find=StaticFindObject
         StaticFindObject=function(path)
             if path=='/Script/SB.SBCharacter' then return cv.class end
@@ -942,12 +947,12 @@ end)()
         package.loaded.UEHelpers.GetPlayer=function() return eve end
         clock=clock+1
         pad(15)
-        assert(#opened==1 and logged('pad: chat ignored: a fight'),'no chat in a fight')
-        fight=false
+        assert(#opened==1 and logged('pad: chat ignored: a fight'),'no chat with an engaged enemy near')
+        enemy=false
         clock=clock+1
         pad(15)
-        assert(#opened==2,'the fight over: it opens')
-        package.loaded.UEHelpers.GetPlayer,StaticFindObject=nil,find
+        assert(#opened==2,'EVE in battle stance from LB with no enemy: it opens')
+        package.loaded.UEHelpers.GetPlayer,StaticFindObject,Player.engaged=nil,find,engaged
     end
     -- Outside a session the box refuses: its words said, as the function wheel's Chat says them.
     answer={false,'Chat needs a session.','no session'}

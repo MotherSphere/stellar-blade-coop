@@ -157,6 +157,16 @@ if M.settings then
     M.functions=Functions.new({wheel=function() return M.wheel end,words=M.words,
         entry=function(n) return M[n] end,
         guard=function() return fight() and 'a fight' or cutscene() and 'a cutscene' or nil end,log=log,say=M.say})
+    -- Pad chat's guard (LB + D-pad Left, main/input.lua): a fight is an engaged enemy near only. EVE's own IsBattle
+    -- does not count: LB is SB's Guard and puts her in battle stance (game run of 4 Dec 2026).
+    local enemies=Functions.every(Functions.FIGHT,function()
+        local ok,yes=pcall(function()
+            local eve=U.her(UE.GetPlayer())
+            return eve~=nil and Player.engaged(eve,NEAR)
+        end)
+        return ok and yes==true
+    end,os.clock)
+    M.chat_guard=function() return enemies() and 'a fight' or cutscene() and 'a cutscene' or nil end
     -- The SBO menu (ui/kit/hub.lua): it adds the booth hint and its strip (sbo_menu).
     M.menu=require('ui.kit.hub').new({kit=M.kit,words=M.words,settings=M.settings,theme=Ui.THEME,actions=actions,
         tabs=M.hub_tabs,combat=combat,cutscene=cutscene,photo=function() return M.photo_state()~='0' end,

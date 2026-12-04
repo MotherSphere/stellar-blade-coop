@@ -107,8 +107,8 @@ end
 -- chat (D-pad Left pressed with LB already held, the native part's event 15, after its left) opens the chat box on its
 -- pad keyboard through the chat module's export (M.chat_wheel.run('pad'), the function wheel's Chat), with our HUD
 -- shown, none of our screens open, the game neither paused nor showing one of its own screens and no fight or cutscene
--- (the function wheel's guard, M.functions.guard: one read of EVE a second for both). Otherwise it logs why and does
--- nothing. The box's refusal (outside a session, chat off) is said, as the function wheel's Chat says it. A quiet one
+-- (M.chat_guard, main/ui.lua: a fight is an engaged enemy near, since LB's Guard puts EVE in battle stance). Otherwise
+-- it logs why and does nothing. The box's refusal (outside a session, chat off) is said, as the function wheel's Chat says it. A quiet one
 -- (again within 10 s) is logged only. SB still gets LB and D-pad Left.
 -- function wheel (D-pad Right held 1 s, the native part's event bike) opens the function wheel (main/functions.lua),
 -- in a world with our HUD shown, none of our screens open (the host's question, the Sessions screen and the Create a
@@ -189,7 +189,7 @@ function M.pad_event(what)
             or (M.approval.is_open() or M.lobby.is_open() or M.code_box.is_open() or M.box.is_open() or M.menu.is_open()
                 or M.saves_ui.is_open() or M.open_screen()~=nil) and 'one of our screens is open'
             or M.kit~=nil and M.kit.paused(true) and 'the game is paused or shows one of its screens'
-            or M.functions~=nil and M.functions.guard()
+            or M.chat_guard~=nil and M.chat_guard()
         if why then log('pad: chat ignored: '..why); return end
         log('pad: chat')
         if M.off then return M.report(false,M.OFF) end

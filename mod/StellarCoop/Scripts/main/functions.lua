@@ -69,8 +69,6 @@ function F.new(o)
         o.log('functions: not opened: '..tostring(en))
         o.say(w.functions[word] or tostring(en),T.en.functions[word] or en)
     end
-    -- Why the wheel must not open now (a fight, a cutscene) or nil: o.guard, for pad chat's gate (main/input.lua).
-    self.guard=o.guard
     return self
 end
 return F
