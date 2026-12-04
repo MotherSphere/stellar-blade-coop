@@ -552,8 +552,9 @@ private:
       return;
     }
     sid_ = seat.session, seq_ = 0, replay_ = coop::mmo::Replay();
-    session_.open(0, look_, worn(), std::string()); // Wire 3: sbo-api names her (n=); the hello's name is ignored.
-    mine_ = coop::mmo::Mine();
+    // Wire 3: sbo-api names her (n=); the hello's name is ignored. mine_ keeps its aseq: a viewer that kept her slot
+    // across the new session sees the next record as newer.
+    session_.open(0, look_, worn(), std::string());
     world_fresh_ = true, world_.clear();
     event("realm session open: channel " + std::to_string(seat.channel));
   }

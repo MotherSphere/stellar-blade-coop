@@ -1365,15 +1365,19 @@ stays in memory, never the server's. Run it again only to change a vector.
 ### SBO shared world
 
 The headers of `native/src/online/mmo/` ([SBO shared world](../online/mmo.md)), written from SBO-Server's
-`docs/relay.md`, realm wire revision 1.
+`docs/relay.md`, realm wire revision 4.
 
 - `online_mmo_wire_test`: the header and nonce of `docs/relay.md`'s two test vectors, the size of each message the
   game sends, every relay message read back, each rule that drops a whole datagram, the replay window and the wrap of
-  u16 numbers (`wire.h`);
+  u16 numbers; the revision 4 byte vectors of SBO-Server's `world/tests/wire_test.cpp`, the viewer's range rules on
+  mid and far entries and on the outfit record, the batch caps 38 and 119 (`wire.h`);
 - `online_mmo_session_test`: hellos every 500 ms and the end after 10, presence 10 a second and never before a place,
   ping every 2 s, the ack of a rel, rel numbers in order only, the roster, mid and far sets by tick, chat and notice
-  lines with no full SteamID, the clock sample of the lowest rtt, 15 s of silence, the relay's bye and our leave
-  (`session.h`);
+  lines with no full SteamID, the clock sample of the lowest rtt, 15 s of silence, the relay's bye and our leave; the
+  newest aseq per slot with its wrap, its resets (another SteamID, `roster_remove`, a mid re-entry) and none for the
+  same SteamID, the elapsed math, entries the range rules drop, a malformed outfit kept as version 1 and zeros, look
+  and outfit per slot, the aseq gap count, one profile a second, her presence from the latest state with Lua's bits,
+  the stance and gun shots under one aseq (`Mine`), a mid to far to mid flip that keeps who (`session.h`);
 - `online_mmo_join_test`: the join body, every answer of `docs/relay.md`, a 200 whose seat breaks a rule, the action
   and notice of each answer, the backoff, at most 8 joins in 60 s, each end of a session, the 60 s grace, a map change
   and the status line (`join.h`);
