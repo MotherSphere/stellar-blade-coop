@@ -139,7 +139,12 @@ return {
         cache="In UE4SS-settings.ini, bUseUObjectArrayCache è attivo: può causare scatti e crash all'avvio. Impostalo "
             .."su false (il valore di Stellar Blade UE4SS 1.3)."},
     weather={lock='Meteo e ciclo giorno/notte restano attivi in una sessione online.',
-        toxic='Tempesta tossica. Mettiti al riparo sotto un tetto.'},
+        toxic='Tempesta tossica. Mettiti al riparo sotto un tetto.',
+        forecast='Previsioni meteo',
+        kinds={rain='Pioggia',storm='Temporale',snow='Neve',sand='Tempesta di sabbia',toxic='Tempesta tossica',wind='Vento'},
+        regions={wasteland='Terra desolata',desert='Grande Deserto',eidos7='Eidos 7',eidos9='Eidos 9',xion='Xion',matrix11='Matrix 11',spire4='Spire 4',nikke='NIKKE',matrix13='Matrix XIII',halls='Lobby SBO'},
+        spell='%s dalle %s alle %s',now='%s fino alle %s',calm='Sereno per 2 ore',
+        arrive='Meteo a Xion: %s.',soon='%s a Xion alle %s.'},
     module_off='%s: caricamento non riuscito, fuori servizio fino al prossimo caricamento della mod. Il motivo è in '
         ..'UE4SS.log.',
     modules={['online.partner']='Il fantasma',['online.modes.nightop']='Operazione notturna',

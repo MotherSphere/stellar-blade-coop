@@ -146,9 +146,17 @@ return {
         cache='In UE4SS-settings.ini, bUseUObjectArrayCache is on: it can cause stutter and crashes at startup. Set it '
             ..'to false (the Stellar Blade UE4SS 1.3 value).'},
     -- The notice when a session starts with weather=off or daynight=off (world/weather/weather.lua): both stay on.
-    -- toxic: the notice when a toxic storm starts where she is (world/weather/toxic/toxic.lua).
+    -- toxic: the notice when a toxic storm starts where she is (world/weather/toxic/toxic.lua). forecast: the Online
+    -- page's forecast section (world/weather/ui/forecast.lua): its header, the kinds and regions, a spell (kind, start,
+    -- end), a running one (kind, end), calm (no spell in 2 hours). arrive and soon: the Xion notices
+    -- (world/weather/ui/notice.lua): at an arrival (a spell or calm), 10 minutes before a spell (kind, start).
     weather={lock='Weather and day/night stay on in an online session.',
-        toxic='Toxic storm. Get under a roof.'},
+        toxic='Toxic storm. Get under a roof.',
+        forecast='Weather forecast',
+        kinds={rain='Rain',storm='Storm',snow='Snow',sand='Sandstorm',toxic='Toxic storm',wind='Wind'},
+        regions={wasteland='Wasteland',desert='Great Desert',eidos7='Eidos 7',eidos9='Eidos 9',xion='Xion',matrix11='Matrix 11',spire4='Spire 4',nikke='NIKKE',matrix13='Matrix XIII',halls='SBO lobby'},
+        spell='%s %s to %s',now='%s until %s',calm='Clear for 2 hours',
+        arrive='Weather in Xion: %s.',soon='%s in Xion at %s.'},
     -- The notice for a module that failed to load (main/loader.lua), said once by main/pass.lua: %s is its name in
     -- modules, which holds one for each module of main.lua's list.
     module_off='%s is off until the mod reloads: it failed to load. UE4SS.log says why.',

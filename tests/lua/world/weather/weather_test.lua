@@ -65,6 +65,15 @@ local P=Weather.new(setmetatable({parts={part}},{__index=o}))
 why='clock'; solo=true; settings.weather=true; eve={at=0x400,map='/game/sbo_world/xion_p'}
 P.slow(false); assert(#passes==1 and passes[1].amount==0.5 and not passes[1].stopped and not passes[1].photo)
 assert(passes[1].engine==false and passes[1].world==0x400,'Xion is no engine map; the world key is the address of EVE')
+assert(passes[1].map=='/game/sbo_world/xion_p' and passes[1].forecast==nil and type(passes[1].now)=='number',
+    'Her map for the Xion notice; no wxf= line, no forecast')
+do
+    local got={}
+    local F=Weather.new(setmetatable({status=function() return o.status()..'wxf=xion:rain:10:20\n' end,
+        parts={{pass=function(s) got[#got+1]=s end,off=function() end}}},{__index=o}))
+    F.slow(false)
+    assert(got[1].forecast[1].r=='xion' and got[1].forecast[1].from==10,'The wxf= spells go to the parts')
+end
 why='photo mode'; P.slow(false); assert(passes[2].photo and not passes[2].stopped,'Held still draws')
 why='training room'; P.slow(false); assert(passes[3].stopped)
 P.slow(true); P.slow(true); assert(offs==1 and #passes==3)

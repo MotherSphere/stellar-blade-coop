@@ -12,7 +12,7 @@ local status='wx=on r=xion k=clear a=0.000 w=0.000 m=0.000 au=0 bolt=0,0,0 src=p
 local w=Weather.new({log=function() end,ask=function(line) asked[#asked+1]=line; return true end,
     status=function() return status end,settings={weather=true},her=function() return nil end,
     address=function() return 0 end,map_of=function() return nil end,solo=function() return solo end,
-    why=function() return 'clock' end,tell=function() end})
+    why=function() return 'clock' end,tell=function() end,members=function() return {'xion'} end})
 local C=Commands.new({weather=w})
 local USE='Use: coop weather [status | forecast | set <kind> [game hours] | clear | aurora | bench]'
 local ok,text=C.weather('set','rain','3')

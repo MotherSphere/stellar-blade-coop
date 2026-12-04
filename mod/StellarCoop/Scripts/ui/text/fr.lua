@@ -139,7 +139,12 @@ return {
         cache='Dans UE4SS-settings.ini, bUseUObjectArrayCache est activé : saccades et plantages possibles au '
             ..'démarrage. Réglez-le sur false (valeur de Stellar Blade UE4SS 1.3).'},
     weather={lock='La météo et le cycle jour/nuit restent actifs en session en ligne.',
-        toxic='Tempête toxique. Mettez-vous à l\'abri sous un toit.'},
+        toxic='Tempête toxique. Mettez-vous à l\'abri sous un toit.',
+        forecast='Prévisions météo',
+        kinds={rain='Pluie',storm='Orage',snow='Neige',sand='Tempête de sable',toxic='Tempête toxique',wind='Vent'},
+        regions={wasteland='Terres désolées',desert='Grand Désert',eidos7='Eidos 7',eidos9='Eidos 9',xion='Xion',matrix11='Matrix 11',spire4='Spire 4',nikke='NIKKE',matrix13='Matrix XIII',halls='Lobby SBO'},
+        spell='%s de %s à %s',now='%s jusqu\'à %s',calm='Temps clair pour 2 heures',
+        arrive='Météo à Xion : %s.',soon='%s à Xion à %s.'},
     module_off="%s : échec du chargement, hors service jusqu'au rechargement du mod. UE4SS.log dit pourquoi.",
     modules={['online.partner']='Le fantôme',['online.modes.nightop']='Opération nocturne',
         ['fight.bosses']='Ennemis coupés',['online.group']='Jeu en groupe',['online.modes.race']='Courses de Doro',
