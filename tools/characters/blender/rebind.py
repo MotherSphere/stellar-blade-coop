@@ -4,7 +4,7 @@
 # rebind.py - Blender 5.x, background. Rebuilds one character's body and face on EVE's skeleton
 # (/Game/Art/Character/PC/CH_P_EVE_01/CH_P_EVE_01_Skeleton) and writes one FBX per mesh plus manifest.json.
 #
-#   blender -b --factory-startup --python-exit-code 1 -P rebind.py -- --body <glb> --face <glb>
+#   blender -b --factory-startup --python-exit-code 1 -P rebind.py -- --body <glb> [--face <glb>]
 #     --eve-skeleton <CH_P_EVE_01_Skeleton.json> --eve-body <CH_P_EVE_08.glb> --eve-ref <CH_P_EVE_01_Body.glb>
 #     --map <maps/<id>.json> --sbfbx <folder holding io_scene_fbx of sbfbx_5> --out <folder>
 #     [--rest eve|kaya] [--joints eve|kaya] [--hair <maps/<id>_hair.json> --hair-skeleton <the hair rig's skeleton json>]
@@ -26,6 +26,8 @@
 # EVE's SBHair at the map's socket and rotation. Its bones keep the rig's names, parents and local rotations. Each of
 # her hair chains is laid on one rig chain: the rig bones sit on her strand at equal arc lengths. A weight on her bone
 # goes to the rig bones by the share of her bone's span each one covers. Her root bone's weight goes to the rig root.
+# Without --face only the body is rebuilt (a character whose head is part of her body, as a helmet). A map's 'base' names
+# a skeleton family's map next to it (maps/<family>.json): its bones and drop apply under the map's own.
 # The script ends with a self-check and exits 1 when it fails.
 import bpy, bmesh, sys, os, json, struct, importlib.util, collections
 import numpy as np
@@ -47,6 +49,11 @@ LOG = open(os.path.join(OUT, 'rebind.log'), 'w')
 def log(*a):
     s = ' '.join(str(x) for x in a); print(s); LOG.write(s + '\n'); LOG.flush()
 MAP = json.load(open(arg('--map')))
+if 'base' in MAP:   # the family's bone map, the character's own entries over it
+    BASE = json.load(open(os.path.join(os.path.dirname(os.path.abspath(arg('--map'))), MAP['base'])))
+    MAP['bones'] = {**BASE.get('bones', {}), **MAP.get('bones', {})}; MAP['drop'] = sorted(set(BASE.get('drop', [])) | set(MAP.get('drop', [])))
+FACE = '--face' in A
+PARTS = ('body', 'face') if FACE else ('body',)
 HAIR = json.load(open(arg('--hair'))) if '--hair' in A else None
 FAIL = []
 MAXINF = 8   # influences per vertex: UE 4.26's GPU skin draws up to 8 with one shader (GpuSkinVertexFactory.ush); CH_P_EVE_01_Body and CH_P_EVE_08 use 8
@@ -125,7 +132,7 @@ def sk_local(i): return ref_local(ref, i)
 E08, E08W, E08G = glb_joints(arg('--eve-body'))
 E01, E01W, E01G = glb_joints(arg('--eve-ref'))
 KB, KBW, KBG = glb_joints(arg('--body'))
-KF, KFW, KFG = glb_joints(arg('--face'))
+KF, KFW, KFG = glb_joints(arg('--face')) if FACE else ({}, {}, None)
 log('EVE skeleton', len(EN), 'bones; CH_P_EVE_08', len(E08), '; CH_P_EVE_01_Body', len(E01), '; body', len(KB), '; face', len(KF))
 for n in sorted(set(KB) & set(KF)):
     d = np.linalg.norm(KBW[n][:3, 3] - KFW[n][:3, 3])
@@ -167,7 +174,7 @@ def vertex_slots(me):
     lv = np.zeros(len(me.loops), int); me.loops.foreach_get('vertex_index', lv)
     vs = np.full(len(me.vertices), -1); vs[lv] = np.repeat(mi, lt); return vs
 
-body, body_arms = import_glb(arg('--body')); face, face_arms = import_glb(arg('--face'))
+body, body_arms = import_glb(arg('--body')); face, face_arms = import_glb(arg('--face')) if FACE else (None, [])
 def fix_positions(ob, g, part):
     me = ob.data; co = np.zeros(len(me.vertices) * 3); me.vertices.foreach_get('co', co); co = co.reshape(-1, 3)
     rc = raw_co(g)
@@ -178,7 +185,8 @@ def fix_positions(ob, g, part):
         for kb in me.shape_keys.key_blocks:
             kc = np.zeros(len(co) * 3); kb.data.foreach_get('co', kc); kb.data.foreach_set('co', (kc.reshape(-1, 3) + d).ravel())
     log(f'{part}: {moved} vertices put back on the glb bind positions (largest move {np.abs(d).max() * 100:.3f} cm)')
-fix_positions(body, KBG, 'body'); fix_positions(face, KFG, 'face')
+fix_positions(body, KBG, 'body')
+if FACE: fix_positions(face, KFG, 'face')
 
 def remap(ob, part, g):
     slots = [s for s, _ in MAP[part]['slots']]; vs = vertex_slots(ob.data); out = []; bad = collections.Counter()
@@ -194,7 +202,7 @@ def remap(ob, part, g):
         out.append(dict(acc))
     for k, c in bad.items(): FAIL.append(f'{part}: {c} weights on {k}, which the map drops or does not map')
     return out, vs
-BW, BVS = remap(body, 'body', KBG); FW, FVS = remap(face, 'face', KFG)
+BW, BVS = remap(body, 'body', KBG); FW, FVS = remap(face, 'face', KFG) if FACE else ([], None)
 
 # ---- bones of the rebuilt armature ----
 use = set(E08) | set(E01) | set(MAP['spring']['groups'])
@@ -374,9 +382,10 @@ if VB:
             FAIL.append(f'rest: her {k} got no share of the twist from {a_}')
     json.dump({k: {'R': R.tolist(), 'from': K.tolist(), 'to': N.tolist()} for k, (R, K, N) in DELTA.items()},
               open(os.path.join(OUT, 'rest.json'), 'w'), indent=1)
-    pose_mesh(body, KBG, 'body'); pose_mesh(face, KFG, 'face')
+    pose_mesh(body, KBG, 'body')
+    if FACE: pose_mesh(face, KFG, 'face')
     BIND = {}   # posed glb vertex positions (UE cm, glb order): verify.py checks the cooked vertices against them
-    for part, ob in (('body', body), ('face', face)):
+    for part, ob in (('body', body), ('face', face))[:len(PARTS)]:
         co = np.zeros(len(ob.data.vertices) * 3); ob.data.vertices.foreach_get('co', co)
         BIND[part] = os.path.join(OUT, f'{part}.bind.npy'); np.save(BIND[part], co.reshape(-1, 3) @ C3 * 100.0)
 
@@ -392,13 +401,15 @@ for vi, ws in enumerate(ew):
 kd.balance()
 log('EVE reference body: verts', len(eco), 'with spring weight', sum(1 for s in espring if s))
 only = set(SP['only_on']); bslots = [x for x, _ in MAP['body']['slots']]; skip = {bslots.index(s) for s in SP['skip_slots']}
+RAWB = raw_weights(KBG); held = MAP.get('joints', {}).get('keep_vertices_on', [])   # her strap and bag bones keep their own weights
+hold = np.array([sum(w for k, w in RAWB[vi] if any(k.startswith(h) for h in held)) for vi in range(len(RAWB))])
 f0, f1 = SP['fade_cm']; got = collections.Counter(); peak = collections.defaultdict(float)
 for vi, v in enumerate(body.data.vertices):
     ws = BW[vi]
     if BVS[vi] in skip or not (set(ws) & only): continue
     near = kd.find_n(v.co, SP['neighbours'])
     d0 = near[0][2] * 100.0
-    fade = 1.0 if d0 <= f0 else max(0.0, (f1 - d0) / (f1 - f0))
+    fade = (1.0 if d0 <= f0 else max(0.0, (f1 - d0) / (f1 - f0))) * (1 - hold[vi])
     if fade <= 0: continue
     sw = sum(1.0 / (d * 100.0 + 0.1) for _, _, d in near); acc = collections.defaultdict(float)
     for _, ei, d in near:
@@ -492,8 +503,6 @@ if JOINTMODE == 'eve':
     members = collections.defaultdict(list)
     for i, r in enumerate(rep): members[r].append(i)
     sn = np.zeros((nv, 3)); np.add.at(sn, rep, kn); kn = sn[rep] @ C3; kn /= np.maximum(np.linalg.norm(kn, axis=1, keepdims=True), 1e-9)
-    RAWB = raw_weights(KBG); held = JC.get('keep_vertices_on', [])
-    hold = np.array([sum(w for k, w in RAWB[vi] if any(k.startswith(h) for h in held)) for vi in range(nv)])
     SRC = {}
     for key, (W0, g, slots_ok) in {'eve-ref': (E01W, E01G, None), 'eve-body': (E08W, E08G, JZ['eve_body_slots'])}.items():
         if not any(z['from'] == key for z in JZ['zones']): continue
@@ -620,7 +629,7 @@ if JOINTMODE == 'eve':
         if bad: FAIL.append(f'joints: vertex {vi} carries {bad}'); break
 
 # ---- hair (--hair): the map's slot leaves the body and becomes its own mesh on an SB hair rig's skeleton ----
-SPEC = {p: dict(MAP[p]) for p in ('body', 'face')}
+SPEC = {p: dict(MAP[p]) for p in PARTS}
 ROWS = {'body': np.arange(len(BW)), 'face': np.arange(len(FW))}   # glb vertex of each mesh vertex
 def keep_only(ob, keep, rows, part, before):
     bm = bmesh.new(); bm.from_mesh(ob.data)
@@ -751,12 +760,13 @@ def smooth(ob, ws, it, lam, part):
     return [{names[c]: float(W[vi, c]) for c in np.nonzero(W[vi] > 1e-4)[0]} for vi in range(nv)]
 SM = MAP.get('smooth')
 if SM:
-    BW = smooth(body, BW, SM['iterations'], SM['factor'], 'body'); FW = smooth(face, FW, SM['iterations'], SM['factor'], 'face')
+    BW = smooth(body, BW, SM['iterations'], SM['factor'], 'body')
+    if FACE: FW = smooth(face, FW, SM['iterations'], SM['factor'], 'face')
     log(f'weights smoothed: {SM["iterations"]} passes at {SM["factor"]}')
 
 # ---- neck seam (map 'neck_seam'): face vertices over the body's neck take the body's weights, so both layers move as one ----
 NS = MAP.get('neck_seam')
-if NS:
+if NS and FACE:
     kdb = KDTree(len(body.data.vertices))
     for v in body.data.vertices: kdb.insert(v.co, v.index)
     kdb.balance(); f0, f1 = NS['full_cm'], NS['fade_cm']; n_full = n_fade = 0
@@ -806,8 +816,8 @@ def finish(ob, ws, part, g, armature):
     tri = collections.Counter(p.material_index for p in me.polygons)
     return {'verts': len(me.vertices), 'tris': len(me.polygons), 'tris_per_slot': [tri.get(i, 0) for i in range(len(slots))],
             'colors_unique': int(len(np.unique(cols, axis=0)))}
-stats = {'body': finish(body, BW, 'body', KBG, arm), 'face': finish(face, FW, 'face', KFG, arm)}
-OBJ = {'body': (body, arm, set(EN)), 'face': (face, arm, set(EN))}
+stats = {'body': finish(body, BW, 'body', KBG, arm)}; OBJ = {'body': (body, arm, set(EN))}
+if FACE: stats['face'] = finish(face, FW, 'face', KFG, arm); OBJ['face'] = (face, arm, set(EN))
 if HAIR: stats['hair'] = finish(hair, HWT, 'hair', KBG, harm); OBJ['hair'] = (hair, harm, set(HN))
 for o in body_arms + face_arms: bpy.data.objects.remove(o)
 
@@ -822,10 +832,11 @@ for part, (ob, am, skel_names) in OBJ.items():
     if [m.name for m in me.materials] != [s for s, _ in SPEC[part]['slots']]: FAIL.append(f'{part}: material slots {[m.name for m in me.materials]}')
     if len(me.uv_layers) != SPEC[part]['uv_sets']: FAIL.append(f'{part}: {len(me.uv_layers)} UV sets')
     if not me.color_attributes: FAIL.append(f'{part}: no vertex colours')
-keys = [k.name for k in face.data.shape_keys.key_blocks][1:] if face.data.shape_keys else []
-tn = KFG[0]['meshes'][0].get('extras', {}).get('targetNames') or []
-ntg = len(KFG[0]['meshes'][0]['primitives'][0].get('targets', []))
-if len(keys) != ntg or (tn and keys != tn): FAIL.append(f'face: {len(keys)} shape keys, glb has {ntg}')
+keys = [k.name for k in face.data.shape_keys.key_blocks][1:] if FACE and face.data.shape_keys else []
+if FACE:
+    tn = KFG[0]['meshes'][0].get('extras', {}).get('targetNames') or []
+    ntg = len(KFG[0]['meshes'][0]['primitives'][0].get('targets', []))
+    if len(keys) != ntg or (tn and keys != tn): FAIL.append(f'face: {len(keys)} shape keys, glb has {ntg}')
 for p in stats: stats[p]['shape_keys'] = keys if p == 'face' else []
 
 # ---- FBX export (sbfbx_5, the settings gun mode uses) ----

@@ -2,14 +2,15 @@
 -- SPDX-License-Identifier: LicenseRef-SBO-1.0-or-later
 -- SBO License 1.0 or later, in LICENSE and at github.com/MotherSphere/stellar-blade-coop; NOTICE adds a permission.
 -- coop character's wear: a characters/roster.lua row on EVE's own components. Her body component (Mesh, CharacterMesh0)
--- gets the row's body and Mesh_Face its face. The body gets the row's physics asset when it has one and the row's
+-- gets the row's body and Mesh_Face its face (a row without face leaves EVE's own there; hide_face hides Mesh_Face in
+-- game, for a character whose head is part of her body). The body gets the row's physics asset when it has one and the row's
 -- own materials on their slots. They come off with the character, also from a body the game put on since. Her hair
 -- components SBHair, SBPonytail and SBPonytailShort are hidden in game under hide_hair. A row with hair wears it on
 -- SBHair (mesh, AnimBP class, physics asset, RelativeRotation, RelativeLocation), shown. Her body's AnimBP stays, so
 -- she keeps EVE's moves. Mesh_Face, SBHair, SBPonytail and SBPonytailShort are object properties of
 -- CH_P_EVE_01_Blueprint_C (its pak data, build 26123051). Display only: nothing of the game's state is written.
 -- Before the first change, EVE's look (body and face paths, the body's physics asset override, its material
--- overrides, the hidden state of each hair component, SBHair's mesh, AnimBP class, physics asset override,
+-- overrides, the hidden state of each hair component and of Mesh_Face, SBHair's mesh, AnimBP class, physics asset override,
 -- RelativeRotation and RelativeLocation) is kept with the id in coop-character.txt (link.store), so coop character
 -- off, coop off and a Lua reload give it back. The file's id goes on again at the first tick with EVE in the world.
 -- The tick (250 ms, main/pass.lua):
@@ -200,7 +201,7 @@ end
 local function read(p)
     local physics=valid(p.body.PhysicsAssetOverride)
     local k={body=mesh_path(p.body),face=mesh_path(p.face),physics=physics and path_of(physics) or '',hidden={},
-        mats=snapshot(p.body)}
+        mats=snapshot(p.body),face_hidden=p.face.bHiddenInGame==true}
     for n,c in pairs(p.hairs) do k.hidden[n]=c.bHiddenInGame==true end
     if p.hairs[HAIR] then k.hair=read_hair(p.hairs[HAIR]) end
     return k
@@ -221,6 +222,7 @@ local function give_back(p,k,with_body)
         pcall(put_back,p.body,k.mixed and on_slots(k.mats,cleared) or k.mats)
     end
     p.face:SetSkeletalMesh(assert(load(k.face),name_of(k.face)..' cannot be loaded'),true)
+    p.face:SetHiddenInGame(k.face_hidden==true,false)
     hair_back(p.hairs[HAIR],k.hair)
     for n,c in pairs(p.hairs) do c:SetHiddenInGame(k.hidden[n]==true,false) end
 end
@@ -279,7 +281,7 @@ end
 -- coop-character.txt: the id, EVE's body path, face path, physics asset path ('' for none) and one 0 or 1 per hair
 -- component in Wear.HAIRS order (1: hidden), 'mix' or '', then SBHair's kept mesh, AnimBP class, physics asset,
 -- rotation (Pitch,Yaw,Roll) and location (X,Y,Z), all '' for a row without hair, then the body's kept material
--- overrides (mats_text), tab-separated.
+-- overrides (mats_text), then 1 when Mesh_Face was hidden, tab-separated.
 function Wear.new(o)
     local log=o.log
     local store=o.store or {save=function() return true end,load=function() end,clear=function() end}
@@ -308,6 +310,7 @@ function Wear.new(o)
             f[11]=l and (l.X..','..l.Y..','..l.Z) or ''
         end
         f[12]=Wear.mats_text(k.mats)
+        f[13]=k.face_hidden and '1' or ''
         return table.concat(f,'\t')
     end
     -- The file's id and kept look, once a Lua load.
@@ -325,7 +328,7 @@ function Wear.new(o)
         choice,kept=f[1],{body=f[2],face=f[3],physics=f[4] or '',hidden={}}
         for i,n in ipairs(Wear.HAIRS) do kept.hidden[n]=(f[5] or ''):sub(i,i)=='1' end
         mixed=f[6]=='mix'
-        kept.mixed,kept.mats=mixed,Wear.mats_of(f[12])
+        kept.mixed,kept.mats,kept.face_hidden=mixed,Wear.mats_of(f[12]),f[13]=='1'
         if (f[7] or '')~='' then
             local pitch,yaw,roll=(f[10] or ''):match('^([^,]+),([^,]+),([^,]+)$')
             local x,y,z=(f[11] or ''):match('^([^,]+),([^,]+),([^,]+)$')
@@ -393,7 +396,9 @@ function Wear.new(o)
             else put_back(p.body,on_slots(k.mats,roster_mats_off(p.body))) end -- Another row's own materials off.
             -- The row's own materials on its slots, over the mesh's (and under mix over the suit's).
             for i,m in ipairs(row.materials or {}) do p.body:SetMaterial(m.slot,a.mats[i]) end
-            p.face:SetSkeletalMesh(a.face,true)
+            -- No face of her own: EVE's kept face (another row's may be on), hidden under hide_face.
+            p.face:SetSkeletalMesh(a.face or assert(load(k.face),name_of(k.face)..' cannot be loaded'),true)
+            p.face:SetHiddenInGame(row.hide_face==true or k.face_hidden==true,false)
             p.body:SetPhysicsAsset(a.physics or load(k.physics),true)
             local c=p.hairs[HAIR]
             if row.hair then
@@ -442,7 +447,7 @@ function Wear.new(o)
             log(string.format('%s: suit material slot %d: %s',id,rec.slot,said(rec)))
         end
         log(string.format('put %s%s: %s, %s (was %s, %d suit material override(s) %s)',id,mixed and ' mix' or '',
-            name_of(row.body),name_of(row.face),name_of(kept.body),#(kept.mats or {}),mixed and 'kept' or 'taken off'))
+            name_of(row.body),row.face and name_of(row.face) or 'no face',name_of(kept.body),#(kept.mats or {}),mixed and 'kept' or 'taken off'))
         return true,'EVE plays as '..row.name..(mixed and ' in her suit\'s materials' or '')
             ..'. coop character off gives her own look back.'
     end

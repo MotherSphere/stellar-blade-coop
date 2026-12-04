@@ -2,7 +2,8 @@
 -- SPDX-License-Identifier: LicenseRef-SBO-1.0-or-later
 -- SBO License 1.0 or later, in LICENSE and at github.com/MotherSphere/stellar-blade-coop; NOTICE adds a permission.
 -- The characters EVE can play as (coop character <id>), in the order coop character list names them. Each row: id
--- (the command word), name, body (the mesh put on EVE's CharacterMesh0), face (the mesh put on her Mesh_Face),
+-- (the command word), name, body (the mesh put on EVE's CharacterMesh0), face (the mesh put on her Mesh_Face, or nil to
+-- leave EVE's), hide_face (whether Mesh_Face is hidden in game: a character whose head is part of her body),
 -- physics (a PhysicsAsset set on the body, or nil to keep the body's own), resize (whether the character keeps her
 -- own size), hide_hair (whether EVE's hair components SBHair, SBPonytail and SBPonytailShort are hidden) and hair (nil,
 -- or the character's own hair worn on SBHair, shown under hide_hair: mesh, anim the AnimBP class set on SBHair,
@@ -74,7 +75,15 @@ local ROWS={
             physics=nil,
             -- RelativeRotation and RelativePosition of all 14 Hair_*_Part1 rows of that table, as for Kaya.
             rotation={Pitch=-90,Yaw=0,Roll=-90},location={X=0,Y=0,Z=0}},
-        resize=false,hide_hair=true}}
+        resize=false,hide_hair=true},
+    {id='hazel',name='Hazel',
+        -- Hazel's NPC body, the masked female scavenger CH_NPC_ScavengerFemale_A (one slot, her helmet included), rebuilt
+        -- on EVE's skeleton with her bone lengths along EVE's rest directions (tools/characters/maps/hazel.json on
+        -- maps/scavenger.json). SBO's pak zSBO_Characters_P, not the game's paks.
+        body='/Game/Art/Character/SBO/Hazel/SBO_Hazel_Body.SBO_Hazel_Body',
+        -- No face: her head is the helmet of her body. EVE's face stays on Mesh_Face, hidden, as her hair components.
+        hide_face=true,
+        resize=true,hide_hair=true}}
 local BY_ID={}
 Roster.list={}
 for i,row in ipairs(ROWS) do

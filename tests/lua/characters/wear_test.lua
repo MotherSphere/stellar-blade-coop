@@ -145,8 +145,9 @@ local ok,line=w.c.put('tachy')
 assert(ok and line=="EVE plays as Tachy. coop character off gives her own look back.",line)
 wears(w,TACHY)
 assert(w.eve.Mesh.PhysicsAssetOverride==nil,'Tachy has no physics asset of her own: none set')
--- Fields 7 to 11 (SBHair) empty for a row without hair, field 12 (material overrides) empty for none.
-assert(w.file=='tachy\t'..OWN..'\t'..FACE..'\t\t001\t'..('\t'):rep(6),tostring(w.file))
+-- Fields 7 to 11 (SBHair) empty for a row without hair, field 12 (material overrides) empty for none, field 13 empty
+-- while Mesh_Face shows.
+assert(w.file=='tachy\t'..OWN..'\t'..FACE..'\t\t001\t'..('\t'):rep(7),tostring(w.file))
 assert(w.c.worn()=='tachy')
 ok,line=w.c.status()
 assert(ok and line=='coop character: tachy, worn',line)
@@ -174,7 +175,7 @@ ok,line=w.c.put('tachy')
 assert(ok,line)
 wears(w,TACHY)
 assert(w.eve.Mesh.PhysicsAssetOverride==w.assets[OWN_PHYSICS],"EVE's physics asset back under Tachy")
-assert(w.file=='tachy\t'..OWN..'\t'..FACE..'\t'..OWN_PHYSICS..'\t101\t'..('\t'):rep(6),tostring(w.file))
+assert(w.file=='tachy\t'..OWN..'\t'..FACE..'\t'..OWN_PHYSICS..'\t101\t'..('\t'):rep(7),tostring(w.file))
 w.c.off()
 assert(path(w.eve.Mesh)==OWN and path(w.eve.Mesh_Face)==FACE and w.eve.SBHair.bHiddenInGame==true
     and w.eve.SBPonytail.bHiddenInGame==false and w.eve.SBPonytailShort.bHiddenInGame==true,'Exactly as kept')
@@ -578,7 +579,7 @@ w=sized_world()
 ok,line=w.c.put('kaya')
 assert(ok,line)
 assert(kaya_hair(w),'Kaya wears her hair on SBHair')
-local tail='\t001\t\t'..OWN_HAIR..'\t'..OWN_HAIR_ANIM..'\t'..OWN_HAIR_PHYSICS..'\t90,180,90\t0,-6,0\t'
+local tail='\t001\t\t'..OWN_HAIR..'\t'..OWN_HAIR_ANIM..'\t'..OWN_HAIR_PHYSICS..'\t90,180,90\t0,-6,0\t\t'
 assert(w.file:sub(-#tail)==tail,'The file keeps EVE\'s hair: '..tostring(w.file))
 w.c.off()
 own_look(w)
@@ -895,6 +896,72 @@ w.assets[SKIN]=nil
 ok,line=w.c.put('scarlet')
 assert(not ok and line=='MI_CH_M_NA_961_Skin is missing on this PC' and w.eve.Mesh.sets==0 and w.file==nil,line)
 own_look(w)
+-- Hazel: a row without face and with hide_face. Mesh_Face keeps EVE's face, hidden in game, as her hair components;
+-- off, coop off, a cutscene and a failed put show it again. A face another row put on goes back to EVE's under Hazel.
+-- EVE's Mesh_Face hidden before stays hidden after, also through the file of a Lua reload.
+local HAZEL=Roster.get('hazel')
+local function hazel_world()
+    local hw=sized_world()
+    hw.assets[HAZEL.body]=obj(HAZEL.body)
+    hw.assets[HAZEL.body].Skeleton=hw.f.skeleton
+    return hw
+end
+local function hazel_on(hw)
+    local e=hw.eve
+    return path(e.Mesh)==HAZEL.body and path(e.Mesh_Face)==FACE and e.Mesh_Face.bHiddenInGame==true
+        and e.SBHair.bHiddenInGame==true and e.SBPonytail.bHiddenInGame==true
+end
+w=hazel_world()
+ok,line=w.c.put('hazel')
+assert(ok and line=="EVE plays as Hazel. coop character off gives her own look back.",line)
+assert(hazel_on(w),'Hazel: her body, EVE\'s face hidden, the hair hidden')
+assert(w.file:sub(1,6)=='hazel\t' and w.file:sub(-1)=='\t','The file: Mesh_Face was shown: '..tostring(w.file))
+assert(count(w,'put hazel: SBO_Hazel_Body, no face (was CH_P_EVE_08')==1,w.log[#w.log])
+w.c.off()
+own_look(w)
+assert(w.eve.Mesh_Face.bHiddenInGame==false,'off shows Mesh_Face again')
+-- coop off.
+w=hazel_world()
+w.c.put('hazel')
+w.c.stop()
+assert(w.eve.Mesh_Face.bHiddenInGame==false and path(w.eve.Mesh_Face)==FACE,'coop off shows Mesh_Face again')
+-- A cutscene: EVE's face shown; hidden again with Hazel after it.
+w=hazel_world()
+w.c.put('hazel')
+w.status='theater=DED04_Sequence'
+tick(w)
+assert(path(w.eve.Mesh)==OWN and w.eve.Mesh_Face.bHiddenInGame==false,'A cutscene shows EVE\'s face')
+w.status='theater=none'
+tick(w)
+assert(hazel_on(w),'Hazel again after the cutscene')
+-- Kaya, then Hazel: EVE's face back on Mesh_Face, hidden; Tachy in Hazel's place shows her own face.
+w=hazel_world()
+w.c.put('kaya')
+assert(path(w.eve.Mesh_Face)==KAYA.face)
+ok,line=w.c.put('hazel')
+assert(ok and hazel_on(w),'Kaya\'s face off under Hazel: '..tostring(path(w.eve.Mesh_Face)))
+ok,line=w.c.put('tachy')
+assert(ok and path(w.eve.Mesh_Face)==TACHY.face and w.eve.Mesh_Face.bHiddenInGame==false,'Tachy shows her face')
+w.c.off()
+own_look(w)
+assert(w.eve.Mesh_Face.bHiddenInGame==false)
+-- A failed put: Mesh_Face shown again.
+w=hazel_world()
+w.eve.Mesh_Face.SetHiddenInGame=function(c,h) if h then error('boom',0) end c.bHiddenInGame=h end
+ok,line=w.c.put('hazel')
+assert(not ok and line=='EVE could not play as Hazel: boom',line)
+own_look(w)
+assert(w.eve.Mesh_Face.bHiddenInGame==false and w.file==nil)
+-- EVE's Mesh_Face hidden before: hidden under Hazel and Tachy, the file says so, off after a Lua reload keeps it hidden.
+w=hazel_world()
+w.eve.Mesh_Face.bHiddenInGame=true
+w.c.put('hazel')
+assert(w.file:sub(-2)=='\t1','The file keeps the hidden Mesh_Face: '..tostring(w.file))
+w.c.put('tachy')
+assert(w.eve.Mesh_Face.bHiddenInGame==true,'Tachy keeps a Mesh_Face EVE had hidden')
+w.c=w.new()
+ok,line=w.c.off()
+assert(ok and w.eve.Mesh_Face.bHiddenInGame==true and path(w.eve.Mesh_Face)==FACE,line)
 -- mats_text and mats_of: one asset and one dynamic instance back as they were.
 local Wear=w.Wear
 local mats={{slot=2,path='/Game/A/MI_X.MI_X'},{slot=0,dyn={parent='/Game/A/MI_P.MI_P',scalars={{'Rough',0.25}},

@@ -14,7 +14,8 @@
 # the manifest (rotation, mirror, breast bones, character positions; for a rest=eve build, each bone placed by her
 # length: that length, along the game skeleton's ref translation), the local transform of each bone the manifest
 # took from the skeleton against the game's skeleton, morph names, material slots, vertex, triangle and colour data,
-# the container's package list, package flags and imports. A part with its own skeleton and bones (the hair) is
+# the container's package list (every path under SBO's folder, the pak holds every SBO character), package flags and
+# imports. A part with its own skeleton and bones (the hair) is
 # checked against those.
 # Exit 1 on any failure.
 import os, sys, json, struct, subprocess, tempfile, re, collections
@@ -196,8 +197,10 @@ def main(a):
     r = subprocess.run([retoc, 'list', '--path', '--package', utoc], cwd=os.path.dirname(retoc), capture_output=True, text=True)
     paths = re.findall(r'(\S*SB/Content/\S+)', r.stdout)
     want = man['dest'].replace('/Game/', 'SB/Content/', 1).lstrip('/') + '/'
-    check(r.returncode == 0 and paths and all(p.split('SB/Content/', 1)[1].startswith(want.split('SB/Content/', 1)[1]) for p in paths),
-          f'9: retoc list, {len(paths)} paths, all under {want}')
+    # the pak holds every SBO character: each path under SBO's folder, each part of this manifest among them
+    rel = [p.split('SB/Content/', 1)[1] for p in paths]; mine = {want.split('SB/Content/', 1)[1] + q['asset'] + '.uasset' for q in man['parts'].values()}
+    check(r.returncode == 0 and paths and all(x.startswith('Art/Character/SBO/') for x in rel) and mine <= set(rel),
+          f'9: retoc list, {len(paths)} paths, all under SB/Content/Art/Character/SBO/, this manifest\'s {len(mine)} among them')
     so = subprocess.run([retoc, 'print-script-objects', os.path.join(arg('--paks'), 'global.utoc')], cwd=os.path.dirname(retoc),
                         capture_output=True, text=True).stdout
     entries, cur = {}, None

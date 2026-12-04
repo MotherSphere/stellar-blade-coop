@@ -27,7 +27,8 @@
 # Pass: the character's p99 stretch within EVE's p99 plus 10 points in every region both have and in every knee and
 # elbow ring, the character's joint
 # volume loss within EVE's plus 5 points, joint errors below 0.1 cm, neck seam and split-vertex gap below 0.05 cm.
-# The max column is printed for the record only. Exit 1 on a fail.
+# The max column is printed for the record only. Exit 1 on a fail. A build with no face (rebind.py without --face) has
+# no neck seam: the line says so and passes.
 import bpy, sys, os, json, struct, collections
 import numpy as np
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
@@ -119,7 +120,7 @@ def blend_mesh(part):
     bones = list(kloc); bi = {n: i for i, n in enumerate(bones)}
     return {'name': f'{man["character"]} {part}', 'loc': kloc, 'co': co, 'idx': np.vectorize(lambda a: bi[gn[a]])(idx), 'w': w,
             'bones': bones, 'edges': ed, 'border': border}
-KBODY, KFACE = blend_mesh('body'), blend_mesh('face')
+KBODY, KFACE = blend_mesh('body'), blend_mesh('face') if 'face' in man['parts'] else None
 
 # ---- poses: local turns computed on EVE's ref, the same for both meshes ----
 def world(loc, local_fn):
@@ -213,15 +214,17 @@ def joint_errors(m, Wp, Wr):
     return out
 
 # face border vertices over the body's neck, each with its nearest body vertex at rest
-fb = KFACE['border']; fco = KFACE['co'][fb]; bco = KBODY['co']
-near = np.array([np.linalg.norm(bco - p, axis=1).argmin() for p in fco]); dist = np.linalg.norm(bco[near] - fco, axis=1)
-SEAM = (fb[dist < 2.0], near[dist < 2.0])
+bco = KBODY['co']; SEAM = (np.zeros(0, int), np.zeros(0, int))
+if KFACE:
+    fb = KFACE['border']; fco = KFACE['co'][fb]
+    near = np.array([np.linalg.norm(bco - p, axis=1).argmin() for p in fco]); dist = np.linalg.norm(bco[near] - fco, axis=1)
+    SEAM = (fb[dist < 2.0], near[dist < 2.0])
 def spots(m):
     """Pairs of vertices at one spot (within 0.001 cm) in the bind: the first of the spot with each other one."""
     g = collections.defaultdict(list)
     for i, k in enumerate(map(tuple, np.round(m['co'] / 0.001).astype(np.int64))): g[k].append(i)
     return np.array([(v[0], j) for v in g.values() for j in v[1:]], int).reshape(-1, 2)
-SPOTS = {'body': spots(KBODY), 'face': spots(KFACE)}
+SPOTS = {'body': spots(KBODY), 'face': spots(KFACE) if KFACE else None}
 JOINTS = {f'{x} {j}': (S(x, a), S(x, b), S(x, c), f'{x} {r}') for x in 'LR'
           for j, a, b, c, r in (('knee', 'Thigh', 'Calf', 'Foot', 'leg'), ('elbow', 'UpperArm', 'Forearm', 'Hand', 'arm'))}
 def to_bones(co, W, joint):
@@ -247,21 +250,22 @@ def volume_loss(m, co, W, ring, r0, joint):
     """% of the limb's cross-section area lost at the joint: 1 - (mean distance of the ring to the posed bones over the
     same at rest) squared. Flesh that the bend pushes into the bone pulls the mean down."""
     r, _ = to_bones(co[ring], W, joint); return float((1 - (r.mean() / r0) ** 2) * 100)
-REG = {'E': regions(E08), 'EF': regions(EFACE), 'B': regions(KBODY), 'F': regions(KFACE)}
+REG = {'E': regions(E08), 'EF': regions(EFACE), 'B': regions(KBODY), 'F': regions(KFACE) if KFACE else None}
 lines, fails = [], []
 REST_SEC = {}
 def out(s=''): print(s); lines.append(s)
 out(f'posetest {man["character"]} rest={man.get("rest", "kaya")} build={build}')
 out(f'pass: {man["character"]} p99 stretch <= EVE + {LIMIT_PTS:g} points per region, joint volume loss <= EVE + {VOLUME_PTS:g} points, '
     f'joint error < {JOINT_CM} cm, neck seam and split-vertex gap < {SEAM_CM} cm')
-out(f'neck seam pairs: {len(SEAM[0])} face border vertices within 2 cm of the body')
+out(f'neck seam pairs: {len(SEAM[0])} face border vertices within 2 cm of the body' if KFACE else 'neck seam: no face in this build')
 for pose, ops in POSES.items():
     D = build_pose(ops)
-    ep, eWp, eWr = skin(E08, D); bp, bWp, bWr = skin(KBODY, D); fp, fWp, fWr = skin(KFACE, D)
+    ep, eWp, eWr = skin(E08, D); bp, bWp, bWr = skin(KBODY, D); fp, fWp, fWr = skin(KFACE, D) if KFACE else (None, None, None)
     efp, _, _ = skin(EFACE, D)
     er1, es1 = stretch(E08, E08['co'], ep, REG['E']); er2, es2 = stretch(EFACE, EFACE['co'], efp, REG['EF'])
     er, es = np.concatenate([er1, er2]), np.concatenate([es1, es2])
-    kr1, ks1 = stretch(KBODY, KBODY['co'], bp, REG['B']); kr2, ks2 = stretch(KFACE, KFACE['co'], fp, REG['F'])
+    kr1, ks1 = stretch(KBODY, KBODY['co'], bp, REG['B'])
+    kr2, ks2 = stretch(KFACE, KFACE['co'], fp, REG['F']) if KFACE else (kr1[:0], ks1[:0])
     kr, ks = np.concatenate([kr1, kr2]), np.concatenate([ks1, ks2])
     out(f'\n== {pose}')
     out(f'  {"region":8s} {"char max":>9s} {"char p99":>9s} {"EVE max":>9s} {"EVE p99":>9s}  verdict')
@@ -273,11 +277,11 @@ for pose, ops in POSES.items():
         bad = np.percentile(k, 99) > np.percentile(e, 99) + LIMIT_PTS
         out(f'  {r:8s} {k.max():9.2f} {np.percentile(k, 99):9.2f} {e.max():9.2f} {np.percentile(e, 99):9.2f}  {"FAIL" if bad else "ok"}')
         if bad: fails.append(f'{pose}: {r} stretch')
-    je = joint_errors(KBODY, bWp, bWr); je.update(joint_errors(KFACE, fWp, fWr)); ee = joint_errors(E08, eWp, eWr)
+    je = joint_errors(KBODY, bWp, bWr); je.update(joint_errors(KFACE, fWp, fWr) if KFACE else {}); ee = joint_errors(E08, eWp, eWr)
     jw = max(je, key=je.get); ew = max(ee, key=ee.get)
     out(f'  joint error: {man["character"]} max {je[jw]:.4f} cm on {jw}; EVE max {ee[ew]:.4f} cm on {ew}  {"FAIL" if je[jw] >= JOINT_CM else "ok"}')
     if je[jw] >= JOINT_CM: fails.append(f'{pose}: joint error {jw}')
-    gap = np.abs(np.linalg.norm(fp[SEAM[0]] - bp[SEAM[1]], axis=1) - np.linalg.norm(KFACE['co'][SEAM[0]] - bco[SEAM[1]], axis=1))
+    gap = np.abs(np.linalg.norm(fp[SEAM[0]] - bp[SEAM[1]], axis=1) - np.linalg.norm(KFACE['co'][SEAM[0]] - bco[SEAM[1]], axis=1)) if KFACE else []
     g = float(gap.max()) if len(gap) else 0.0
     out(f'  neck seam: max change {g:.4f} cm  {"FAIL" if g >= SEAM_CM else "ok"}')
     if g >= SEAM_CM: fails.append(f'{pose}: neck seam')
@@ -298,7 +302,7 @@ for pose, ops in POSES.items():
         out(f'  volume {jn:8s}: {man["character"]} loss {lk:6.2f} % ({len(REST_SEC[jn, "B"][0])} vertices), '
             f'EVE loss {le:6.2f} % ({len(REST_SEC[jn, "E"][0])} vertices; {la:.2f} % with her pads)  {"FAIL" if bad else "ok"}')
         if bad: fails.append(f'{pose}: {jn} volume')
-    for part, m, pp in (('body', KBODY, bp), ('face', KFACE, fp)):
+    for part, m, pp in (('body', KBODY, bp), ('face', KFACE, fp))[:2 if KFACE else 1]:
         sp = SPOTS[part]; gp = np.linalg.norm(pp[sp[:, 0]] - pp[sp[:, 1]], axis=1) if len(sp) else np.zeros(1)
         out(f'  split-vertex gap {part}: max {gp.max():.4f} cm, {int((gp >= SEAM_CM).sum())} of {len(sp)} pairs open  '
             f'{"FAIL" if gp.max() >= SEAM_CM else "ok"}')
