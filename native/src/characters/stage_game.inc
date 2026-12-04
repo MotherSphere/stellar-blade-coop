@@ -12,6 +12,7 @@ using StageTag = uint64_t *(*)(uint64_t *out);                 // kTag, FUN_141f
 using StageFind = uintptr_t (*)(uintptr_t owner, const uint64_t *tag); // kFind, FUN_1425ce8b0.
 using StageWrapper = void (*)(uintptr_t singleton, const uint64_t *tag); // kEnter FUN_1422aa200, kLeave FUN_1422aa2a0.
 using StageHlod = void (*)(uint8_t value, int32_t priority);    // kHlod, 0x142330020 (jumps to FUN_14c72f430).
+using StageScan = void (*)(uintptr_t object, int32_t mode, bool on, bool flag, float time); // kScan, FUN_1425b4a40.
 coop::stage::Machine stage_machine; // The game thread's only.
 std::atomic<bool> stage_faulted{false};
 std::atomic<uint32_t> stage_repairs{0}; // stage_machine's count, for the worker's line.
@@ -41,6 +42,16 @@ struct StageGame {
   void enter() { wrapper(coop::stage::kEnter); }
   void leave() { wrapper(coop::stage::kLeave); }
   void hlod() { game_function<StageHlod>(coop::stage::kHlod)(1, 0); } // The finalizer's own call.
+  // The finalizer's count-out of the studio's scan effect mode (0x1424c6d17 to 0x1424c6d47): the registry owner at
+  // +0x58, its scan effect object at +0x30, each skipped when null as SB does.
+  void scan() {
+    using namespace coop::stage;
+    const uintptr_t one = singleton();
+    const uintptr_t owner = game::plausible(one) ? at<uintptr_t>(one + kOwner) : 0;
+    const uintptr_t object = game::plausible(owner) ? at<uintptr_t>(owner + kScanOwner) : 0;
+    if (game::plausible(object))
+      game_function<StageScan>(kScan)(object, kScanMode, false, false, 0.0f);
+  }
   static void wrapper(uint64_t address) {
     const uintptr_t one = singleton();
     if (!game::plausible(one)) // Both wrappers read +0x58 first.

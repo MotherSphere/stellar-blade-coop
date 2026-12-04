@@ -5,7 +5,8 @@
 // SB's studio: enter only at state 2, never the enter wrapper on a busy or missing studio; leave answers wait until
 // the view switch; enter refused after coop off while leave is not; coop off while entered leads to SB's leave once
 // the countdown is 0; a map change (a new world, no studio, or a studio at state 2) runs SB's leave wrapper and the
-// HLOD setter once, never while SB's own menu holds the new stage; after the fault latch every answer is off.
+// HLOD setter once, then the finalizer's scan effect count-out, never while SB's own menu holds the new stage and
+// never while the map loads (kWorld 0); after the fault latch every answer is off.
 #include "characters/stage.h"
 
 #include <cassert>
@@ -18,7 +19,7 @@ namespace {
 struct Fake {
   uintptr_t world_value = 0x1000;
   Studio studio{true, kIdle, 0};
-  int enters = 0, leaves = 0, hlods = 0;
+  int enters = 0, leaves = 0, hlods = 0, scans = 0;
   uintptr_t world() { return world_value; }
   Studio look() { return studio; }
   void enter() { // FUN_1424bae50 runs only at state 2.
@@ -32,6 +33,7 @@ struct Fake {
       studio.state = kLeaving;
   }
   void hlod() { ++hlods; }
+  void scan() { ++scans; }
   void tick() { // The studio's Tick: the countdown, or the finalizer at state 1.
     if (studio.state == kLeaving)
       studio.state = kIdle;
@@ -45,6 +47,7 @@ int main() {
   static_assert(kRegistry == 0x141a98bc0 && kOwner == 0x58 && kTag == 0x141fcfc70 && kFind == 0x1425ce8b0);
   static_assert(kEnter == 0x1422aa200 && kLeave == 0x1422aa2a0 && kHlod == 0x142330020 && kWorld == 0x146ffef08);
   static_assert(kState == 0x40c && kRemain == 0x430 && kIdle == 2 && kEntered == 0 && kLeaving == 1);
+  static_assert(kScan == 0x1425b4a40 && kScanOwner == 0x30 && kScanMode == 2);
   // Lua's result counts (characters/stage.lua's Stage.ANSWERS).
   static_assert(int(Answer::on) == 1 && int(Answer::entering) == 2 && int(Answer::busy) == 3 &&
                 int(Answer::missing) == 4 && int(Answer::off) == 5 && int(Answer::leaving) == 6 &&
@@ -116,9 +119,25 @@ int main() {
     g.world_value = 0x2000; // The new map's stage, at state 2.
     g.studio = Studio{true, kIdle, 0};
     m.tick(g, false);
-    assert(g.leaves == 1 && g.hlods == 1 && !m.holding() && m.repairs() == 1);
+    assert(g.leaves == 1 && g.hlods == 1 && g.scans == 1 && !m.holding() && m.repairs() == 1);
     m.tick(g, false);
-    assert(m.state(g) == Answer::idle && g.leaves == 1 && g.hlods == 1);
+    assert(m.state(g) == Answer::idle && g.leaves == 1 && g.hlods == 1 && g.scans == 1);
+  }
+  { // The map loads (kWorld 0, no studio): the repair waits for the new world, the DLL holding the stage as SB's.
+    Fake g;
+    Machine m;
+    m.enter(g, false);
+    g.tick(), g.tick();
+    g.world_value = 0;
+    g.studio = Studio{};
+    m.tick(g, false);
+    assert(g.leaves == 0 && g.hlods == 0 && g.scans == 0 && m.holding());
+    assert(m.leave(g) == Answer::wait && m.state(g) == Answer::leaving && m.enter(g, false) == Answer::busy);
+    assert(g.leaves == 0 && g.enters == 1);
+    g.world_value = 0x2000;
+    g.studio = Studio{true, kIdle, 0};
+    m.tick(g, false);
+    assert(g.leaves == 1 && g.hlods == 1 && g.scans == 1 && !m.holding() && m.repairs() == 1);
   }
   { // The same address for the new world, no studio there (Ending_P): repaired once.
     Fake g;
@@ -160,6 +179,15 @@ int main() {
     m.tick(g, false);
     assert(g.hlods == 1 && !m.holding());
   }
+  { // Our own leave and the finalizer: SB counts the scan effect out, the DLL does not.
+    Fake g;
+    Machine m;
+    m.enter(g, false);
+    g.tick(), g.tick();
+    m.leave(g);
+    g.tick();
+    assert(m.state(g) == Answer::idle && g.scans == 0);
+  }
   { // SB's own exit on our stage (its Esc menu closed it): leaving, then idle with no call of ours.
     Fake g;
     Machine m;
@@ -177,7 +205,7 @@ int main() {
     m.fault();
     assert(m.enter(g, false) == Answer::off && m.leave(g) == Answer::off && m.state(g) == Answer::off);
     m.tick(g, true);
-    assert(!m.holding() && g.enters == 1 && g.leaves == 0 && g.hlods == 0);
+    assert(!m.holding() && g.enters == 1 && g.leaves == 0 && g.hlods == 0 && g.scans == 0);
   }
   std::puts("characters stage ok");
   return 0;

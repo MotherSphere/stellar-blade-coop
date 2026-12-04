@@ -163,6 +163,7 @@
     "0x142551300": {"kind": "function", "ghidra": "thunk_FUN_14c986510", "name": "kQteSkip", "pattern": "e8 ?? ?? ?? ?? 0f 28 7c 24 50 48 81 c4 80 00 00 00", "mask": "x????xxxxxxxxxxxx", "ref": {"from": "0x14255258a", "disp": 1, "end": 5, "add": 0}},
     "0x142551530": {"kind": "function", "ghidra": "FUN_142551530", "name": "kQteShow", "pattern": "40 57 48 83 ec 30 80 b9 d8 07 00 00 00", "mask": "xxxxxxxxxxxxx"},
     "0x142551ea0": {"kind": "function", "ghidra": "FUN_142551ea0", "name": "kQteUnbind", "pattern": "40 56 48 83 ec 30 80 b9 03 08 00 00 00", "mask": "xxxxxxxxxxxxx"},
+    "0x1425b4a40": {"kind": "function", "ghidra": "FUN_1425b4a40", "name": "kScan", "pattern": "48 89 5c 24 18 57 41 56 41 57 48 83 ec 40 45 0f b6 f1", "mask": "xxxxxxxxxxxxxxxxxx"},
     "0x1425ce8b0": {"kind": "function", "ghidra": "FUN_1425ce8b0", "name": "kFind", "pattern": "48 89 5c 24 08 57 48 83 ec 20 48 8b da 48 8b f9 e8 ?? ?? ?? ?? 8b 87 e0 02 00 00", "mask": "xxxxxxxxxxxxxxxxx????xxxxxx"},
     "0x1426207f0": {"kind": "function", "ghidra": "FUN_1426207f0", "name": "kFree", "pattern": "e8 ?? ?? ?? ?? 49 8b c5 48 8b 5c 24 60", "mask": "x????xxxxxxxx", "ref": {"from": "0x14252ab09", "disp": 1, "end": 5, "add": 0}},
     "0x142647d20": {"kind": "function", "ghidra": "FUN_142647d20", "name": "kManagerHolder", "pattern": "e8 ?? ?? ?? ?? 41 b0 04 48 8d 55 d0", "mask": "x????xxxxxxx", "ref": {"from": "0x141f73fa0", "disp": 1, "end": 5, "add": 0}},

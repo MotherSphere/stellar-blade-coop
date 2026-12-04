@@ -7,13 +7,22 @@
 // wrapper kLeave. Each wrapper finds the studio with kFind, runs the studio's enter (FUN_1424bae50, only at state 2)
 // or exit (FUN_1424bbb70, only at state 0), then writes its singleton-side values whether a studio was found or not.
 // So Machine calls kEnter only after its own lookup found the studio at state 2. Enter sets kRemain to 2. The studio's
-// Tick FUN_1424c3960 counts it down and switches the view at 0. Exit does not reset it, so a leave sent before 0 skips
-// the view switch: leave answers wait until then. The finalizer FUN_1424c6880 runs at the next studio Tick at state 1,
-// writes state 2 and sets SB.HLOD back to 1 with kHlod. A map change takes the studio with its level before that.
-// The repair then runs SB's leave wrapper (its exit does nothing on a studio that is not at state 0) and kHlod(1, 0).
-// The map signal is kWorld, which the map load FUN_14469fcf0 writes (0, then the new world). A new world can reuse
-// the old address, so a fresh lookup that finds no studio, or one at state 2, while entered is a map change too.
-// A studio at state 0 then is SB's own menu on the new map's stage: the repair waits until SB leaves it.
+// Tick FUN_1424ba860 (vtable entry 0x145d01378) counts it down in FUN_1424c3960 (call at 0x1424baa38) and switches the
+// view at 0. Exit does not reset it, so a leave sent before 0 skips the view switch: leave answers wait until then.
+// Enter also counts scan effect mode 2 in on the registry owner's +0x30 object: kScan(object, 2, 1, 0, ...) at
+// 0x1424bb798. The finalizer FUN_1424c6880 runs at the next studio Tick at state 1. It writes state 2, counts mode 2
+// out with kScan(object, 2, 0, 0, 0.0f) at 0x1424c6d47 and sets SB.HLOD back to 1 with kHlod.
+// A map change takes the studio with its level before that. The studio's EndPlay FUN_1424ba780 (vtable entry
+// 0x145d01240) then sets p.UseWind and SB.HLOD back (kHlod(1, 0), the jump at 0x1424ba848) on a studio not at state 2.
+// It never counts mode 2 out, so the HLOD call is not the whole repair. The repair runs SB's leave wrapper (its exit
+// does nothing on a studio that is not at state 0), kHlod(1, 0) and the finalizer's kScan call. kScan on an object that
+// never counted mode 2 in changes no count: its count-out FUN_14c9fb600 (the jump at 0x1425b5c00) returns when the
+// mode is not in the map.
+// The map signal is kWorld, which the map load FUN_14469fcf0 writes (0, then the new world). kScan returns at once
+// while kWorld is 0, so the repair waits for the new world: until then the DLL holds the stage as SB's (leave answers
+// wait). A new world can reuse the old address, so a fresh lookup that finds no studio, or one at state 2, while
+// entered is a map change too. A studio at state 0 then is SB's own menu on the new map's stage: the repair waits
+// until SB leaves it.
 // The addresses and offsets are for Stellar Blade's Steam build 26123051. This part has no Windows call:
 // characters/stage_game.inc makes the game calls on the game thread; tests/native/characters/stage_test.cpp checks it.
 #pragma once
@@ -30,6 +39,10 @@ constexpr uint64_t kFind = 0x1425ce8b0;     // FUN_1425ce8b0(owner, FName *tag):
 constexpr uint64_t kEnter = 0x1422aa200;    // FUN_1422aa200(singleton, FName *tag): SB's enter wrapper.
 constexpr uint64_t kLeave = 0x1422aa2a0;    // FUN_1422aa2a0(singleton, FName *tag): SB's leave wrapper.
 constexpr uint64_t kHlod = 0x142330020;     // Jumps to FUN_14c72f430(uint8 value, int32 priority): sets cvar SB.HLOD.
+// FUN_1425b4a40(object, int32 mode, bool on, bool flag, float time): SwitchScanEffect, counts a scan effect mode in or out.
+constexpr uint64_t kScan = 0x1425b4a40;
+constexpr size_t kScanOwner = 0x30;         // The registry owner's scan effect object, the first argument of kScan.
+constexpr int32_t kScanMode = 2;            // The studio's mode: enter counts it in, the finalizer counts it out.
 constexpr uint64_t kWorld = 0x146ffef08;    // DAT_146ffef08: the world, written at each map load by FUN_14469fcf0.
 constexpr size_t kState = 0x40c;            // int32 on the studio: 2 idle, 0 entered, 1 leaving.
 constexpr size_t kRemain = 0x430;           // int32 RemainSetViewTargetCount: 2 at enter, the view switches at 0.
@@ -49,7 +62,8 @@ struct Studio {
 };
 
 // The DLL's own count of the stage, on the game thread only. G makes the game calls: world() reads kWorld, look()
-// finds the studio, enter(), leave() and hlod() call kEnter, kLeave and kHlod(1, 0).
+// finds the studio, enter(), leave() and hlod() call kEnter, kLeave and kHlod(1, 0), scan() calls kScan(object,
+// kScanMode, 0, 0, 0.0f) as the finalizer does.
 class Machine {
 public:
   template <class G> Answer enter(G &g, bool blocked) {
@@ -117,13 +131,14 @@ private:
     if (phase_ == Phase::idle)
       return s;
     const bool moved = g.world() != world_ || !s.found || (phase_ == Phase::entered && s.state == kIdle);
-    if (moved && s.found && s.state == kEntered) {
-      foreign_ = true; // SB's own menu holds the new map's stage: the repair waits until SB leaves it.
+    if (moved && ((s.found && s.state == kEntered) || g.world() == 0)) {
+      foreign_ = true; // SB's own menu holds the new map's stage, or the map loads: the repair waits.
       return s;
     }
     if (moved) {
       g.leave();
       g.hlod();
+      g.scan();
       phase_ = Phase::idle;
       ++repairs_;
     } else if (phase_ == Phase::entered && s.state == kLeaving) {
