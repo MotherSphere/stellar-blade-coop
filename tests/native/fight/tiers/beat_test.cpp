@@ -32,13 +32,13 @@ int main() {
     Job *c = b.arm(true, 11, false, 0, 700);
     assert(c && c != a && !b.fresh(*a, 12) && b.fresh(*c, 12));
   }
-  { // Off: no arm, and the next on arms at once.
+  { // Off: no arm. The next on arms at once.
     Beat b;
     assert(!b.arm(false, 10, false, 0, 0));
     assert(b.arm(true, 10, false, 0, 10));
     assert(!b.arm(false, 11, false, 0, 20) && b.arm(true, 12, false, 0, 30));
   }
-  { // Paused: no arm, and the beat starts again at the resume.
+  { // Paused: no arm. The beat starts again at the resume.
     Beat b;
     Job *j = b.arm(true, 10, false, 0, 0);
     assert(j && !b.arm(true, 11, true, 0, 900) && !b.arm(true, 12, false, 0, 1000));

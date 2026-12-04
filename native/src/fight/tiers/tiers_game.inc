@@ -10,7 +10,7 @@ namespace {
 // hold each frame (a map load, the net mode, the zone's type, a cutscene, photo mode) and arms the job by
 // fight/tiers/beat.h's rule. The job runs once per logic turn, pushing itself again from inside SB's drain as the
 // fight's job does: a census every fight::kCensusTurns turns (new rolls only while nothing holds them), the kill
-// watch every turn. Both threads run under this part's latch: the first fault ends world tiers for the run, and the
+// watch every turn. Both threads run under this part's latch: the first fault ends world tiers for the run. The
 // raises already made stay on their actors until these leave the map. After coop off the job ends at its next turn.
 // SB's functions, called only from inside the job and as the fight's job calls them (glue/tick/fight_game_shared.inc):
 // FindActor, the EventSpawnTable row by EventSpawnId, ApplyStat (stat, 0, delta, 0, no cause, 0, 0, 0, no notify,
@@ -112,8 +112,8 @@ void tiers_census(uint64_t logic, bool rolling) {
     void *const la = reinterpret_cast<void *>(tiers_las[index(r.guid)]);
     for (const tiers::Raise::Stat &s : r.stats)
       game_function<ApplyStat>(kApplyStat)(la, s.id, 0, s.delta, 0, nullptr, 0, 0, 0, 0, 1);
-    // SB refuses an id with no EffectTable row: its lookup 0x141a9f940 (called at 0x141ad1b2c) gives null, and the
-    // effect call returns null at once.
+    // SB refuses an id with no EffectTable row: its lookup 0x141a9f940 (called at 0x141ad1b2c) gives null. The
+    // effect call then returns null at once.
     for (const int32_t id : r.effects)
       game_function<ApplyEffect>(kApplyEffect)(reinterpret_cast<void *>(logic), la, la, id, kZero, 0, nullptr);
   }

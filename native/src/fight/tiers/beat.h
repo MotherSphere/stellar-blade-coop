@@ -70,7 +70,7 @@ public:
     idle_arms_ = 0; // The live arm's push reached its turn.
     return job.last_turn != turn;
   }
-  // Logic thread, once the turn's work is done: this turn counts, and the beat goes on.
+  // Logic thread, once the turn's work is done: this turn counts. The beat goes on.
   void worked(fight::Job &job, uint32_t turn, uint64_t now_ms) {
     job.last_turn = turn;
     heartbeat_ms_ = now_ms;
@@ -89,7 +89,7 @@ public:
   }
 
 private:
-  fight::Job ring_[fight::kRing]; // Never freed: SB's queue may hold one, and the DLL is pinned.
+  fight::Job ring_[fight::kRing]; // Never freed: SB's queue may hold one. The DLL is pinned.
   std::atomic<uint32_t> generation_{0}, idle_arms_{0};
   std::atomic<uint64_t> heartbeat_ms_{0};
   std::atomic<bool> latched_{false};
