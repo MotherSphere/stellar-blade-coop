@@ -12,11 +12,18 @@ local BG='/Game/Art/BG/WorldMap/SubLevel/'
 local NK='/Game/DLC_2/Art/BG/WorldMap_NK_MiniGame/SubLevel/'
 local HALL={sun='Sun',sky='SkyLight'} -- SBO's halls: engine lights, manual exposure.
 
+-- Xion's lamps (world/daynight/lamps.lua), streaming level packages from E04.umap, all LevelStreamingAlwaysLoaded
+-- (weather/ghidra/env.md, Build read 2026-12-04, Task 10.1): night, the 236 and 23 lamps SB's night sequence
+-- (EnvObj_Xion01_Light_Phase3_Night) shows; day, the day light levels that sequence hides; power, the level SB's
+-- Light_Phase1 and Light_Phase2 show while Xion's power is off in the story (Phase3 and Phase3_Night hide it).
+local XION_LAMPS={night={BG..'E04/E04_Area02_Light_Night',BG..'E04/E04_Area04_Light_Night'},
+    day={BG..'E04/E04_Area02_Light_A_01',BG..'E04/E04_Area04_Light_A_01'},power=BG..'E04/E04_Area02_Light_OFF_VER'}
+
 -- Keys: the world's package path lowercased, as U.map_of gives it. sky: real (the domes hidden, the SkyAtmosphere
 -- draws the sky), creator (SB's SkyCreator turns its own sun, moon and stars), painted (Xion: a day dome and SB's
 -- night dome) or engine (SBO's own maps: no SB env settings, Lua drives the Sun and SkyLight actors). stars: layer
 -- (SBO's star layer on the first hidden dome), creator, night_dome or none. levels: streamed sublevels with a
--- SkyCreator and no dome, watched as the domes' are (Spire 4's _05).
+-- SkyCreator and no dome, watched as the domes' are (Spire 4's _05). lamps: the lamp levels (XION_LAMPS above).
 Rule.MAPS={
     ['/game/art/bg/worldmap/e03_wasteland_p/e03_wasteland_p']={cycle='on',hz=8,heading=0,sky='real',
         domes={'/Game/Art/BG/WorldMap/E03_WasteLand_P/E03_SubLevel_ENV/E03_ENV.E03_ENV:PersistentLevel.Sky_Sphere'},
@@ -30,7 +37,7 @@ Rule.MAPS={
     ['/game/art/bg/worldmap/level_p/e04']={cycle='on',hz=8,heading=205,sky='painted',stars='night_dome',
         day_dome=BG..'E04/E04_SkySphere_01.E04_SkySphere_01:PersistentLevel.SM_SkySphere2',
         night_dome=BG..'E04/E04_SkySphere_01.E04_SkySphere_01:PersistentLevel.SM_SkySphere_NIGHT',
-        flag=BG..'E04/E04_ENV_VOL.E04_ENV_VOL:PersistentLevel.E04_Area_02_Global_ENV_01_NIGHT'},
+        flag=BG..'E04/E04_ENV_VOL.E04_ENV_VOL:PersistentLevel.E04_Area_02_Global_ENV_01_NIGHT',lamps=XION_LAMPS},
     ['/game/art/bg/worldmap/dungeon_p/matrix_xi']={cycle='on',hz=8,heading=172,sky='real',
         domes={BG..'Matrix_XI/Matrix_XI_ENV.Matrix_XI_ENV:PersistentLevel.SM_SkySphere'},stars='layer'},
     ['/game/art/bg/worldmap/level_p/b07']={cycle='on',hz=8,heading=242,sky='real',stars='creator',domes={
@@ -62,7 +69,8 @@ Rule.MAPS={
     -- streams SB's E04_SkySphere_01, so Xion's domes. No story-night flag: the day table keeps that volume off.
     ['/game/sbo_world/xion_p']={cycle='on',hz=8,heading=205,sky='painted',stars='night_dome',
         day_dome=BG..'E04/E04_SkySphere_01.E04_SkySphere_01:PersistentLevel.SM_SkySphere2',
-        night_dome=BG..'E04/E04_SkySphere_01.E04_SkySphere_01:PersistentLevel.SM_SkySphere_NIGHT'},
+        night_dome=BG..'E04/E04_SkySphere_01.E04_SkySphere_01:PersistentLevel.SM_SkySphere_NIGHT',
+        lamps={night=XION_LAMPS.night}}, -- Its pak streams the two night levels (Task 10.3), not SB's power story.
     ['/game/lobby/lobby']={cycle='fixed'}, -- The title world.
 }
 -- SB's star sky of the Nest's night ending, the material of SBO's star layer.

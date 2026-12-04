@@ -19,7 +19,8 @@
 -- The sky dressing, from the status line's sun while the native part's light is ours: the painted domes of a real-sky
 -- map hidden; SBO's star layer (a StaticMeshComponent tagged SBO_Stars on the first dome's actor, the dome's
 -- mesh with SB's star material, found again by its tag after a Lua reload) shown at night; each SkyCreator's own time
--- turned with our sun; Xion's night dome in place of its day dome at night. Each part is looked up once per world (a
+-- turned with our sun; Xion's night dome in place of its day dome at night; Xion's lamps lit at night
+-- (world/daynight/lamps.lua). Each part is looked up once per world (a
 -- new EVE address), a dome of a streamed sublevel each time that sublevel comes (its IsLevelVisible read every 2 s
 -- while live), each write made only when its value changes. A dome SB shows again while live (a talk or cutscene may)
 -- is read every 2 s and hidden again (recheck). SB's look comes back at an off, coop off included,
@@ -32,6 +33,7 @@
 -- (o.store, link.store's), so a Lua reload that starts while the native part still holds a cycle reads them there, not
 -- the light it dimmed. o.world(eve) gives the world's address.
 local Rule=require('world.daynight.rule')
+local Lamps=require('world.daynight.lamps')
 local U=require('core.unreal')
 local Daynight={}
 local FLAG_EVERY=8 -- Xion's story-night flag read every 8 passes of 250 ms: every 2 s.
@@ -398,6 +400,7 @@ function Daynight.new(o)
             w.ppv=v and ok and {c=v,what=e.ppv,original=original(e.ppv,{bias})[1],bias=bias} or nil
         end
         if row.terrace then w.terrace=terrace() end
+        if row.lamps then w.lamps=Lamps.new({level=o.level,log=o.log},row.lamps) end
         if unsaved and where then save_kept() end
         local lights=e and string.format(', %s %s, %s %s%s',e.sun,w.sun and 'found' or 'missing',e.sky,
             w.sky and 'found' or 'missing',e.ppv and ', '..e.ppv..' '..(w.ppv and 'found' or 'missing') or '') or ''
@@ -512,6 +515,7 @@ function Daynight.new(o)
             leftover=false
             enter(row)
         end
+        if w.lamps then w.lamps.pass(live,live and n.el<=Rule.NIGHT_DOME_AT,story_held) end
         if w.watched and live then -- At once when the sky becomes ours again: a sublevel may have come meanwhile.
             w.wait=w.wait-1
             if w.wait<0 or not w.live then

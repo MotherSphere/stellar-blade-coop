@@ -357,6 +357,28 @@ assert(asked[#asked]=='sky off' and xion_day.hidden==true and night_actor.bHidde
 night_actor.bHidden,xion_day.hidden=true,false
 flag.bActiveVolume=false; for _=1,8 do D.slow(false) end
 assert(asked[#asked]=='sky cycle 8 205' and night_actor.bHidden==false and xion_day.hidden==true)
+-- 16b. Xion's lamps (world/daynight/lamps.lua), one call per pass: lit at el -5, out at el -3, given back at coop off.
+do
+    local lamps,made=Rule.MAPS[E04].lamps,{}
+    local function level(shown)
+        local l={shown=shown}
+        l.type=function() return 'UObject' end
+        l.IsValid=function() return true end
+        l.SetShouldBeVisible=function(self,v) self.shown=v end
+        return setmetatable(l,{__index=function(self,k) if k=='bShouldBeVisible' then return rawget(self,'shown') end end})
+    end
+    for _,p in ipairs(lamps.night) do made[p]=level(false); streamed[p]=made[p] end
+    for _,p in ipairs(lamps.day) do made[p]=level(true); streamed[p]=made[p] end
+    made[lamps.power]=level(false); streamed[lamps.power]=made[lamps.power]
+    local DL=Daynight.new(o)
+    eve,st.el=new_eve(0x680,E04),-5; DL.slow(false)
+    assert(made[lamps.night[1]].shown==true and made[lamps.day[1]].shown==false,'Lit at night')
+    st.el=-3; DL.slow(false)
+    assert(made[lamps.night[2]].shown==false and made[lamps.day[2]].shown==true,'Out by day')
+    st.el=-5; DL.slow(false); DL.slow(true)
+    assert(made[lamps.night[1]].shown==false and made[lamps.day[1]].shown==true,'Given back at coop off')
+    for p in pairs(made) do streamed[p]=nil end
+end
 -- 17. Review Focus 1: a new load at night finds the tagged layer (no second AddComponentByClass), hides the domes
 --     again; coop off after that reload shows every dome.
 eve=new_eve(0x700,W); st.el=-10; D.slow(false); local added=calls.add_component
