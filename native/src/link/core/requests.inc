@@ -264,6 +264,7 @@ private:
     case Command::sprun:
     case Command::tiers:
     case Command::raid:
+    case Command::scaling:
     case Command::roxanne:
     case Command::signal:
     case Command::sbo:

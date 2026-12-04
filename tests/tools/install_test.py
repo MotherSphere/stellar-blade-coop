@@ -362,6 +362,7 @@ with tempfile.TemporaryDirectory() as tmp:
                               'world/raids/clock', 'world/raids/commands',
                               'world/raids/kiosk', 'world/raids/raid', 'world/raids/rules', 'world/raids/spots',
                               'world/raids/ui/page',
+                              'fight/scaling/commands', 'fight/scaling/scaling',
                               *(f'{module}/wiring' for module in ('online/partner', 'online/modes/nightop',
                                                                   'fight/bosses', 'online/group',
                                                                    'online/modes/race', 'eve', 'story/scenes',
@@ -376,7 +377,7 @@ with tempfile.TemporaryDirectory() as tmp:
                                                                    'world/maps/sboxion', 'closet', 'characters',
                                                                    'world/xionlift', 'online/auth', 'online/mmo',
                                                                    'online/staff', 'online/modes/sp', 'fight/tiers',
-                                                                   'world/raids')),
+                                                                   'world/raids', 'fight/scaling')),
                               'version'))}
     assert set(files) == shipped - docs, sorted(files)
     assert not [rel for rel in files

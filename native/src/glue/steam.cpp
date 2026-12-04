@@ -1196,6 +1196,10 @@ bool step() {
         event(said);
       request.clear();
       break;
+    case coop::Command::scaling: // Enemy scaling's line: the job on SB's logic thread takes it.
+      event(coop::pose::ask_scaling(coop::parse_request(request)));
+      request.clear();
+      break;
     case coop::Command::raid: // Raid bosses: refused with nospot until a raid spot is read in game.
       event(coop::pose::ask_raid(coop::parse_request(request)));
       request.clear();
@@ -1409,6 +1413,7 @@ bool step() {
     coop::pose::sboxion_pass();
     coop::pose::sprun_pass();
     coop::pose::tiers_pass();
+    coop::pose::scaling_pass();
     coop::pose::photohunt_pass();
     coop::pose::loading_pass();
     coop::pose::sky_pass();

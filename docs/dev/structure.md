@@ -54,6 +54,7 @@ category folders (`online/`, `online/modes/`, `fight/`, `world/`, `world/maps/`,
 | `online.modes.sp` | Survival Protocol | `online/modes/sp/` | `online/modes/sp/` | [Survival Protocol](../online/modes/sp.md) | `native/src/online/modes/sp/run_game.inc`'s copies of the SBO lobby's save manager read, its save (E4) and part of its save wait (E5) in `online/lobby/sbo_game.inc`; SBO Xion's map name in `online/modes/sp/run/run.lua` and `online/modes/sp/xion/spots.lua`, its copies of `world/maps/sboxion/data.lua`'s `D.MAP` |
 | `fight.tiers` | World tiers | `fight/tiers/` | `fight/tiers/` | [World tiers](../fight/tiers.md) | `native/src/fight/tiers/beat.h`, its copy of fight.enemies' job beat |
 | `world.raids` | Raid bosses | `world/raids/` | `world/raids/` | [Raid bosses](../world/raids.md) | |
+| `fight.scaling` | Enemy scaling | `fight/scaling/` | `fight/scaling/` | [Enemy scaling](../fight/scaling.md) | `native/src/fight/scaling/scaling.h`, its copy of fight.tiers' census, raise and job beat; `native/src/fight/scaling/scaling_game.inc` and `scaling_worker.inc`, its copies of fight.tiers' job, hold and ask |
 
 ## Shared pieces
 

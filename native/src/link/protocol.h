@@ -1170,16 +1170,18 @@ inline std::string masked(std::string_view text) {
 // party id, FNV-1a 32 of its run id: link/core.h's set_party()) and "sprun party off". For world tiers
 // (fight/tiers/tiers.h) "tiers on", "tiers off", "tiers set <1-6> <hp> <atk> <e1> <e2> <e3>" (rates 0 to 10 as
 // millionths() reads them, EffectTable ids 0 to 2^31-1) and the test word "tiers force <0-4>". For raid bosses
-// (world/raids/raid.h) "raid spawn" with its ten fields and "raid drop".
+// (world/raids/raid.h) "raid spawn" with its ten fields and "raid drop". For Enemy scaling (fight/scaling/scaling.h)
+// "scaling set <n 1-4> <hp> <balance> <attack> <boss>" (scales 1 to 10 as millionths() reads them) and "scaling off".
 enum class Command {
   none, host, invite, join, leave, report, off, loopback, record, replay, nightop, fight, freeze, saves, allow, deny,
   remove, copy, quests, camps, travel, mark, rows, gate, anim, shortcut, devinfo, gift, items, nightshop, roxanne,
   signal, match, mute, sbo, guardtext, hud, loading, world, scenes, bike, block, unblock, list, where, rules, sky,
   pausetab, popups, teamshop, score, spot, rest, mode, fishbook, dr, race, photohunt, spectate, sboxion, closet,
-  weather, realm, gm, friends, sprun, tiers, raid
+  weather, realm, gm, friends, sprun, tiers, raid, scaling
 };
 constexpr size_t kMaxStage = 40; // sprun start: the stage word's bytes at most (online/modes/sp/run.h's kStageChars).
 constexpr uint32_t kMaxTierRate = 10'000'000; // tiers set: a rate of 10 in millionths.
+constexpr uint32_t kMinScaling = 1'000'000, kMaxScaling = 10'000'000; // scaling set: a scale of 1 to 10 in millionths.
 constexpr size_t kRaidWord = 24;              // raid spawn: a field's bytes at most.
 // match: "match search <mode> <room> <hall>" (quick match: join an open Public lobby of that mode and hall, or host
 // one), "match create <mode> <room> <hall> [minute]" (a private match lobby joined with its code; the minute pins the
@@ -1340,6 +1342,8 @@ struct Request {
   uint8_t tiers = 0;            // tiers: 1 on, 2 off, 3 set (number: the line), 4 force (number: 0-4).
   std::array<uint32_t, 2> rate{}; // tiers set: hp and atk in millionths.
   std::array<int32_t, 3> effects{}; // tiers set: the EffectTable ids, 0 for none.
+  uint8_t scaling = 0;              // scaling: 1 set (number: the players), 2 off.
+  std::array<uint32_t, 4> scales{}; // scaling set: hp, balance, attack and boss hp in millionths.
   uint8_t raid = 0;             // raid: 1 spawn (text: its ten fields), 2 drop.
   uint32_t ask = 0;             // items, fishbook, photohunt: Lua's number for its answer.
   RealmAsk realm = RealmAsk::off; // realm: what.
@@ -1852,6 +1856,16 @@ inline Request parse_request(std::string text) {
     uint64_t n = 0;
     if (number(text.substr(12), n) && n <= 4)
       r.command = Command::tiers, r.tiers = 4, r.number = static_cast<uint32_t>(n);
+  } else if (text == "scaling off") {
+    r.command = Command::scaling, r.scaling = 2;
+  } else if (text.rfind("scaling set ", 0) == 0) {
+    std::string w[7];
+    uint64_t n = 0;
+    bool ok = split(text, w, 7, nullptr) && number(w[2], n) && n >= 1 && n <= 4;
+    for (size_t i = 0; ok && i < 4; ++i)
+      ok = millionths(w[3 + i], kMaxScaling, r.scales[i]) && r.scales[i] >= kMinScaling;
+    if (ok)
+      r.command = Command::scaling, r.scaling = 1, r.number = static_cast<uint32_t>(n);
   } else if (text == "raid drop") {
     r.command = Command::raid, r.raid = 2;
   } else if (text.rfind("raid spawn ", 0) == 0) {

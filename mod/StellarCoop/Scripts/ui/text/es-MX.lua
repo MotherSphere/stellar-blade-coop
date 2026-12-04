@@ -169,7 +169,7 @@ return {
         ['world.xionlift']='Elevador de Xion',['online.auth']='Inicio de sesión en SBO',
         ['online.mmo']='Mundo compartido',['online.staff']='Herramientas del equipo',
         ['online.modes.sp']='Survival Protocol',['fight.tiers']='Niveles del mundo',
-        ['world.raids']='Jefes de incursión'},
+        ['world.raids']='Jefes de incursión',['fight.scaling']='Escalado de enemigos'},
     fight={on='Enemigos compartidos activados: %d enemigos vinculados.',
         one='Enemigos compartidos activados: 1 enemigo vinculado.',
         scale='Salud enemiga %d%%, equilibrio %d%% (configuración del anfitrión).',

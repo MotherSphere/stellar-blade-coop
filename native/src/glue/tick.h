@@ -273,6 +273,9 @@ std::string ask_sprun(const coop::Request &request);
 // thread. Refused off the pinned build, after coop off and after its latch. Returns the line for the log (empty for an
 // accepted on, off or set).
 std::string ask_tiers(const coop::Request &request);
+// Worker thread, Enemy scaling (fight/scaling/scaling.h): Lua's scaling set and scaling off, for the job on SB's logic
+// thread. Refused off the pinned build, after coop off and after its latch. Returns the line for the log.
+std::string ask_scaling(const coop::Request &request);
 // Worker thread, raid bosses (world/raids/raid.h): Lua's raid spawn (refused with why nospot until a raid spot is
 // read in game) and raid drop. Returns the line for the log.
 std::string ask_raid(const coop::Request &request);
@@ -390,6 +393,8 @@ void sboxion_pass();
 void sprun_pass();
 // Every pass: logs world tiers' fault once (fight/tiers/tiers_worker.inc).
 void tiers_pass();
+// Every pass: logs Enemy scaling's refused map and fault once (fight/scaling/scaling_worker.inc).
+void scaling_pass();
 // Every pass: logs the photo hunt's fault once (online/modes/photohunt/photohunt_worker.inc).
 void photohunt_pass();
 // The pause menu's Online tab (ui/pause_tab_game.inc, ui/pause_tab.h), worker thread. Lua's pausetab on or off

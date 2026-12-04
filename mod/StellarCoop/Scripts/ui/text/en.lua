@@ -181,7 +181,8 @@ return {
         ['world.maps.sboxion']='SBO Xion',['closet']='Stellar Closet',
         ['characters']='Characters',['world.xionlift']='Xion lift',
         ['online.auth']='SBO sign-in',['online.mmo']='Shared world',['online.staff']='Staff tools',
-        ['online.modes.sp']='Survival Protocol',['fight.tiers']='World tiers',['world.raids']='Raid bosses'},
+        ['online.modes.sp']='Survival Protocol',['fight.tiers']='World tiers',['world.raids']='Raid bosses',
+        ['fight.scaling']='Enemy scaling'},
     -- The shared enemies' notices (main.lua): on, off, stopped, and what keeps coop fight on from sharing (%s: her
     -- name). The title question's buttons are saves.convert and saves.play.
     fight={on='Shared enemies on: %d enemies linked.',one='Shared enemies on: 1 enemy linked.',

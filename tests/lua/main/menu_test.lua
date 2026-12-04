@@ -654,6 +654,8 @@ settings_text,in_world,kit_ready='',false,false
     key('RETURN'); assert(cr.open and #asked==n+5 and not kit_shown.sbo_menu,'Host away from a booth')
     key('F5'); assert(not cr.open and not kit_shown.sbo_menu)
     bt.me.at.X=0; quarter(); quarter()
+    assert(asked[#asked]=='scaling off','Enemy scaling (fight.scaling): the pair gone, its raise off')
+    n=n+1
     key('F5'); assert(focus()=='Host a session' and menu_view.status.s==T.en.line.free)
     key('RETURN'); assert(cr.open and #asked==n+5 and not kit_shown.sbo_menu,'Host from the line')
     quarter(); quarter(); assert(not kit_shown.line_hint,'Create a session open: no hint')

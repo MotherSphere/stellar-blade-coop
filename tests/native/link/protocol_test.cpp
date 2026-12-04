@@ -2066,6 +2066,19 @@ int main() {
         std::string("tiers set 1  0 0 0 0 0"),
         std::string("tiers force 5"), std::string("tiers force"), std::string("tiers force boss"), std::string("tiers go")})
     assert(parse_request(bad).command != Command::tiers);
+  // parse_scaling_set_and_off: Enemy scaling (fight/scaling/scaling.h), "scaling set <n 1-4> <hp> <bal> <atk> <boss>"
+  // with scales 1 to 10 in millionths, and "scaling off".
+  const Request sl = parse_request("scaling set 2 1.35 1.15 1.1 2");
+  assert(sl.command == Command::scaling && sl.scaling == 1 && sl.number == 2 && sl.scales[0] == 1'350'000 &&
+         sl.scales[1] == 1'150'000 && sl.scales[2] == 1'100'000 && sl.scales[3] == 2'000'000);
+  assert(parse_request("scaling set 4 10 1 1 10").scales[3] == 10'000'000 &&
+         parse_request("scaling set 1 1 1 1 1").number == 1);
+  assert(parse_request("scaling off").command == Command::scaling && parse_request("scaling off\r\n").scaling == 2);
+  for (const char *bad : {"scaling", "scaling on", "scaling off 1", "scaling set", "scaling set 0 1 1 1 1",
+                          "scaling set 5 1 1 1 1", "scaling set 2 0.9 1 1 1", "scaling set 2 1 1 1 10.000001",
+                          "scaling set 2 1 1 1", "scaling set 2 1 1 1 1 1", "scaling set 2 -1 1 1 1",
+                          "scaling set 2 1e1 1 1 1", "scaling set 2  1 1 1 1", "scaling set x 1 1 1 1"})
+    assert(parse_request(bad).command != Command::scaling);
   // Raid bosses (world/raids/raid.h): drop and spawn with its ten fields as text, each 1 to 24 digits, dots or minus
   // signs; raid.h's parse_spawn reads their values.
   assert(parse_request("raid drop").command == Command::raid && parse_request("raid drop").raid == 2);

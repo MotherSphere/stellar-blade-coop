@@ -97,6 +97,9 @@ if M.link then
         -- save's journal. The raid finishes a money step that was under way.
         M.guarded('tiers',M.tiers.tick)
         M.guarded('raid',M.raid.tick)
+        -- Enemy scaling (fight/scaling/scaling.lua), after SP's relay: it reads its party export. It asks nothing after
+        -- coop off.
+        M.guarded('scaling',M.scaling.tick)
         -- One of ours for the native part, two a second at most; never logged. Alone in the lobby it stays on our
         -- screen only, with one notice until someone is linked.
         local typed=M.guarded('chat',M.chat.take,M.chat_clock)

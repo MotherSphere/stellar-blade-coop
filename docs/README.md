@@ -45,6 +45,7 @@ start with `coop`.
 | [Shared enemies](fight/enemies.md) | Shared enemies, same place, same spawns, the spawn filter, extra enemies, shared bosses |
 | [Cut enemies](fight/bosses.md) | The cut model viewer and its free camera, the Lion as a boss, the Gardener and Tendril fights |
 | [World tiers](fight/tiers.md) | Open-world enemies raised by Survival Protocol's world tier lines, their kills paid in Beta Seeds, `coop tiers`, the page on the SBO menu's Modes tab. Shown only with SP's SBO mode installed |
+| [Enemy scaling](fight/scaling.md) | Enemies raised by the player count (HP, balance, damage, boss HP) in Survival Protocol runs and while the pair of an online session is linked, `coop scaling` |
 | [Gun mode](fight/gunmode.md) | The NIKKE rifle outside its missions: parked while it is rebuilt, the rifle layer and its pak, the tables it changes, the keys, firing mode, the rounds, the frame cost, `coop gun`, the settings, credits |
 
 ## World
