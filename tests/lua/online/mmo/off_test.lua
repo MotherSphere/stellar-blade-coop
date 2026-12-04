@@ -21,8 +21,10 @@ coop('realm','spike')
 assert(runs==1,'online.mmo on: coop realm spike did not reach online/mmo/bodies/spike.lua')
 package.loaded['online.mmo.bodies.spike']=real_spike
 -- The realm sender's asks (online/mmo/acts/): with online.mmo on, a realm_outfit line gives realm outfit and coop realm
--- probe on its ask (mmo_test checks realm at's extra words: the fixture has no pawn); with it off, no realm probe, no
--- realm outfit and no realm at with extra words.
+-- probe on and coop realm mirror 0 their asks (mmo_test checks realm at's extra words: the fixture has no pawn); with
+-- it off, no realm probe, no realm outfit, no realm mirror and no realm at with extra words. coop-realm-bodies.txt is the
+-- native worker's (online/mmo/bodies/feed.h): it writes none while no slot is drawn (feed_test's empty_never_writes),
+-- and with no realm mirror ask and no realm session none is.
 local function run(off)
     local wiring='online.mmo.wiring'
     local real=package.loaded[wiring]
@@ -38,17 +40,20 @@ local function run(off)
     for k in pairs(asked) do asked[k]=nil end
     for _=1,4 do quarter() end
     coop('realm','probe','on')
-    local outfit,extra,probe=0,0,0
+    coop('realm','mirror','0')
+    local outfit,extra,probe,mirror=0,0,0,0
     for _,line in ipairs(asked) do
         if line:find('^realm outfit ') then outfit=outfit+1 end
         if line:find('^realm probe ') then probe=probe+1 end
+        if line:find('^realm mirror ') then mirror=mirror+1 end
         if line:find('^realm at ') and select(2,line:gsub(' ',''))>5 then extra=extra+1 end
     end
     package.preload[wiring],package.loaded[wiring]=nil,real
-    return outfit,extra,probe
+    return outfit,extra,probe,mirror
 end
-local outfit,extra,probe=run(false)
-assert(outfit==1 and probe==1,'online.mmo on: '..outfit..' '..extra..' '..probe)
-outfit,extra,probe=run(true)
-assert(outfit==0 and extra==0 and probe==0,'online.mmo off: '..outfit..' '..extra..' '..probe)
+local outfit,extra,probe,mirror=run(false)
+assert(outfit==1 and probe==1 and mirror==1,'online.mmo on: '..outfit..' '..extra..' '..probe..' '..mirror)
+outfit,extra,probe,mirror=run(true)
+assert(outfit==0 and extra==0 and probe==0 and mirror==0,
+    'online.mmo off: '..outfit..' '..extra..' '..probe..' '..mirror)
 print('online.mmo_off_test ok')

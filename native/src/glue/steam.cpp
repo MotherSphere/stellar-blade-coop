@@ -49,6 +49,7 @@
 #include "online/auth/keys.h"
 #include "online/auth/login.h"
 #include "online/auth/ticket.h"
+#include "online/mmo/bodies/feed.h" // The realm's bodies feed: who per slot, coop-realm-bodies.txt, the mirror slot.
 #include "online/saves/watch.h"
 
 #ifndef STELLARCOOP_VERSION
@@ -631,6 +632,10 @@ std::string auth_status = coop::auth::status_line(coop::auth::State::off, 0, 0, 
 // The SBO shared world (online/mmo/, glue/realm.h), on the worker only: Lua's realm requests, the join with the API
 // token above, the UDP session and its status line.
 coop::net::RealmLink realm_link;
+// The realm's bodies feed (online/mmo/bodies/feed.h) and her sender's last whole latest state, for the mirror slot.
+coop::mmo::bodies::Feed bodies_feed;
+coop::mmo::acts::LatestValue bodies_latest;
+bool bodies_has_latest = false;
 
 // The co-op saves (game/twins.h): this account's file functions once the SteamID is known, and the requests and
 // passes, against the game as glue/tick.cpp reads it.
@@ -943,7 +948,36 @@ int64_t utc_now_ms() {
 
 // The shared world's pass, right after auth_pass() with the same now_ms: the join, the session, a sign-in asked for
 // the realm, a renewal after a 401. coop off leaves the session.
+// The realm's 256 body slots at each realm pass, with or without a session: the mirror slot from her own sender while
+// realm mirror holds a look (none after coop off), coop-realm-bodies.txt when the feed says so, the table to the game
+// thread. S4 adds the session's mid and far slots.
+void realm_bodies() {
+  static coop::mmo::bodies::Slots slots; // 20 KB each: off the worker's stack.
+  static coop::mmo::bodies::Ids ids;
+  static coop::mmo::bodies::Names names;
+  static bool drawn = false; // A slot was drawn at the last pass: the table gets the empty set once.
+  slots = {}, ids = {};
+  const uint64_t now_us = coop::pose::realm_clock_us();
+  const uint32_t look = switched_off ? coop::kRealmMirrorOff : realm_link.mirror();
+  if (look == coop::kRealmMirrorOff)
+    bodies_has_latest = false; // A later mirror waits for a fresh read, never an old map's place.
+  else if (coop::mmo::acts::LatestValue v; coop::pose::realm_latest(v)) // Refused while the game thread writes:
+    bodies_latest = v, bodies_has_latest = true;                         // the last whole one stands in.
+  if (bodies_has_latest) {
+    coop::mmo::bodies::fill_mirror(slots[coop::mmo::bodies::kMirrorSlot], bodies_latest, look,
+                                   realm_link.outfit().bytes, now_us);
+    ids[coop::mmo::bodies::kMirrorSlot] = coop::mmo::bodies::kMirrorId;
+  }
+  if (const std::string file = bodies_feed.pass(now_us, slots, ids, names); !file.empty())
+    write_text(folder + L"coop-realm-bodies.txt", file);
+  const bool any = std::any_of(slots.begin(), slots.end(), [](const auto &b) { return b.tier != 0; });
+  if (any || drawn)
+    coop::pose::realm_table_write(slots);
+  drawn = any;
+}
+
 void realm_pass(uint64_t now_ms) {
+  realm_bodies(); // Before coop off's return: the set goes empty once, so Lua frees the bodies.
   if (switched_off) {
     realm_link.leave();
     return;

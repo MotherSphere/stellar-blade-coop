@@ -188,6 +188,16 @@ asks={}
 assert(select(2,m.command('probe','on'))=='realm probe on' and asks[1]=='realm probe on')
 assert(m.command('probe','off') and asks[2]=='realm probe off')
 assert(not m.command('probe') and not m.command('probe','maybe') and #asks==2)
+-- coop realm mirror <0-18>|off: the mirror slot's look (online/mmo/bodies/feed.h) asked of the native part.
+asks={}
+assert(select(2,m.command('mirror','3'))=='realm mirror 3' and asks[1]=='realm mirror 3')
+assert(m.command('mirror','0') and m.command('mirror','18') and m.command('mirror','off'))
+assert(asks[2]=='realm mirror 0' and asks[3]=='realm mirror 18' and asks[4]=='realm mirror off')
+for _,bad in ipairs({'19','-1','x','on','1.5',''}) do
+    local ok,why_mirror=m.command('mirror',bad)
+    assert(not ok and why_mirror==Mmo.USE,bad)
+end
+assert(not m.command('mirror') and #asks==4)
 local fl=Rule.read_outfit('realm=off signin=1\nrealm_outfit gen=3 suit=A hair=B ear=- face=- colours=0,3,-1,300 '
     ..'pony=1 player=1\n')
 assert(fl.gen==3 and fl.suit=='A' and fl.hair=='B' and fl.ear=='-' and fl.colours[3]==-1 and fl.colours[4]==300 and

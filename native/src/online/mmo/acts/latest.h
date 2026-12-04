@@ -57,10 +57,11 @@ inline void publish(Latest &l, const LatestValue &v) {
   l.seq.store(s + 2, std::memory_order_release);
 }
 
-// A reader: false while the writer copies (odd) or when it wrote during this copy; out is then left as it was.
+// A reader: false before the first write, while the writer copies (odd) or when it wrote during this copy; out is
+// then left as it was.
 inline bool read(const Latest &l, LatestValue &out) {
   const uint32_t s = l.seq.load(std::memory_order_acquire);
-  if (s & 1)
+  if (s == 0 || (s & 1))
     return false;
   uint64_t raw[Latest::kWords];
   for (size_t i = 0; i < Latest::kWords; ++i)

@@ -1227,8 +1227,10 @@ enum class WeatherAsk : uint8_t { want, set, clear, bench };
 // its 24 bytes in text, refused unless ver is 1, the ponytail length at most 2, flags bits 2 to 7 and the pad zero);
 // "realm at" may carry three more words, "<state> <stance> <shot>": state 0 to 255 with only Lua's bits 2, 3, 5, 6
 // and 7 (photo, bike, menu, passage, interior), stance 0 or 1 (gun mode), shot "-" or "<clip id>,<ms since>" (id 16
-// to 4095, ms 0 to 65535).
-enum class RealmAsk : uint8_t { on, off, map, at, with, name, watch, name_check, character, look, probe, outfit };
+// to 4095, ms 0 to 65535). "realm mirror <0-18>" draws her own sender in the mirror slot with that look (0 EVE in her
+// outfit, 1 to 18 a roster body; online/mmo/bodies/feed.h), "realm mirror off" stops it (map_hash kRealmMirrorOff).
+enum class RealmAsk : uint8_t { on, off, map, at, with, name, watch, name_check, character, look, probe, outfit, mirror };
+constexpr uint32_t kRealmMirrorLooks = 18, kRealmMirrorOff = 0xffffffff;
 constexpr uint8_t kRealmLuaState = 0x04 | 0x08 | 0x20 | 0x40 | 0x80; // The state bits realm at may carry.
 enum class Spectate : uint8_t { none, on, off, status, test }; // spectate: what.
 constexpr uint64_t kMaxLoopbackMs = 1000, kMaxJitterMs = 500, kMaxFreezeS = 3600;
@@ -1296,7 +1298,7 @@ struct Request {
                                 // degrees.
   uint32_t ask = 0;             // items, fishbook, photohunt: Lua's number for its answer.
   RealmAsk realm = RealmAsk::off; // realm: what.
-  uint32_t map_hash = 0;          // realm map: the hash. realm look: the look. realm at uses at.
+  uint32_t map_hash = 0;          // realm map: the hash. realm look and realm mirror: the look. realm at uses at.
   uint64_t realm_with = 0;        // realm with: the SteamID, 0 for off.
   uint8_t realm_state = 0;        // realm at's extra words: Lua's state bits, the gun stance, the newest shot (id 0
   bool realm_stance = false;      // for none) and its ms since.
@@ -1899,6 +1901,10 @@ inline Request parse_request(std::string text) {
       r.command = Command::realm, r.realm = RealmAsk::character, r.text = id;
   } else if (text == "realm watch on" || text == "realm watch off") {
     r.command = Command::realm, r.realm = RealmAsk::watch, r.on = text[13] == 'n';
+  } else if (uint64_t look = 0; split(text, f, 3, nullptr) && f[0] == "realm" && f[1] == "mirror" &&
+                                (f[2] == "off" || (number(f[2], look) && look <= kRealmMirrorLooks))) {
+    r.command = Command::realm, r.realm = RealmAsk::mirror;
+    r.map_hash = f[2] == "off" ? kRealmMirrorOff : static_cast<uint32_t>(look);
   } else if (text == "realm probe on" || text == "realm probe off") {
     r.command = Command::realm, r.realm = RealmAsk::probe, r.on = text[13] == 'n';
   } else if (text.rfind("realm outfit ", 0) == 0 && text.size() == 13 + 48) {

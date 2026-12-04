@@ -13,6 +13,7 @@
 #include "game/boss_rows.h" // Owner
 #include "link/protocol.h"   // Request, State, Vitals, Life
 #include "online/mmo/acts/latest.h" // The realm sender's latest state (realm_latest).
+#include "online/mmo/bodies/table.h" // The realm's body slots (realm_table_write).
 #include "game/slot.h"     // Saves
 #include "game/twins.h"    // Stat
 
@@ -473,6 +474,11 @@ bool realm_latest(coop::mmo::acts::LatestValue &out);
 std::string ask_realm_game(const coop::Request &request);
 std::string realm_game_status();
 std::vector<std::string> realm_game_lines();
+// The realm's bodies (online/mmo/bodies/bodies_game.inc, DESIGN 8.3), worker thread: realm_table_write puts the 256
+// slots of glue/steam.cpp's realm_pass into the game thread's table under its counter; realm_clock_us is the game
+// thread's clock in us, which the slots' times use.
+void realm_table_write(const coop::mmo::bodies::Slots &slots);
+uint64_t realm_clock_us();
 // A complete file: written beside it, then renamed over it (glue/steam.cpp).
 bool write_text(const std::wstring &path, const std::string &bytes);
 // At most about max bytes of a file, shared for delete; exists says whether it opened (glue/tick.cpp). Shared with

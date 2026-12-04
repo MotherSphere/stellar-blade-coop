@@ -188,6 +188,8 @@ public:
   const AtExtra &at_extra() const { return at_extra_; }
   // Her outfit record, as realm outfit last sent it.
   const coop::mmo::acts::OutfitRecord &outfit() const { return outfit_; }
+  // The mirror slot's look as realm mirror last sent it (online/mmo/bodies/feed.h), kRealmMirrorOff for none.
+  uint32_t mirror() const { return mirror_; }
 
   // Lua's realm request; the log line, "" for none.
   std::string request(const coop::Request &r, uint64_t now_ms) {
@@ -234,6 +236,10 @@ public:
       outfit_.set(bytes);
       return "realm outfit " + std::to_string(outfit_.gen);
     }
+    case coop::RealmAsk::mirror: // Her own sender drawn in the mirror slot, with or without a session: the sender runs.
+      mirror_ = r.map_hash;
+      coop::pose::ask_realm_game(r);
+      return mirror_ == coop::kRealmMirrorOff ? "realm mirror off" : "realm mirror " + std::to_string(mirror_);
     case coop::RealmAsk::watch: // A staff member's hidden watch: her next joins carry "watch":true.
       if (r.on && role_.empty())
         return "realm watch refused: not staff";
@@ -589,6 +595,7 @@ private:
   RealmCipher cipher_;
   RealmSocket socket_;
   uint32_t sid_ = 0, look_ = 0; // look_: the worn character's, 0 for EVE, kept across sessions.
+  uint32_t mirror_ = coop::kRealmMirrorOff;
   uint64_t seq_ = 0, place_ms_ = 0, dropped_ = 0, note_ = 0;
   uint64_t with_ = 0;       // realm with's SteamID, 0 for none.
   coop::mmo::Group group_; // The group her joins name.

@@ -1313,6 +1313,16 @@ int main() {
     assert(r.command == Command::realm && r.realm == RealmAsk::probe && r.on);
     r = parse_request("realm probe off");
     assert(r.command == Command::realm && r.realm == RealmAsk::probe && !r.on);
+    // realm mirror <0-18>|off: the mirror slot's look (online/mmo/bodies/feed.h), off as kRealmMirrorOff.
+    r = parse_request("realm mirror 0");
+    assert(r.command == Command::realm && r.realm == RealmAsk::mirror && r.map_hash == 0);
+    r = parse_request("realm mirror 18");
+    assert(r.command == Command::realm && r.realm == RealmAsk::mirror && r.map_hash == 18);
+    r = parse_request("realm mirror off");
+    assert(r.command == Command::realm && r.realm == RealmAsk::mirror && r.map_hash == kRealmMirrorOff);
+    for (const char *bad : {"realm mirror", "realm mirror 19", "realm mirror -1", "realm mirror x", "realm mirror on",
+                            "realm mirror 3 4", "realm mirror 4294967295"})
+      assert(parse_request(bad).command == Command::none);
     r = parse_request("realm outfit 010100000003ffff65000000ca0000000000000000000000");
     assert(r.command == Command::realm && r.realm == RealmAsk::outfit && r.text.size() == 24 && r.text[0] == 1 &&
            r.text[1] == 1 && uint8_t(r.text[6]) == 0xff && r.text[8] == 0x65 && uint8_t(r.text[12]) == 0xca);

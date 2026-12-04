@@ -70,6 +70,7 @@ using OptionGet = bool (*)(void *unused, uint8_t option, int32_t *out);
 using SpeedBody = float (*)(uint64_t character);
 // The worker's asks and what it reads back.
 std::atomic<bool> realm_want{false}, realm_probe{false}, realm_faulted{false}, realm_hooked{false};
+bool realm_on = false, realm_mirror = false; // The worker's: realm on, the mirror slot drawn. realm_want is either.
 bool realm_hook_refused = false; // The game thread's: the slot held another value once, no second try this run.
 std::atomic<uint64_t> realm_fault_code{0}, realm_fault_rva{0}, realm_fault_address{0};
 acts::Latest realm_latest_block;
@@ -420,7 +421,12 @@ std::string ask_realm_game(const coop::Request &r) {
   switch (r.realm) {
   case coop::RealmAsk::on:
   case coop::RealmAsk::off:
-    realm_want = r.realm == coop::RealmAsk::on;
+    realm_on = r.realm == coop::RealmAsk::on;
+    realm_want = realm_on || realm_mirror;
+    return std::string();
+  case coop::RealmAsk::mirror: // online/mmo/bodies/feed.h's mirror slot reads realm_latest: the sender runs for it.
+    realm_mirror = r.map_hash != coop::kRealmMirrorOff;
+    realm_want = realm_on || realm_mirror;
     return std::string();
   case coop::RealmAsk::probe:
     if (blocked)
