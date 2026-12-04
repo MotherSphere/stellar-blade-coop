@@ -85,6 +85,7 @@ function C.new(o)
     local outLast=nil -- SP's last seq taken: nil until the first pass.
     local fake=nil -- coop sp players: a test player count, used while no one is linked.
     local pending=nil -- The host's tier, sent to the guest once SB's entry returned 1.
+    local told={} -- The run's start line: run=its id, then each guest SteamID it went to.
 
     -- A file's text, or its .tmp's while the file is missing; nil when neither is there.
     local function read(p)
@@ -153,17 +154,35 @@ function C.new(o)
         end
         starts={}
     end
-    -- The host's start goes to the guest once SB's entry returned 1, the run's phase run.
+    -- The linked guests' SteamIDs now (link.members(): linked, not lost), or {} without the roster.
+    local function guests()
+        local t={}
+        for _,m in ipairs(link.members and link.members() or {}) do
+            if m.linked and not m.lost then t[#t+1]=m.id end
+        end
+        return t
+    end
+    -- The host's start goes to the guest once SB's entry returned 1, the run's phase run. Later in the same run each
+    -- guest newly linked gets it once (told: the run's guests already sent it; the line goes to every member, so a
+    -- guest already in the run ignores a second one only because none is sent).
     local function announce(s)
-        if not pending then return end
+        if not (link and o.run) then return end
         local st=o.run.state()
-        if st.phase=='idle' then pending=nil return end
+        if st.phase=='idle' then pending=nil told={} return end
         if st.phase~='run' then return end
-        if not s.linked then
-            log('the run started with no one linked: it runs alone')
-            pending=nil
-        elseif link.mode_line(C.START_WORD,pending..' '..tostring(st.run))~=false then
-            log(string.format('start sent to the guest: tier %d, run %s',pending,tostring(st.run)))
+        if told.run~=st.run then told={run=st.run} end
+        local tier=pending or st.tier
+        if not s.linked or s.mode~='host' then
+            if pending then log('the run started with no one linked: it runs alone') pending=nil end
+            return
+        end
+        local new={}
+        for _,id in ipairs(guests()) do if not told[id] then new[#new+1]=id end end
+        if #new==0 and not pending then return end
+        if not tier then return end
+        if link.mode_line(C.START_WORD,tier..' '..tostring(st.run))~=false then
+            for _,id in ipairs(new) do told[id]=true end
+            log(string.format('start sent to the guest: tier %d, run %s',tier,tostring(st.run)))
             pending=nil
         end
     end

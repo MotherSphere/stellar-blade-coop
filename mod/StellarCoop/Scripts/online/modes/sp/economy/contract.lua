@@ -22,7 +22,7 @@ local function lines(text)
     return out
 end
 
-local ENDED={clear=true,fail=true,quit=true}
+local ENDED={clear=true,fail=true,quit=true,left=true,host=true} -- left: a guest left; host: the host left or closed.
 local ROLE={solo=true,host=true,guest=true}
 local function flag(v) if v=='0' then return false elseif v=='1' then return true end end
 -- kind= of a request or a result: none (a run SBO pays) or raid (world.raids pays). Any other value is bad.
@@ -44,6 +44,12 @@ function Contract.result(text)
     }
     for _,key in ipairs({'run','steamid','slot','tier','waves','subboss','final','ended','role','open'}) do
         if r[key]==nil then return nil,'missing or bad '..key end
+    end
+    -- joined: the first wave this player played (1 when SP writes none); a bad value refuses the file.
+    r.joined=1
+    if kv.joined~=nil then
+        r.joined=int(kv.joined,1,20)
+        if not r.joined then return nil,'missing or bad joined' end
     end
     local kw=kind(kv,r)
     if kw then return nil,kw end

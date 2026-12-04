@@ -64,6 +64,7 @@ local function result(t)
     for _,k in ipairs({'run','steamid','slot','tier','waves','subboss','final','ended','role','open'}) do
         out[#out+1]=k..'='..kv[k]
     end
+    if kv.joined then out[#out+1]='joined='..kv.joined end
     if kv.kind then out[#out+1]='kind='..kv.kind end
     return table.concat(out,'\n')..'\n'
 end
@@ -698,4 +699,18 @@ assert(rr.tier==4 and rr.final==false and rr.ended=='fail')
 assert(f.e.raid_result('r2')==nil)
 f.files[R]=result()
 assert(f.e.raid_result('r1')==nil,'Not a raid run')
+
+-- left_and_host_pay_waves: a joiner's (8 waves x 2 + the sub-boss bonus 10) result pays from the join wave; left and host pay the waves cleared
+f=fake()
+f.files[R]=result({run='j1',tier='3',waves='12',subboss='1',final='0',ended='left',joined='5'})
+f.e.tick()
+assert(f.wallet==50+26 and f.files[L]=='pay j1 26 50 done\n',f.files[L])
+f=fake()
+f.files[R]=result({run='j2',tier='3',waves='12',subboss='1',final='0',ended='host'})
+f.e.tick()
+assert(f.wallet==50+34,f.wallet)
+-- earned_once_per_run_id_after_relink: the same run id read again after a relink pays nothing more
+f.files[R]=result({run='j2',tier='3',waves='12',subboss='1',final='0',ended='host',joined='1'})
+f.now=10 f.e.tick() f.now=20 f.e.tick()
+assert(f.wallet==50+34 and f.files[L]=='pay j2 34 50 done\n',f.files[L])
 print('economy_test ok')

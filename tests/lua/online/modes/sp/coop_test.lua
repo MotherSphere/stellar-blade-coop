@@ -35,6 +35,7 @@ local L={_mode='none',_linked=false,_reqs={},_sent={},_inbox={},_refuse=false}
 function L.mode() return L._mode end
 function L.friend() return L._linked and 'Ada' or nil,L._linked end
 function L.loopback() return false end
+function L.members() return L._members or {} end
 function L.changes() return {} end
 function L.request(word) L._reqs[#L._reqs+1]=word return true end
 function L.mode_line(word,text)
@@ -177,6 +178,34 @@ assert(#starts==n and has('not read'))
 L._mode='host'
 hear('spstart','2 R2'); R.tick()
 assert(#starts==n and has('not a guest'))
+
+-- announce_to_late_guest: a guest linked while the run is in its phase run gets spstart once for that run.
+L._mode,L._linked,L._members='host',true,{{id='11',linked=true}}
+trip={phase='idle'}
+R.tick()
+assert(R.start(3))
+trip.phase='run'
+R.tick()
+assert(L._sent[#L._sent]=='spstart 3 R3')
+sent=#L._sent
+L._members={{id='11',linked=true},{id='22',linked=true}}
+R.tick()
+assert(#L._sent==sent+1 and L._sent[#L._sent]=='spstart 3 R3','late guest 22 got the start')
+-- announce_once_per_guest_per_run: neither guest is told again; a guest who relinks is not told twice; a new run tells all.
+R.tick(); R.tick()
+assert(#L._sent==sent+1)
+L._members={{id='11',linked=true},{id='22',linked=false}}
+R.tick()
+L._members={{id='11',linked=true},{id='22',linked=true}}
+R.tick()
+assert(#L._sent==sent+1,'relink of 22 in the same run is not told again')
+trip={phase='run',tier=5,run='R5'}
+R.tick()
+assert(L._sent[#L._sent]=='spstart 5 R5' and #L._sent==sent+2,'new run: one line for the group')
+R.tick()
+assert(#L._sent==sent+2)
+trip={phase='idle'}
+R.tick()
 
 -- coop off: link=down role=none, nothing relayed, the run's tick not called.
 L._mode,L._linked='guest',true
