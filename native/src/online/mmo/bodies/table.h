@@ -58,7 +58,7 @@ inline bool copy_if_new(const Table &t, uint32_t &last, Slots &out) {
   const uint32_t before = t.seq.load(std::memory_order_acquire);
   if (before == last || (before & 1))
     return false;
-  static thread_local Slots copy; // 20 KB: off the stack, no allocation after the first call.
+  Slots copy; // 20 KB on the stack, no allocation (no thread_local: the DLL loads into threads that already run).
   std::memcpy(static_cast<void *>(copy.data()), static_cast<const void *>(t.slots.data()), sizeof copy);
   std::atomic_thread_fence(std::memory_order_acquire);
   if (t.seq.load(std::memory_order_relaxed) != before)

@@ -23,6 +23,10 @@ code is written from those pages.
 - `coop realm probe on` logs what the realm sender reads of her EVE into `coop-link.log`: each action record, each
   clip or show name missing from the tables and one counter line a second (`realm act:` and `realm probe:` lines).
   The status gets a `realm_acts` counter line. `coop realm probe off` stops the log. It is refused after `coop off`.
+- `coop realm mirror <0-18>` feeds her own sender into the realm's body slot 191, 3 m to her right: look 0 is EVE in
+  her outfit, 1 to 18 a roster body. It needs no sign-in and no session. The native part writes the drawn slots to
+  `coop-realm-bodies.txt` (`gen <n>`, then one `b <slot> <f|s> <who> <look> <outfit hex> <name hex|->` line a slot),
+  at most twice a second. `coop realm mirror off` empties the slot.
 
 - `coop name` asks her SBO name from the server. `coop name <pseudo>` checks the name first (`PUT /v1/me/name` with
   `"check":true`, nothing stored), then sets it. The answer comes as a notice in the player's language. A name over 48
