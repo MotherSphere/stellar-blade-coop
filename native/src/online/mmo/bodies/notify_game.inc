@@ -15,8 +15,9 @@
 //   before its Notify (vtable +0x270) runs with that mesh. USkeletalMeshComponent's vtable 0x1463ef0b0 (its
 //   constructor 0x144112010) holds 0x140e34500 there: MOV AL,1; RET. A realm body's engine mesh passes it.
 // - HandleNotify: UAnimInstance's vtable 0x145947b70 +0x2f8 = slot 0x145947e68 and the single-node instance's vtable
-//   0x1463c5090 (its destructor 0x1527b8490 runs into UAnimInstance's) +0x2f8 = slot 0x1463c5388 both hold the stub
-//   0x140e43a70: 32 c0 c3 (XOR AL,AL; RET).
+//   0x1463c5090 +0x2f8 = slot 0x1463c5388 both hold the stub 0x140e43a70: 32 c0 c3 (XOR AL,AL; RET). 0x1463c5090 is
+//   UAnimSingleNodeInstance's: its class getter 0x143fb8790 ("AnimSingleNodeInstance", the class PlayAnimation's body
+//   0x14411b6b0 checks) registers the constructor thunk 0x1446e5f80 (JMP 0x153114700), which stores that vtable.
 // - The notify classes by vtable, each set by the constructor its class getter names: SBAnimNotify_Vibration
 //   0x145c61050 (getter 0x142657620, constructor 0x142658950), SBAnimNotify_FootStep 0x145c51940 (0x142656120,
 //   0x142658780), AnimNotify_PlaySound 0x1463c30e8 (0x1446dc450, 0x1446e04b0), AnimNotify_PlayNiagaraEffect

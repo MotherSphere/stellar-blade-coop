@@ -15,9 +15,10 @@
 //
 // Game facts (Ghidra, build 26123051, each read twice for S6):
 // - FUN_1441088f0(component, const FVector *, const FRotator *, bool sweep, FHitResult *hit, uint8 teleport): SB's
-//   SetWorldLocationAndRotation body (K2_SetWorldLocationAndRotation's exec 0x14490a790 reaches it through
-//   0x144110c30 with the same arguments; online/partner/play_game.inc calls it too). No sweep, no hit; teleport 1 on a
-//   snap (ETeleportType TeleportPhysics).
+//   SetWorldLocationAndRotation with an FRotator: with no attach parent (+0xd8) it sets the relative place through
+//   FUN_144105a60, else it turns the rotator into a quat for FUN_1441089a0, the FQuat form (online/partner/
+//   play_game.inc calls it too). K2_SetWorldLocationAndRotation's exec 0x14490a790 goes to that FQuat form through
+//   0x144110c30, not here. No sweep, no hit; teleport 1 on a snap (ETeleportType TeleportPhysics).
 // - USkeletalMeshComponent.PlayAnimation exec 0x14491fd00 calls FUN_14411b6b0(component, UAnimationAsset *, bool
 //   looping): single-node mode (FUN_14411b630(component, 1)), the asset set, then on the single-node instance
 //   (component +0x890) playing on and its looping.
