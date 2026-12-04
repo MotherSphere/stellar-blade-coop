@@ -9,7 +9,8 @@
 -- SkyCreators' time on change and back at an off, Xion's night dome, coop off, a Lua reload that finds the layer by its
 -- tag, an earlier load's dressing put back by a new load that starts off; SBO's own maps: the Sun turned, its intensity
 -- and colour and the SkyLight's scaled, Matrix XIII's exposure bias lowered, each written on change only and put back
--- at an off; the Terrace hall's day (its lamps, fog cube and Sun temperature); the native line's zone type.
+-- at an off; the Terrace hall's day (its lamps, fog cube and Sun temperature); the native line's zone type; Xion's night
+-- twins sent once a world.
 package.path='mod/StellarCoop/Scripts/?.lua;'..package.path
 local Rule=require('world.daynight.rule')
 local Daynight=require('world.daynight.daynight')
@@ -32,6 +33,7 @@ local calls={map_of=0,find=0,find_flag=0,flag_reads=0,find_dome=0,load=0,add_com
     actors_of_creator=0,actors_of_lights=0,rotate=0,set_intensity=0,set_color=0,bias_writes=0,level=0}
 local streamed={} -- SB's streaming levels by package, for GetStreamingLevel: none unless a test sets one.
 local creator_list=nil -- The SkyCreators listed, when a test sets them.
+local volumes={} -- The world's SBEnvControlVolume actors, none unless a test sets them.
 local settings={daynight=true}
 local world={photo='0',frozen=false,night=false,lobby=false}
 -- The native status: text as it is, else a sky= line from the fields.
@@ -167,6 +169,10 @@ local o={log=function(m) printed[#printed+1]=m end,
         return objects[path]
     end,
     actors_of=function(path)
+        if path=='/Script/SB.SBEnvControlVolume' then
+            calls.actors_of_volumes=(calls.actors_of_volumes or 0)+1
+            return volumes
+        end
         if path==Rule.CREATOR then
             calls.actors_of_creator=calls.actors_of_creator+1
             return creator_list or {creator}
@@ -667,5 +673,53 @@ do
     eve=new_eve(0xD10,'/game/no_cycle_here'); D8.slow(false)
     assert(D8.stars()==0,'No cycle: no star fade')
     objects[path],st.text=nil,text0
+end
+-- 29. Xion's night twins: on a live pass of a row with twins, the world's env volumes looked at until Rule.twins pairs
+--     some, then one ask for the world (its address, each day volume's and its twin's preset's); none again in that
+--     world; again in a new world. A world with none yet is logged once and looked at every 2 s (8 passes). Never on a
+--     row without twins.
+do
+    local text0=st.text
+    local function volume(name,at,preset,preset_at)
+        local data=preset and uobj({at=preset_at,GetFName=function() return FName(preset) end})
+        return uobj({at=at,EnvSettingData=data,GetFName=function() return FName(name) end})
+    end
+    st.text,st.state,st.el,st.h=nil,'cycle',65,12
+    calls.actors_of_volumes=0
+    eve=new_eve(0xE00,W); local T=Daynight.new(o); T.slow(false)
+    assert(calls.actors_of_volumes==0,'No search on a row without twins')
+    volumes={}
+    local told=count_logged('^daynight: no night twins in this world yet$')
+    eve=new_eve(0xE10,E04,0x7ff600001000); T.slow(false)
+    assert(calls.actors_of_volumes==1 and count_logged('^daynight: no night twins in this world yet$')==told+1)
+    for _=1,7 do T.slow(false) end
+    assert(calls.actors_of_volumes==1,'Every 8 passes'); T.slow(false); assert(calls.actors_of_volumes==2)
+    assert(count_logged('no night twins')==told+1)
+    volumes={volume('E04_Area_02_Global_ENV_01',0x7ff600002000,'E04_Area_02_Global_ENV',0x7ff600003000),
+        volume('E04_Area_02_Global_ENV_01_NIGHT',0x7ff600002100,'E04_Area_02_Night_ENV',0x7ff600003100),
+        volume('E04_Area_05_Global_ENV_04',0x7ff600002200,'E04_Area_05_01_Global_ENV',0x7ff600003200),
+        volume('E04_Area_05_Global_ENV_04_NIGHT',0x7ff600002300,'E04_Area_05_01_Global_ENV',0x7ff600003200),
+        volume('E04_Area_01_Global_ENV_03_NIGHT',0x7ff600002400)}
+    local before=#asked
+    for _=1,8 do T.slow(false) end
+    assert(#asked==before+1 and asked[#asked]=='sky twin 0x7ff600001000 0x7ff600002000 0x7ff600003100',asked[#asked])
+    assert(logged('^daynight: night twins for this world: 1$'))
+    for _=1,20 do T.slow(false) end
+    assert(#asked==before+1 and calls.actors_of_volumes==3,'Sent once a world')
+    eve=new_eve(0xE20,E04,0x7ff600009000); T.slow(false)
+    assert(asked[#asked]=='sky twin 0x7ff600009000 0x7ff600002000 0x7ff600003100',asked[#asked])
+    -- A refused ask is tried again at the next search; a search that raises stops for that world.
+    refuse='busy'
+    eve=new_eve(0xE30,E04,0x7ff60000a000); T.slow(false)
+    assert(logged('night twins for this world: 1, not asked: busy'))
+    refuse=nil; for _=1,8 do T.slow(false) end
+    assert(asked[#asked]=='sky twin 0x7ff60000a000 0x7ff600002000 0x7ff600003100',asked[#asked])
+    volumes=setmetatable({},{__index=function() error('gone',0) end})
+    eve=new_eve(0xE40,E04,0x7ff60000b000); T.slow(false)
+    assert(logged('^daynight: the night twins search failed in this world: gone$'))
+    local n=calls.actors_of_volumes; for _=1,16 do T.slow(false) end
+    assert(calls.actors_of_volumes==n)
+    volumes,st.text=nil,text0
+    volumes={}
 end
 print('daynight_test ok')

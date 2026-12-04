@@ -32,6 +32,9 @@
 -- address changes): kept for this Lua load, so a new EVE in the same world finds them again; also in coop-sky.txt
 -- (o.store, link.store's), so a Lua reload that starts while the native part still holds a cycle reads them there, not
 -- the light it dimmed. o.world(eve) gives the world's address.
+-- Xion's night twins (DESIGN-A 6.6): on a row with twins, the live passes look at the world's SBEnvControlVolume
+-- actors every 2 s until Rule.twins pairs some, then send them once for this world in one ask, "sky twin 0x<world>
+-- 0x<day volume> 0x<night preset> ...": the native part then draws SB's own night presets into the day volumes.
 local Rule=require('world.daynight.rule')
 local Lamps=require('world.daynight.lamps')
 local U=require('core.unreal')
@@ -50,6 +53,8 @@ local SUN,SKY_LIGHT='/Script/Engine.DirectionalLight','/Script/Engine.SkyLight'
 local VOLUME='/Script/Engine.PostProcessVolume'
 local FOG='/Script/Engine.ExponentialHeightFog'
 local LAMPS={'/Script/Engine.PointLight','/Script/Engine.SpotLight'} -- The Terrace's night* lamps are of these.
+local ENV_VOLUME='/Script/SB.SBEnvControlVolume'
+local NONE=-1 -- twins_wait once this world's twins are sent or their search failed: no more search.
 -- An 8-bit sRGB channel (FColor's) as linear light, as FLinearColor(FColor) reads it.
 local function linear(c)
     c=c/255
@@ -63,6 +68,7 @@ function Daynight.new(o)
     local line,why=nil,nil -- This pass's decision.
     local eve_at,map,where=nil,nil,nil -- EVE's address, her world's map and its key (the map and its address).
     local flag,flag_wait,story=nil,0,false -- Xion's story-night volume this world, passes to its next read, its state.
+    local world_at,twins_wait,twins_told=nil,0,false -- This world's address; passes to the next twin search, or NONE.
     local first,stopped=true,false
     local w=nil -- This world's dressing: the parts found at its first live pass, each with the state last written.
     local leftover=nil -- Whether an earlier Lua load may have left its dressing in the world this load starts in.
@@ -584,6 +590,40 @@ function Daynight.new(o)
         if w.ppv then put(w.ppv,'bias',w.ppv.original,function(c,v) c.Settings.AutoExposureBias=v end) end
     end
 
+    -- The night twins of a twins row's world, from a live pass: a search every LOOK_EVERY passes until it finds pairs,
+    -- then one ask. A world with none yet is logged once; a search that raises is logged and not tried again there.
+    local function twins(row)
+        if not row.twins or twins_wait==NONE or not world_at then return end
+        twins_wait=twins_wait-1
+        if twins_wait>=0 then return end
+        twins_wait=LOOK_EVERY-1
+        local ok,e=pcall(function()
+            local volumes,by={},{}
+            for _,a in ipairs(o.actors_of(ENV_VOLUME)) do
+                local data=U.valid(a.EnvSettingData)
+                local v={name=U.text(a:GetFName()),data=data and U.text(data:GetFName()),actor=a,preset=data}
+                volumes[#volumes+1],by[v.name]=v,v
+            end
+            local found=Rule.twins(volumes)
+            if #found==0 then
+                if not twins_told then twins_told=true; o.log('daynight: no night twins in this world yet') end
+                return
+            end
+            local words={string.format('sky twin 0x%x',world_at)}
+            for _,p in ipairs(found) do
+                words[#words+1]=string.format('0x%x 0x%x',o.address(by[p.day].actor),o.address(by[p.night].preset))
+            end
+            local asked_ok,said=o.ask(table.concat(words,' '))
+            if asked_ok then twins_wait=NONE end
+            o.log('daynight: night twins for this world: '..#found
+                ..(asked_ok and '' or ', not asked: '..tostring(said)))
+        end)
+        if not ok then
+            twins_wait=NONE
+            o.log('daynight: the night twins search failed in this world: '..U.why(e))
+        end
+    end
+
     local function send(want,reason)
         line,why=want,reason
         local ok,said=true,nil
@@ -624,6 +664,7 @@ function Daynight.new(o)
             local found,place=pcall(function() return her and o.world(her) end)
             where=map and found and place and map..' '..tostring(place) or nil
             flag,flag_wait,story,w=nil,0,false,nil -- Looked up again: the old world's parts died with it.
+            world_at,twins_wait,twins_told=found and math.tointeger(place) or nil,0,false
         end
         local row=Rule.row(map)
         local n=row and row.cycle=='on' and Rule.native(o.status()) or nil -- Its zone type before the decision.
@@ -652,6 +693,7 @@ function Daynight.new(o)
         if row and row.cycle=='on' then
             local live=line~='sky off' and n~=nil and LIVE[n.state]==true and n.el~=nil and n.h~=nil
             dress(row,live,n,why=='Xion story night')
+            if live then twins(row) end
             star_now=live and Rule.star_fade(n.el) or 0
         else leftover=false; star_now=0 end
     end

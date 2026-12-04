@@ -24,6 +24,7 @@ local XION_LAMPS={night={BG..'E04/E04_Area02_Light_Night',BG..'E04/E04_Area04_Li
 -- night dome) or engine (SBO's own maps: no SB env settings, Lua drives the Sun and SkyLight actors). stars: layer
 -- (SBO's star layer on the first hidden dome), creator, night_dome or none. levels: streamed sublevels with a
 -- SkyCreator and no dome, watched as the domes' are (Spire 4's _05). lamps: the lamp levels (XION_LAMPS above).
+-- twins: the world's env volumes are searched for night twins (Rule.twins).
 Rule.MAPS={
     ['/game/art/bg/worldmap/e03_wasteland_p/e03_wasteland_p']={cycle='on',hz=8,heading=0,sky='real',
         domes={'/Game/Art/BG/WorldMap/E03_WasteLand_P/E03_SubLevel_ENV/E03_ENV.E03_ENV:PersistentLevel.Sky_Sphere'},
@@ -37,7 +38,8 @@ Rule.MAPS={
     ['/game/art/bg/worldmap/level_p/e04']={cycle='on',hz=8,heading=205,sky='painted',stars='night_dome',
         day_dome=BG..'E04/E04_SkySphere_01.E04_SkySphere_01:PersistentLevel.SM_SkySphere2',
         night_dome=BG..'E04/E04_SkySphere_01.E04_SkySphere_01:PersistentLevel.SM_SkySphere_NIGHT',
-        flag=BG..'E04/E04_ENV_VOL.E04_ENV_VOL:PersistentLevel.E04_Area_02_Global_ENV_01_NIGHT',lamps=XION_LAMPS},
+        flag=BG..'E04/E04_ENV_VOL.E04_ENV_VOL:PersistentLevel.E04_Area_02_Global_ENV_01_NIGHT',lamps=XION_LAMPS,
+        twins=true},
     ['/game/art/bg/worldmap/dungeon_p/matrix_xi']={cycle='on',hz=8,heading=172,sky='real',
         domes={BG..'Matrix_XI/Matrix_XI_ENV.Matrix_XI_ENV:PersistentLevel.SM_SkySphere'},stars='layer'},
     ['/game/art/bg/worldmap/level_p/b07']={cycle='on',hz=8,heading=242,sky='real',stars='creator',domes={
@@ -70,7 +72,8 @@ Rule.MAPS={
     ['/game/sbo_world/xion_p']={cycle='on',hz=8,heading=205,sky='painted',stars='night_dome',
         day_dome=BG..'E04/E04_SkySphere_01.E04_SkySphere_01:PersistentLevel.SM_SkySphere2',
         night_dome=BG..'E04/E04_SkySphere_01.E04_SkySphere_01:PersistentLevel.SM_SkySphere_NIGHT',
-        lamps={night=XION_LAMPS.night}}, -- Its pak streams the two night levels (Task 10.3), not SB's power story.
+        -- Its pak streams the two night levels (Task 10.3), not SB's power story.
+        lamps={night=XION_LAMPS.night},twins=true},
     ['/game/lobby/lobby']={cycle='fixed'}, -- The title world.
 }
 -- SB's star sky of the Nest's night ending, the material of SBO's star layer.
@@ -174,6 +177,23 @@ end
 function Rule.creator_time(hour,rise,set)
     if hour>=4 and hour<20 then return rise+(hour-4)/16*(set-rise) end
     return (set+(hour-20)%24/8*(24-set+rise))%24
+end
+
+-- Xion's night twins (DESIGN-A 6.6) among volumes={{name=actor name, data=its EnvSettingData's name}}: each volume
+-- named <stem>_NIGHT or <stem>_Night whose preset's name says night, with the volume named <stem>, as {day=, night=}
+-- in the list's order, at most 16 (the native part's kMaxTwins). Xion's E04_ENV_VOL gives 12 (weather/ghidra/env.md
+-- #61): a night volume whose day twin has another name, or whose preset is a day one, has none.
+function Rule.twins(volumes)
+    local by={}
+    for _,v in ipairs(volumes) do by[v.name]=v end
+    local out={}
+    for _,v in ipairs(volumes) do
+        local stem=v.name:match('^(.+)_NIGHT$') or v.name:match('^(.+)_Night$')
+        if stem and by[stem] and v.data and v.data:lower():find('night',1,true) and #out<16 then
+            out[#out+1]={day=stem,night=v.name}
+        end
+    end
+    return out
 end
 
 -- Real minutes until 20:00 (one game hour is 2.5 real minutes); 0 from 20:00 to 04:00.
