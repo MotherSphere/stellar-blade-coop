@@ -9,7 +9,8 @@ uses={'online.modes.sp'},
 exports={'scaling','scaling_on'},
 new=function(M)
 local print=M.print
-M.scaling=require('fight.scaling.scaling').new({
+local Scaling=require('fight.scaling.scaling')
+M.scaling=Scaling.new({
     settings=M.settings,
     -- online.modes.sp's party view, nil while that module is off: then n comes from the pair alone.
     party=require('main.loader').get(M,'online.modes.sp','sp_party'),
@@ -25,6 +26,11 @@ M.scaling=require('fight.scaling.scaling').new({
     off=function() return M.off end,
     status=function() return M.link and M.link.status() end,
     log=function(m) print('[StellarCoop][SCALE] '..tostring(m)..'\n') end,
+    -- The host's four settings to the guest on mode word scale.
+    mode=function() return M.link and M.link.mode() end,
+    send=function(text) return M.link~=nil and M.link.mode_line(Scaling.WORD,text)==true end,
+    take=function() return M.link and M.link.take_mode(Scaling.WORD) or {} end,
+    clock=os.clock,
 })
 M.scaling_on=function() return M.scaling.on() end
 return require('fight.scaling.commands').new({scaling=M.scaling})

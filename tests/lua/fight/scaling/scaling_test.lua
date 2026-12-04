@@ -160,6 +160,36 @@ do
     assert(#f.asked==0)
 end
 
+-- guest_uses_host_values: a guest's line ignores her own settings. It takes the host's four values from mode word
+-- scale (the newest good line), the defaults until one comes. The host sends his own on that word while the pair is
+-- linked: at once, at a change and again every 5 s.
+do
+    local f=world()
+    local sent,inbox,mode,t={},{},'guest',0
+    f.s=Scaling.new({settings={enemy_hp_scale=2.0,enemy_balance_scale=2.0,enemy_damage_scale=2.0,boss_hp_scale=4.0},
+        party=function() return nil end,pair=function() return f.pair end,
+        ask=function(line) f.asked[#f.asked+1]=line return true end,
+        off=function() return false end,status=function() return nil end,log=function() end,
+        mode=function() return mode end,
+        send=function(text) sent[#sent+1]=text return true end,
+        take=function() local l=inbox; inbox={} return l end,
+        clock=function() return t end})
+    f.pair=true
+    f.s.tick()
+    assert(last(f)=='scaling set 2 1.35 1.15 1.1 2',tostring(last(f)))
+    assert(#sent==0,'A guest sends no values')
+    inbox={{from='1',text='1.5 1.2 1.3 3'},{from='1',text='9 1 1 1'},{from='1',text='x'}}
+    f.s.tick()
+    assert(last(f)=='scaling set 2 1.5 1.2 1.3 3',tostring(last(f)))
+    -- The host: his own values, sent while the pair is linked.
+    mode='host'
+    f.s.tick()
+    assert(last(f)=='scaling set 2 2 2 2 4' and sent[1]=='2 2 2 4' and #sent==1,tostring(sent[1]))
+    t=4.9; f.s.tick(); assert(#sent==1,'Not again before 5 s')
+    t=5; f.s.tick(); assert(#sent==2,'Again after 5 s')
+    f.pair=false; t=20; f.s.tick(); assert(#sent==2,'Not while no one is linked')
+end
+
 -- The status line: the native part's scaling= line, else what Lua wants.
 do
     local f=world()
