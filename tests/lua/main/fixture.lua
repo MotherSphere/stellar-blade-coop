@@ -245,6 +245,7 @@ fake_link.match=function() return link_match end
 fake_link.round=function() return link_round end
 fake_link.me=function() return link_me end
 fake_link.owner=function() return link_owner end
+fake_link.hour=function() return nil end -- link.hour(): a private match's pinned minute; a test sets it.
 fake_link.uidev=function() return link_uidev end
 -- link.take_score(), the score attack's lines waiting (none in these tests), and link.score(text), each sent in
 -- fake_link.scores.
@@ -364,17 +365,24 @@ package.loaded['online.group.region_tabs']={new=function(o)
 end}
 -- The pause menu's Online tab: what pause_tab.new got, its ticks, the clocks of its events and clicks, its stops,
 -- armed() (pt.armed) and the ask its slow writes when the setting changes, as ui/kit/pause_tab.lua's does (pt.asked:
--- the last one written; tests/lua/ui/kit/pause_tab_test.lua tests the module itself).
-pt={o=nil,ticks=0,events={},clicks={},stops=0,armed=false,asked=nil}
+-- the last one written; tests/lua/ui/kit/pause_tab_test.lua tests the module itself); page_shown() (pt.page), the
+-- words its nav got (pt.navs) and the keys its capture got (pt.captures), taken while pt.capturing.
+pt={o=nil,ticks=0,events={},clicks={},stops=0,armed=false,asked=nil,page=false,navs={},captures={},capturing=false}
 package.loaded['ui.kit.pause_tab']={new=function(o)
-    pt.o,pt.ticks,pt.events,pt.clicks,pt.stops,pt.armed,pt.asked=o,0,{},{},0,false,nil
+    pt.o,pt.ticks,pt.events,pt.clicks,pt.stops,pt.armed,pt.asked,pt.page,pt.navs=o,0,{},{},0,false,nil,false,{}
+    pt.captures,pt.capturing={},false
     return {tick=function() pt.ticks=pt.ticks+1 end,
         slow=function()
             if pt.stops>0 or o.enabled()==pt.asked then return end
             if o.ask(o.enabled() and 'pausetab on' or 'pausetab off') then pt.asked=o.enabled() end
         end,
         event=function(now) pt.events[#pt.events+1]=now end,click=function(now) pt.clicks[#pt.clicks+1]=now end,
-        armed=function() return pt.armed end,stop=function() pt.stops=pt.stops+1 end}
+        armed=function() return pt.armed end,stop=function() pt.stops=pt.stops+1 end,
+        page_shown=function() return pt.page end,nav=function(word) pt.navs[#pt.navs+1]=word end,
+        capture=function(name)
+            pt.captures[#pt.captures+1]=name
+            return pt.capturing
+        end}
 end}
 package.loaded['online.modes.nightop.probe']={new=function(log,ask,status)
     probe={log=log,ask=ask,status=status}
@@ -728,6 +736,15 @@ package.loaded['world.daynight.daynight']={new=function(o)
     return {slow=function(off) dn.slows[#dn.slows+1]=off end,status=function() return 'daynight: test' end,
         command=function(word,arg) dn.words[#dn.words+1]={word,arg}; return true,'dn '..word end}
 end}
+-- The weather (world/weather/weather.lua; world/weather/weather_test tests it): what new got (o), each 250 ms pass's
+-- off, coop weather's words.
+wx={}
+package.loaded['world.weather.weather']={new=function(o)
+    wx.o=o
+    return {slow=function(off) wx.slows[#wx.slows+1]=off end,status=function() return 'weather: test' end,
+        forecast=function() return 'weather: forecast' end,sky_bits=function() return false,127 end,
+        command=function(word,a,b) wx.words[#wx.words+1]={word,a,b}; return true,'wx '..word end}
+end}
 -- The Doro race (online/modes/race/run.lua; race_test tests it): what race.new got, coop race's words, her race lines,
 -- its ticks, slows, stops and keys, whether it is armed, what a tick or the key answers, a stop, a steer or a tick that
 -- raises, its HUD; its steers and the native ticks made before the last one.
@@ -829,7 +846,10 @@ package.loaded['online.lobby.sbo']={OFF='the SBO lobby is off in coop-settings.t
         active=function() return sb.active end,gate=function() return nil,'no zSBO_Lobby (fixture)' end,
         lobby_words=function() return 'hotel 47101_5096' end,hall=function() return sb.hall or 'xion' end,
         target=function() return sb.target end,
-        create=function(request,room) sb.created=request..' '..tostring(room); return true,'sb create' end,
+        create=function(request,room,minute)
+            sb.created=request..' '..tostring(room)..(minute and ' '..minute or '')
+            return true,'sb create'
+        end,
         near_seat=function() if sb.seat_error then error(sb.seat_error,0) end return sb.seat end,
         seated=function() return sb.sitting end,busy=function() return sb.busy end,
         sit=function(seat) sb.sat=seat; return true,'sb sit' end,
@@ -887,7 +907,11 @@ package.loaded['online.session.ui.sessions']={new=function(o)
         close=function() said('close'); ss.open=false end,
         nav=function(what) said('nav',what) end,
         slow=function(shown) ss.slows[#ss.slows+1]=shown end,
-        tick=function() end}
+        tick=function() end,
+        -- The pause menu's Online page's three: ss.texts (or an empty Public list) and ss.ask_ok their answers.
+        enter=function() said('enter'); return true end,
+        texts=function() return ss.texts or {tab='Public',refresh='Refresh',status='',footer='',rows={}} end,
+        ask=function(what,i) said('ask',what,i); return ss.ask_ok~=false end}
 end}
 -- The Create a session screen (online/session/ui/create.lua; online/session/ui/create_test tests it), the same way:
 -- cr.o, cr.calls, cr.slows, cr.open and cr.refuse. As the real one, it opens only once its last slow said a world shows
@@ -1075,7 +1099,7 @@ USAGE='Use: coop puppet | host [public|friends|invitation|closed] | invite | lis
     ..'join [lobby id|code|row] | copy | '
     ..'allow|deny|remove|block <SteamID> | '
     ..'unblock <SteamID>|all | blocked | leave | '
-    ..'match search|create <mode>|cancel|end|join <code>|leave | mute|unmute <SteamID> | '
+    ..'match search <mode>|create <mode> [hour]|cancel|end|join <code>|leave | mute|unmute <SteamID> | '
     ..'status | report | mark [text] | where | near [metres] | travel host | loopback '
     ..'<delay ms> <jitter ms> <loss %>|off | record [off] | replay [off] | basesuit | look '
     ..'[cloth|dyes|effects|drone|sounds|faces on|off] | cns [reset] | wear [<name>|off [hair|suit]] | '
@@ -1119,6 +1143,11 @@ nk={bits=0,missing=false}
 -- The native part's pause menu close (coop_pause_close): each call hands back answer of its three arguments (1 closed,
 -- 2 no pause menu, 3 off); calls: how often it was called; missing: an older DLL without it.
 pc={answer=1,calls=0,missing=false}
+-- The native part's Online page entry (coop_pause_enter) and tab read (coop_pause_page): each call hands back answer of
+-- its 5 or 12 arguments (enter: 1 entered to 5 off; page: 1 to 9 the tab, 10 other, 11 no pause menu, 12 off); calls:
+-- how often it was called; missing: an older DLL without it.
+pe={answer=1,calls=0,missing=false}
+pp={answer=11,calls=0,missing=false}
 -- source: the chunk name main.lua gets instead of its path in the repository, as UE4SS gives it ('@<path>'), which sets
 -- the mod folder.
 function load_main(with_native,no_folder,source)
@@ -1132,6 +1161,15 @@ function load_main(with_native,no_folder,source)
                 assert(select('#',...)==3,'Three arguments: the most the native part hands back')
                 pc.calls=pc.calls+1
                 return table.unpack({...},1,pc.answer)
+            end
+        end
+        if name=='coop_pause_enter' or name=='coop_pause_page' then
+            local fake,most=name=='coop_pause_enter' and pe or pp,name=='coop_pause_enter' and 5 or 12
+            if fake.missing then return nil,'not exported' end
+            return function(...)
+                assert(select('#',...)==most,name..': '..most..' arguments, the most it hands back')
+                fake.calls=fake.calls+1
+                return table.unpack({...},1,fake.answer)
             end
         end
         if name=='coop_stick' or name=='coop_held' or name=='coop_fkey' then
@@ -1184,6 +1222,7 @@ function load_main(with_native,no_folder,source)
         return true
     end
     pd.q,pd.calls,pc.calls,kit_lost={},0,0,nil
+    pe.calls,pp.calls=0,0
     wh.stick,wh.held,wh.fkey,wh.mouse,wh.centred=0,0,0,{1920,1080},0
     pr.bits,pr.levels,pr.calls=0,{1+32,1+65+32,1+130,1+195},0 -- At rest: the sticks centred, the triggers let go.
     kh.bits=0
@@ -1203,7 +1242,7 @@ function load_main(with_native,no_folder,source)
     gm.o,gm.ticks,gm.controllers,gm.toggles,gm.restores,gm.stops,gm.out,gm.hud,gm.starts=nil,0,{},0,0,{},nil,nil,0
     sb.seat,sb.seat_error,sb.sitting,sb.sat,sb.stands,sb.busy=nil,nil,nil,nil,0,false
     lb.o,lb.calls,lb.screen,lb.ask,lb.refuse,lb.slows,lb.ticks=nil,{},nil,nil,nil,0,{}
-    ss.o,ss.calls,ss.open,ss.refuse,ss.slows=nil,{},false,nil,{}
+    ss.o,ss.calls,ss.open,ss.refuse,ss.slows,ss.texts,ss.ask_ok=nil,{},false,nil,{},nil,nil
     cr.o,cr.calls,cr.open,cr.refuse,cr.slows=nil,{},false,nil,{}
     link_match,link_round,link_me,link_owner,link_uidev=nil,nil,nil,nil,nil
     rx.o,rx.ticks,rx.stops,rx.booked,rx.raise,rx.tick_raise,rx.stopped=nil,0,0,nil,nil,nil,nil
@@ -1234,6 +1273,7 @@ function load_main(with_native,no_folder,source)
     bo.o,bo.slows,bo.restores,bo.cleared=nil,0,0,nil
     dr.active,gl.active=nil,nil
     dn.o,dn.slows,dn.words=nil,{},{}
+    wx.o,wx.slows,wx.words=nil,{},{}
     ra.o,ra.cmds,ra.received,ra.ticks,ra.slows,ra.stops,ra.keys,ra.armed,ra.hud={},{},{},0,0,0,0,false,nil
     ra.tick_raise,ra.steer_raise=nil,nil
     ra.steers,ra.steered_at,dv.restores=0,nil,0

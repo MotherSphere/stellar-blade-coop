@@ -133,8 +133,9 @@ feature or drops the input.
   a name (`ghost` covers eight of `online/partner/puppet.lua`'s, and each restore has its module's name), and each of
   them still logs its own first error. The modules after it still run in that pass, and the module is called again at
   the next one, so one that recovers goes on working. Measured with Lua 5.4 on the build machine, the guard adds about
-  40 ns a call. The per-frame loop makes 38 to 59 guarded calls (50 with the on-screen UI, plus the inbox while a race
-  is armed and up to 8 pad events), under 2.5 µs a frame.
+  40 ns a call. The per-frame loop makes 35 guarded calls without the native part. With the Steam link it makes 41 to
+  65 (53 with the on-screen UI, plus the inbox while a race is armed, up to 8 pad events and up to 3 in the frame where
+  Enter opens the chat's box). That is under 3 µs a frame.
 - The save slot read, the vitals read and the Night Operation poller read through `ReadProcessMemory`, which returns an
   error instead of faulting, and only after a plausibility check of every pointer and count.
 - `coop_tick` never blocks the game thread. It runs once per engine frame (it checks the engine's frame counter) and

@@ -4,9 +4,9 @@ The player's side of the area is in [Matrix XIII](matrix13.md), and the quests t
 [Lily's signal: how it works](lily-signal-internals.md).
 
 WorldTable row `DLCMatrix13` (ID 2800) points to `/Game/Art/BG/WorldMap_DLC_01/Level_P/MXIII_P`, a map that no pak of
-build 24463856 holds. ZoneTable keeps its four zones (`Zone_DLC02_10` to `Zone_DLC02_40`, IDs 2800 to 2815) and
-EventSpawnTable 92 spawn rows for them, but no camp, zone warp, world transition or cheat row leads there. `coop mxiii`
-tests one way in. The zMXIII_P test pak, built outside the repository from shipped Matrix 11 levels and never in the
+build 24463856 holds (the paks of build 26123051 were not listed again; Ghidra holds the code, not the paks).
+ZoneTable keeps its four zones (`Zone_DLC02_10` to `Zone_DLC02_40`, IDs 2800 to 2815) and EventSpawnTable 92 spawn rows
+for them, but no camp, zone warp, world transition or cheat row leads there. `coop mxiii` tests one way in. The zMXIII_P test pak, built outside the repository from shipped Matrix 11 levels and never in the
 mod's zip, puts a map at that path. Its first four builds add these spawn points:
 
 - v1: one named `DLC02_10_Camp_01`;
@@ -77,7 +77,7 @@ other Matrix 11 camps in its levels: two more in Area03, two in Area04 and one i
 The two zone tables are the sixteenth and seventeenth of the 40 tables every rows request names (`kLionTables`), and
 only Matrix XIII's batches write them; their struct sizes (0xa8 and 0x508) and offsets come from the SDK, as the generator reads
 them for the other tables, and neither struct has a Transient field. The batch's line is `mxiii=`, in the `lion=`
-line's forms (`mxiii=rows added=15/15 asks=<a> spawns=<s> char=0/0 skills=0/0 stance=0/0`), and `core/enemy.lua` reads
+line's forms (`mxiii=rows added=75/75 asks=<a> spawns=<s> char=0/0 skills=0/0 stance=0/0`), and `core/enemy.lua` reads
 its 41 patched fields back (the 36 of the camp rows and the 5 of the trigger rows below), `EnvBPPath` as text and
 `LinkEnvSpawnList`, `ZoneList` and `TouchEvents` as lists of names. The read-back compares an ID
 on its 32 bits, so 2800032900 matches whether UE4SS reads it as signed or not.
@@ -111,7 +111,7 @@ and only this batch reads it. A row whose template is itself is a shipped row pa
 RowMap under its name and its ID in the ID map naming it, copies it into the block, patches the block and copies the
 block back over the row with CopyScriptStruct, which reassigns `TouchEvents` through the game's allocator. The row
 keeps its address, ID and lazy-init flag, and AddRow is never called for it, so nothing that holds the row loses it.
-`describe` says `15/15 in, 10 added through SB's AddRow 0x1441815b0 and 5 shipped rows patched in place`. A missing
+`describe` says `75/75 in, 39 added through SB's AddRow 0x1441815b0 and 36 shipped rows patched in place`. A missing
 row refuses with `no shipped row of that name`, an ID that names another row with `ID <id> does not name it`. The
 trigger rows keep their shipped `SaveType`: `ResetZone` for 001, `Save` for 005 and 006, `None` for the zone 40 pair.
 When the game reads `InitActivate` and `TouchEvents` was not traced: the patches go in before the travel, so a zone that
@@ -269,7 +269,10 @@ to `coop mxiii`. `coop off` drops the wait without an end, and the next call at 
 says `before any save loads` only when the last call, at most 250 ms earlier, still saw the title with no save loaded;
 otherwise it says the title closed and that a save may have loaded first.
 
-What the title holds, read in Ghidra on build 24463856 (the addresses are build 26123051's):
+What the title holds, read in Ghidra on build 24463856 and read again on build 26123051 on 2026-12-02 (the table holder
+`FUN_141a98e30` with its 153 tables, `FUN_14262edd0`, `FUN_14262ef00`, the reset `FUN_14262f9e0`, `FUN_141c46400`, the
+two globals' getters, the dispatch `FUN_141ace800`, `FUN_14b9ae970` and its two callers; the addresses are build
+26123051's):
 
 - The tables. `FSBLocalClient::StartLobby` (`FUN_141cca410`, named by its own log string) calls the table holder's
   getter (`FUN_141a98e30`, the global at `0x1470373b0`). The first time, that getter loads every table of its list by
@@ -292,7 +295,7 @@ What the title holds, read in Ghidra on build 24463856 (the addresses are build 
 - So at the title of a fresh game no logic task can be in flight, and the gate opens if both globals exist and the
   cached mode reads 0. If a global is still unmade or the mode still reads 4, the gate stays shut and no table call is
   made; the code does not show which of these holds at a fresh title. `coop-link.log` answers it in game:
-  `mxiii rows: 15/15 in, ...`, or `mxiii rows refused -: net mode 4 for 300 frames` or `no logic or net-mode global
+  `mxiii rows: 75/75 in, ...`, or `mxiii rows refused -: net mode 4 for 300 frames` or `no logic or net-mode global
   for 300 frames`. After a return to the title the dispatch keeps running, and the gate waits for a frame with no
   task, as in a world.
 
@@ -310,6 +313,12 @@ generator knows each field's offset in its row struct from the SDK (stellar-sdk-
 two fields on the same bytes, a batch of 256 rows or more, a name given twice, a string list of one empty item (its
 `|`-joined text would read as no item) and a row whose strings and lists overflow the native part's 4 KB pool. The data
 file is built outside the repository from the cook's manifest, the mechanism design and the build 24463856 table dumps.
+The dumps were not made again for build 26123051: its tables are in the paks, which Ghidra does not hold. The native
+batch checks each new ID in the live table instead: `rows/rows.h` refuses a row whose ID the table's ID map already
+names (`FUN_141a2cf40`, read on build 26123051: the table's ID map, hashed by ID, gives the row name or nothing). A
+clash with one of SB's rows shows as `ID <n> taken` on the batch's line at the title, never as a row written over. The
+ranges that check covers: EventEnvControlTable 2915 to 3064, AlbumTable 10700 to 10724, PuzzleStringArrayTable 1368 to
+1392, AchievementTable 280900 to 280924, CharacterTable 50071 and WorldTransitionTable 1008.
 
 ### The nine batches
 
@@ -423,16 +432,32 @@ and the `MX13_DLC02_40_EnvS_611_ToClose` sequence) and opens both on its death.
 
 Its death also enables the fan levers 023 to 025 (`DLC02_40_E_EnvC_631` to `633`), which start disabled. The fallback
 Lion of `coop mxiii boss` has no spawn row and so no EventOnDead: `boss.lua` fires the same three events with
-`CreateSBZoneEvent` kind 10 when it reads that Lion dead [inference: never run in game]. A save whose Lion died on a
-build without these rows keeps its levers disabled and needs a new run. `world/maps/matrix13/level/fans.lua` holds each
+`CreateSBZoneEvent` kind 10 when it reads that Lion dead (read in Ghidra on build 26123051, never run in game). Its exec
+(`0x142669a50`) refuses kind 35 (`ZoneEvent_Max`) and a None name, then queues an event of that kind and name on the
+game's message queue (`FUN_141a98bc0()` `+0x50`). The queue's handler (`FUN_141abdd80`) passes it to the world's
+RunEvent (`FUN_141ca5a10`) with the local player as the caster, as a spawn row's EventOnDead would run it. Kind 10 is
+`ZoneEvent_ZoneEnvControl` (`ESBZoneEventType` value 10), whose case (`FUN_141ca3000`) finds the EventEnvControlTable
+row of that name (`FUN_141cb5b10`, table index `0x2f`), checks its condition and applies it to the row's `EnvSpawnAlias`
+(`+0x14`). Rows 631 to 633 are `EnvControlType` 1 with `Activate` 1 and no tag: a loaded lever is enabled through its
+own call (vtable `+0x78`); an unloaded one gets the value in its zone record, which SB hands to the lever's logic object
+when it makes it (`FUN_141d207c0`). A save whose Lion died on a build without these rows keeps its levers disabled and
+needs a new run. `world/maps/matrix13/level/fans.lua` holds each
 cooked rotor's RotatingMovementComponent off until that fan's lever reads On, so the fans stand still from arrival
 without a cook change. It walks for the rotors once under the arrival's black, then finds them by path. Lever 023's On
 also fires scene 4G.
 
 The counters, the zone 2 wave triggers, the 14 zone 3 and fan room arena doors and every opener a lock disables (D7's)
-are `ResetZone` (2), as SE_08's counter `SE_08_EnvS_090` is: if EVE dies in an arena, the zone reset puts them back, the
-arena doors to their Open start, the other doors keep their saved state, and the next fight locks them again (that a
-death resets ResetZone rows and keeps Save rows is not traced).
+are `ResetZone` (2), as SE_08's counter `SE_08_EnvS_090` is. If EVE dies in an arena, the zone reset should put them
+back: the arena doors to their Open start while the other doors keep their saved state. The next fight locks them again.
+
+What the code shows on build 26123051: the death screen's respawn (`FUN_141e47070`, the `DeadUI_RespawnLoading` fade)
+calls `FUN_141cdb440`, which asks a zone reset (`FUN_141cdbbc0`, reset type 2 at world `+0xb84`) when the respawn camp
+is in the same world. Otherwise it asks a world change. A row gets a zone record only when its `SaveType` is not None
+(`FUN_141d14620` reads the row's byte at `+0x6c`). The record keeps that type at `+0x1c` (`FUN_141aaac00`;
+`ESBZoneObjSaveType`: None 0, Save 1, ResetZone 2, SaveWithTransform 3, ResetZoneWithTransform 4). Where the reset
+sorts the records by that type was not found: the reset steps (`FUN_141c12080`, `FUN_141c12e00`, `FUN_141c12ff0`,
+`FUN_141c13180`) work on lists built elsewhere. `ASBZoneEnvActor`'s own functions run in the protected part of the
+binary. So a death asks a reset; that it puts back ResetZone rows and keeps Save rows is still not read.
 
 The zone 2 waves moved to new triggers 601 to 603 (the cooked boxes inside each arena doorway), which also shut the
 arena gate behind EVE but leave switches 005, 007 and 009 alone; triggers 001, 005 and 006 go back to their shipped
@@ -500,8 +525,17 @@ match the proxies on the rail line only.
 
 A ledge gets the climbing mesh `006_B_SM`. A rope gets its drop (`RopeDistanceB`) and the `EnvActorName` of its row
 (R28's `DLC02_10_EnvS_642`, zone 4's `DLC02_40_EnvS_022`), which its winch turns On; gate 435's ladder gets
-`DLC02_10_EnvS_437`, the row the gate's lever turns On. Whether an SBZoneEnvActor spawned after its zone's rows were
-made registers with its row is untested.
+`DLC02_10_EnvS_437`, the row the gate's lever turns On. On build 26123051 SB makes an env row's logic object when the
+zone's rows are created (`FUN_141d207c0`, `ZoneEnvFunc_CreateEnvObject`). It looks for the row's actor by the row's
+`EnvActorName` (`+0x30`). When there is none, it makes a pending object (`PendingBind`, flag `+0x50`) only for a row
+whose `EnvActorName` is `Env_GravityJumpPosition`. Any other row gets no object, R28's 642 and row 437 among them. An
+object it makes is listed by its alias (`FUN_141fd8240` into `+0x60`, through `FSBZone::AppendObjectInstance`,
+`FUN_141fd9fe0`). So a rope or ladder spawned after its zone's rows were made has no object. A zone env control event
+for such a row (`FUN_141ca3000`) only writes the row's zone record, when its `SaveType` is not None. How a winch's
+`LinkEnvSpawnList` reaches its rope's row was not read. Whether SB makes the object later was not read either. The
+object maker runs from `FSBZoneEnvCreate::Execute` (`FUN_141b25800`) and `FSBZoneEnvRegister::Execute` (`FUN_141b27420`,
+net mode 3 only). Neither was traced to an actor's spawn. One of the binary's two `SetEnvActorName` execs
+(`0x1427f5ae0`) jumps into its protected part. Untested in game.
 
 A cooked map never reruns a placed actor's construction script, so these values must reach the actor at spawn. The spawn
 is deferred (`BeginDeferredActorSpawnFromClass`, the fields, `FinishSpawningActor`); if that call fails, `SpawnActor`
@@ -576,7 +610,9 @@ writes its own `[MX] [MXBREAK]` line only when it did not spawn as listed: not s
 proxy in the cook (the R23 box). After the last entry come one line per class, the spread and the total; a spread cut
 short gives one `spread stopped after` line with the entries it reached, the spawns and hidden proxies so far, and why.
 Each PC spawns its own boxes, so a box broken on one PC stays whole on the other. Whether a ZoneEventActor spawned after
-its level loaded registers with its row and breaks is untested.
+its level loaded registers with its row and breaks was not read on build 26123051 (its reset,
+`FSBZoneEventActorLogicObject::Reset`, `FUN_141c06630`, works on a logic object by GUID, as the env rows' objects do)
+and is untested.
 
 ### Export
 
@@ -628,7 +664,9 @@ existing display string only under the culture `ko`, so on a language change the
 the source directly, under the manager's lock. Saves hold the camp's alias and are not touched: only rows in memory
 and the live table change.
 
-All of this comes from reading build 24463856's code. One part ran in game: on 2026-11-03 (build
+All of this comes from reading build 24463856's code. On build 26123051 the `<key>` display (`FUN_14287ebf0`, the
+`<%s>` format), the culture test of `FUN_142882dd0` (the wide string `ko` at `0x145c941bc`) and the start of the
+`ImportStrings` call range (`14285fff2`) were read again on 2026-12-02. One part ran in game: on 2026-11-03 (build
 v0.7.5-110-g5e18200, French) the region teleport screen showed the Tetrapod under a tab named "Matrice 13", the text of
 `MX13_Region` ([above](#its-rows)). The rest has no recorded run. A run has to show `camptext=ready` at the title in
 a French and an English boot, `mxnames=rows`, the names on the TeleportCamp title, `WB_TeleportSlot`,
@@ -667,8 +705,11 @@ every row of this batch family.
 
 Not run in game. The first run has to show `mxrecords=rows added=100/100`, the prompt at each of the 25 spots, the
 reader's text with its line breaks, the tile opening with the group counter, no Steam popup, and the tile still open
-after a reload. Whether the achievement system fires for rows added at the title and whether `BP_Env_Empty_Arrow` shows a
-reading prompt are [inference].
+after a reload. On build 26123051 an achievement's progress (`FSBActorProgressAchievement::Execute`, `FUN_141b1c4c0`)
+reads its AchievementTable row by ID at the time it runs (`FUN_141a2cfe0`, table index `0x49`), so a row added at the
+title is found there. Which code turns an env row's `CallPuzzle` into that progress was not found, so whether the
+system fires for the added rows is still [inference]. `BP_Env_Empty_Arrow` is a blueprint, not code of the binary:
+whether it shows a reading prompt cannot be read in Ghidra and needs the game run above.
 
 ## Open questions
 

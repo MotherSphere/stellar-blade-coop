@@ -668,10 +668,16 @@ assert(ghost.status():find(' source=replay collide=off$'),ghost.status())
 -- stays too (a head replacer this PC lacks still shows a head). Only the body and hair count on the base suit.
 loads={}
 meshes[TWO_BLADE].bones={'Root','Tip'}
+do
+local shown_before=#displays
 ok,message=send(501,her_parts({body='-',hair=NIER,blade=TWO_BLADE}))
-assert(ok and message=='Ghost 500 removed (a new table).' and actor.destroyed and displays[#displays]=='withdrawn',message)
-assert(stored==nil)
+-- The ghost on screen stays, still, until the new one is drawn: no gap while her drone comes or a weapon is drawn.
+assert(ok and message=='Ghost 500 kept on screen until 501 is built (a new table).' and not actor.destroyed
+    and #displays==shown_before,message)
+local kept=actor
 ok,message=build()
+assert(kept.destroyed and spawned[#spawned]~=kept,'Destroyed once the new ghost is drawn')
+end
 assert(ok and message:find('^Ghost 501 built: 6 parts %(3 leaders%), %d+ loaded in %d+ ms, 2 on the base suit, '
     ..'0 left out'),message)
 assert(message:find('; CharacterMesh0: %- missing, drawn as '..BASE_BODY:gsub('%p','%%%0')..' %(3 of 4 bones follow%)'),message)
@@ -2689,6 +2695,28 @@ do
     pose_at(43,{X=140,Y=0,Z=30})
     assert(actor.hidden==false,'Back at the next stamp')
     ghost.toggle()
+end
+-- SBO Xion: its zone row is of type 5 for SB's arrival rules, a solo area's type. Both players on its map see each
+-- other.
+do
+    local kept=world.GetFullName
+    world.GetFullName=function() return 'World /Game/SBO_World/Xion_P.Xion_P' end
+    ghost=new(nil,nil,nil,nil,function() return true end)
+    ghost.toggle()
+    send(970,her_parts(),nil,'/game/sbo_world/xion_p')
+    ghost.tick()
+    clock=clock+2
+    ok,message=build()
+    assert(ok and message:find('^Ghost 970 built'),message)
+    actor=spawned[#spawned]
+    box=actor.mailbox
+    box.RelativeRotation={Pitch=0,Yaw=0,Roll=0}
+    pose_at(50,{X=100,Y=0,Z=30})
+    assert(actor.hidden==false,'Shown in SBO Xion while her zone type is 5')
+    local _,text=ghost.tick()
+    assert(text~='Ghost hidden: she is in a solo area.',tostring(text))
+    ghost.toggle()
+    world.GetFullName=kept
 end
 
 -- Each fake method refuses a coroutine: an object's own, one added, one replaced, one given in fields, the controller.

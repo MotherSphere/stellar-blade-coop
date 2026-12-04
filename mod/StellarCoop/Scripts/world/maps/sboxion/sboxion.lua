@@ -11,9 +11,10 @@
 -- The rows (native/src/world/maps/sboxion/sboxion_rows.h's sboxion batch, world/maps/sboxion/data.lua): one world row
 -- and one type-5 zone row, asked at the title while the game uses the co-op save files (core/enemy.lua's title_batch,
 -- from main/pass.lua), then read back. A refusal is logged once a Lua load.
--- coop xion [city|gate]: on a co-op save, solo, with the pak and the rows in, the request "sboxion enter <zone FName
--- index> <x> <y> <z> <yaw>" for the native part (native/src/world/maps/sboxion/sboxion.h), which runs its guards and
--- SB's URL warp in one frame and puts EVE at one of data.lua's two points. The zone is of type 5 (Boss Challenge): SB
+-- coop xion [city|gate]: on a co-op save, solo or in an online session (each player warps alone, the ghosts meet
+-- there), with the pak and the rows in, the request "sboxion enter <zone FName index> <x> <y> <z> <yaw>" for the
+-- native part (native/src/world/maps/sboxion/sboxion.h), which runs its guards and SB's URL warp in one frame and
+-- puts EVE at one of data.lua's two points. The zone is of type 5 (Boss Challenge): SB
 -- keeps it as the arrival's zone with no zone volume in the level. SB's in-game save queues nothing in it. EVE inside
 -- is the EVE SB builds for a Boss Challenge zone, from the newest save of the list.
 -- Arrival, once a load of SBO Xion: the day table (41 bActiveVolume values of E04_ENV_VOL's volumes, matched by level
@@ -37,6 +38,10 @@
 -- once a Lua load for each room's level beside Xion_P. Each arrival hides the pieces of SB in the doorway of each room
 -- the pak holds once the room's levels are loaded and visible, all rows of a room or none. A map change, coop off and
 -- coop xion rooms off put them back. The pak of 2026-11-23 holds no room: one log line an arrival and nothing else.
+-- The follow of an online session (online/group/travel.lua) asks ready() first, then enter('host', point): the same
+-- request with the host's last ground point in place of one of data.lua's points. That point is the stay's arrival
+-- point for the recovery. Each arrival logs the pak's version, so two players can compare theirs. While another member
+-- stands in SBO Xion the death respawn waits data.lua's FRIEND s for a friend's revive (friend_wait()).
 -- coop xion leave: the request "sboxion leave <zone FName index>". The native part compares the zone with the
 -- client's and calls SB's reload of the co-op save only from SBO Xion, so the request is sent from any map.
 -- coop xion status: the pak, the rows, the native part's last answer, EVE's place, the nearest waypoint, the
@@ -77,17 +82,21 @@ local function place(at) return string.format('(%.0f, %.0f, %.0f)',at.X,at.Y,at.
 local function round(v) return math.floor(v+0.5) end
 
 -- o: log(m), status() the native status text, ask(line) its request (ok, why), paks (SB/Content/Paks, or nil) and
--- read (core/link.lua's files.read) for the pak gate; slot(command) the co-op save check (ok, why), mode() the link's
--- mode ('none' alone), me() our EVE as core/where.lua last read her ({at=, map=}, or nil), photo() main/base.lua's
--- photo_state (optional), world, the engine reads (world/maps/sboxion/engine.lua; a fake in the tests),
+-- read (core/link.lua's files.read) for the pak gate; slot(command) the co-op save check (ok, why), me() our EVE as
+-- core/where.lua last read her ({at=, map=}, or nil), photo() main/base.lua's photo_state (optional), together()
+-- true while another member stands in SBO Xion (optional), world, the
+-- engine reads (world/maps/sboxion/engine.lua; a fake in the tests),
 -- rooms_store, core/link.lua's store for the rooms' hidden rows (optional), npcs_store, its store for the NPC bodies'
 -- actor paths (optional) and say(name), which shows an NPC's line (optional).
 function Xion.new(o)
     local log=o.log
     local world=o.world
-    local recover=Recover.new({log=function(m) log('sboxion: '..m) end,status=o.status,photo=o.photo,world=world})
+    local recover=Recover.new({log=function(m) log('sboxion: '..m) end,status=o.status,photo=o.photo,world=world,
+        together=o.together})
     local tetrapod=Tetrapod.new({log=function(m) log('sboxion: '..m) end,status=o.status,world=world})
-    local asked_point=nil -- The arrival point of the last coop xion asked, for the recovery of the stay it starts.
+    -- The arrival point of the last coop xion asked, for the recovery of the stay it starts: its name. The point itself
+    -- is kept too when it is none of data.lua's (the host's for the follow).
+    local asked_point,asked_at=nil,nil
     local e=Enemy.new({log=function(m) log('sboxion '..m) end,ask=o.ask,status=o.status},
         {word='sboxion',name='SBO Xion',command='coop xion',tag='[SX]',rows=Xion.ROWS,ids={}})
     local pak,pak_why=nil,nil -- The test pak's version (false: none, with why), looked for once a Lua load.
@@ -311,7 +320,8 @@ function Xion.new(o)
     local function arrive(me,now)
         stay={near={},said={},back=now+BACK,again=now+AGAIN,next=now+WATCH,look=now+AGAIN,view={}}
         log(string.format('sboxion: arrived, map %s, zone %s, EVE at %s',D.UMAP,D.ZONE,place(me.at)))
-        recover.arrive(asked_point or 'city')
+        recover.arrive(asked_point or 'city',asked_at)
+        log('sboxion: pak '..tostring(self.gate() or 'none'))
         stay.written=guarded('light',light) or {}
         guarded('levels',levels)
         stay.probes=guarded('probe',probes)
@@ -388,31 +398,39 @@ function Xion.new(o)
                 ..'): coop-link.log says why')
         end
     end
-    local function alone(command)
-        local ok,why=o.slot(command)
-        if not ok then return false,why end
-        local mode=o.mode()
-        if mode==nil then return false,command..': the Steam link is not ready yet: try again in a moment' end
-        if mode~='none' then return false,command..' is solo only: leave the session first (coop leave)' end
-        return true
-    end
-    -- coop xion [city|gate]: the checks, the rows (asked when they are not in yet), then the native request.
-    function self.enter(name)
-        local at=D.ARRIVALS[name]
-        if not at then return false,'coop xion: no arrival point '..tostring(name) end
-        local ok,why=alone('coop xion')
-        if not ok then return false,why end
+    -- Why coop xion cannot ask now, or nil: the co-op save, the pak, the rows, already inside, busy.
+    function self.ready()
+        local ok,why=o.slot('coop xion')
+        if not ok then return why end
         local version,none=self.gate()
         if not version then
-            return false,'coop xion needs the zSBO_Xion test pak in Paks\\~mods or Paks\\LogicMods ('..tostring(none)
+            return 'coop xion needs the zSBO_Xion test pak in Paks\\~mods or Paks\\LogicMods ('..tostring(none)
                 ..'): nothing was asked'
         end
         if verdict==false then
-            return false,'coop xion: the SBO Xion rows were refused this game run ([SX] lines): nothing was asked'
+            return 'coop xion: the SBO Xion rows were refused this game run ([SX] lines): nothing was asked'
         end
-        if stay then return false,'coop xion: EVE is in SBO Xion already; way out: coop xion leave' end
-        local busy=e.busy()
-        if busy then return false,busy end
+        if stay then return 'coop xion: EVE is in SBO Xion already; way out: coop xion leave' end
+        return e.busy()
+    end
+    -- The s left of the death respawn's wait for a friend's revive (data.lua's FRIEND at most),
+    -- or nil when no respawn of the recovery will come (recover.lua's friend_wait).
+    function self.friend_wait() return recover.friend_wait() end
+    -- world/xionlift's lift: the checks of coop xion before its rows as true, or false and why (asked before its gate
+    -- moves); then the warp to its bottom place at ({X,Y,Z,Yaw}), named label in the answer and the recovery.
+    function self.can_enter()
+        local refused=self.ready()
+        if refused then return false,refused end
+        return true
+    end
+    function self.enter_at(at,label) return self.enter(label,at) end
+    -- coop xion [city|gate], or name with point to ({X=,Y=,Z=,Yaw=} whole cm and degrees; the follow's 'host'): the
+    -- checks, the rows (asked when they are not in yet), then the native request.
+    function self.enter(name,to)
+        local at=to or D.ARRIVALS[name]
+        if not at then return false,'coop xion: no arrival point '..tostring(name) end
+        local refused=self.ready()
+        if refused then return false,refused end
         return e.rows(function(fine,message)
             decided(fine)
             if not fine then return false,message end
@@ -423,14 +441,14 @@ function Xion.new(o)
             local asked,said=request(string.format('sboxion enter %d %d %d %d %d',index,round(at.X),round(at.Y),
                 round(at.Z),round(at.Yaw)),os.clock())
             if not asked then return false,'coop xion: '..said end
-            asked_point=name
+            asked_point,asked_at=name,to
             return true,'coop xion: the rows are in and the warp to the '..name..' point is asked ([SX] lines follow); '
                 ..'way out: coop xion leave'
         end)
     end
     -- coop xion leave: the native part reloads the co-op save only from SBO Xion and refuses with zone elsewhere.
     function self.leave()
-        local ok,why=alone('coop xion leave')
+        local ok,why=o.slot('coop xion leave')
         if not ok then return false,why end
         local index=guarded('zone name',world.zone_index,D.ZONE)
         if not index then

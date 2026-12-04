@@ -353,6 +353,16 @@ assert(acts[4].set=='room' and acts[4].value=='hotel' and acts[5].set=='room' an
 input.room='station'
 lobby.nav('up'); lobby.nav('down')
 assert(map_option().props.Text_ItemValue.text=='Station',map_option().props.Text_ItemValue.text)
+-- private_hour_row_cycles: the Hour row after Map: the shared clock, right gives 00:00; a picked minute shows its time.
+local function hour_option()
+    for _,p in ipairs(in_list(OPTION)) do if p.props.Text_TitleValue.text=='Hour' then return p end end
+end
+assert(hour_option().props.Text_ItemValue.text=='Shared clock' and hour_option().props.bLockItem==nil)
+lobby.nav('down'); lobby.nav('right')
+assert(acts[#acts].set=='hour' and acts[#acts].value=='0',acts[#acts].set)
+input.hour='540'
+lobby.nav('up'); lobby.nav('down')
+assert(hour_option().props.Text_ItemValue.text=='09:00',hour_option().props.Text_ItemValue.text)
 input=guest_input
 -- Back: B again.
 lobby.nav('back')

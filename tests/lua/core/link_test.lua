@@ -3,10 +3,12 @@
 -- SBO License 1.0 or later, in LICENSE and at github.com/MotherSphere/stellar-blade-coop; NOTICE adds a permission.
 -- The Steam link's Lua side: requests reach the native part whole, and each status line is reported once.
 package.path='mod/StellarCoop/Scripts/?.lua;'..package.path
-local files,renames={},0
+local files,renames,refuse={},0,nil
 local fs={
     read=function(path,limit,offset)
+        if refuse and refuse>0 then refuse=refuse-1; return nil,'Permission denied',13 end
         local text=files[path]
+        if text==nil then return nil,path..': No such file or directory',2 end
         if text and offset then text=text:sub(offset+1) end
         if text and limit then text=text:sub(1,limit) end
         return text
@@ -125,6 +127,25 @@ files[STATUS]='mod=v proto=8 steam=ready steamid=7 appid=1\nfriend=1 0 x slot=co
 link.changes()
 sv=link.saves()
 assert(sv.slot==nil and sv.saves==nil and sv.convert==nil and sv.steamid=='7','Never from a Steam name')
+-- A read refused for a moment (under Proton, the native part's rename of the next status) is tried again at once, then
+-- keeps the last state: no ghost removed, no session forgotten. Said once. Past 8 refusals in a row, or with the file
+-- gone, nothing is known.
+refuse=1
+assert(#link.changes()==0 and refuse==0 and link.saves().steamid=='7','Tried again at once')
+refuse=2
+local said=link.changes()
+assert(link.saves().steamid=='7','Refused twice: the last state stays')
+assert(said[1]:find('^coop%-status%.txt read refused for a moment %(Permission denied, code 13%)'),tostring(said[1]))
+refuse=14
+for _=1,7 do assert(#link.changes()==0) end
+assert(link.saves().steamid=='7' and refuse==0,'8 refused passes in a row still keep it')
+refuse=2
+link.changes()
+assert(next(link.saves())==nil,'A 9th: nothing known')
+refuse=nil
+files[STATUS]='mod=v proto=8 steam=ready steamid=7 appid=1\n'
+link.changes()
+assert(link.saves().steamid=='7')
 files[STATUS]=nil
 link.changes()
 assert(next(link.saves())==nil,'Nothing read: nothing known')
@@ -648,6 +669,18 @@ assert(Link.parse_settings('daynight=off').daynight==false and Link.parse_settin
 s,notes=Link.parse_settings('daynight=maybe')
 assert(#notes==1 and notes[1]=="settings: line 1: 'maybe' is not allowed for daynight (use on or off); "
     .."daynight stays on" and s.daynight==true,notes[1])
+-- weather (world/weather/weather.lua) and daynight_dark (world/daynight/daynight.lua): on and 50 by default, right
+-- after daynight in a new file; the darkness a whole number from 0 to 100, a bad value keeps 50 with a line.
+assert(Link.parse_settings('').weather==true and Link.parse_settings(Link.DEFAULT).weather==true)
+assert(Link.parse_settings('').daynight_dark==50 and Link.parse_settings(Link.DEFAULT).daynight_dark==50)
+assert(Link.DEFAULT:find('\ndaynight=on\n# Night darkness[^\n]*\ndaynight_dark=50\n# Weather: on or off, on by '
+    ..'default.[^\n]*\n[^\n]*\nweather=on\n'))
+assert(Link.parse_settings('weather=OFF').weather==false and Link.parse_settings('daynight_dark=0').daynight_dark==0)
+assert(Link.parse_settings('daynight_dark=100').daynight_dark==100)
+for _,bad in ipairs({'101','-1','5.5','dark',''}) do
+    s,notes=Link.parse_settings('daynight_dark='..bad)
+    assert(s.daynight_dark==50 and #notes==1,bad)
+end
 -- The pause menu's Online tab: on by default, last in a new file, its comment right after sbo_lobby.
 assert(Link.parse_settings('').pause_tab==true and Link.parse_settings('pause_tab=OFF').pause_tab==false
     and Link.DEFAULT:find('\nsbo_lobby=on\n# Online tab: on or off, on by default.',1,true)
@@ -688,7 +721,7 @@ assert(Link.parse_settings('').photohunt==true and Link.parse_settings('photohun
 s,notes=Link.parse_settings('photohunt=maybe')
 assert(#notes==1 and notes[1]=="settings: line 1: 'maybe' is not allowed for photohunt (use on or off); "
     .."photohunt stays on" and s.photohunt==true,notes[1])
-assert(Link.DEFAULT:find('\ndaynight=on\n# Shortcut saves, a test tool: on or off, on by default.',1,true)
+assert(Link.DEFAULT:find('\nweather=on\n# Shortcut saves, a test tool: on or off, on by default.',1,true)
     and Link.DEFAULT:find('cannot be taken back',1,true) and Link.DEFAULT:find('\nshortcut_load=on\n'))
 assert(Link.parse_settings('shortcut_load=OFF').shortcut_load==false)
 s,notes=Link.parse_settings('shortcut_load=yes')
@@ -1328,6 +1361,16 @@ do
     files[STATUS]=HEAD..'peer=2 name=x room=hotel hall=1_2 hello=1\n'
     link.changes()
     assert(link.room()==nil and link.hall()==nil,'Not from a name')
+    -- A private match's pinned minute (hour=) after the hall: a whole minute, nil without it.
+    files[STATUS]='mod=v proto=4 steam=ready steamid=1\nlink=host lobby=7 owner=1 room=hotel hall=x hour=600\n'
+    link.changes()
+    assert(link.hour()==600 and link.hall()=='x')
+    files[STATUS]='mod=v proto=4 steam=ready steamid=1\nlink=host lobby=7 owner=1 room=hotel hall=x\n'
+    link.changes()
+    assert(link.hour()==nil)
+    files[STATUS]=HEAD..'peer=2 name=hour=5 hello=1\n'
+    link.changes()
+    assert(link.hour()==nil,'Not from a name')
 end
 -- A ghost slot's files (slot k from 1, online/partner/ghosts.lua): her table, our display and the ghost's path, each
 -- with -<k>; her name from the member line holding slot k; her table's generation and count from the engine line's
@@ -1520,6 +1563,10 @@ assert(engine_lines()==1,'an answer with no count is logged')
 files[STATUS]=HEAD..'friend=1 0 Kaanta\nsky=cycle h=12.00 el=65.0 le=65.0 ly=0.0 k=1.000 moon=0 amb=1.000 eve=1.000 '
     ..'ev=0.00 tint=1.00,1.00,1.00 n=114 lit=20 seen=1\n'
 for _,line in ipairs(fresh.changes()) do assert(not line:find('^sky='),'sky= stays out of the log') end
+-- The weather's lines: the amount and the bolt's age move each 250 ms; the native log has each change of its state.
+files[STATUS]=HEAD..'friend=1 0 Kaanta\nwx=on r=xion k=rain a=0.512 w=0.000 m=0.000 au=0 bolt=0,0,0 src=pc cal=1\n'
+    ..'wxf=xion:rain:1763380920:1763381370\n'
+for _,line in ipairs(fresh.changes()) do assert(not line:find('^wx'),'wx= and wxf= stay out of the log') end
 -- coop lion's line, coop gardener fight's, coop tendril fight's, the Shock Bolt's and coop mxiii's too: their spawns=
 -- moves with every enemy that spawns or goes; fight/bosses/enemy.lua and core/enemy.lua log what they read.
 files[STATUS]=HEAD..'friend=1 0 Kaanta\nlion=rows added=78/78 asks=1 spawns=7 char=2/2 skills=15/15 stance=1/1\n'

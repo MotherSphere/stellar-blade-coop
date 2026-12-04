@@ -24,14 +24,16 @@ clone made before that file keeps its CRLF files. With no uncommitted changes, `
 
 ## Lua tests
 
-The Lua tests (`vehicles/bike/`: `drive`, `drive_model`, `fetch`, `model`, `off`, `others`, `park`, `ride`, `rig`,
-`stand`; `core/`: `actors`, `actors_of`, `class_at`, `effect`, `enemy`, `items`, `keep`, `keybind`, `line`, `link`,
-`mask`, `pak_gate`, `picks`, `player`, `row_edit`, `settings_file`, `ue4ss_settings`, `unreal`, `where`, `worlds`;
-`fight/bosses/`: `enemy`, `gardener`, `leviathan`, `lion`, `off`, `tendril`; `eve/`: `chainspin`, `emote`, `flight`,
-`glide`, `off`, `wear`, `wiring`;
+The Lua tests (`vehicles/bike/`: `drive`, `drive_model`, `fetch`, `model`, `off`, `others`, `paint`, `park`, `ride`,
+`rig`, `stand`; `core/`: `actors`, `actors_of`, `class_at`, `effect`, `enemy`, `items`, `keep`, `keybind`, `line`,
+`link`, `mask`, `pak_gate`, `picks`, `player`, `regions`, `row_edit`, `settings_file`, `ue4ss_settings`, `unreal`,
+`where`, `worlds`; `fight/bosses/`: `enemy`, `gardener`, `leviathan`, `lion`, `off`, `tendril`; `eve/`: `chainspin`, `emote`,
+`flight`, `glide`, `off`, `wear`, `wiring`; `eve/ui/`: `tools`, `wheel`; `fight/bosses/ui/`: `viewer`;
 `closet/`: `camera`, `closet`, `cns_import`, `colour`, `dress`, `fits`, `hud`, `json`, `lights`, `menu`, `model`,
-`off`, `options`, `packs`, `presets`, `probe`, `shape`, `slots`, `thumbs`, `wiring`; `cutmenus/`: `devmenu`,
-`mailbox`, `off`; `story/scenes/`: `lines`, `off`, `scene`; `fight/enemies/`: `off`, `wiring`, `wiring_notices`;
+`off`, `options`, `packs`, `pin`, `presets`, `probe`, `shape`, `slots`, `suits`, `thumbs`, `wiring`; `closet/head/`:
+`made`, `stock`, `wear`; `cutmenus/`: `devmenu`, `mailbox`, `off`; `cutmenus/ui/`: `devmenu`; `story/scenes/`:
+`lines`, `off`, `scene`; `fight/enemies/`: `off`, `spectate`, `wiring`, `wiring_notices`;
+`online/auth/`: `auth`, `off`; `online/mmo/`: `hash`, `mmo`, `off`;
 `online/group/`: `group`, `off`, `region_tabs`, `travel`; `online/lobby/`: `arrival`, `commands`,
 `halls_rows`, `off`, `sbo`, `wiring`; `online/lobby/ui/`: `lobby`, `lobby_model`; `main/`: `bike`, `boot`, `collide`,
 `fishing`, `guide`, `gun`, `idle`, `input`, `keep`, `loader`, `match`, `menu`, `pass`, `photohunt`, `race_match`,
@@ -54,9 +56,13 @@ The Lua tests (`vehicles/bike/`: `drive`, `drive_model`, `fetch`, `model`, `off`
 `online/modes/sp/`: `coop`, `off`, `sp`; `online/modes/sp/economy/`: `contract`, `economy`, `ledger`, `rules`, `shop`;
 `online/saves/`: `off`, `saves`; `online/session/`: `booth`, `chat`, `commands`, `join`, `off`,
 `wiring_cycle`, `wiring_dlc`; `online/session/ui/`: `create`, `create_model`, `sessions`, `sessions_model`;
-`world/daynight/`: `daynight`, `off`, `rule`, `wiring`; `story/together/`: `off`, `snapshot`, `wiring`, `wiring_dump`;
-`ui/`: `text`; `ui/kit/`: `guide`, `hud_parts`, `kit`, `model`, `notice`, `pause_tab`; `ui/text/`: `culture`;
-`world/objects/`: `off`, `wiring`;
+`world/daynight/`: `daynight`, `off`, `rule`, `wiring`; `world/weather/`: `aurora`, `clouds`, `commands`,
+`engine_fog`, `off`, `rain`, `rule`, `sand`, `storm`, `toxic`, `toxic_look`, `weather`, `wet`, `wind`, `wiring`;
+`story/together/`: `off`, `snapshot`, `wiring`, `wiring_dump`;
+`ui/`: `text`; `ui/kit/`: `guide`, `hud_parts`, `kit`, `model`, `notice`, `online_model`, `online_page`, `pause_tab`,
+`wheel`; `ui/text/`: `culture`;
+`world/objects/`: `off`, `wiring`; `world/teamshop/`: `off`, `shop`; `world/xionlift/`: `lift`, `off`, `spot`, `wiring`,
+`xionlift`;
 `fight/gunmode/`: `aimrot`, `cost`, `dpad`, `engine`, `g1_gates`, `helpers`, `ik_pin`, `input_memo`, `laser`, `morph`,
 `nikke`, `off`, `release`, `rifle_frame`, `state`, `stock`, `stop`, `texts`, `v4_rules`)
 run the scripts, with fake UE4SS objects for those that call the engine. In the capture test, any write to the fake EVE
@@ -199,30 +205,30 @@ fails the test. The `main/` tests load `main/fixture.lua` first, with UE4SS stub
   mount refusal with its reason and nothing written, the mount's order and the dismount backward, the lean (the math
   library looked up once a ride), `bike_pose`'s two ways (on the rig way: the rig made in her body or the spare body,
   fields 8 and 9 written, a gone rig, an outfit change, a lost hook hooked again once and ending the ride the second
-  time within 1 s, the rig released after Ctrl+R, the rig kept through photo mode, `pose_source`; on the hold way: the
-  riding clip played again or ending the ride, read in the 250 ms pass only, as no frame reads the status), the 250 ms
-  checks (EVE down read from the status line's `bike_life=` with no session, or from
-  the session's life state without that word), `coop-bike.txt` and its restore after its own drive's
-  (`vehicles/bike/drive.lua`), `coop bike status` and `tune`, a mount refused while the races' drive runs, `idle_part`
-  (the part the capture leaves out) before the part, on and off the bike, after a ride ended on a fault, after a reload
-  and at `bike=off`, the part's `SBO_Bike` tag (a tag that does not hold makes no part), the earlier load's part found
-  at a reload's first tick with the preload at `fault` and removed by the first pass at `bike=off`, another mod's
-  component on the bike's mesh never hidden, used or removed. With a fake `vehicles/bike/stand.lua` it covers the parked
-  bike: made after the part, parked where a dismount by the key leaves her, at the last ground pose after a forced one
-  (none kept on a `Movable` base) or where it stood before the mount, hidden while she rides or a cutscene holds her,
-  removed for a new EVE; a mount refused far from it (a bike 300 cm straight below her is `3 m away, ahead of you`), on
-  another map or before it is back, else made onto it by a teleport, or where she stands when the teleport is refused;
-  the prompt once each time she comes within reach; the record per account and save (a Load Game during a ride writes
-  the old save's record, a park made before the first key is written at that key, an unreadable file, nothing read or
-  written in an SBO lobby); the stand's path swept after a reload, a reload while she rode parking at her feet, `coop
-  off` and `bike=off` removing it with its place kept; its bike line at each change, sent again after a failed write;
-  the paid fetch at a Xion camp (offered after a far or another-map refusal, paid by a press within 5 s, one start for
-  every press during the payment, too little money and a failure said, never within reach, in an SBO lobby or away from
-  a camp; the money's name from `game_text` on the screen's words, `betacrystal` in the English copy of another
-  language, for a name over 32 bytes and in an offer past 200 bytes); the paint of the part and the parked bike for
-  EVE's outfit within a second, put back for another outfit and on the part at `coop off`; a parked bike made after
-  `coop off` at the freed address and path of the removed one painted again; the `paint on for <mesh>` or `paint off
-  for <mesh>` end of `coop bike status`;
+  time within 1 s, the rig released after Ctrl+R, the rig kept through photo mode, photo mode opened while she rides the
+  rig with no unhook, hook or remove, `pose_source`; on the hold way: the riding clip played again or ending the ride,
+  read in the 250 ms pass only, as no frame reads the status), the 250 ms checks (EVE down read from the status line's
+  `bike_life=` with no session, or from the session's life state without that word), `coop-bike.txt` and its restore
+  after its own drive's (`vehicles/bike/drive.lua`), `coop bike status` and `tune`, a mount refused while the races'
+  drive runs, `idle_part` (the part the capture leaves out) before the part, on and off the bike, after a ride ended on
+  a fault, after a reload and at `bike=off`, the part's `SBO_Bike` tag (a tag that does not hold makes no part), the
+  earlier load's part found at a reload's first tick with the preload at `fault` and removed by the first pass at
+  `bike=off`, another mod's component on the bike's mesh never hidden, used or removed. With a fake
+  `vehicles/bike/stand.lua` it covers the parked bike: made after the part, parked where a dismount by the key leaves
+  her, at the last ground pose after a forced one (none kept on a `Movable` base) or where it stood before the mount,
+  hidden while she rides or a cutscene holds her, removed for a new EVE; a mount refused far from it (a bike 300 cm
+  straight below her is `3 m away, ahead of you`), on another map or before it is back, else made onto it by a teleport,
+  or where she stands when the teleport is refused; the prompt once each time she comes within reach; the record per
+  account and save (a Load Game during a ride writes the old save's record, a park made before the first key is written
+  at that key, an unreadable file, nothing read or written in an SBO lobby); the stand's path swept after a reload, a
+  reload while she rode parking at her feet, `coop off` and `bike=off` removing it with its place kept; its bike line at
+  each change, sent again after a failed write; the paid fetch at a Xion camp (offered after a far or another-map
+  refusal, paid by a press within 5 s, one start for every press during the payment, too little money and a failure
+  said, never within reach, in an SBO lobby or away from a camp; the money's name from `game_text` on the screen's
+  words, `betacrystal` in the English copy of another language, for a name over 32 bytes and in an offer past 200
+  bytes); the paint of the part and the parked bike for EVE's outfit within a second, put back for another outfit and on
+  the part at `coop off`; a parked bike made after `coop off` at the freed address and path of the removed one painted
+  again; the `paint on for <mesh>` or `paint off for <mesh>` end of `coop bike status`;
 - `vehicles/bike/rig_test` covers `vehicles/bike/rig.lua` with fake UE4SS objects: the follower rule (hung on her main
   mesh with no socket, no anim instance of its own and a mesh; the bike part left out by its address; address order),
   the rig made hidden, posing while hidden, its cloth off, snapped to her main mesh with the clip looped, a rig that
@@ -254,9 +260,10 @@ fails the test. The `main/` tests load `main/fixture.lua` first, with UE4SS stub
 - `vehicles/bike/fetch_test` covers `vehicles/bike/fetch.lua` over a fake EVE, player controller and native part: the
   price and its timings, the count asked first, one payment at a time, too little money refused with the count and
   nothing removed, an answer to an earlier ask never counted, the remove's five arguments (`1`, her GUID, `BetaCrystal`,
-  `500`, `-1`), paid once the count fell by 500, paused time not counted toward the 10 s, a failure when it does not
-  fall or when no answer comes, a read whose answer was lost (`coop gift`'s answered after it) asked again with its
-  number after 1 s, the numbers from 32768;
+  `500`, `-1`), paid once the count fell by 500, paused time not counted, a late fall (after 10 s of play) still paid
+  and logged, a failure after 60 s of play without the fall that names the last count read, a read after the remove with
+  no answer or a failed read asked again, a failure when no answer comes before the remove, a read whose answer was lost
+  (`coop gift`'s answered after it) asked again with its number after 1 s, the numbers from 32768;
 - `cutmenus/mailbox_test` builds each `coop gift` notice through `tell` from a words table with a mark before and after
   every gift word and another mark around `friend`. It fails when a notice has text in front of or behind the word it
   was built from (an English literal, or English added to a word). With no name from the link, it checks that the
@@ -266,7 +273,7 @@ fails the test. The `main/` tests load `main/fixture.lua` first, with UE4SS stub
   that a new mailbox (the next game start) gives back, or the log says they could not be given back.
   `main/boot_test` checks that `cutmenus/wiring.lua` hands it `M.tell`;
 - `online/partner/capture_test` also covers SBO's bike left out of the parts while EVE does not ride (`leave_out`, asked
-  once a look): an outfit of 16 parts keeps them all; while she rides the bike is part 1 and the last follower goes;
+  once a look): an outfit of 32 parts keeps them all; while she rides the bike is part 1 and the last follower goes;
   getting on or off starts a new generation; another component on the bike's mesh stays a part; her body on the bike's
   rig (`pose_source`, asked once a look): her main mesh, two followers and a ponytail with no leader give the table
   without the rig except part 0's `read` object, a new generation; on another mesh the rig's bone count, bone names
@@ -366,6 +373,9 @@ fails the test. The `main/` tests load `main/fixture.lua` first, with UE4SS stub
   each other at every `ui_scale` from 75 to 150 and moved for it; her name, HP and state as on the card, greyed, the
   alert once on DOWN and once on a lost link; hidden with `partner_card` off, while paused, out of a session and in a
   match lobby) and the card following the first member past the handshake on a host whose pair left;
+  `online/group/group_test` the end of SB's death screen after each respawn (told once that its revival ended, by
+  the event name SB's dead HUD compares, before the result line when the result reads alive; never while the life
+  stays down nor in SBO Xion; one log line with no widget and one for a call that raises, the result kept);
   `online/group/group_test` the revive with three players (the nearest member alive within 2 m named in the wait, the
   call and the revived notice; the wait naming the member alive on our map when she is far; no member alive), each
   member's down notice with our revive of her, no down notice nor revived notice for a guest outside the pair on the
@@ -414,7 +424,9 @@ fails the test. The `main/` tests load `main/fixture.lua` first, with UE4SS stub
   `engine=off` line (another build, an engine fault, `coop_off`) with its reason alone in the log line and after 40
   passes with no progress; 128 paths at most; `LoadAsset` and `StaticFindObject` never called; `main/keep_test` the
   keep set up by `main.lua` with the link, `coop-keep.txt` written by the 250 ms pass and the pass that turns it off
-  after `coop off`;
+  after `coop off`. It also reads `kMaxPaths` in `game/keep.h` and checks that `Keep.MAX` is the same. The paths the
+  modules want while `main.lua` builds them fit in it, with no path refused. Most modules are fakes in
+  `main/fixture.lua`, so that count covers only the real ones the fixture loads (53 paths today);
 - `core/class_at_test` covers `object_at`: no walk before the proof, the soft object path once proven, the walk once the
   proof failed; `core/actors_test` a path the keep serves never loaded by `Doro.resolve` (nil when it is missing), the
   find and the load as before until the keep is ready; `story/scenes/scene_test` Lily's five assets wanted, `ready()`
@@ -442,11 +454,13 @@ fails the test. The `main/` tests load `main/fixture.lua` first, with UE4SS stub
   the look to walk as before; `world/maps/matrix13/quest/on_time_test` the arrival talk waiting while the black is up;
   `world/maps/matrix13/level/drone_test` the hook tried once a stay, only once its class is found by name;
 - `ui/kit/model_test` covers the four Who can join values and the Friends join without asking row, shown under Public
-  and Invitation only, then the Online tab row named in `docs/players/interface.md`'s Options paragraph between the
-  bike's key and Reset all keys, the Spectate row (on by default, in effect at once) and the Boss finisher row
-  (First press by default, or The host only). The bike's riding pose row comes after the bike's key (`rig` by
-  default, `rig` read for any word but `hold`). The Options paragraph names it after the bike's key and before gun
-  mode's key; `main/menu_test` the Boss finisher row in the scrolled Options view;
+  and Invitation only, Host a session asking for a second Select within 3 s on a model made with the Online page's
+  confirm set (asked again after 3 s or a move) while the co-op menu's model hosts at once, then the Online tab row
+  named in `docs/players/interface.md`'s Options paragraph between the bike's key and Reset all keys, the Spectate row
+  (on by default, in effect at once) and the Boss finisher row (First press by default, or The host only). The bike's
+  riding pose row comes after the bike's key (`rig` by default, `rig` read for any word but `hold`). The Options
+  paragraph names it after the bike's key and before gun mode's key; `main/menu_test` the Boss finisher row in the
+  scrolled Options view;
 - `online/group/travel_test` covers the host's row in the session list: the rules word at each change, the map and
   nearest camp at once on each map and once a minute at most, from the follow's spawn point read (read again a minute
   later when it found no camp), nothing in a load, as a guest or in a match lobby. A refusal is logged once. For the
@@ -483,7 +497,11 @@ fails the test. The `main/` tests load `main/fixture.lua` first, with UE4SS stub
   cm up, aimed 130 cm above them, its direction kept), one respawn per reason with the revival once 2 s later while
   the life did not move, the 2 s stopped while the line reads `fight=waiting`, each refused respawn with its log
   line, the view back at `spec=0`, the native fault's fallback, the camera over our EVE with no ghost anchor, the
-  switch among the members alive on our map, the watching notice once and `coop spectate test`'s probe and line;
+  switch among the members alive on our map, the watching notice once and `coop spectate test`'s probe and line. The
+  death screen is told once that its revival ended, by the event name SB's dead HUD compares, when our life reads
+  alive 2 s after the respawn, after its fallback or at the probe's line; never while it stays down or was up in
+  between only. No widget and a call that raises each give one log line. Lua hides no widget: any other touch of the
+  fake death screen raises;
 - `online/session/wiring_dlc_test` covers the DLC notice: once a session when the two lists of installed DLCs differ, in
   the menu's language with its English beside. The same DLCs, or no list yet, give none;
 - `online/session/wiring_cycle_test` covers the New Game+ notice: the guest compares with the host, the host with each
@@ -518,13 +536,91 @@ fails the test. The `main/` tests load `main/fixture.lua` first, with UE4SS stub
   `popups on`, a change saved at once with the next pass asking `popups off` or `popups on` once;
 - `ui/kit/pause_tab_test` covers the pause menu's Online tab over fakes: nothing before the game is ready, the class
   loaded with its keeper and the Construct hook once, one button after the game's 8 with the word and the last button's
-  style, none on a second Construct, the button again after a rebuild while paused, a click over the button or RB
-  closing the pause menu once through the native part's close (the widget's CloseSelf never called), the co-op menu at
-  the first tick after the unpause or the give-up line and notice after 2 s, a close refused for now logged once with
-  nothing opened, a close that can never work stopping the tab with one STOP line and `pausetab off`, `pause_tab=off`
-  making nothing and asking `pausetab off`, a refused ask asked again and logged once, a pause menu of another shape
-  stopping the tab with one STOP line and `pausetab off`, then `coop off` stopping it; with the keep, the hook waiting
-  until it settled, then installed from its class with no lookup and no `LoadAsset`;
+  style, the visibilities of the last button and of its `Button_Action` (a button without `Button_Action` stopping the
+  tab with no half-made button left), none on a second Construct, the button again after a rebuild while paused. With
+  no page: a click over the `Button_Action` (its `IsHovered`, while the button's own answers no; the cached geometry
+  never read) or RB closing the pause menu once through the
+  native part's close (the widget's CloseSelf never called), the co-op menu at the first tick after the unpause or the
+  give-up line and notice after 2 s, a close refused for now logged once with nothing opened, a close that can never
+  work stopping the tab with one STOP line and `pausetab off`, `pause_tab=off` making nothing and asking `pausetab
+  off`, a refused ask asked again and logged once, a pause menu of another shape stopping the tab with one STOP line
+  and `pausetab off`, then `coop off` stopping it; with the keep, the hook waiting until it settled, then installed from
+  its class with no lookup and no `LoadAsset`. With a fake page: RB reading the tab, building the page, entering once
+  and showing it, our button focused and the game's Settings button defocused, the shown line and the game's pages
+  now and 0.5 s later; Back in the list closing the pause menu with no co-op menu; Open the co-op menu closing it, then
+  the co-op menu once unpaused; a hovered click entering the same way (by a click, the button of the tab left
+  defocused), each click logging both hover answers in one line, the game's tab one frame after the click; a click on
+  the shown page's Open the co-op menu; the page's mouse look each frame on tab 9; the page hidden when the game shows
+  another tab or closes its menu, forgotten when the master is gone; the entry's `locked` and `none` changing nothing
+  with one line each, `off` and a page that does not build taking the path before the page; a page that turns off
+  while shown (in its keys or in its mouse look) closing the pause menu and opening the co-op menu; `coop off` hiding
+  the page with one close of the game's. The page's nav and click get the clock; their `close` (the Online tab written
+  off on the page) closes the pause menu with no co-op menu after it. An F-key goes to the page's capture only while
+  the page shows; a page that turns off in it takes the fault path. Their `away` and a row's id close the pause menu,
+  then run that row once unpaused (never while paused, the give-up after 2 s with nothing run, a run that raises
+  logged with one line and the tab going on); their `open_menu` and a Test tools page open the co-op menu on that
+  page. A pause menu or a button the game freed is never read from the frame's hover look, a click or LB and RB (the
+  crash of 25 November 2026); a rebuilt row gets the button again; another widget at the kept button's address is
+  not asked;
+- `ui/kit/online_model_test` covers the Online page's arrangement (`ui/kit/online_model.lua`): the categories in the
+  solo state and in an online session with each section's rows, no Test tools category even with module pages in the
+  ctx, no Open the co-op menu row, every row of today's main page and Options placed once or left out with a reason
+  (Options, Close and the module pages), rows hidden by their own show function, empty sections and categories
+  dropped, the same order and the same row tables from call to call (the mute rows in the members' order) and no file
+  of the mod but `ui/kit/online_page.lua` that requires it. Shared world, Combat and Game modes show in both states,
+  Players in an online session only. `owner` names the co-op menu's model page behind each row (Options for its rows
+  and the mute rows, the main page for its rows); Reset all keys, Leave and Host a session (on the page's main page
+  only) run on a second Select within its 3 s window. After `forget` the next Select asks again;
+- `ui/kit/online_page_test` covers the pause menu's Online page (`ui/kit/online_page.lua`) over fakes. Pure: each row's
+  part kind (option, rolling, slider), its words and value as the co-op menu draws them, the cursor over the model's
+  categories solo and while hosting (the list wrapping, right and select landing on the first row, Host a session or
+  Invite a friend, the rows skipping headers and wrapping, select and left there doing nothing, back to the list, back
+  in the list answering `close`, 20 downs in Controls staying inside the 12 slots), no Test tools category and no row
+  that answers `open_menu`, what is under the mouse in the boxes the page places its parts in (`Page.under`: a list
+  item, a row, never a header, a slot past the rows or the gap between list and rows, edges exclusive). Engine: one
+  collapsed canvas added last to the master's root, made in its WidgetTree, empty until the show; the six SB classes
+  each said once as built; each part's Blueprint texts before it enters the canvas, its TextBlocks and calls after; show
+  SelfHitTestInvisible with the first item's PlayFocusAnim, the category's word in the pane with no description and the
+  pane's `Thumbnail` collapsed once (a pane without one logged once); Session's 10 list items and 19 parts at the places
+  of the game's Settings page; right giving Select, StateFocus on Host a session and its words in the pane, Select there
+  asking first; no part made again while the rows stay; a click at the kit's pointer selecting the row under it,
+  opening Find a session's rows (back returning to it), asking first on Host a session, nothing on a header or with no
+  pointer, a click on another category; the mouse look every 0.1 s (the first look moving nothing, the item the mouse
+  moved onto taking the cursor, a resting mouse never moving it after the keys did, a header or no pointer moving
+  nothing); the game's eight pages by name with their state; a look refused logged once; a class whose Create raises
+  drawn with TextBlocks and Borders, one line for it, the others the game's; a canvas that cannot be made turning the
+  page off with one line. Pure: what a press asks of each kind of row (`Page.press`: the next or previous value, select,
+  never `open_menu`, nothing on left or right of an action or key row, `sub` on a sub-page's row: select, then left
+  and right on a rolling one only) and which press a click at x makes on a row
+  (`Page.word_at`: the halves of the value part from 1286 to 2246, select elsewhere). Engine, through the co-op menu's
+  model and a fake act and bind: right, left and select on Who can join (the value written, the select sound, the part
+  made again, Friends join without asking hidden and skipped, the wrap), Players held at 4 with the refusal sound and no
+  note, the slider made again at 3, a click on each half and on the title, a refused write with its note in the pane
+  until a move, nothing on left or right of Host a session and Join with a code, Host a session asking first (its
+  question in the pane), hosting in place on a second Select within 3 s and asking again 4 s later, the Online tab
+  written off answering `close`, Copy my code refused and gone once the code went, Leave asked again after a move of the
+  keys, of the mouse look or of a click and after its 3 s window, its question in the pane, Copy my code run in place, a
+  run refused with its why, a mute row kept under the cursor when the row above it goes and muted by select too, Remove
+  and Reset all keys asking first then running, a key row waiting (Press a key, the capture words, a key refused or
+  taken, Enter for the default, back to stop, the keys and the mouse moving nothing), Write a bug report solo and Invite
+  while hosting run in place, Chat while hosting answering `away` and its id with the confirm cue and nothing run, no
+  Test tools list item though the ctx has a module page. Guide shows its rows in Help's place: a header, one row a
+  guide page with SB's value word off, its body in the pane, the list kept with Help selected, nothing run or sounded
+  on a page, back on Guide with the focus sound, a click opening it, a click on a list item leaving it. An act that
+  raises turns the page off. The state read again every 0.25 s while the page shows: an online session that begins
+  adds Players second with the cursor kept on Who can join, no sound and no act; a change before 0.25 s waits for the
+  next read; the cursor's row gone (Host a session once hosting) puts it on Invite a friend with the pane's question
+  cleared; a first Select of Leave survives a read that changes nothing; a read that
+  raises turns the page off. Find a session through a fake of the Sessions screen's `enter`, `texts` and `ask`: Search
+  with the tab, Refresh, a header naming the tab over the sessions with their values, the status and footer in the pane
+  on Search, a session's details on its row, right and left on Search asking `tab` with the select sound, Refresh asked
+  with the confirm sound then refused with the seconds left in the pane, a join answering `close` or refused, the list
+  read again (a status in the header, the cursor on Search), the sub-page gone when an online session begins or the
+  sessions go off, back on Find a session, Select refused with the `not shown` line while they are off. Join with a
+  code through a fake of the code box's `chars` and `join`: seven places reading `_` and Join reading `___-____`, right
+  from an empty place giving 0 and left Z, the wrap, Join refused with the box's words in the pane, `0CS-CBMH` joined
+  answering `close`, the places kept at a read of the state and empty at the next open, Select refused while the box
+  is off;
 - `world/daynight/rule_test` covers `world/daynight/rule.lua`: every row of the map table (keys in lower case, each open
   row complete for its kind of sky, the fixed maps, an unknown map), the rules in their order (SB's screens and
   cutscenes ignored, Xion's story night before photo mode, photo mode's hold whatever the hour, a test pin before Night
@@ -569,7 +665,10 @@ fails the test. The `main/` tests load `main/fixture.lua` first, with UE4SS stub
   `quests_asks`, `world_asks`, `scenes_asks`, `puppet.active`, `ghost_start`, `race.armed` (in the pass and in the
   frame), `sbo.active` (before and after `coop off`), `group.photo`, `group.cut`, `booth.near`, `hud.marking`,
   `photo_pause` and `puppet.rebuild` each raise in two runs of their loop: no error leaves the loop and one line is
-  logged under the module's name;
+  logged under the module's name. So do `chat.fail` after a line `link.say` refused, the four `is_open` reads given to
+  the menu's slow pass (`box`, `code_box`, `approval`, `saves_ui`) and, in the frame after Enter asked for the chat's
+  box, `approval.is_open`, `lobby.is_open` and `box.open`. Each run still reaches the menu's slow pass or the end of
+  the frame;
 - `main/boot_test` checks that the usage line names `coop guide`, `coop teamshop` and `coop spectate`, which
   `docs/usage.md` lists as player commands;
 - `main/loader_test` covers `main/loader.lua` alone with fake modules: every export the stub before any `new` runs (also
@@ -596,9 +695,27 @@ fails the test. The `main/` tests load `main/fixture.lua` first, with UE4SS stub
   frame time line with its longest frame and 250 ms pass, their counts over 16 ms and over 50 ms, and the longest call
   of five modules, and the gap lines (a frame over 100 ms after the last, with the 250 ms pass in the gap or none, at
   most 200 a minute), then `INSTALL.md` and `docs/players/interface.md` both saying the mod reads any controller the
-  game reads. For spectate it covers the pad's left and right that nothing else took switching the member watched
-  (the co-op menu open takes them first), the Left and Right arrows the same way (never A, Q or D, nothing while it
-  does not watch) and the camera's frame call right after the ghost's place;
+  game reads. The Online page's act and bind reach the co-op menu's own code with the words and values read again at
+  each call: a value written and logged as the menu writes it, a confirm in French with the co-op menu never opened
+  (Leave's and Host a session's), a key refused on a clash as the file holds it now, a key taken with `host_key=none`
+  written, `pause_tab=off` in effect at once, Host a session asking `host public 4` with no screen opened (the line the
+  Create a session screen's Start asks through `online/session/wiring.lua`), Invite asking `invite`. An F-key goes to
+  the pause tab's capture while a key row of the page waits. Otherwise it runs as before. The tab's `away` is the co-op
+  menu's own run of a row that needs the game world: Find a session opens the Sessions screen, Host a session the Create
+  a session screen, Write a bug report asks `report` and puts its words on the notice line. The tab's `open` with a
+  module page (the co-op menu's own `pages`) opens the co-op menu on that page, with none on its main page.
+  `main/menu_test` did not change when the co-op menu's rows moved into those functions, nor when its toggle took a
+  module page. While the pause menu's Online page shows, the pad's words, the navigation keys, Enter and Esc go to the
+  tab's `nav` and to no screen (E and F do nothing, RB on Settings still goes to the tab's event); while it does not,
+  nothing changes. The page is built behind its guard and handed to the tab with the native entry and tab read, its ctx
+  giving the model's fields with no module pages, its pointer the kit's, its `sessions` the Sessions screen (its
+  `enter` reaching it), its `code` the code box (`Join.CHARS`, its `join` asking `join 0CS-CBMH`); a page that does
+  not build logs one line. The
+  keys work on. `main/boot_test` covers the two native reads: each of `coop_pause_enter`'s 5 counts and
+  `coop_pause_page`'s 12 as its word or tab, any other count nil and why, an older DLL without them nil and the loadlib
+  reason. For spectate it covers the pad's left and right that nothing else took switching the member watched (the co-op
+  menu open takes them first), the Left and Right arrows the same way (never A, Q or D, nothing while it does not watch)
+  and the camera's frame call right after the ghost's place;
 - `main/match_test` covers `coop match` (search, create, cancel, end, join with a code, leave), search and create with
   the SBO lobby's room and hall words, `coop mute` and `coop unmute` with their usage line, `coop block`,
   `coop unblock` (a SteamID or `all`) with their usage lines and `coop blocked` (the count from the status for one
@@ -641,7 +758,10 @@ fails the test. The `main/` tests load `main/fixture.lua` first, with UE4SS stub
   `online/modes/scoreattack/run_test`, `challenges_test` and `waves_test` hold their Night Operation originals' cases
   for the copies, with what the copy changes: each start refusal with no spawn, a whole Target Practice run from a
   lobby spot, `best_match_targets` kept in `coop-records.txt` beside the solo bests, every abort and, after a death,
-  the in-place respawn (its checks, its 10 s, its result line, the death screen hidden and shown again).
+  the in-place respawn (its checks, its 10 s, its result line, the death screen hidden and shown again). The death
+  screen is told once that its revival ended, by the event name SB's dead HUD compares, before the result line and
+  before the hide when EVE lives, never while she stays down. No widget and a call that raises each change one log
+  line and not the result.
   `online/modes/scoreattack/board_test` covers the card, the in-round board and the result panel on a fake kit, their
   words in the game's language, the notices with the kit off and the HUD's STOP line. `main/scoreattack_test` covers
   the pass line and the `coop off` stop through `main.lua`, then the wiring on a fake run, SB's chair sit-out with
@@ -750,6 +870,8 @@ fails the test. The `main/` tests load `main/fixture.lua` first, with UE4SS stub
   loaded or EVE is too far, one spawn a load, a guard kept after a Lua reload, none after `coop recruiter off`). It
   checks the arm call right after the spawn and at a guard already there, before any check. It runs the looks every 3 s
   until +30 s with a guard who comes at +9 s, one who never comes and one 4 m off the point;
+- `online/modes/nightop/recruiter_text_test` also checks that `ui/text/culture.lua`'s `CULTURES` holds exactly the
+  culture names of the recruiter's `TEXT`, the names `ui/text_test` reads;
 - `ui/kit/wheel_test` covers the wheel (`ui/kit/wheel.lua`) on a fake kit: the slot under a direction for 3 to 6
   slots, the stick's sectors, the pages split (11 emotes as 6 and 5), the game's piece sizes and pivots at 80 %, the
   open (the input taken with no cursor, the mouse centred), pointing with the stick and the mouse (past 60 units, once
@@ -774,7 +896,8 @@ fails the test. The `main/` tests load `main/fixture.lua` first, with UE4SS stub
   not. It also checks that a root built while its look warms holds each texture it wanted once
   warmed, so a GC before the next build frees none of them. With the keep, every asset path and part class is wanted,
   no warm-up lookup runs until the keep settled (the root is built in its flat look meanwhile) and no `LoadAsset` runs
-  after;
+  after. The Online page's sounds by path and volume: the Settings focus cue, the tab cue, the Settings confirm cue
+  and `ui_beep`;
 - `online/lobby/ui/lobby_test` covers the lobby menu and settings on fake SB parts: layout, rows, focus looks, the leave
   question, the countdown, the kit drawing that stands in for a part the game cannot make (row labels, settings items,
   the leave question with Yes and No, the countdown's seconds), the lines logged as the screens open and close and the
@@ -794,7 +917,10 @@ fails the test. The `main/` tests load `main/fixture.lua` first, with UE4SS stub
   their scroll window, the details pane and footer, Select asking to join, the mouse (a resting mouse moves neither the
   cursor nor the list), the closes by itself, the input given back, parts made again after a root build, the kit drawing
   for a part the game cannot make (rows, headers, hints, the tab keys) and the log lines. No part is focused or sent a
-  call outside the allowed list;
+  call outside the allowed list. The Online page's three: `enter` asking for the tab's search with its line, no input
+  taken and nothing shown; `texts` giving the tab, Refresh's word (SB's Cancel while the search runs), the status, the
+  footer and the rows with their values and details; `ask` changing the tab with its search, refreshing as Refresh does
+  (nothing inside the 5 s gap) and joining a row of the last texts with its line;
 - `online/session/ui/sessions_model_test` covers a tab's rows and status from the native part's list, what Refresh and
   Select ask for, the cursor, the region and camp keys and the rules word read back (any other shape gives none);
 - `online/session/ui/create_test` covers the Create a session screen on fake SB parts: it opens in a world on the values
@@ -832,7 +958,10 @@ fails the test. The `main/` tests load `main/fixture.lua` first, with UE4SS stub
   the longest place and target names for 60 minutes, a target taken, each sit-out and each stop of the photo checks, a
   photo's words with the longest target; with the UI off GO, the end, the first three, the place and a new best). Its
   card's title line and target rows (the longest target name with two-digit numbers, a taker's name cut to 19
-  columns), its last line and the result panel's heading, line and notes stay within their columns;
+  columns), its last line and the result panel's heading, line and notes stay within their columns. The pause menu's
+  Online page has a word for each category and section of `ui/kit/online_model.lua` and for no other id; in every
+  language a category's word fits the page's list item (16 columns), a section's word fits 40. The culture names come
+  from `ui/text/culture.lua`'s `CULTURES`, a shared piece, not from a module's file;
 - `online/lobby/arrival_test` covers the hold at a lobby arrival: nothing without a lobby warp or before its new
   controller; SB's black up and the kit veiled at the next pass; held while anything is missing, then lifted once with
   one line; the 8 s cap, which lifts whatever is missing and names it, also when the missing items cannot be read; a
@@ -847,7 +976,9 @@ fails the test. The `main/` tests load `main/fixture.lua` first, with UE4SS stub
   mouse (SB's own buttons or the panel's rows, nothing elsewhere), the mouse cursor shown, each player asked once a
   lobby, the 60 s left to the native part. For the joiner's wait: Close (a key or a click) leaving the lobby, a let in
   or a refusal closing it. Then `coop ui reset`, `coop off` and a name with `<` or `>`. It also covers the feed's join
-  and leave lines in SB's words (`Join.feed`);
+  and leave lines in SB's words (`Join.feed`), `Join.CHARS` against `kCodeDigits` in `native/src/link/protocol.h` (each
+  character a valid code in each place) and the box's `join` with the box closed: a code run, a code with places not
+  picked refused in English or French with nothing run, the run's refusal as its why;
 - `online/lobby/halls_rows_test` checks the hall lobbies' 181 rows (5 worlds, 5 zones, 171 seats) against
   `online/lobby/halls_rows.h` and `online/lobby/sbo_maps.lua`, then the title's ask: none without the lobby pak, once
   with it on the co-op save files, read back; a refusal, a fault or rows that read back wrong keep the lobby in Xion
@@ -1057,7 +1188,8 @@ and `tools/install.py` names its program after that path (`tests/native/game/cod
 
 ### Link
 
-- `link_protocol_test`: the text protocol, with a fuzz loop, the requests from Lua (`coop fight` with its `place`,
+- `link_protocol_test`: the sky request's tail (`<dark> <wx> <region>`) with its bounds, the weather requests (`want`,
+  `set`, `clear`, `bench`) and those it refuses; the text protocol, with a fuzz loop, the requests from Lua (`coop fight` with its `place`,
   `aggro-host`, `bosses <boss %>`, `finish-host` (only right after the bosses percent), `reactions`, `resist`,
   `spawns`, `extra <n>` and `filter` words,
   `fight stagger <0|1> <0|1>` and its `pilot` requests, `test target` and the boss tests included; `coop fight pvp` and
@@ -1095,7 +1227,7 @@ and `tools/install.py` names its program after that path (`tests/native/game/cod
   lines (places within 10,000,000 cm, a yaw within 360, the six reasons) and the `rest` line (a zone alias, a SteamID
   other than 0) with a fuzz seed each, Lua's `spot?`, `spot`, `rest` and `travel spot` requests,
   `spectate on|off|status|test` and nothing else, a player's life from her vitals (life state 2 read as Coma before
-  the 0 HP rule), then protocol 29 refusing a protocol-28 lobby and line;
+  the 0 HP rule), then protocol 34 refusing a protocol-29 to protocol-33 lobby and line;
 - `link_core_test`: the link against the shared fake Steam, and two links through it with the handshake both ways,
   channel 1 and channel 2 with their checks, the photo line, the chat and vitals lines, Night Operation's night line, a
   mode line before the handshake that never reaches Lua, an
@@ -1212,6 +1344,62 @@ and `tools/install.py` names its program after that path (`tests/native/game/cod
   block`, our own) and its order by ping; the Friends tab's walk (a lobby read only once Steam answered, dropped after 5
   s with no answer); the list search's refusals and a match search ending it; the row cleaner; `sbo_ping` waiting for
   Steam's ping location; a new Steam name reaching `sbo_host` within 5 s;
+- `link_proof_test`: the SBO peer proofs ([SBO sign-in](../online/auth.md#what-other-players-see)) through the same
+  fake Steam, with a fake checker: the host of a Public online session writes her proof in `sbo_proof` and again when it
+  changes; Friends only and Invitation sessions carry none; the joiner's first hello to the host ends with her proof;
+  a joiner whose proof fails, or any proof with no checker set, is refused with the reason and counted; a host whose
+  proof fails is left before any hello and counted; a joiner with no proof yet holds her hello until her login brings
+  one, then leaves once if the login ends without one; a running session is never checked again; the Public tab hides
+  a row whose proof fails or is missing; quick match skips a Public match lobby whose owner's proof fails; a new owner
+  writes her proof; a host whose proof lapses keeps her session while new joiners leave; a proof signed with a key we
+  lack waits, unanswered and uncounted; in a Public match lobby, a member with no valid proof who greets a guest and
+  never the host is refused by that guest and counted, never answered or linked; a match guest with no proof yet greets
+  no member, then links with all once her login brings one;
+
+### SBO sign-in
+
+The headers of `native/src/online/auth/` ([SBO sign-in](../online/auth.md)). The ES256 vectors in
+`tests/native/online/auth/vectors.h` were made once with
+`node tests/native/online/auth/make_vectors.mjs > tests/native/online/auth/vectors.h`, from a throwaway P-256 key that
+stays in memory, never the server's. Run it again only to change a vector.
+
+- `online_auth_ticket_test`: the Web API ticket's Steam facts (`ticket.h`), its hex and its length kept within the
+  array;
+- `online_auth_json_test`: object members, array elements, string escapes, the size and depth caps, integers and
+  base64url (`json.h`);
+- `online_auth_jwt_test`: the proof's parts and claims, junk refused (8 KB, a NUL byte, padding, spaces), the time
+  window with its 60 s leeway, the CNG key blob, a JWKS with members and keys the mod does not use, `check()` over a
+  fake verifier, a key id our keys lack, the key ring, which takes the fallback key only while no JWKS fetch gave a
+  key (`jwt.h`, `keys.h`);
+- `online_auth_login_test`: the server's answers, the requests the gate holds and the ones that drop a held one, the
+  login's states, the renewal and retry waits, a ban, a PC clock hours off, the newest public ask held and the status
+  line (`login.h`);
+- `online_auth_endpoint_test` and `online_auth_endpoint_test_SBO_AUTH_LOCAL`: one test, built twice by
+  `tools/install.py`, the second time with `-DSBO_AUTH_LOCAL` (see
+  [Local sign-in test build](building.md#local-sign-in-test-build)). Each checks `kEndpoint` (host, port, TLS, the
+  `X-Forwarded-Proto` header, the proxy choice), the headers a request adds, the line `coop-link.log` gets at load and
+  the status line's `local` word for its own build (`login.h`);
+
+### SBO shared world
+
+The headers of `native/src/online/mmo/` ([SBO shared world](../online/mmo.md)), written from SBO-Server's
+`docs/relay.md`, realm wire revision 1.
+
+- `online_mmo_wire_test`: the header and nonce of `docs/relay.md`'s two test vectors, the size of each message the
+  game sends, every relay message read back, each rule that drops a whole datagram, the replay window and the wrap of
+  u16 numbers (`wire.h`);
+- `online_mmo_session_test`: hellos every 500 ms and the end after 10, presence 10 a second and never before a place,
+  ping every 2 s, the ack of a rel, rel numbers in order only, the roster, mid and far sets by tick, chat and notice
+  lines with no full SteamID, the clock sample of the lowest rtt, 15 s of silence, the relay's bye and our leave
+  (`session.h`);
+- `online_mmo_join_test`: the join body, every answer of `docs/relay.md`, a 200 whose seat breaks a rule, the action
+  and notice of each answer, the backoff, at most 8 joins in 60 s, each end of a session, the 60 s grace, a map change
+  and the status line (`join.h`);
+- `online_mmo_json_test`: online.mmo's copy of `online_auth_json_test` (`json.h`).
+
+`tools/wine_realm.py` builds `tests/wine/realm.cpp` and runs it under Proton's wine: `glue/realm_crypt.h` against the two
+vectors, a flipped tag bit, another session and the other direction refused, then two UDP sockets on 127.0.0.1. With
+`--live <port> <session> <key>` it plays one session against a running `sbo-world`.
 
 ### Poses
 
@@ -1305,7 +1493,8 @@ and `tools/install.py` names its program after that path (`tests/native/game/cod
 - `game_twins_test`: the co-op save copies on a temporary folder: the game's save check, the name check on every
   write (the SBO session record `StellarCoopSBO0N.bin` included), the manifest, the backup before the first copy,
   torn reads and failed writes, the requests and the switch against a fake game (refused during SB's own reload too),
-  the plant of a built save as one co-op copy with its mark, and the export's refusal of a planted copy;
+  the plant of a built save as one co-op copy with its mark, the export's refusal of a planted copy, and the team items
+  named only in the record of limited buys (`SBShopHistory`) left out of that refusal;
 - `game_rotation_test`: the per-save copies' folder: the names it accepts (`<UTC>.sav`, `-pre.sav`, `-session.sav`,
   `-replaced.sav`, a `-<n>` after a clash) and every other name refused, a free name on a clash, the drop that keeps
   the 10 newest, spares the open session's two copies, never lists a `-replaced.sav` copy and never lists another
@@ -1689,7 +1878,26 @@ and `tools/install.py` names its program after that path (`tests/native/game/cod
   originals back; the direction a unit vector through the moon's swap; the light the status line prints during a
   glide; a new world, a clock that steps back and an element that comes during a glide; a glide with no element; a
   change under SB's forced settings gliding once they end, a forced pass stopping a running glide; a change drawn at
-  once in a world no pass drew in yet; a waiting array stopping a running glide;
+  once in a world no pass drew in yet; a waiting array stopping a running glide; the ask's packed word with every
+  field at its largest; a pass with the weather asked under a clear sky writing what one without it writes; rain's
+  light and fog on a sunlit element, nothing on a covered one or on the gated path, finite values, max opacity at 1 or
+  under, photo mode holding the rain past its end, an off putting the fog fields back; a storm's lightning flash as two
+  40 ms pulses (2 flashes a bolt), the pass each frame from a bolt seen coming until the unlit values are back, no
+  flash without a bolt, in rain, in a held sky or without the weather in the ask; mist and snow; a sandstorm's fog
+  colour, density, max opacity and view distance scale; a toxic storm's green inscattering, sky light colour and
+  density; its colour gain from 1 or from the element's own, written with its override bit while the byte's other
+  bits stay, an off putting both back;
+- `game_worldclock_test`: the world clock and the weather calendar (`game/worldclock.h`): the hour and the day at :02,
+  the region table's rows of 48 in index order, the same weather twice for 1000 hashed times, the rain, storm and snow
+  rates over 100,000 game days (no rain in the Great Desert, on Spire 4 or in Matrix XIII, no toxic storm in Xion or
+  the halls), the spell lengths, the ramp over the first and last game hour, a spell across midnight, the mist on its
+  regions only, the aurora on about one night in 8, a bolt in a quarter of the windows and none under a storm of 0.5,
+  thunder's delay, the overrides' glide in and out, the newest winning, the oldest dropped, the forecast in time order,
+  the offset rules and their slew, 20 spells pinned;
+- `world_weather_weather_test`: the weather's state words and its `wx=`, `wxf=` and `wxt=` lines
+  (`world/weather/weather.h`);
+- `game_frametime_test`: the frame time ring (`game/frametime.h`): 0 when empty, p50, p95 and p99 of 100 spacings in
+  any order, the last 4096 of 5000 kept;
 - `cutmenus_items_test`: `coop gift`'s inventory read against a fake image laid out like the pinned build: the FName and
   CityHash64 hashes checked against the game's, a count over two instances and along chains of collisions, an item
   EVE does not carry, no manager, bucket or owner, an instance the manager no longer holds, and hostile memory (a
@@ -1740,11 +1948,15 @@ and `tools/install.py` names its program after that path (`tests/native/game/cod
   packs, `<size> <time> <path>` in decimal, sorted by path, the path's spaces and `\` kept, empty text without packs,
   256 lines at most; a path with letters outside ASCII ending in a tab and its copy's name (`coop-cns-pack-<n>.json`,
   numbered from 1 in list order), an ASCII path with none, a path with a tab or a line end left out;
-- `ui_pause_tab_test`: the Online tab's decision on the GameMenu logic's input (RB on the highest enabled tab while the
-  game's tab lock is off opens it; any other tab, action or lock passes the action on to the game; a tab list the game
-  never builds passes too; a press and its release within 500 ms open once) and its pinned slot, function, FName
-  global and offsets, the game's own close of the pause menu with the logic's vtable, type and entry offset, the
-  answers Lua reads from `coop_pause_close`;
+- `ui_pause_tab_test`: the Online tab's decision on the GameMenu logic's input (RB on the highest enabled tab and LB on
+  the lowest, while the game's tab lock is off, open it; any other tab, action or lock passes the action on to the game;
+  a tab list the game never builds passes too; a press and its release within 500 ms open once, on any tab, so the
+  release after Lua entered tab 9 is dropped; that latch drops only the shoulder that opened; on tab 9 the game's Back
+  is held with or without the lock while LB, RB and the pause key pass) and its pinned slot, function, three FName
+  globals and offsets, the game's own close of the pause menu with the logic's vtable, type and entry offset, the
+  answers Lua reads from `coop_pause_close`, `coop_pause_enter` and `coop_pause_page`; `page_of` over a fake of the
+  game's tab to page map (a two-entry chain, an empty bucket, a map with no entry, the inline bucket, a chain that loops
+  ending after 16 hops) and the tab answer (1 to 9 kept, any other number 10);
 - `online_session_options_test`: the game's Tutorial and RecordPopup options during online play (an option On at link
   forced Off with On kept, the save slot handed the kept value while it is forced, the value back at unlink; an option
   already Off left alone; the player's On during online play kept with no new force until unlink; a value the game never
@@ -1755,8 +1967,10 @@ and `tools/install.py` names its program after that path (`tests/native/game/cod
   save slots, the registry lookup over a fake map (on the heap and inline buckets, a key further along its chain, an
   empty map, no bucket, an index out of range, a chain that loops, a read that fails) ending in 0, never in a hang;
 - `game_dev_panels_test`: `coop devinfo`'s guard (each read failing alone, refused with its own reason; a close needs
-  neither the flow nor the phase), the plan over every mix of open panels and every ask (the other panel closes, the
-  one asked opens unless it is open), and the two panels' logic types and names;
+  neither the flow nor the phase), the client tick's other open tests (`+0xa21`, `+0xb60` with `+0xb61`, the zone
+  row's type `+0x25`, `FUN_141cf29a0`) each failing alone in the tick's order, the plan over every mix of open panels
+  and every ask (the other panel closes, the one asked opens unless it is open), and the two panels' logic types and
+  names;
 - `game_travel_test`: the follow's fast travel request, its bytes at each offset, each guard refusing with its own
   reason (a respawn in flight included), the call count (three calls in 10 s, a 10 s wait after an accepted call, none
   after a refused one) and the watch over the warp block (pending, warping, arrived, a block cleared before it ran, and
@@ -1913,7 +2127,9 @@ and `tools/install.py` names its program after that path (`tests/native/game/cod
   build, on a `UE4SS.dll` of other bytes and on a cached zip of other bytes. Its dry run and its install say the mod's
   lines, then the UE4SS lines. The tests it runs side by side write their output in their own order and stop at the
   first failure. A native test is built again only when its source, a file it includes, the flags or the compiler
-  changed;
+  changed. `main` refuses `--auth-local` with `--zip` before the tests. A dry run configures `build/windows` with
+  `-DSBO_AUTH_LOCAL=OFF`, or `build/windows-auth-local` with `ON` under `--auth-local`, which it says. Either way the
+  endpoint test is built twice, the second time with `-DSBO_AUTH_LOCAL`;
 - `ue4ss_test.py`: the files under `ue4ss/`. Each build set is named after its executable. The set's signature scripts
   run under `lua5.4` on made-up matches and, when this PC has Ghidra's copy of build 26123051, on its executable. Its
   `VTableLayout.ini` gives the offsets read in Ghidra. Its `MemberVariableLayout.ini` holds only values read there.
@@ -2051,6 +2267,12 @@ and `tools/install.py` names its program after that path (`tests/native/game/cod
   and gives the address read in Ghidra (FText constructor 0x142862fc0, GNatives 0x146f17900, GUObjectArray
   0x146ddd240). A PC without that file skips this part and says so. A port points `EXE` at the new build's copy (see
   [Porting](porting.md#the-port-step-by-step) and [SBO UE4SS](ue4ss.md#adding-a-build));
+- `auth_secrets_scan_test.py`: a scan of `native/src/glue/steam.cpp`, `native/src/glue/auth.h` and
+  `native/src/online/auth/` that fails when a call to `event(`, `append(`, `write_text(` or `notice(` names the SBO
+  login's Web API ticket, its API token or a peer proof. It first runs on a planted bad line and a planted good line;
+- `auth_local_scan_test.py`: no release path can make the local sign-in test build. It fails when a file under
+  `.github/`, a file under `tools/` other than `install.py` or a file at the repository's root names `auth-local`,
+  `auth_local` or `SBO_AUTH_LOCAL`, in any case. It first runs on a planted tree with a bad file and a good one;
 - `release_test.py`: `tools/release.py`'s build, upload and publish steps and its refusals, with git, gh and
   `tools/install.py` faked;
 - `save_read_test.py`: `tools/save_read.py` on GVAS bodies built in the test (the header, values, containers, the EVAS
@@ -2071,11 +2293,24 @@ and `tools/install.py` names its program after that path (`tests/native/game/cod
   text files and subprocess text in cp1252, `\n` written as CRLF and no `signal.alarm`. Symbolic links are first
   refused with WinError 1314 (Windows without Developer Mode), then allowed where this machine can make links. Without
   them, `install_test.py` and `save_guard_test.py` print a `not tested` line for each check they skip. Paths keep the
-  separators of the machine that runs it.
+  separators of the machine that runs it;
+- `closet_icons_test.py`: Stellar Closet's glyphs. Each SVG in `tools/closet_icons/svg/` has its PNG in
+  `mod/StellarCoop/Scripts/closet/ui/icons/` and each PNG has its SVG (54 of them). A PNG is 8-bit RGBA at the size
+  `render.py` gives it: 64 px for a small glyph, 256 px for a tile glyph. An SVG has the 256 viewBox, the stroke width
+  of its kind (16 small, 8 tile), round caps and joins and no text. It reads the PNG header with `struct`, so it needs
+  no Pillow;
+- `new_module_test.py`: `tools/new_module.py` on a copy of the trees it edits, in a temporary folder. Each refusal
+  exits with 2 and changes nothing. `--dry-run` changes nothing either. Then it makes a Lua module
+  (`world/nm_lanterns`) and a native one in a nested category (`online/modes/nm_duel`) and checks every file and
+  registration. The tool's own checks pass on the copy (`modules_test.py` and the module's Lua tests). Each file it
+  writes has LF ends. Part 11 of `install_test.py`, the shipped list, passes on the copy.
+
+`tests/wine/smoke.cpp` is run by hand through `tools/wine_smoke.py` ([Building](building.md#toolswine_smokepy)). It is
+outside the gate: `tools/install.py` does not run it.
 
 ## Grouped game test: travel, camp rests and solo areas
 
-These rows need the game on two or more PCs. Every PC runs this build (protocol 29). A PC on a protocol-28 build is
+These rows need the game on two or more PCs. Every PC runs this build (protocol 34). A PC on a protocol-33 build is
 refused at the hello. Read `UE4SS.log` and `coop-link.log` on every PC after each row. None of these rows has run yet.
 
 1. Same map, over 150 m apart: the offer shows. F7 puts the guest on the host's last ground point after the game's

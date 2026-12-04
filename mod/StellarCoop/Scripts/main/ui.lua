@@ -42,14 +42,17 @@ if M.settings then
         for _,name in ipairs(names) do if type(M[name])=='table' then list[#list+1]=M[name] end end
         return list
     end
+    -- The modules' TEST TOOLS pages, read at each draw: an off module's stub gives no title, so no row. The co-op menu
+    -- and the pause menu's Online page (main/input.lua) list the same.
+    function M.menu_pages() return exported({'eve_page','devmenu_page','viewer_page'}) end
     -- While the online sessions are off, Find a session's open refuses: the menu logs why.
     M.menu=require('ui.kit.menu').new({kit=M.kit,link=M.link,settings=M.settings,look=M.look,
         puppet=require('main.loader').view(M,'puppet'),run=M.run,log=log,version=M.VERSION,
         chat=require('main.loader').view(M,'box'),code=require('main.loader').view(M,'code_box'),guide=M.guide,
-        -- The modules' MODES and TEST TOOLS pages, read at each draw: an off module's stub gives no title, so no
-        -- row. Survival Protocol's, the world tiers' and the raid bosses' have no title without SP's SBO mode.
+        -- The modules' MODES pages, read at each draw: an off module's stub gives no title, so no row. Survival
+        -- Protocol's, the world tiers' and the raid bosses' have no title without SP's SBO mode.
         modes=function() return exported({'sp_page','tiers_page','raid_page'}) end,
-        pages=function() return exported({'eve_page','devmenu_page','viewer_page'}) end,
+        pages=M.menu_pages,
         sessions=setmetatable({open=function(...)
             if M.off_modules['online.session'] then return false,'online sessions are off until the mod reloads' end
             return M.sessions.open(...)

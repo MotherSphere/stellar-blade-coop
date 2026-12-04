@@ -20,9 +20,10 @@ local M={print=print,log=log,VERSION=VERSION,folder=folder,commands={}}
 -- The modules in the order their constructors run (the same as before the split; no module depends on it).
 local MODULES={'online.partner','online.modes.nightop','fight.bosses','online.group','online.modes.race','eve',
     'story.scenes','world.maps.matrix13','online.session','online.photo','fight.enemies','story.quests','world.objects',
-    'story.together','online.lobby','vehicles.bike','world.daynight','cutmenus','online.saves','world.teamshop',
-    'fight.gunmode','online.modes.scoreattack','online.modes.fishing','online.modes.photohunt','world.maps.sboxion',
-    'closet','online.modes.sp','fight.tiers','world.raids'}
+    'story.together','online.lobby','vehicles.bike','world.daynight','world.weather','cutmenus','online.saves',
+    'world.teamshop','fight.gunmode','online.modes.scoreattack','online.modes.fishing','online.modes.photohunt',
+    'world.maps.sboxion','closet','world.xionlift','online.auth',
+    'online.mmo','online.staff','online.modes.sp','fight.tiers','world.raids'}
 require('main.boot')(M)
 require('main.base')(M)
 require('main.loader').run(M,MODULES)

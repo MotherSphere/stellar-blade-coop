@@ -9,7 +9,7 @@
 -- SkyCreators' time on change and back at an off, Xion's night dome, coop off, a Lua reload that finds the layer by its
 -- tag, an earlier load's dressing put back by a new load that starts off; SBO's own maps: the Sun turned, its intensity
 -- and colour and the SkyLight's scaled, Matrix XIII's exposure bias lowered, each written on change only and put back
--- at an off; the Terrace hall left alone.
+-- at an off; the Terrace hall's day (its lamps, fog cube and Sun temperature); the native line's zone type.
 package.path='mod/StellarCoop/Scripts/?.lua;'..package.path
 local Rule=require('world.daynight.rule')
 local Daynight=require('world.daynight.daynight')
@@ -171,12 +171,12 @@ local o={log=function(m) printed[#printed+1]=m end,
             calls.actors_of_creator=calls.actors_of_creator+1
             return creator_list or {creator}
         end
-        assert(path==SUN or path==SKY_LIGHT or path==VOLUME,path)
+        assert(path==SUN or path==SKY_LIGHT or path==VOLUME or path:find('^/Script/Engine%.[%a]+$'),path)
         calls.actors_of_lights=calls.actors_of_lights+1
         return (lists[eve.map] or {})[path] or {}
     end,
     load=function(path)
-        assert(path==Rule.STARS)
+        assert(path==Rule.STARS or path==Rule.TERRACE.cube)
         calls.load=calls.load+1
         objects[path]=material
     end,
@@ -189,14 +189,39 @@ local function count_logged(pattern)
 end
 local function logged(pattern) return count_logged(pattern)>0 end
 local D=Daynight.new(o)
+assert(D.reason()==nil,'No reason before the first pass')
+assert(D.stars()==0 and D.sky_host()==nil,'No star fade and no sky host before the first pass')
 
 -- 1. First pass on the Wasteland at noon: one ask; nothing more while nothing changes; the map read once per EVE.
 D.slow(false); D.slow(false)
 assert(#asked==1 and asked[1]=='sky cycle 8 0' and calls.map_of==1)
 assert(logged('^daynight: cycle 8 0 %(clock%)$') and count_logged('^daynight: cycle')==1)
+assert(D.reason()=='clock')
+-- The weather's flag and region, the darkness setting: the tail <dark> <wx> <region> once one differs from 50 0 127.
+local wx,region=nil,nil
+o.weather=function() return wx,region end
+wx,region=true,0; D.slow(false); assert(asked[#asked]=='sky cycle 8 0 50 1 0',asked[#asked])
+wx,region=false,0; D.slow(false); assert(asked[#asked]=='sky cycle 8 0 50 0 0',asked[#asked])
+settings.daynight_dark=80; wx,region=nil,nil; D.slow(false); assert(asked[#asked]=='sky cycle 8 0 80 0 127')
+settings.daynight_dark=nil; D.slow(false); assert(asked[#asked]=='sky cycle 8 0')
+world.photo='1'; wx,region=true,0; D.slow(false); assert(asked[#asked]=='sky hold','A hold carries no tail')
+assert(D.reason()=='photo mode')
+world.photo='0'; o.weather=nil; D.slow(false); assert(asked[#asked]=='sky cycle 8 0')
+asked={asked[1]}
 -- 2. daynight=off from the menu: one off; back on: one cycle.
 settings.daynight=false; D.slow(false); assert(asked[2]=='sky off' and logged('daynight: off %(daynight=off%)'))
 settings.daynight=true; D.slow(false); assert(asked[3]=='sky cycle 8 0')
+-- Outside solo daynight=off and coop daynight off count for nothing: the cycle stays; back in solo they count again.
+local solo=false
+o.solo=function() return solo end
+settings.daynight=false; D.slow(false); assert(asked[3]=='sky cycle 8 0' and #asked==3 and D.reason()=='clock')
+-- The engine reads still run there: photo mode holds the hour with daynight=off outside solo.
+world.photo='1'; D.slow(false); assert(asked[4]=='sky hold' and D.reason()=='photo mode',asked[4])
+world.photo='0'; D.slow(false); assert(asked[5]=='sky cycle 8 0')
+local ok_off,why_off=D.command('off'); assert(not ok_off and why_off:find('outside solo',1,true),why_off)
+assert(D.command('hour','12'),'Pinned outside solo with the setting off'); assert(D.command('on'))
+solo=true; D.slow(false); assert(asked[6]=='sky off'); settings.daynight=true; D.slow(false)
+assert(asked[7]=='sky cycle 8 0'); o.solo=nil; asked={asked[1],asked[2],asked[3]}
 -- 3. Photo mode, Night Operation, the SBO lobby. SB's screens, talks and cutscenes are no input
 --    (world/daynight/daynight.lua would raise on a call to o.cutscene or o.screen, which this o no longer has). A pass
 --    with nothing new asks nothing.
@@ -296,18 +321,26 @@ st.el=2; D.slow(false); assert(layer.visible==false and calls.load==1 and dome.h
 -- 13. The fade: a dynamic instance made once; the scalar written only when the fade changed.
 emissive={}; st.el=-5; D.slow(false); st.el=-6; D.slow(false); D.slow(false)
 assert(calls.make_mid==1 and #emissive==2 and emissive[1]==0.25 and emissive[2]==0.5 and layer.visible==true)
+-- stars(): the star fade of the last pass, read by the weather's aurora; sky_host() the first dome's actor.
+assert(D.stars()==0.5 and D.sky_host()==dome_actor and select(2,D.sky_host())==dome,'The dome\'s root second')
+-- A host no longer valid (its sublevel gone, not looked at again yet): none.
+dome_actor.gone=true; assert(D.sky_host()==nil); dome_actor.gone=nil
 -- 14. SkyCreator maps: the actors listed once per world; SetTime(Rule.creator_time(h,5,21)) only when the hour moved;
 --     its own time back at an off.
 eve=new_eve(0x500,F02); st.h=12; D.slow(false); D.slow(false); st.h=12.01; D.slow(false)
 assert(calls.actors_of_creator==1 and #creator.times==2 and creator.times[1]==13)
+-- A SkyCreator map whose dome is not there: the star fade still given (el -6), the host is the SkyCreator.
+assert(D.stars()==0.5 and D.sky_host()==creator and select(2,D.sky_host())==nil,'The fade on a creator map too')
 st.h=12.0117; D.slow(false); assert(#creator.times==3,'A 250 ms step of the hour turns the SkyCreator')
 table.remove(creator.times)
 settings.daynight=false; D.slow(false); D.slow(false)
 assert(#creator.times==3 and creator.times[3]==12); settings.daynight=true
+assert(D.stars()==0,'No star fade while the sky is not ours')
 -- 15. Xion: at el -5 the day dome hides and the night dome shows (its actor, which SB ships hidden); at el -3 both go
 --     back. The night dome's mesh is never touched.
 eve=new_eve(0x600,E04); st.el=-5; D.slow(false)
 assert(xion_day.hidden==true and night_actor.bHidden==false and xion_night.vis_calls==0)
+assert(D.sky_host()==night_actor and D.stars()==0.25,'Xion: the night dome hosts the aurora')
 st.el=-3; D.slow(false); assert(xion_day.hidden==false and night_actor.bHidden==true and xion_night.hidden==false)
 -- Review Focus 5 for the night dome, read through its actor: SB shows it by day, the next look hides it again with
 -- one line; a look that finds it hidden says nothing more.
@@ -331,6 +364,7 @@ assert(added==1 and logged("an earlier load's star layer"))
 local D2=Daynight.new(o); D2.slow(false)
 assert(calls.add_component==added and dome.hidden==true and layer.visible==true)
 D2.slow(true); assert(dome.hidden==false and layer.visible==false)
+assert(D2.stars()==0,'coop off: no star fade')
 -- A new load that starts off while the native part still holds an earlier load's cycle puts that load's dressing back.
 dome.hidden,layer.visible=true,true
 settings.daynight=false
@@ -483,10 +517,62 @@ assert(dead.reads==reads,'A level that is no longer valid is never read')
 assert(count_logged('the sublevel of .*SM_SkySphere2 is unreadable: it is gone; looked up once')==1)
 assert(xion_day.hidden==false)
 streamed[package(Rule.MAPS[E04].day_dome)],creator_list=nil,nil
--- 23. The Terrace hall: nothing looked up, nothing written.
-D=Daynight.new(o); local seen,writes=calls.actors_of_lights,calls.set_intensity+calls.rotate
-eve=new_eve(0x900,'/game/sbo_lobby/lobby_terrace'); D.slow(false)
-assert(calls.actors_of_lights==seen and calls.set_intensity+calls.rotate==writes and asked[#asked]=='sky off')
+-- 23. The Terrace hall gets a day: at el 30 its 24 night* lamps hide, its fog takes the day cube with a white tint and
+--     its Sun 7.5 lux at 5000 K, each written once; at el -10 the lamps show, the star cube, its tint and the cooked
+--     moon (1.4 at 8500 K) come back; a second pass on the same side writes nothing; an off puts everything back.
+do
+    local TERRACE='/game/sbo_lobby/lobby_terrace'
+    local FOG,POINT,SPOT='/Script/Engine.ExponentialHeightFog','/Script/Engine.PointLight','/Script/Engine.SpotLight'
+    local writes={cube=0,tint=0,kelvin=0,lamps=0}
+    local star_cube,day_cube=uobj({name='star'}),uobj({name='day'})
+    objects[Rule.TERRACE.cube]=day_cube
+    local fog_c=uobj({InscatteringColorCubemap=star_cube,InscatteringTextureTint={R=16.5,G=21,B=30,A=1},
+        SetInscatteringColorCubemap=function(self,c) writes.cube=writes.cube+1; self.InscatteringColorCubemap=c end,
+        SetInscatteringTextureTint=function(self,t) writes.tint=writes.tint+1; self.InscatteringTextureTint=t end})
+    local fog=uobj({name='ExponentialHeightFog',Component=fog_c,GetFName=function(self) return FName(self.name) end})
+    local moon=new_light('DirectionalLight',1.4,-45,65)
+    moon.Temperature=8500
+    moon.SetTemperature=function(self,v) writes.kelvin=writes.kelvin+1; self.Temperature=v end
+    local function lamp(name)
+        local c=uobj({bVisible=true,SetVisibility=function(self,v,children)
+            assert(children==false)
+            writes.lamps=writes.lamps+1
+            self.bVisible=v
+        end})
+        return uobj({name=name,LightComponent=c,GetFName=function(self) return FName(self.name) end})
+    end
+    local points,spots={lamp('PointLight_3')},{lamp('SpotLight_1')}
+    for i=1,19 do points[#points+1]=lamp('nightcity'..i) end
+    for i=1,5 do spots[#spots+1]=lamp('nightcounterspot'..i) end
+    lists[TERRACE]={[SUN]={moon},[SKY_LIGHT]={new_light('SkyLight',2.4,0,0)},[FOG]={fog},[POINT]=points,[SPOT]=spots}
+    local function lamps_on()
+        local n=0
+        for _,list in ipairs({points,spots}) do
+            for _,a in ipairs(list) do if a:GetFName():ToString():find('^night') and a.LightComponent.bVisible then
+                n=n+1 end end
+        end
+        return n
+    end
+    local text0=st.text
+    D=Daynight.new(o); st.text=nil; st.el,st.le,st.ly,st.k,st.amb,st.tint=30,30,65,1,1,{1,1,1}
+    eve=new_eve(0x900,TERRACE); D.slow(false); D.slow(false)
+    assert(asked[#asked]=='sky cycle 8 65',asked[#asked])
+    assert(lamps_on()==0 and writes.lamps==24 and points[1].LightComponent.bVisible and spots[1].LightComponent.bVisible)
+    assert(fog_c.InscatteringColorCubemap==day_cube and writes.cube==1 and writes.tint==1)
+    assert(fog_c.InscatteringTextureTint.R==1 and fog_c.InscatteringTextureTint.B==1)
+    assert(moon.intensity==7.5 and moon.Temperature==5000 and writes.kelvin==1)
+    D.slow(false); assert(writes.lamps==24 and writes.cube==1 and writes.tint==1 and writes.kelvin==1)
+    st.el,st.le,st.ly,st.k,st.amb,st.tint=-10,10,245,0.15*0.84375,0.4,{0.7,0.8,1}; D.slow(false)
+    assert(lamps_on()==24 and writes.lamps==48 and fog_c.InscatteringColorCubemap==star_cube and writes.cube==2)
+    assert(fog_c.InscatteringTextureTint.R==16.5 and fog_c.InscatteringTextureTint.B==30)
+    assert(math.abs(moon.intensity-1.4*0.84375)<1e-9 and moon.Temperature==8500 and moon.color==nil)
+    D.slow(false); assert(writes.lamps==48 and writes.cube==2 and writes.tint==2 and writes.kelvin==2)
+    st.el,st.le,st.ly,st.k=30,30,65,1; D.slow(false); assert(lamps_on()==0 and moon.Temperature==5000)
+    D.slow(true)
+    assert(lamps_on()==24 and fog_c.InscatteringColorCubemap==star_cube and fog_c.InscatteringTextureTint.G==21)
+    assert(moon.intensity==1.4 and moon.Temperature==8500 and moon.rot.Pitch==-45 and moon.rot.Yaw==65)
+    st.text=text0
+end
 -- 24. The keep: while the star material is wanted and not in (stars_ready false), dusk makes no load and no lookup
 --     of it; once it is in, the next pass loads the layer's material once.
 do
@@ -519,5 +605,45 @@ do
     assert(calls.add_component==adds+2 and actor.components[1].visible==true,
         'The dome found again at the same address gets a star layer again')
     objects[DOME],streamed[package(DOME)]=dome_actor,nil
+end
+-- 26. A private match's pinned hour (online.lobby's match_hour): its minute asked, reason match hour; gone, the clock.
+do
+    eve=new_eve(0xC00,W)
+    local D7=Daynight.new(o)
+    o.match_hour=function() return 570 end
+    D7.slow(false)
+    assert(asked[#asked]=='sky hour 570 8 0' and D7.reason()=='match hour',asked[#asked])
+    o.match_hour=function() return nil end
+    D7.slow(false)
+    assert(asked[#asked]=='sky cycle 8 0' and D7.reason()=='clock',asked[#asked])
+    o.match_hour=nil
+end
+-- 27. The native line's zone type: a Boss Challenge zone keeps SB's light, the cycle comes back once EVE leaves it.
+do
+    local text0=st.text
+    eve,st.text=new_eve(0xB00,W),'engine=on\n'..NOON:gsub('\n$',' zt=5\n')
+    local D6=Daynight.new(o)
+    D6.slow(false)
+    assert(asked[#asked]=='sky off' and D6.reason()=='Boss Challenge',asked[#asked])
+    st.text='engine=on\n'..NOON:gsub('\n$',' zt=1\n')
+    D6.slow(false)
+    assert(asked[#asked]=='sky cycle 8 0' and D6.reason()=='clock',asked[#asked])
+    st.text=text0
+end
+-- 28. The aurora's host on a world with both a dome and a SkyCreator (F01, F02, B07): the dome first. A map with no
+--     cycle after a night: no star fade.
+do
+    local text0=st.text
+    local path=Rule.MAPS[F02].domes[1]
+    local root=new_root(false)
+    local actor=uobj({RootComponent=root,components={}})
+    objects[path]=actor
+    eve,st.text,st.el,st.h=new_eve(0xD00,F02),nil,-6,23
+    local D8=Daynight.new(o)
+    D8.slow(false)
+    assert(D8.sky_host()==actor and select(2,D8.sky_host())==root and D8.stars()>0,'The dome before the SkyCreator')
+    eve=new_eve(0xD10,'/game/no_cycle_here'); D8.slow(false)
+    assert(D8.stars()==0,'No cycle: no star fade')
+    objects[path],st.text=nil,text0
 end
 print('daynight_test ok')

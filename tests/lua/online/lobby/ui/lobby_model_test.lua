@@ -168,7 +168,7 @@ assert(lobby_row.value=='val.private' and lobby_row.args[1]=='-') -- A guest by 
 local halls_o={role='none',me=me,now=0,halls=true}
 local halls_rows=M.settings(M.view(halls_o),'match',halls_o)
 assert(keys(halls_rows)
-    =='head:ffa,players,finish,tie,respawn,protection,difficulty,equipment,start,head:lobby,lobby,room,version',
+    =='head:ffa,players,finish,tie,respawn,protection,difficulty,equipment,start,head:lobby,lobby,room,hour,version',
     keys(halls_rows))
 local room_row=find(halls_rows,'room')
 assert(not room_row.locked and room_row.value=='random' and room_row.shown=='val.random'
@@ -179,6 +179,18 @@ assert(room_row.value=='station' and room_row.shown=='Station',room_row.shown)
 assert(not find(M.settings(M.view(idle_o),'match',idle_o),'room'))
 made_o.halls=true
 assert(not find(M.settings(M.view(made_o),'match',made_o),'room'))
+-- private_hour_row_cycles: idle, the hour a Private match pins after the Map row: the clock (the default), then every
+-- 3 hours as a minute of the game day, shown as a time. No such row in a lobby.
+local hour_row=find(M.settings(M.view(idle_o),'match',idle_o),'hour')
+assert(not hour_row.locked and hour_row.value=='clock' and hour_row.shown=='val.clock')
+assert(table.concat(hour_row.values,',')=='clock,0,180,360,540,720,900,1080,1260',table.concat(hour_row.values,','))
+idle_o.hour='540'
+hour_row=find(M.settings(M.view(idle_o),'match',idle_o),'hour')
+assert(hour_row.value=='540' and hour_row.shown=='val.hour' and hour_row.args[1]=='09')
+idle_o.hour='13'
+assert(find(M.settings(M.view(idle_o),'match',idle_o),'hour').value=='clock','Not a value of the row: the clock')
+idle_o.hour=nil
+assert(not find(M.settings(M.view(made_o),'match',made_o),'hour'))
 -- Tab match of a score attack lobby: its rules, the challenge as the Challenge row reads it (the host's pick, or the
 -- host's for a guest); idle with score attack picked, its rules with our pick.
 local sa_o={match={state='open',mode='scoreattack',members=2,limit=8},role='host',me=me,last='search',now=0,

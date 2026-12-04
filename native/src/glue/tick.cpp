@@ -47,6 +47,11 @@
 // coop off and the first fault put SB's values back. sky_status() gives coop-status.txt's sky line; the worker logs
 // each change of state.
 //
+// The toxic storm's damage (world/weather/weather_game.inc, world/weather/weather.h): each frame coop_tick runs the
+// damage clock over the toxic amount, Lua's exposure, SB's theater, dialogue box, photo mode and pause tags. A due
+// tick pushes one job on SB's logic list as the shared fight arms its own. In the logic turn the job starts SB's
+// LV_FireZone_Damage at 1 % of max HP on EVE, under its own SEH latch.
+//
 // The SBO lobby arrival's black (online/lobby/arrival.lua): at Lua's loading lift, coop_tick sets the lifetime of each
 // LoadingScreenFadeAuto entry of tag Load to 0 in SB's UI manager (online/lobby/loading.h), under its own SEH latch, so
 // SB's loading controller ends that black with its own end fade.
@@ -264,11 +269,14 @@
 // status() says which source runs (pad=slate or pad=xinput).
 //
 // The pause menu's Online tab (ui/pause_tab.h): once a run the worker swaps the GameMenu logic's input slot of the
-// game's image for a hook on the game thread. RB on the highest enabled tab (Settings), while SB's tab lock is off and
-// Lua's pausetab is on, becomes coop_pad's event 12 in place of SB's wrap to Equipment; every other action runs SB's
-// function with the same arguments. Coop off and a fault of the hook give the slot back. coop_pause_close closes the
-// pause menu for the tab with SB's own close, the one SB's Back runs, so its menu-close save and the shown tab's
-// deactivate run as in the game.
+// game's image for a hook on the game thread. RB on the highest enabled tab (Settings) and LB on the lowest one, while
+// SB's tab lock is off and Lua's pausetab is on, become coop_pad's event 12 in place of SB's wraps; every other action
+// runs SB's function with the same arguments. Coop off and a fault of the hook give the slot back. coop_pause_close
+// closes the pause menu for the tab with SB's own close, the one SB's Back runs, so its menu-close save and the shown
+// tab's deactivate run as in the game. coop_pause_enter enters the Online page, tab 9: it runs the shown page's
+// deactivate as SB's tab change does, then writes 9 as the current tab. coop_pause_page reads the open menu's tab for
+// Lua's poll. While tab 9 shows, the hook keeps every action but the shoulders and the pause key from SB, so SB's Back
+// reaches only Lua. Both exports run on the pinned build before coop off, under the hook's latch.
 //
 // The game's tutorial and record popups during online play (online/session/options.h): once a run the worker swaps the
 // save slots of SB's Tutorial and RecordPopup options, both or neither, for wrappers. Every 250 ms in game, while a
@@ -315,6 +323,7 @@
 #include "game/camps.h"
 #include "game/anim.h"
 #include "game/bike.h"
+#include "game/frametime.h"
 #include "game/keep.h"
 #include "game/theater.h"
 #include "eve/debug_keys.h"
@@ -331,6 +340,8 @@
 #include "online/group/region_tabs.h"
 #include "game/sbo.h"
 #include "world/daynight/sky.h"
+#include "world/weather/weather.h"
+#include "online/mmo/world.h" // The SBO relay's weather lines (glue/tick/weather_worker_shared.inc).
 #include "game/travel.h"
 #include "glue/tick.h"
 #include "link/protocol.h"
@@ -378,6 +389,11 @@
 #include "glue/tick/pose_game_shared.inc"
 // After pose_game_shared.inc (base, objects, fault_filter, Live) and before pose_game.inc, which drains its rings.
 #include "online/partner/sound_game.inc"
+// The map's hash Lua last sent (online/mmo/hash.lua, through the realm map request): the pose header's map field.
+namespace coop::pose {
+std::atomic<uint32_t> map_hash_now{0};
+void set_map_hash(uint32_t hash) { map_hash_now.store(hash, std::memory_order_relaxed); }
+} // namespace coop::pose
 #include "online/partner/pose_game.inc"
 #include "online/partner/bench_game.inc" // After pose_game.inc: its current_part and raise_max; its game_tick calls it.
 #include "glue/tick/fight_game_shared.inc"
@@ -386,6 +402,9 @@
 #include "online/photo/freeze_game.inc"
 #include "online/session/options_game.inc"
 #include "online/lobby/hud_game.inc" // After freeze_game_shared.inc: its MakeName.
+// After pose_game_shared.inc (clock_us): the shared clock the sky and weather parts read.
+#include "glue/tick/clock_shared.inc"
+#include "glue/tick/weather_worker_shared.inc" // The weather's overrides, which the sky part reads.
 #include "world/daynight/sky_game.inc" // After freeze_game_shared.inc: its controller reach.
 #include "online/lobby/loading_game.inc"
 #include "glue/tick/quests_game_shared.inc"
@@ -480,6 +499,8 @@
 #include "online/lobby/hud_worker.inc" // After fight_worker_shared.inc: its fault_where.
 #include "online/lobby/loading_worker.inc" // Likewise.
 #include "world/daynight/sky_worker.inc" // Likewise.
+#include "world/weather/weather_worker.inc" // After worker.inc and the shared clock: its say and now_ms.
+#include "world/weather/weather_game.inc" // After weather_worker.inc and theater_game.inc: their handover fields.
 #include "online/session/options_worker.inc" // After options_game.inc and world_worker_shared.inc: its flags and hex.
 #include "glue/tick/status.inc"
 #include "ui/pad_game.inc"
@@ -489,10 +510,10 @@
 
 // Called by Lua for each pad event it takes (package.loadlib(dll, "coop_pad")), in lua_CFunction's shape, the Lua state
 // ignored. The DLL links no Lua, so the event is the result count: Lua passes 14 arguments and gets that many of them
-// back, 0 for none or ui/pad.h's event 1 to 14, so this never returns more than 14. Event 12 is the Online tab's (RB
-// on the pause menu's last tab, pause_tab_game.inc's hook), posted before the pads' next one; event 13 is D-pad Left
-// held 300 ms (the emote wheel); event 14 is D-pad Left pressed while LB is held (the closet menu). Polls the pads at
-// most once per 8 ms, so Lua can take several events in one frame. Never throws, never waits.
+// back, 0 for none or ui/pad.h's event 1 to 14, so this never returns more than 14. Event 12 is the Online tab's (RB on
+// the pause menu's last tab or LB on its first, pause_tab_game.inc's hook), posted before the pads' next one; event 13
+// is D-pad Left held 300 ms (the emote wheel); event 14 is D-pad Left pressed while LB is held (the closet menu). Polls
+// the pads at most once per 8 ms, so Lua can take several events in one frame. Never throws, never waits.
 extern "C" __declspec(dllexport) int coop_pad(void *) noexcept {
   using namespace coop::pose;
   const uint64_t now = GetTickCount64();
@@ -591,6 +612,23 @@ extern "C" __declspec(dllexport) int coop_pause_close(void *) noexcept {
   using namespace coop::pose;
   return static_cast<int>(game_pinned ? pause_tab_close() : coop::pause_tab::Close::off);
 }
+// Called by Lua on the game thread to show its Online page in the pause menu (package.loadlib(dll,
+// "coop_pause_enter")), in lua_CFunction's shape, the Lua state ignored. The answer is the result count,
+// ui/pause_tab.h's Enter: Lua passes 5 arguments and gets back 1 when the shown page's deactivate ran and tab 9 was
+// written, 2 when tab 9 already shows, 3 when SB has no pause menu open, 4 while SB's tab lock is on, 5 when the tab is
+// off (not the pinned build, coop off, or after its fault). Never throws, never waits.
+extern "C" __declspec(dllexport) int coop_pause_enter(void *) noexcept {
+  using namespace coop::pose;
+  return static_cast<int>(game_pinned && !blocked ? pause_tab_enter() : coop::pause_tab::Enter::off);
+}
+// Called by Lua on the game thread each frame its Online page shows (package.loadlib(dll, "coop_pause_page")), in
+// lua_CFunction's shape, the Lua state ignored. Lua passes 12 arguments and gets back the open pause menu's tab, 1 to 9
+// (9: the Online page), or ui/pause_tab.h's Tab: 10 for another number, 11 when SB has no pause menu open, 12 when the
+// tab is off (not the pinned build, coop off, or after its fault). Never throws, never waits.
+extern "C" __declspec(dllexport) int coop_pause_page(void *) noexcept {
+  using namespace coop::pose;
+  return game_pinned && !blocked ? pause_tab_tab() : static_cast<int>(coop::pause_tab::Tab::off);
+}
 
 // Called by Lua once per frame (package.loadlib(dll, "coop_tick")), in lua_CFunction's shape: the Lua state is
 // ignored and nothing is returned to Lua. Never throws, never waits.
@@ -598,8 +636,22 @@ extern "C" __declspec(dllexport) int coop_tick(void *) noexcept {
   using namespace coop::pose;
   LARGE_INTEGER entry;
   QueryPerformanceCounter(&entry);
+  { // Frame time: the spacing of these calls, no game memory read.
+    static LARGE_INTEGER last{};
+    // shortcut: a gap under 1 ms is a second Lua loop's call in the same frame (after a hot reload), not a frame;
+    // read SB's frame counter here if a game ever runs over 1000 fps.
+    const uint64_t gap = last.QuadPart ? micros_between(last, entry) : 0;
+    last = entry;
+    if (gap >= 1000 && frame_m.try_lock()) {
+      const uint32_t us = gap > 0xFFFFFFFFull ? 0xFFFFFFFFu : uint32_t(gap);
+      frame_minute.add(us);
+      frame_bench.add(us);
+      frame_m.unlock();
+    }
+  }
   if (blocked) // The closet's subclass of the game window, given back once after coop off.
     wheel_give_back();
+  clock_step(); // The world clock's offset slewed toward Steam's (glue/tick/clock_shared.inc): no game memory.
   if (engine_on && !blocked)
     guarded_tick();
   // Her drone for the capture, its own latch: a look each second while her capture is live, none after coop off or its
@@ -628,6 +680,10 @@ extern "C" __declspec(dllexport) int coop_tick(void *) noexcept {
   // that array holds our values.
   if (game_pinned && !sky_faulted && (!blocked || sky_holding()))
     sky_tick();
+  // The toxic storm's damage, its own latch: the clock each frame and a job on SB's logic list when a tick is due.
+  // After coop off it only says so. A queued job then does nothing.
+  if (game_pinned && !toxic_faulted)
+    weather_tick();
   // SB's theater for the status line, its own latch: a read each 100 ms, none after coop off or its first fault.
   if (game_pinned && !theater_faulted && !blocked)
     theater_tick(clock_us() / 1000);

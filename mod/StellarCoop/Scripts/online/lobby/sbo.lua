@@ -224,7 +224,7 @@ function Sbo.new(o)
     local store=link.store('coop-sbo.txt')
     local left=store.load()
     local arrived_in=nil -- The lobby of the last lobby arrival, where coop sbo back returns from an arena.
-    local creating=nil -- A Private match asked on another lobby, {request=, to=}: its warp runs.
+    local creating=nil -- A Private match asked on another lobby, {request=, to=, minute=}: its warp runs.
     local pak=nil -- The lobby pak gate's answer, {version} or {nil, why}, read once a Lua load.
     local fallback=nil -- Why the lobby is Xion, as last logged.
     -- The seat EVE sits on, the address of the EVE that sat, and the sbo line's arrivals count when she sat (after a
@@ -414,13 +414,16 @@ function Sbo.new(o)
         say('sbo.no.hall')
         link.request('leave')
     end
+    -- A Private match's request with the words of lobby key and the hall, then its pinned minute when it has one.
+    local function with_words(request,key,minute)
+        return request..' '..key..' '..self.hall()..(minute and ' '..minute or '')
+    end
     -- A Private match's warp arrived: its request with this lobby's words, unless the warp landed elsewhere.
     local function created(s)
         local c,t=creating,lobby_at(s)
         creating=nil
         if t~=c.to then return log('sbo: private match in '..c.to.key..': the warp landed elsewhere, not created') end
-        log(string.format('sbo: private match in %s: %s',t.key,
-            select(2,link.request(c.request..' '..t.key..' '..self.hall()))))
+        log(string.format('sbo: private match in %s: %s',t.key,select(2,link.request(with_words(c.request,t.key,c.minute)))))
     end
     -- design-lobby 2.2 step 2: SB's training room shown as SB shows it (SetActorHiddenInGame, as 0x1422ace00 calls
     -- it) and its two platforms hidden (InitRegion with any name but AirBreakFall or AirDropAttack). A read-back that
@@ -928,17 +931,18 @@ function Sbo.new(o)
     function self.lobby_words() return (self.target() or pick()).key..' '..self.hall() end
     -- A Private match's request (match create <mode>) on room, a key of the lobbies an entry draws from or 'random' (a
     -- draw): asked at once with that lobby's words when EVE stands in it, else after a warp there, at her arrival. A
-    -- room not in that set is the lobby she stands in (lobby_words()). ok and why.
-    function self.create(request,room)
+    -- room not in that set is the lobby she stands in (lobby_words()). minute: the hour of the game day it pins (0 to
+    -- 1439), nil for the clock. ok and why.
+    function self.create(request,room,minute)
         if creating then return false,'a Private match waits for its warp to '..creating.to.name end
         local t,to=self.target(),room=='random' and pick() or nil
         for _,x in ipairs(targets()) do if x.key==room then to=x end end
         if t and to and to~=t then
             local ok,why=warp(to.zone,to.point)
-            creating=ok and {request=request,to=to} or nil
+            creating=ok and {request=request,to=to,minute=minute} or nil
             return ok,why
         end
-        return link.request(request..' '..(to or t or pick()).key..' '..self.hall())
+        return link.request(with_words(request,(to or t or pick()).key,minute))
     end
     -- Our spot in the lobby, 1 to 8, or nil.
     function self.spot() return self.in_lobby() and spot or nil end

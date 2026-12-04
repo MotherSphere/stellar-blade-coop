@@ -49,6 +49,16 @@
 -- off for the run.
 -- coop travel spot [<world>] <x> <y> <z> (a test tool): the spot warp alone, under coop travel probe's guards; a world
 -- of core/worlds.lua puts its FName in the warp's record.
+-- SBO Xion (world/maps/sboxion, read through o.xion): its zone row has type 5 for SB's arrival rules, so the host on
+-- its map and we in its area (the engine line's area=Zone_SBO_Xion) are in no solo area here. SB refuses its camp
+-- travel and its spot warp inside a type-5 zone, so the follow takes sboxion's own ways. The way in (the host on its
+-- map, we elsewhere): sboxion's ready() first (a reason: the noxion notice, nothing asked), then his spot? as on his
+-- map, then sboxion's enter('host', his point), SB's URL warp next to him. The way out (we on its map, the host
+-- elsewhere): sboxion's leave(), SB's reload of the co-op save; once our map is another, the offer for his map shows
+-- again. Both on its map: no offer and no travel, since nothing teleports inside SBO Xion. Every member there answers
+-- spot? with its ground point. With sboxion off the host there stays in a solo area.
+-- place(x, y, z, yaw), online.staff's teleport (G7): EVE to a place on our map, without a link, a target or a co-op
+-- save; SB's spot warp outside a solo area, K2_TeleportTo inside one (SBO Xion, a Boss Challenge zone).
 local U=require('core.unreal')
 local P=require('core.player')
 local Where=require('core.where')
@@ -131,6 +141,8 @@ local FAR,NEAR=150,100 -- m: the host this far on her map starts an offer, which
 -- the arrival that the second hop keeps trying.
 local NEAR_SPOT,FRESH,HOP=5,10,30
 local GROUND={[1]=true,[2]=true} -- online/modes/nightop/run.lua's copy. EMovementMode: Walking, NavWalking.
+-- SBO Xion's map: world/maps/sboxion/data.lua's D.MAP, as core/unreal.lua's map_of gives it; its zone alias, D.ZONE.
+local XMAP,XZONE='/game/sbo_world/xion_p','Zone_SBO_Xion'
 local MAX_AT,MAX_YAW=10000000,360 -- cm, degrees: link/protocol.h's kMaxSpotAt and kMaxSpotYaw.
 -- s: always's delay; after an accepted call; for an answer; for a result; between two camps? (the host's game takes one
 -- each 2 s, and the network can bring two closer together).
@@ -145,7 +157,7 @@ local why=U.why
 -- log(text), paused() (the game paused, photo mode or a menu), night() (a Night Operation run), cutscene() (one plays
 -- in our game), follow (true: the follow may travel; main.lua passes it), ghost(k) (ghost slot k's puppet, 1 to 6, or
 -- nil), back() (the group's return on the death screen: true or false and its text when it took follow_key, else
--- nil)}.
+-- nil), xion() (world/maps/sboxion's export, nil while it is off: ready(), enter(name, point), leave())}.
 function Travel.new(o)
     local link,puppet,settings,log=o.link,o.puppet,o.settings,o.log
     local self,now,off={},0,false
@@ -184,6 +196,9 @@ function Travel.new(o)
     local hop=nil -- After an accepted camp travel of the follow: {n=its ask, at=the arrival on his map}.
     -- Our last ground point ({x=,y=,z=,yaw=,at=,map=,pawn=}, whole cm and degrees) and the last spot? answered.
     local point,spotted=nil,nil
+    local outward=nil -- When the way out of SBO Xion was asked: no second ask for WAIT s, the offer again after it.
+    local function xion() return o.xion and o.xion() end
+    local function in_xion() return select(2,link.zone())==XZONE end
     local asked_at=-math.huge -- Our last camps?: one each ASK s.
     -- The offer: key, the place offered (the host's map, or far on ours); due, always's start; quiet, no offer for the
     -- next place (the one a travel brought her to).
@@ -246,13 +261,14 @@ function Travel.new(o)
     end
     -- Why a travel cannot start now, and the notice for it (nil: the log only), or nil when it can. calling: again
     -- right before a call, inside the travel under way. target: nil for the follow (a guest toward the host), else
-    -- go()'s member, on our map only.
+    -- go()'s member, on our map only. Its last guards are moment's, below it (place uses them too).
+    local moment
     local function check(calling,target)
         if not linked(target) then return target and 'not a linked member of a session' or 'not a guest in a session' end
         if settings.follow_host=='off' then return 'follow_host=off' end
         if not o.follow then return 'the follow is off (no o.follow)','failed' end
         local host,mine,m=where(target)
-        if not target and not (host and host==mine) then -- A camp travel: the camps this save has activated.
+        if not target and not (host and host==mine) and host~=XMAP and mine~=XMAP then -- A camp travel: its camps.
             local list,unread=read()
             if not list then return 'no read of the camps this save has activated ('..unread..')','failed' end
         end
@@ -264,14 +280,21 @@ function Travel.new(o)
         if not host then return target and 'their map is unknown' or "the host's map is unknown" end
         if not mine then return 'no EVE (a load)' end
         if target and host~=mine then return 'they are on another map' end
+        if host==XMAP and mine==XMAP then return 'SBO Xion has no travel inside it' end
         if host==mine and not m then return (target and 'their' or "the host's")..' place on this map is unknown' end
         if not target and host==mine and m<=NEAR_SPOT then return 'the host is within 5 m' end
         local v=vitals(target)
-        if Link.solo(v and v.zone) then return (target and 'they are' or 'the host is')..' in a solo area','busy' end
-        if Link.solo(link.zone()) then return 'we are in a solo area','busy' end
+        if Link.solo(v and v.zone) and not (host==XMAP and xion()) then
+            return (target and 'they are' or 'the host is')..' in a solo area','busy'
+        end
+        if Link.solo(link.zone()) and not in_xion() then return 'we are in a solo area','busy' end
         if target and not (v and (v.life==1 or v.life==6) and v.hp>0) then return 'they are down','busy' end
         if req and not calling then return 'a travel is under way' end
         if now-asked_at<ASK and not calling then return 'one request to the host each 2.5 s' end
+        return moment()
+    end
+    -- The guards of the moment that end check: why our EVE cannot travel now, and busy, or nil.
+    function moment()
         local life=link.life()
         if not (life and (life.state==1 or life.state==6) and life.hp>0) then return 'our EVE is down','busy' end
         if not line('engine'):find(' warp=idle',1,true) then return 'a warp or respawn is under way','busy' end
@@ -321,6 +344,15 @@ function Travel.new(o)
         local text,kind=check(true,req.target)
         if text then return finish(kind,'refused at the call: '..text) end
         local host,mine=where(req.target)
+        if req.xion then -- The way in: sboxion's own warp next to him.
+            if host~=XMAP or mine==XMAP then return finish('busy','refused at the call: the host left SBO Xion') end
+            local sx=xion()
+            local ok,e=false,'SBO Xion is off on this PC'
+            if sx then ok,e=sx.enter('host',{X=tonumber(x),Y=tonumber(y),Z=tonumber(z),Yaw=tonumber(yaw)}) end
+            if not ok then return finish('failed','SBO Xion refused: '..tostring(e)) end
+            accepted=now
+            return finish('going','SBO Xion asked next to the host: '..tostring(e))
+        end
         if host~=mine then return finish('busy','refused at the call: the host left this map') end
         call_spot(x..' '..y..' '..z..' '..yaw)
     end
@@ -432,6 +464,35 @@ function Travel.new(o)
             return false,text
         end
         local host,mine=where()
+        if host==XMAP and mine~=XMAP then -- The way in: sboxion must be able to ask its warp.
+            local sx=xion()
+            local no=not sx and 'SBO Xion is off on this PC' or sx.ready()
+            if no then
+                log('travel refused: '..no)
+                tell('noxion',named)
+                return false,no
+            end
+            local ok,e=ask()
+            if ok then req.xion=true end
+            return ok,e
+        end
+        if mine==XMAP then -- The way out: sboxion's reload of the co-op save.
+            if outward and now-outward<WAIT then
+                log('travel refused: the way out of SBO Xion is under way')
+                return false,'the way out of SBO Xion is under way'
+            end
+            local sx=xion()
+            local ok,e=false,'SBO Xion is off on this PC'
+            if sx then ok,e=sx.leave() end
+            log('travel: the way out of SBO Xion: '..tostring(e))
+            if not ok then
+                tell('failed')
+                return false,e
+            end
+            outward=now
+            tell('going',named)
+            return true,e
+        end
         if host==mine then return ask() end
         id=(id+1)%65536
         local ok,e=link.request('camps? '..id)
@@ -443,7 +504,9 @@ function Travel.new(o)
     -- cannot be told (a load on either side, his ghost not shown on our map): the offer then waits as it is.
     local function place()
         local host,mine,m=where()
-        if not (host and mine) or host==mine and not m then return false end
+        if not (host and mine) then return false end
+        if host==mine and host==XMAP then return nil end -- Nothing teleports inside SBO Xion.
+        if host==mine and not m then return false end
         if host~=mine then return 'map '..host end
         if m>FAR or offer.key=='far '..mine and m>NEAR then return 'far '..mine end
         return nil
@@ -457,6 +520,7 @@ function Travel.new(o)
         if not guest() or settings.follow_host=='off' then offer={}; return end
         local key=place()
         if key==false then return end
+        if outward and select(2,where())~=XMAP then outward,offer.key=nil,nil end -- Out: the offer for his map again.
         -- The travel over: the place it brought her to is taken as seen, also when it reads as the one before (her
         -- camp 100 to 150 m from him on his map) or the warp never started.
         if offer.quiet and not req and not watch then offer.key,offer.quiet=key,false end
@@ -575,7 +639,7 @@ function Travel.new(o)
         local me=Where.me()
         local fight=link.fight() or ''
         local reason=title and 'title' or not (me and P.her()) and 'loading' or o.cutscene() and 'busy'
-            or Link.solo(link.zone()) and 'solo'
+            or Link.solo(link.zone()) and not in_xion() and 'solo'
             or fight:find(' boss=',1,true) and not fight:find(' boss=0',1,true) and 'boss'
             or not line('engine'):find(' warp=idle',1,true) and 'busy'
             or not (point and point.map==me.map and now-point.at<FRESH) and 'air' or nil
@@ -608,8 +672,8 @@ function Travel.new(o)
     -- One part's Lua error turns the follow off for the run, with one line.
     local function guard(f,...)
         if off then return false,'the follow is off for this run (see the log)' end
-        local ok,a,b=pcall(f,...)
-        if ok then return a,b end
+        local ok,a,b,c=pcall(f,...)
+        if ok then return a,b,c end
         off,req=true,nil
         log('travel off for this run: '..why(a))
         return false,why(a)
@@ -723,6 +787,66 @@ function Travel.new(o)
                 if c.m>metres then return nil end
                 if activated(c.alias) then return c.alias end
             end
+        end)
+    end
+    -- G7's staff teleport (online/staff, through the export travel): EVE to x, y, z (whole cm) turned to yaw (whole
+    -- degrees) on our map. The guards of check that are not about the link, the target, the co-op save or the camps;
+    -- then in a solo area (Link.solo: SBO Xion, a Boss Challenge zone, where SB refuses its spot warp) K2_TeleportTo and
+    -- StopMovementImmediately, else SB's spot warp (travel spot, quiet: the log only). true and 'spot' or 'teleport',
+    -- or false, why and 'busy' when only the moment refuses (a load, a travel under way, moment()'s guards): online/staff
+    -- names that case apart. A K2 error answers false: it does not turn the follow off.
+    function self.place(x,y,z,yaw)
+        return guard(function()
+            local at={}
+            for i,v in pairs({x,y,z}) do at[i]=math.type(v) and math.tointeger(v) end
+            for i=1,3 do
+                if not at[i] or math.abs(at[i])>MAX_AT then return false,'x, y and z are whole cm within 10000000' end
+            end
+            local turn=math.type(yaw) and math.tointeger(yaw)
+            if not turn or turn<0 or turn>=MAX_YAW then return false,'yaw is a whole degree from 0 to 359' end
+            local state=native()
+            local me=Where.me()
+            local mine=me and me.map
+            local text,kind=not state and 'no travel in the native part (engine off, or coop off)'
+                or state=='refused:fault' and 'the native travel stopped by a fault (coop-link.log)'
+                or stuck and stuck==mine and 'the last warp never started on this map'
+            if not text then
+                if not mine then text,kind='no EVE (a load)','busy'
+                elseif req then text,kind='a travel is under way','busy'
+                else text,kind=moment() end
+            end
+            if text then
+                log('travel refused (staff teleport): '..text)
+                return false,text,kind
+            end
+            if Link.solo(link.zone()) then
+                -- world/maps/sboxion/engine.lua's Engine.put, by UE reflection on build 26123051: K2_TeleportTo (exec
+                -- 0x1446b65a0, which calls AActor::TeleportTo 0x143f60390 through vtable +0x548 with the last two
+                -- arguments 0: the engine's spot test 0x1442cd4e0 stays on, so the call can refuse), then
+                -- StopMovementImmediately on CharacterMovement (exec 0x14488dd80, vtable +0x440).
+                local ok,e=pcall(function()
+                    local eve=U.valid(P.her())
+                    if not eve then return 'no EVE (a load)' end
+                    if eve:K2_TeleportTo({X=at[1],Y=at[2],Z=at[3]},{Pitch=0,Yaw=turn,Roll=0})==false then
+                        return 'the engine refused the place (FindTeleportSpot)'
+                    end
+                    local move=U.valid(eve.CharacterMovement)
+                    if move then move:StopMovementImmediately() end
+                end)
+                local no=not ok and why(e) or e
+                if no then
+                    log('travel: staff teleport refused: '..no)
+                    return false,no
+                end
+                accepted=now
+                log(string.format('travel: staff teleport to %d %d %d',at[1],at[2],at[3]))
+                return true,'teleport'
+            end
+            -- SB's spot warp (game/travel.h: 0x141cdfe70, refused in a type-5 zone by 0x141cf7630).
+            req={probe=true,spot=true,quiet=true,at=now}
+            call_spot(at[1]..' '..at[2]..' '..at[3]..' '..turn)
+            if not req then return false,'the native part did not take travel spot' end
+            return true,'spot'
         end)
     end
     -- coop mxiii's check before it adds its rows: true, or false and why a probe would be refused now.

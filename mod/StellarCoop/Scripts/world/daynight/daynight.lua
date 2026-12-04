@@ -10,7 +10,12 @@
 -- pause tag held for another player's photo mode or the host's cutscene), night() (Night Operation runs), lobby()
 -- (EVE stands in the SBO lobby in Xion's training room), find(path) -> object or nil, actors_of(class path) -> list,
 -- load(path), exists(path), cps (the third-party plugin's file), level(package) -> the streaming level of a sublevel in
--- EVE's world or nil, stars_ready() -> the star material can be had without a load on the game thread (the keep's).
+-- EVE's world or nil, stars_ready() -> the star material can be had without a load on the game thread (the keep's),
+-- solo() -> no online session, match or realm (daynight=off and coop daynight off count only then; absent: solo),
+-- match_hour() -> a private match's pinned minute or nil (online.lobby's; absent: none),
+-- weather() -> the weather flag and region index the cycle's ask carries (world/weather's sky_bits), nothing while
+-- that module is off. A cycle or hour ask ends with <dark> <wx> <region> when one differs from 50, 0, 127 (the values
+-- the native part reads for a line without them).
 -- The sky dressing, from the status line's sun while the native part's light is ours: the painted domes of a real-sky
 -- map hidden; SBO's star layer (a StaticMeshComponent tagged SBO_Stars on the first dome's actor, the dome's
 -- mesh with SB's star material, found again by its tag after a Lua reload) shown at night; each SkyCreator's own time
@@ -41,6 +46,8 @@ local LIVE={cycle=true,pinned=true,held=true,forced=true} -- The native states w
 local FADES={'Emissive','Bright','Intens','Opacity'} -- A star material scalar holding one of these fades the layer.
 local SUN,SKY_LIGHT='/Script/Engine.DirectionalLight','/Script/Engine.SkyLight'
 local VOLUME='/Script/Engine.PostProcessVolume'
+local FOG='/Script/Engine.ExponentialHeightFog'
+local LAMPS={'/Script/Engine.PointLight','/Script/Engine.SpotLight'} -- The Terrace's night* lamps are of these.
 -- An 8-bit sRGB channel (FColor's) as linear light, as FLinearColor(FColor) reads it.
 local function linear(c)
     c=c/255
@@ -60,6 +67,7 @@ function Daynight.new(o)
     local kept=nil -- The originals of one world: {key=where, v={name -> list of numbers}}.
     local unsaved=false -- kept has values coop-sky.txt lacks.
     local store=o.store or {save=function() return true end,load=function() end}
+    local star_now=0 -- The star fade of the last pass (Rule.star_fade), 0 while the sky is not ours.
 
     -- The story-night flag of a row that has one: looked up once per world, read every 2 s. A miss or a read that
     -- raises is logged once and leaves the cycle running in that world.
@@ -151,6 +159,68 @@ function Daynight.new(o)
         end)
         if ok then return part end
         o.log('daynight: '..name..' is unreadable: '..U.why(part))
+    end
+    -- The Terrace's day parts: its fog component with the cube and tint it holds (the tint's originals kept), its
+    -- night* lamps (SBO ships them shown) and its Sun's temperature (kept). Raises nothing: a part it cannot read is
+    -- logged once and left out.
+    local function terrace()
+        local t={lamps={}}
+        local fog=named(FOG,'ExponentialHeightFog')
+        local ok,part=pcall(function()
+            local c=assert(U.valid(fog and fog.Component),'no fog component')
+            local tint=c.InscatteringTextureTint
+            local v=original('fog_tint',{tint.R,tint.G,tint.B,tint.A})
+            -- shortcut: a Lua reload by day finds the day cube here and leaves the cube alone at night until the next
+            -- world entry; keeping the star cube's path in coop-sky.txt would fix it.
+            local cube=c.InscatteringColorCubemap
+            local day=o.find(Rule.TERRACE.cube)
+            return {c=c,what='the height fog',cube=not (day and cube==day) and cube or nil,
+                tint={R=v[1],G=v[2],B=v[3],A=v[4]},side=nil}
+        end)
+        if fog and ok then t.fog=part elseif fog then o.log('daynight: the height fog is unreadable: '..U.why(part)) end
+        for _,cls in ipairs(LAMPS) do
+            local listed,list=pcall(o.actors_of,cls)
+            for _,a in ipairs(listed and list or {}) do
+                local ok2,name=pcall(function() return U.text(a:GetFName()) end)
+                if ok2 and name:find(Rule.TERRACE.lamps) and U.valid(a.LightComponent) then
+                    t.lamps[#t.lamps+1]={c=a.LightComponent,what=name}
+                end
+            end
+        end
+        if w.sun then
+            local ok3,k=pcall(function() return w.sun.c.Temperature end)
+            if ok3 and type(k)=='number' then w.sun.cooked,w.sun.kelvin=original('Sun_kelvin',{k})[1],k end
+        end
+        return t
+    end
+    -- The Terrace by day or by night: its lamps hidden by day, its fog's day cube with a white tint by day (the cube
+    -- found once a world, through the keep when it has it), the cooked cube and tint at night. Each on change only.
+    local function terrace_side(day)
+        local t=w.terrace
+        for _,lamp in ipairs(t.lamps) do show(lamp,not day) end
+        local f=t.fog
+        if not f or f.side==day then return end
+        if day and t.cube==nil and o.stars_ready() then -- The keep has settled: SB's day HDRI, looked up once a world.
+            t.cube=U.valid(o.find(Rule.TERRACE.cube))
+            if not t.cube then
+                pcall(o.load,Rule.TERRACE.cube)
+                t.cube=U.valid(o.find(Rule.TERRACE.cube)) or false
+            end
+            if not t.cube then o.log('daynight: '..Rule.TERRACE.cube..' does not load: the Terrace keeps its star fog') end
+        end
+        if day and t.cube==nil then return end -- Waits for the keep.
+        f.side=day
+        if day and t.cube then
+            try(f,'day cube',function(c)
+                c:SetInscatteringColorCubemap(t.cube)
+                c:SetInscatteringTextureTint({R=1,G=1,B=1,A=1})
+            end)
+        elseif not day and f.cube then
+            try(f,'star cube',function(c)
+                c:SetInscatteringColorCubemap(f.cube)
+                c:SetInscatteringTextureTint(f.tint)
+            end)
+        end
     end
     -- A dome: its actor and root component (the mesh it shows), shown through its actor when actor_level, or nil with
     -- one log line.
@@ -327,11 +397,14 @@ function Daynight.new(o)
             if v and not ok then o.log('daynight: '..e.ppv..' is unreadable: '..U.why(bias)) end
             w.ppv=v and ok and {c=v,what=e.ppv,original=original(e.ppv,{bias})[1],bias=bias} or nil
         end
+        if row.terrace then w.terrace=terrace() end
         if unsaved and where then save_kept() end
         local lights=e and string.format(', %s %s, %s %s%s',e.sun,w.sun and 'found' or 'missing',e.sky,
             w.sky and 'found' or 'missing',e.ppv and ', '..e.ppv..' '..(w.ppv and 'found' or 'missing') or '') or ''
-        o.log(string.format('daynight: %s: %s, %d SkyCreators%s%s, lookups %.1f ms',map,count(),#w.creators,
-            w.layer and ", an earlier load's star layer" or '',lights,(os.clock()-began)*1000))
+        local terrace_parts=w.terrace and string.format(', fog %s, %d lamps',w.terrace.fog and 'found' or 'missing',
+            #w.terrace.lamps) or ''
+        o.log(string.format('daynight: %s: %s, %d SkyCreators%s%s%s, lookups %.1f ms',map,count(),#w.creators,
+            w.layer and ", an earlier load's star layer" or '',lights,terrace_parts,(os.clock()-began)*1000))
     end
     -- SB's star material, loaded once a world when the layer first shows, with the scalar that fades it (or none).
     local function star_material()
@@ -468,9 +541,15 @@ function Daynight.new(o)
             if row.stars=='layer' and w.domes[1] then stars(row,n.el) end
             if w.sun then
                 turn(w.sun,-n.le,n.ly)
-                put(w.sun,'intensity',w.sun.original*n.k,function(c,v) c:SetIntensity(v) end)
-                color(w.sun,n.tint)
+                local v,kelvin,day=w.sun.original*n.k,nil,true
+                if w.terrace then v,kelvin,day=Rule.terrace_sun(n.el,n.k,w.sun.original) end
+                put(w.sun,'intensity',v,function(c,x) c:SetIntensity(x) end)
+                color(w.sun,day and n.tint or {1,1,1}) -- The Terrace's cooked moon keeps its own colour.
+                if w.sun.cooked then
+                    put(w.sun,'kelvin',kelvin or w.sun.cooked,function(c,x) c:SetTemperature(x) end)
+                end
             end
+            if w.terrace then terrace_side(n.el>Rule.NIGHT_DOME_AT) end
             if w.sky then put(w.sky,'intensity',w.sky.original*n.amb,function(c,v) c:SetIntensity(v) end) end
             if w.ppv then put(w.ppv,'bias',w.ppv.original+2*n.ev,function(c,v) c.Settings.AutoExposureBias=v end) end
             return
@@ -494,7 +573,9 @@ function Daynight.new(o)
             turn(w.sun,w.sun.rot[1],w.sun.rot[2])
             put(w.sun,'intensity',w.sun.original,function(c,v) c:SetIntensity(v) end)
             color(w.sun,{1,1,1})
+            if w.sun.cooked then put(w.sun,'kelvin',w.sun.cooked,function(c,v) c:SetTemperature(v) end) end
         end
+        if w.terrace then terrace_side(false) end
         if w.sky then put(w.sky,'intensity',w.sky.original,function(c,v) c:SetIntensity(v) end) end
         if w.ppv then put(w.ppv,'bias',w.ppv.original,function(c,v) c.Settings.AutoExposureBias=v end) end
     end
@@ -529,6 +610,7 @@ function Daynight.new(o)
                 asked=nil -- Asked once more whatever came before: the native part may have missed it.
                 send('sky off','coop off')
             end
+            star_now=0
             return
         end
         local her=o.her()
@@ -540,21 +622,49 @@ function Daynight.new(o)
             flag,flag_wait,story,w=nil,0,false,nil -- Looked up again: the old world's parts died with it.
         end
         local row=Rule.row(map)
-        local s={setting=o.settings~=nil and o.settings.daynight==true,test=test,pinned=pinned,map=map}
+        local n=row and row.cycle=='on' and Rule.native(o.status()) or nil -- Its zone type before the decision.
+        local s={setting=o.settings~=nil and o.settings.daynight==true,test=test,pinned=pinned,map=map,
+            solo=o.solo==nil or o.solo()==true,zt=n and n.zt}
         -- The engine reads only where a cycle may run.
-        if s.setting and test~='off' and row and row.cycle=='on' then
+        if (s.setting or not s.solo) and (test~='off' or not s.solo) and row and row.cycle=='on' then
             s.lobby=o.lobby()
             s.story_night=story_night(row)
             s.photo=o.photo()~='0'
             s.frozen=o.frozen()
             s.night=o.night()
+            s.match_hour=o.match_hour and o.match_hour() or nil
         end
-        send(Rule.decide(s))
+        local want,reason=Rule.decide(s)
+        if want:find('^sky cycle') or want:find('^sky hour') then
+            local wx,region=nil,nil
+            if o.weather then wx,region=o.weather() end
+            local dark=math.tointeger(o.settings and o.settings.daynight_dark) or 50
+            region=math.tointeger(region) or 127
+            if dark~=50 or wx or region~=127 then
+                want=want..' '..dark..' '..(wx and 1 or 0)..' '..region
+            end
+        end
+        send(want,reason)
         if row and row.cycle=='on' then
-            local n=Rule.native(o.status())
-            dress(row,line~='sky off' and n~=nil and LIVE[n.state]==true and n.el~=nil and n.h~=nil,n,
-                why=='Xion story night')
-        else leftover=false end
+            local live=line~='sky off' and n~=nil and LIVE[n.state]==true and n.el~=nil and n.h~=nil
+            dress(row,live,n,why=='Xion story night')
+            star_now=live and Rule.star_fade(n.el) or 0
+        else leftover=false; star_now=0 end
+    end
+
+    -- The reason of the last decision (clock, pinned, photo mode, ...), nil before the first pass.
+    function self.reason() return why end
+    -- The star fade of the last pass, 0 to 1, on every map with a cycle (not only star-layer ones); 0 while the sky is
+    -- not ours. The weather's aurora fades with it.
+    function self.stars() return star_now end
+    -- The actor the weather's aurora goes on: the first dome's (a real sky), else Xion's night dome's, else the first
+    -- SkyCreator; nil before the first live pass of a world, on a map with none or once it is no longer valid (its
+    -- sublevel gone: these parts are looked at again only every 2 s). A dome's root component comes second.
+    function self.sky_host()
+        local d=w and (w.domes[1] or w.night or w.creators[1])
+        local a=d and U.valid(d.actor or d.c)
+        if not a then return nil end
+        return a,d.actor and U.valid(d.c) or nil
     end
 
     -- coop daynight status: the decision, the map's row, the native part's hour, sun and volumes, the next night.
@@ -591,10 +701,16 @@ function Daynight.new(o)
             if not setting then return true,"daynight: daynight=off in coop-settings.txt still keeps SB's light" end
             return true,'daynight: on, the sky follows the clock'
         elseif word=='off' then
+            if o.solo and not o.solo() then
+                return false,'coop daynight off: refused outside solo: day and night stay on in an online session, '
+                    ..'a match and the realm'
+            end
             test,pinned='off',nil
             return true,"daynight: off until coop daynight on or a Lua reload: Stellar Blade's own light"
         elseif word=='hour' then
-            if not setting then return false,'coop daynight hour: refused while daynight=off in coop-settings.txt' end
+            if not setting and (o.solo==nil or o.solo()) then
+                return false,'coop daynight hour: refused while daynight=off in coop-settings.txt'
+            end
             local m,refused=Rule.minute(arg)
             if not m then return false,'coop daynight '..refused end
             test,pinned=nil,m

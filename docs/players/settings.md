@@ -200,8 +200,14 @@ card_details=on
 # status_overlay, a strip above her card: off, compact (the status line and the ping) or detailed (and what is shared).
 status_overlay=compact
 # Day and night: on or off, on by default. On, the sky follows one clock shared by every player: one real hour is one
-# game day, with the night from about :52 to :12 past each hour (UTC). Off gives each map Stellar Blade's own light.
+# game day, with the night from about :52 to :12 past each hour (UTC). Off gives each map Stellar Blade's own light in
+# solo only: in an online session, a match or the realm the cycle stays on.
 daynight=on
+# Night darkness: 0 (light nights) to 100 (dark nights), 50 by default.
+daynight_dark=50
+# Weather: on or off, on by default. On, each region has its own weather from the same clock, the same for every
+# player. Off keeps the sky clear in solo only: in an online session, a match or the realm the weather stays on.
+weather=on
 # Shortcut saves, a test tool: on or off, on by default. On, coop shortcut load <map> <1-4> writes one of the game's
 # cut developer saves as your co-op slot 5 (StellarBladeCoop04.sav, backed up first), without its achievement list.
 # A Steam achievement it still unlocks cannot be taken back: use it only on a Steam account whose achievements do not
@@ -215,7 +221,7 @@ pvp_spike=on
 # and each co-op save is copied before the game rewrites it (the 10 newest kept per slot).
 sbo_lobby=on
 # Online tab: on or off, on by default. On, the pause menu gets an Online tab after Settings. RB on Settings (E on
-# the keyboard) or a click on the tab closes the pause menu and opens the co-op menu.
+# the keyboard) or a click on the tab opens the Online page inside the pause menu.
 pause_tab=on
 # Popups during online play: on or off, on by default. On, the game's tutorial popups and record popups are off while
 # you play online with at least one other player. Your own values come back when you leave. The game's settings file
@@ -252,7 +258,7 @@ photohunt=on
 | `emote_key` | same as `menu_key`, or `none`: the key held to open the [emote wheel](interface.md#emote-wheel); releasing it plays the emote you point at. Options, Controls, Emote wheel key; it applies at once | `F2` |
 | `closet_key` | same as `menu_key`, or `none`: the key that opens the [Stellar Closet](../closet/closet.md#the-closet-menu) menu; pressed while it is open, it goes back as Esc does. On a controller, D-pad Left tapped alone opens it and B closes it. Options, Controls, Open Stellar Closet; it applies at once | `F1` |
 | `emote_pad` | `dpad_left` or `off`: on a controller, `dpad_left` opens the [emote wheel](interface.md#emote-wheel) while D-pad Left is held 0.3 s and plays the emote you point at on its release. A tap of D-pad Left stays the game's. Options, Controls, Emote wheel on a controller (D-pad Left held or Off); it applies at once | `dpad_left` |
-| `pause_tab` | `on` or `off`: the [Online tab](interface.md#pause-menu) after Settings in the game's pause menu, which opens the co-op menu. Off, RB on Settings goes to Equipment as in the game. Options, Controls, Online tab in the pause menu; it applies from the next pause menu | `on` |
+| `pause_tab` | `on` or `off`: the [Online tab](interface.md#pause-menu) after Settings in the game's pause menu, which opens the Online page. Off, RB on Settings goes to Equipment as in the game. Options, Controls, Online tab in the pause menu; it applies from the next pause menu | `on` |
 | `who_can_join` | `public`, `friends`, `invitation` or `closed`: who can join an online session you host. `public`: any player of your version, who finds it in the session list. `friends`: your Steam friends. `invitation`: the friends you invite or anyone with your [join code](playing-with-a-friend.md#join-codes). `closed`: nobody (Private in the co-op menu). The words `code` and `private` from 0.11 and older read as `invitation`; the file keeps them | `public` |
 | `friends_ask` | `on` or `off`, with `public` or `invitation`: `on` makes your Steam friends wait for your answer like other players. The co-op menu shows it as Friends join without asking, On while `friends_ask=off` | `off` |
 | `max_players` | `2` to `4`: the players an online session you host holds, you included (Players on the Options page and the Create a session screen), from the next session you host. Past 2, shared enemies, the shared world and story together run between you and one guest only ([More than 2 players](playing-with-a-friend.md#more-than-2-players)) | `4` |
@@ -306,7 +312,9 @@ photohunt=on
 | `partner_card` | `on` or `off`: your friend's card at the top left | `on` |
 | `card_details` | `on` or `off`: the ping and your friend's map on the card | `on` |
 | `status_overlay` | `off`, `compact` or `detailed`: the [status strip](interface.md#status-strip-above-the-card) above the card | `compact` |
-| `daynight` | `on` or `off`: the [day and night cycle](../world/daynight-internals.md). On, the sun moves on the open maps and SBO's own maps by one clock that every player shares: one real hour is one game day and the night runs from about :52 to :12 past each hour (UTC). Off gives each map Stellar Blade's own fixed light, as before. The Terrace hall stays a night hall either way. Options, Display, Day and night; it applies at once | `on` |
+| `daynight` | `on` or `off`: the [day and night cycle](../world/daynight-internals.md). On, the sun moves on the open maps and SBO's own maps by one clock that every player shares: one real hour is one game day and the night runs from about :52 to :12 past each hour (UTC). Off gives each map Stellar Blade's own fixed light, in solo only: an online session, a match or the realm keeps the cycle on, with one notice when it starts. The Terrace hall gets a day of its own with the cycle on. Options, Display, Day and night; it applies at once | `on` |
+| `daynight_dark` | `0` to `100`: how dark the night of the [day and night cycle](../world/daynight-internals.md) is on this PC: 0 gives light nights, 100 dark ones. It never turns the night off, so it also counts in an online session. Options, Display, Night darkness, in steps of 10; it applies at once | `50` |
+| `weather` | `on` or `off`: the [weather](../world/weather.md). On, each region has its own weather from the shared clock, the same for every player. Off keeps the sky clear, in solo only: an online session, a match or the realm keeps it on, with one notice when it starts. Options, Display, Weather; it applies at once | `on` |
 | `shortcut_load` | `on` or `off`: lets `coop shortcut load` write a [cut developer save](../cutmenus/menus.md#loading-one-coop-shortcut-load) as co-op slot 5; it can unlock Steam achievements; no menu row | `on` |
 | `pvp_spike` | `on` or `off`: lets `coop pvp on` start the [PvP test](../online/lobby.md#the-pvp-test) with your friend: a stand-in enemy at their ghost takes your hits for their game, down to 1 HP; needs `shared_enemies=off`; no menu row | `on` |
 | `sbo_lobby` | `on` or `off`: the [SBO lobby](../online/lobby.md), a test. On, the recruiter's Join saves the co-op game and takes you to the lobby in Xion's training room (a hall lobby with the hall lobby pak), and each co-op save is copied before the game rewrites it (10 copies kept per slot). At each arrival in the lobby the screen stays black until the lobby menu is ready, 8 s at most, then fades onto the open menu. No menu row | `on` |
@@ -333,6 +341,9 @@ Rules:
   works.
 - A file with no `gun_key` line whose other keys already use `F4`: `gun_key` reads `none` the same way, for example
   `[StellarCoop] settings: F4 is leave_key: gun_key has no key`. `coop gun` and a tap of D-pad Right still work.
+- A file with no `emote_key` line whose other keys already use `F2`: `emote_key` reads `none` the same way, for
+  example `[StellarCoop] settings: F2 is status_key: emote_key has no key`. `coop emote` and D-pad Left held still
+  play the emotes.
 - A file with no `closet_key` line whose other keys already use `F1`: `closet_key` reads `none` the same way, for
   example `[StellarCoop] settings: F1 is status_key: closet_key has no key`. `coop closet menu` and a tap of D-pad Left
   still open the closet menu.

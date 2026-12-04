@@ -27,7 +27,8 @@
 -- vehicles/bike/rig.lua): its mount and dismount, bike_pose read at each mount, pose_source (the rig's component during
 -- a rig ride of her EVE only, nil off the bike and on a hold ride), its 250 ms checks; after Ctrl+R the rig
 -- of fields 8 and 9 released before her mesh goes back (a hold ride's file releases nothing); a dismount in photo mode
--- keeps the rig until the first 250 ms pass with photo mode closed.
+-- keeps the rig until the first 250 ms pass with photo mode closed; photo mode opened on the rig way keeps her hooked
+-- with the rig in place.
 package.path='mod/StellarCoop/Scripts/?.lua;'..package.path
 local clock=0
 os.clock=function() return clock end
@@ -1460,4 +1461,17 @@ world.photo='0'
 clock=clock+0.25; R.slow()
 settings.bike=nil
 assert(rig.actor.gone,'Removed at bike=off once photo mode closed')
+-- 27. Photo mode opened while she rides the rig way: SB's open reads her main mesh's anim instance and its
+-- SkeletalMesh's bone names (0x1423a3f10, 0x1420f5920, 0x143f9f070), not the leader nor her bone transforms. The ride
+-- keeps her hooked and the rig in place: no unhook, no hook again, no remove, the rig still her pose source.
+settle()
+rig=on_rig()
+world.photo='1'
+events={}
+for _=1,4 do clock=clock+0.25; assert(R.slow()==nil) end
+assert(R.riding() and not rig.actor.gone and #events==0,tostring(events[1]))
+assert(R.pose_source(eve:GetAddress())==rig.mesh,'Still her pose source in photo mode')
+world.photo='0'
+R.toggle()
+assert(rig.actor.gone and not R.riding())
 print('ride_test ok')

@@ -128,13 +128,16 @@ static void drop_member(uint64_t lobby, uint64_t id) {
   in.erase(std::remove(in.begin(), in.end(), id), in.end());
 }
 
-// A lobby another game made: one member who owns it, room for 8, its ELobbyType and data.
+// A lobby another game made: one member who owns it, room for 8, its ELobbyType and data. An open Public match lobby
+// (one with sbo_state) also carries its owner's SBO peer proof, as her game writes it.
 static void lobby_of(uint64_t id, uint64_t owner, int type, const std::map<std::string, std::string> &data) {
   F.members[id] = {owner};
   F.owner[id] = owner;
   F.type[id] = type;
   F.limit[id] = kMatchMembers;
   F.data[id] = data;
+  if (data.count(kStateKey))
+    F.data[id].emplace(kProofKey, fake_proof(owner));
 }
 
 // Whether the lines hold this one, exactly.
@@ -330,9 +333,11 @@ int main() {
     m.round();
     const uint64_t L = m[0].lobby();
     assert(has_op("create 1001 2 8") && has_op("limit " + std::to_string(L) + " 8"));
-    assert((F.data[L] == std::map<std::string, std::string>{{kLobbyKey, lobby_tag(kBuild)}, {kModeKey, "ffa"},
-                                                             {kStateKey, "open"}, {kRoomKey, "xion"},
-                                                             {kHallKey, "xion"}}));
+    std::map<std::string, std::string> written{{kLobbyKey, lobby_tag(kBuild)}, {kModeKey, "ffa"}, {kStateKey, "open"},
+                                               {kRoomKey, "xion"}, {kHallKey, "xion"}};
+    if (kSignIn) // The host's SBO peer proof, in a build with the sign-in only.
+      written[kProofKey] = fake_proof(kPlayer[0]);
+    assert(F.data[L] == written);
     assert(noticed(m.status(0), "No ffa match found (SBO protocol " + std::to_string(kProtocol) +
                                     ", build 24463856): hosting one.") &&
            noticed(m.status(0), "Hosting a ffa match: waiting for players."));
@@ -585,6 +590,50 @@ int main() {
     assert(m.status(0).find("\nlink=host lobby=" + std::to_string(kCodeLobby) + " owner=" + std::to_string(kMe) +
                             " room=station hall=47101_5096\n") != std::string::npos);
   }
+  // create_pins_hour: a private match created with a minute writes it under kHourKey; the link= line gives hour= after
+  // the hall. A member reads it each pass and keeps only a whole minute under 1440; she forgets it when she leaves.
+  reset();
+  {
+    Mesh m(1);
+    F.next_lobby = kCodeLobby;
+    m.tick(0, "match create ffa station 47101_5096 570");
+    m.round();
+    m.round();
+    assert(F.data[kCodeLobby][kHourKey] == "570");
+    const std::string head = "\nlink=host lobby=" + std::to_string(kCodeLobby) + " owner=" + std::to_string(kMe) +
+                             " room=station hall=47101_5096";
+    assert(m.status(0).find(head + " hour=570\n") != std::string::npos);
+    m.tick(0, "leave");
+    assert(m.status(0).find("\nlink=none lobby=0\n") != std::string::npos);
+  }
+  reset();
+  {
+    Mesh m(1);
+    F.next_lobby = kCodeLobby;
+    m.tick(0, "match create ffa station 47101_5096");
+    m.round();
+    m.round();
+    assert(F.data[kCodeLobby].count(kHourKey) == 0 && m.status(0).find(" hour=") == std::string::npos);
+  }
+  reset();
+  {
+    Mesh m(1);
+    auto ours = open_ffa;
+    ours[kRoomKey] = "cloister", ours[kHallKey] = "47101_5096", ours[kHourKey] = "1439";
+    lobby_of(7001, kPlayer[7], kPublic, ours);
+    m.tick(0, "match search ffa hotel 47101_5096");
+    m.round();
+    m.round();
+    m.round();
+    const std::string head = "\nlink=guest lobby=7001 owner=" + std::to_string(kPlayer[7]) +
+                             " room=cloister hall=47101_5096";
+    assert(m.status(0).find(head + " hour=1439\n") != std::string::npos);
+    for (const char *bad : {"1440", "9.5", "-1", "x", ""}) {
+      F.data[7001][kHourKey] = bad;
+      m.round();
+      assert(m.status(0).find(head + "\n") != std::string::npos);
+    }
+  }
   // search_filters_hall and member_reads_room: a search finds only lobbies of its own hall, whatever their room. A
   // member reads both words each pass and keeps none that alias_word refuses (the owner may be a stranger); she
   // forgets them when she leaves.
@@ -693,7 +742,7 @@ int main() {
     m.tick(0, "match search ffa xion xion");
     advance(m, 1000);
     F.members[m[0].lobby()].push_back(kStranger);
-    inbox(0, kChannel).push_back({kStranger, hello(kProtocol, "x", kBuild)});
+    inbox(0, kChannel).push_back({kStranger, hello(kProtocol, "x", kBuild, fake_proof(kStranger))});
     advance(m, 1000);
     assert(saw("P1: hello from ") && left_s(m.status(0)) == -1 && !saw("P1: countdown started"));
   }

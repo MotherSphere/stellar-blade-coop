@@ -214,8 +214,31 @@ kept then stays hidden and unhooked until the map changes.
 A part that still follows a destroyed leader in a paused world stays broken until the world runs again (kwisatz's
 note). kwisatz's notes also say photo mode crashed his build once, on 2026-11-13, when it opened with her body on his
 copy. They give that crash two causes: a copy already destroyed, or a body with no bones of its own. A dismount never
-destroys the rig while photo mode is open. A Ctrl+R does ([After Ctrl+R](#after-ctrlr)), after it unhooks her. What
-photo mode reads of her own bones while she follows the rig was not read in Ghidra.
+destroys the rig while photo mode is open. A Ctrl+R does ([After Ctrl+R](#after-ctrlr)), after it unhooks her.
+
+What SB's photo mode reads of her when it opens, read in Ghidra on build 26123051:
+
+- `0x1423a3f10` adds a character to photo mode (one `0x2b0`-byte entry each). It calls `0x1420f0db0` on her part
+  slots 0 and 2, then `0x1420f57f0`, which sets the `Default` pose through `0x1420f5920`.
+- `0x1420f0db0` takes the part's mesh (the character's part array at `+0x1fa8`, `0x2f0` bytes a slot, the mesh at
+  `+0x28`). It reads that mesh's anim instance (`+0x890`) and post-process anim instance (`+0x898`), each only when
+  not null. It waits for the instance's evaluation task (`0x14411d230`), then sets bytes of its KawaiiPhysics nodes.
+- `0x1420f5920` sets byte `+0x5c9` on each part mesh and marks its render state dirty (`0x14408e490`). With the
+  character's byte `+0x2a38` or `+0x1690` set, it also changes the visibility bit (`+0x171`) of part slots 5 and 6 and
+  their children (`0x14410e1a0`). On her main mesh (slot 0, else the character's `+0x328`) it reads the anim instance
+  (`+0x890`, only when not null) and stores the pose snapshot there under `PhotoMode` (`0x143f9f070`).
+- `0x143f9f070` reads the instance's component (`+0x20`), waits for its evaluation task, then checks the snapshot's
+  bone indices against that component's `SkeletalMesh` (`+0x568`): its bone count (`+0x1a0`) and names (`+0x198`).
+
+- The open's other direct calls read no leader either. `0x1420f4580` reads her byte `+0x13d8` and two bytes of the
+  object her virtual at `+0x680` returns. `0x1420f4610` reads her part slots 0, 1 and 14. `0x1423a1930` reads the
+  setting `SBPhotoMode_ForceBlendPhyscisDuration`.
+
+None of these reads the leader (`+0x570`) or her bones' transforms. The bone names come from her own `SkeletalMesh`,
+which the rig way never changes. So the open's own calls do not read a destroyed leader or a body with no bones of its
+own. Their deeper callees were not all read. The
+ride keeps her on the rig in photo mode (`tests/lua/vehicles/bike/ride_test.lua`, case 27). What the engine's frame
+reads after the open (animation, physics, the renderer) was not read. kwisatz's crash has no cause found here.
 
 `self.pose_source(at)` on the bike table is the rig's component while the EVE at address `at` rides the rig way, else
 nil. It makes no engine call. The capture in `online/partner` asks it at each look ([Ghosts](#ghosts)).
@@ -473,6 +496,12 @@ a 32-byte name.
 - The player controller's `ServerRequest_ItemBucketItemRemove` (`0x1423bfa00`), which `coop gift` already calls, queues
   SB's remove request (type 0x16), whose `Simulate` (`0x141b0cc60`) runs the same `0x141ad8490` and `0x141bdfb10` with
   no category or SaveType filter. Asked for more than she has, it takes what there is, so the count comes first.
+- Nothing answers that request. `0x1423bfa00` hands `0x141afa620` two empty callbacks. `0x141afa620` builds an
+  `FSBItemBucketItemRemove` (`0x141b49a50`, vtable `0x145c0c3f0`) and queues it on SB's logic (`0x141a98a30`) under a
+  logic frame number (the logic's `+0x14`, plus 1 while its byte `+0x8` is set), or in mode 3 of `0x141a989b0` hands it
+  to `0x1423b8700` at once. `Simulate` (vtable slot 1) finds the bucket by type and GUID. Without one it does nothing;
+  with one it removes by alias and returns nothing. So the count is the only answer: a remove still queued takes the
+  money later, one that found no bucket never takes it.
 - `0x141be1580` walks the sets that `cutmenus/items.h` reads (the bucket's alias map at `+0x90`, the manager's instance
   map at `+0x210`, each item's count at `+0x6c`), so the native part's read reaches the betacrystal whatever its
   ItemTable SaveType.
@@ -485,12 +514,19 @@ The native part reads her count (`items <ask> BetaCrystal <FName index> <FName n
 `FNAME_Find` and read back as the alias). Under 500 nothing is removed (`bike fetch refused: you carry <n> betacrystal,
 500 needed`). Else, unless the game is paused or shows one of its screens, Lua calls
 `ServerRequest_ItemBucketItemRemove(1, <EVE's GUID>, BetaCrystal, 500, -1)` (`remove asked: BetaCrystal x500 of <n>
-(guid <g>)`), then reads every 0.5 s until the count fell by 500. An `unread` or `noeve` answer after the remove is read
-again. The engine line holds only the last `items=` answer, which `coop gift`'s reads share, so a read with no answer
-after 1 s goes again with its number; the fetch numbers its reads from 32768, `coop gift` from 1. 10 s of play without
-the fall (time paused, in photo mode or in the friend's photo mode that pauses ours does not count) or no answer to a
-read within 5 s fails the payment: `bike fetch failed: <why>`, which says the betacrystal may be gone once the remove
-was asked. `tests/tools/matchmaking_scan_test.py` holds `vehicles/bike/fetch.lua` to that one `ServerRequest_` call.
+(guid <g>)`), then reads every 0.5 s until the count fell by 500. The engine line holds only the last `items=` answer,
+which `coop gift`'s reads share, so a read with no answer after 1 s goes again with its number; the fetch numbers its
+reads from 32768, `coop gift` from 1. Before the remove, no answer to a read within 5 s or a read that fails ends the
+payment. After it, the payment waits for the fall. A failed read (`unread`, `noeve` or any other) is read again. A read
+with no answer within 5 s goes again with a new number. A fall within 10 s of play pays. A later one is a late remove:
+`remove taken late: after <s> s of play`. It pays the same way. Time paused, in photo mode or in the friend's photo
+mode that pauses ours does not count, since SB's logic stops then. 60 s of play without the fall fails the payment:
+`bike fetch failed: the count did not fall by 500 in 60 s of play (<before> before, <now> now)`, with the last count
+read. When no read of the count came back after the remove, the line says that the inventory was not read and that
+whether 500 betacrystal went is not known. Where SB's logic runs its queue was not read, so a remove still queued after
+60 s may take the money later. Betacrystal picked up during the wait can hide the fall: the payment then fails. The payment lives in the Lua load: after Ctrl+R a remove still queued would take
+the money with no bike. `tests/tools/matchmaking_scan_test.py` holds `vehicles/bike/fetch.lua` to that one
+`ServerRequest_` call.
 
 ## Paint
 
@@ -554,7 +590,7 @@ no mesh gives no table. So does a rig that `pose_source` does not name (after Ct
 players keep the table published before. On the hold way `pose_source` answers nil and the capture works as above.
 
 While she rides, the part has no `MasterPoseComponent`, so `capture.lua` ranks it with the leaders, ahead of every
-follower. With `MAX_PARTS` at 16, an EVE with 16 skeletal parts or more loses the last follower of her outfit from every
+follower. With `MAX_PARTS` at 32, an EVE with 32 skeletal parts or more loses the last follower of her outfit from every
 ghost until she gets off. Over the pose size, `capture.lua` drops the last leader in `K2_GetComponentsByClass` order,
 which follows her actor's component set: the bike is a part like any other there. Parts added after it go first.
 

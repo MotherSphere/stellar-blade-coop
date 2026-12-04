@@ -56,12 +56,16 @@ for _,list in ipairs({{
             stopped,e=pcall(M.sboxion.stop)
             if not stopped then log('sboxion: '..tostring(e)) end
         end
+        if M.lift then -- The Xion lift: a ride ended with her input back, its cabin removed.
+            stopped,e=pcall(M.lift.stop)
+            if not stopped then log('lift: '..tostring(e)) end
+        end
         if M.gunrounds then -- Gun mode's rounds: the batch ask and the inventory reads ended; rows already in stay.
             stopped,e=pcall(M.gunrounds.stop)
             if not stopped then log('gun rounds: '..tostring(e)) end
         end
         M.region_tabs.stop() -- No more tabs: only a flag.
-        M.pause_tab.stop() -- Likewise; the native part gives its slot back.
+        M.pause_tab.stop() -- The Online page hidden with SB's close when it shows; the native part gives its slot back.
         stopped,e=pcall(M.wear.stop) -- EVE's own meshes back.
         if not stopped then log('wear: '..tostring(e)) end
         stopped,e=pcall(M.closet.stop) -- Her own look back from a coop closet mix.

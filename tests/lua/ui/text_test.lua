@@ -25,16 +25,19 @@
 -- count word and difficulty on both sides; its English; the bike's refusals with each side word and a six-digit
 -- distance or another map's 32-byte name, the paid fetch's offer after them with the longest key name and betacrystal,
 -- the fetch's other lines with a 32-byte money name, within 200 bytes; coop gift's notices with a 32-byte name and
--- alias within 200 bytes; the 25 module names in every table; the notice
--- of a module that failed to load with the longest of them within 200 bytes; Stellar Closet's menu words: a slot name
+-- alias within 200 bytes; the 30 module names in every table; the notice
+-- of a module that failed to load with the longest of them within 200 bytes; the Online page's words, one for each
+-- category and section of ui/kit/online_model.lua, each within its column; Stellar Closet's menu words: a slot name
 -- for each of closet/slots.lua's Slots.LIST ids, a tab for each Slots.MENUS id and a region for each Slots.REGIONS
 -- name, each tab within 16 columns, each key hint within 14, its notices within 200 bytes, the Colour tab's name and
 -- about line for each closet/colour.lua role and a name for Off and each swatch, the roles within a row's title column,
 -- the swatches within its value column, the Body tab's shape value (closet/shape.lua) at 100 within its value column,
--- the presets rows' titles (closet/presets.lua) within the title column and the filter's values within the value one.
+-- the presets rows' titles (closet/presets.lua) within the title column and the filter's values within the value one;
+-- the SBO sign-in's notices within 200 bytes, banned with a 60-byte reason and with no_reason; the shared world's
+-- notices, each of T.en's keys in every table, within 200 bytes with channel 65535 and a ban's end date.
 package.path='mod/StellarCoop/Scripts/?.lua;'..package.path
 local T=require('ui.text')
-local R=require('online.modes.nightop.recruiter_text')
+local CULTURES=require('ui.text.culture').CULTURES -- The game's text cultures.
 local Chat=require('core.line')
 local C=require('online.modes.nightop.challenges')
 local P=require('online.partner.hud')
@@ -55,7 +58,7 @@ local function same(t,en,at)
 end
 for name,t in pairs(T) do
     if type(t)=='table' then
-        assert(R.TEXT[name],'T.'..name..': not a game culture name')
+        assert(CULTURES[name],'T.'..name..': not a game culture name')
         if name~='en' and next(t) then same(t,T.en,name..'.') end
     end
 end
@@ -63,11 +66,11 @@ assert(T.fr and next(T.fr),'French stays complete')
 -- Every one of the 22 tables names the ghost's drone, sounds and faces rows.
 for culture,t in pairs(T) do if type(t)=='table' and t.row and t.row.dyes then
     assert(type(t.row.drone)=='string' and type(t.row.sounds)=='string' and type(t.row.faces)=='string',culture) end end
--- The modules' names for the off notice: exactly T.en's 29 keys in every table (tests/tools/modules_test.py checks
+-- The modules' names for the off notice: exactly T.en's 34 keys in every table (tests/tools/modules_test.py checks
 -- them against main.lua's MODULES).
 local MODULE_KEYS=0
 for _ in pairs(T.en.modules) do MODULE_KEYS=MODULE_KEYS+1 end
-assert(MODULE_KEYS==29,'T.en.modules: '..MODULE_KEYS..' names')
+assert(MODULE_KEYS==34,'T.en.modules: '..MODULE_KEYS..' names')
 for name,t in pairs(T) do
     if type(t)=='table' and next(t) then
         local n=0
@@ -98,11 +101,7 @@ end
 -- The pick: the game's culture as culture() names it, else English.
 assert(T.pick('fr-FR')==T.fr and T.pick('FR')==T.fr and T.pick('fr-FR','game')==T.fr)
 assert(T.pick('fr-FR','english')==T.en and T.pick(nil)==T.en and T.pick('xx-YY')==T.en and T.pick('en-US')==T.en)
-for name in pairs(R.TEXT) do assert(T.pick(name)==(T[name] or T.en),name) end
--- ui/text/culture.lua's CULTURES: exactly the guard's TEXT cultures.
-local CULTURES=require('ui.text.culture').CULTURES
-for name in pairs(R.TEXT) do assert(CULTURES[name]==true,name..': not in CULTURES') end
-for name in pairs(CULTURES) do assert(R.TEXT[name],name..': not a culture of the guard\'s TEXT') end
+for name in pairs(CULTURES) do assert(T.pick(name)==(T[name] or T.en),name) end
 assert(T.pick('zh-TW')==(T['zh-Hant'] or T.en) and T.pick('nb-NO')==(T.no or T.en) and T.pick('pt-PT')==(T.pt or T.en))
 -- A word a table lacks reads English, at every level; one it has, its own.
 local had=T.de
@@ -284,7 +283,7 @@ assert(columns('Ab')==2 and columns('日本')==4 and columns('한')==2 and colum
 local UNIT,ROW,CELL,GAP=23,1452,600,24
 local LABEL,VALUE,HINT=(ROW-CELL-36-GAP)//UNIT,CELL//UNIT,14 -- 34 and 26.
 local function fits(at,text,most) assert(columns(text)<=most,at..': '..columns(text)..' columns, at most '..most) end
-for name in pairs(R.TEXT) do
+for name in pairs(CULTURES) do
     local w=T.pick(name)
     for _,line in ipairs(notices(w)) do assert(Chat.clean(line)==line,name..': '..#line..' bytes or a control: '..line) end
     for k,text in pairs(w.row) do fits(name..'.row.'..k,text:format(('W'):rep(16)..'...'),LABEL) end
@@ -598,7 +597,7 @@ local EMOTES={'hello','salute','kungfu','toast','clap','heart','thumbsup','victo
     'reach','omg','what','worry','wish','wedidit','charm','confident','cutie','sweetie','squat','stretch','warmup','walk',
     'shutter1','shutter2','shutter3','flow','nataraja','somersault','chariotstruggle','chariotcounter','chariotfail',
     'chariottakedown','kalitakedown','kaligrab'}
-for name in pairs(R.TEXT) do
+for name in pairs(CULTURES) do
     local w=T.pick(name)
     for _,k in ipairs({'release','point','next','title'}) do fits(name..'.wheel.'..k,w.wheel[k],20) end
     for _,k in ipairs({'world','busy','native','off'}) do
@@ -637,5 +636,73 @@ end
 local n=0
 for _ in pairs(T.en.emote.names) do n=n+1 end
 assert(n==#EMOTES,'T.en.emote.names: '..n..' names')
+-- The pause menu's Online page (ui/kit/online_page.lua): a word for each category and section of
+-- ui/kit/online_model.lua and for no other id; in every language a category's word within its left list item (Bold 34
+-- in SB's 356-unit button: 16 columns), a section's word within 40 columns.
+local O=require('ui.kit.online_model')
+local cats,secs={},{}
+for _,cat in ipairs(O.CATEGORIES) do
+    cats[cat.id]=true
+    for _,sec in ipairs(cat.sections) do secs[sec.id]=true end
+end
+cats[O.BLOCKS]=true -- The modules' blocks' category: their sections carry their own words.
+local page=T.en.online_page
+for id in pairs(cats) do assert(type(page.cat[id])=='string','T.en.online_page.cat.'..id..': missing') end
+for id in pairs(secs) do assert(type(page.sec[id])=='string','T.en.online_page.sec.'..id..': missing') end
+for id in pairs(page.cat) do assert(cats[id],'T.en.online_page.cat.'..id..': no such category') end
+for id in pairs(page.sec) do assert(secs[id],'T.en.online_page.sec.'..id..': no such section') end
+for name in pairs(CULTURES) do
+    local p=T.pick(name).online_page
+    for k,text in pairs(p.cat) do fits(name..'.online_page.cat.'..k,text,16) end
+    for k,text in pairs(p.sec) do fits(name..'.online_page.sec.'..k,text,40) end
+end
 
+-- The SBO sign-in's notices (online/auth/wiring.lua) within the feed's 200 bytes in every language: banned with a
+-- reason of online/auth/login.h's kMaxBanReason (60 bytes) and with no_reason, every other word as it is.
+local REASON=('r'):rep(60)
+for name in pairs(CULTURES) do
+    local a=T.pick(name).auth
+    local lines={a.banned:format(REASON),a.banned:format(a.no_reason)}
+    for k,text in pairs(a) do if k~='banned' then lines[#lines+1]=text end end
+    for _,line in ipairs(lines) do
+        assert(#line<=200 and Chat.clean(line)==line,name..'.auth: '..#line..' bytes: '..line)
+    end
+end
+assert(T.en.auth.banned:format(T.en.auth.no_reason)=='SBO has banned this account from public play: no reason given')
+-- The shared world's notices (online/mmo/mmo.lua) in every language: T.en's keys, joined with channel 65535 and banned
+-- with an end date or no_end, all within the feed's 200 bytes.
+for name in pairs(CULTURES) do
+    local m=T.pick(name).mmo
+    for k in pairs(T.en.mmo) do assert(type(m[k])=='string',name..'.mmo.'..k) end
+    for k,text in pairs(m) do
+        local line=k=='joined' and text:format(65535) or k=='banned' and text:format('2026-12-31') or text
+        if k=='banned' then assert(#text:format(m.no_end)<=200,name..'.mmo.banned') end
+        assert(#line<=200 and Chat.clean(line)==line,name..'.mmo.'..k..': '..#line..' bytes')
+    end
+end
+-- Her SBO name's answers (online/mmo/rule.lua's name_text) and the staff tools' answers (online/staff/): T.en's keys
+-- in every language, each said within the feed's 200 bytes with its longest arguments (a name of 48 bytes, a day, a
+-- server message of 80 bytes, a profile's sanctions of 64: online/staff/staff.h's kMaxMessage and kMaxList); the
+-- blocks' headers within a section's 40 columns.
+local NAME,DAY,MSG,LIST=('\xe0\xb8\x81'):rep(16),'2026-12-31',('m'):rep(80),('m'):rep(64)
+for name in pairs(CULTURES) do
+    local w=T.pick(name)
+    for _,t in ipairs({'sboname','staff'}) do
+        for k in pairs(T.en[t] or {}) do assert(type(w[t][k])=='string',name..'.'..t..'.'..k) end
+    end
+    for k,text in pairs(w.sboname) do
+        local line=text:gsub('%%s',k=='too_soon' and DAY or NAME)
+        if k~='about' then assert(#line<=200 and Chat.clean(line)==line,name..'.sboname.'..k..': '..#line..' bytes') end
+    end
+    fits(name..'.sboname.head',w.sboname.head,40)
+    if w.staff then
+        for k,text in pairs(w.staff) do
+            local line=k=='profile' and text:format(NAME,LIST) or text:gsub('%%d','65535'):gsub('%%s',MSG)
+            if k~='about' and k~='watch_about' then
+                assert(#line<=200 and Chat.clean(line)==line,name..'.staff.'..k..': '..#line..' bytes')
+            end
+        end
+        fits(name..'.staff.head',w.staff.head,40)
+    end
+end
 print('ui_text_test ok')

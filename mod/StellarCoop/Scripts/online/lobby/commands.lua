@@ -6,6 +6,14 @@
 -- and sbo; lobby(), online/lobby/ui/lobby.lua's screens, read at each call: they are built later, with the Steam link
 -- only.
 local Lobby={}
+-- Copy of world/daynight/rule.lua's minute, for online.lobby.
+-- The command's hour as a minute of the game day: plain digits with a decimal point, 0 to under 24.
+local HOUR='hour: a number from 0 to under 24'
+local function minute(text)
+    local h=type(text)=='string' and text:match('^%d+%.?%d*$') and tonumber(text)
+    if not h or h>=24 then return nil,HOUR end
+    return math.floor(h*60)
+end
 function Lobby.new(o)
     local link,settings,ask=o.link,o.settings,o.ask
     local self={}
@@ -25,11 +33,18 @@ function Lobby.new(o)
         end
         return ask(lobby and 'join '..lobby or 'join')()
     end
-    -- Matches: search <mode> (join an open public match lobby of that mode, or host one), create <mode> (a private
-    -- match lobby joined with its code), cancel (the search), end (the host's round in play), join <code> and leave
-    -- (as coop join and coop leave). The native part checks the mode; search and create name the SBO lobby's room and
-    -- hall (online/lobby/sbo.lua's lobby_words()).
+    -- Matches: search <mode> (join an open public match lobby of that mode, or host one), create <mode> [hour] (a
+    -- private match lobby joined with its code, its hour of the game day pinned when given), cancel (the search), end
+    -- (the host's round in play), join <code> and leave (as coop join and coop leave). The native part checks the
+    -- mode; search and create name the SBO lobby's room and hall (online/lobby/sbo.lua's lobby_words()), create then
+    -- the minute.
     function self.match(sub,arg,extra)
+        if sub=='create' and arg~=nil and extra~=nil then
+            local m,why=minute(extra)
+            if not m then return false,'coop match create: '..why end
+            if not o.sbo then return false,'the Steam link needs the native part' end
+            return ask('match create '..arg..' '..o.sbo.lobby_words()..' '..m)()
+        end
         if extra==nil then
             if (sub=='search' or sub=='create') and arg~=nil then
                 if not o.sbo then return false,'the Steam link needs the native part' end
@@ -39,7 +54,7 @@ function Lobby.new(o)
             if sub=='join' and arg~=nil then return join(arg) end
             if sub=='leave' and arg==nil then return ask('leave')() end
         end
-        return false,'Use: coop match search|create <mode> | cancel | end | join <code> | leave'
+        return false,'Use: coop match search <mode> | create <mode> [hour] | cancel | end | join <code> | leave'
     end
     -- The SBO lobby by hand (online/lobby/sbo.lua, o.sbo: with the Steam link only): enter, leave, status, hop and back
     -- (the arena round trip), view and view set (the menu camera's view), seq (a light sequence) and parts (the lobby's

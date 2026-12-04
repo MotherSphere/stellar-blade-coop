@@ -308,19 +308,21 @@ function Engine.part(index,solid,name)
     c:SetCollisionProfileName((profile(solid)),true)
     return U.text(c:GetCollisionProfileName())
 end
--- The piece of a row of rooms.lua ({level=, actor=, component=, index=, mesh=, at=, count=}): {row=, c=<the
--- component>, path=<as it reads>}. Raises when no object is at the row's path, when its class is not the row's kind
--- (index -1: a StaticMeshComponent that holds no instances), when it shows another mesh, when it stores a place more
--- than NEAR from the row's or holds another number of instances. So a game update that reorders a level hides no
+-- The piece of a row of rooms.lua ({level=, actor=, component=, index=, mesh=, at=, count=, package=}): {row=, c=<the
+-- component>, path=<as it reads>}. The level's package is row.package, else the E04 sublevel's. A mesh that starts
+-- with / is a full game path, else a path under /Game/Art/BG/Actor/. Raises when no object is at the row's path, when
+-- its class is not the row's kind (index -1: a StaticMeshComponent that holds no instances), when it shows another
+-- mesh, when it stores a place more than NEAR from the row's or holds another number of instances. So a game update that reorders a level hides no
 -- other piece. Names are compared without their case: the game gives one back in the case it first met.
 function Engine.piece(row)
-    local c=U.valid(StaticFindObject(E04..row.level..'.'..row.level..':PersistentLevel.'..row.actor..'.'
-        ..row.component))
+    local c=U.valid(StaticFindObject((row.package or E04..row.level)..'.'..row.level..':PersistentLevel.'..row.actor
+        ..'.'..row.component))
     assert(c,'not found')
     local many=c:IsA(U.find(MANY))==true
     assert(c:IsA(U.find(SOLID))==true and many==(row.index>=0),'not the class listed')
     local mesh=U.valid(c.StaticMesh)
-    assert(mesh and path_of(mesh):lower()==(ART..row.mesh..'.'..row.mesh:match('[^/]+$')):lower(),'another mesh')
+    local art=row.mesh:find('^/') and row.mesh or ART..row.mesh
+    assert(mesh and path_of(mesh):lower()==(art..'.'..row.mesh:match('[^/]+$')):lower(),'another mesh')
     local at
     if many then
         assert(c:GetInstanceCount()==row.count,'another number of instances')

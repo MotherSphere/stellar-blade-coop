@@ -78,6 +78,7 @@ local PC={}
 local pc,standalone,respawns,revive=PC,true,{},nil
 local there,playing,visible,looks=true,false,true,0
 local warp_line
+local together=false -- An online session holds (o.together).
 world.controller=function() return pc end
 world.standalone=function(p) assert(p==PC,'The test is asked on the controller'); return standalone end
 world.respawn=function(p,me)
@@ -113,7 +114,7 @@ local function fresh(at)
     tolds,told_error,hide_error=0,nil,nil
     local r=Recover.new({log=function(m) logs[#logs+1]=m end,
         status=function() return 'mod=v\n'..engine..'\n'..warp_line..'\nlast=x\n' end,
-        photo=function() return photo end,world=world})
+        photo=function() return photo end,world=world,together=function() return together end})
     r.arrive('city')
     return r
 end
@@ -833,6 +834,7 @@ pass(r,2)
 warp_line='sboxionwarp=entered asks=1 life=1'
 pass(r)
 assert(last()=='death: over before the respawn was asked (life 1)',last())
+assert(tolds==0,'Out of an online session the death screen is not told')
 pass(r,60)
 assert(#respawns==0 and not logged('failure'))
 assert(count('death: over before')==1,'Said once: the death is over, not read again on each pass')
@@ -988,4 +990,74 @@ broken=nil
 pass(r)
 busy,read=r.busy()
 assert(read==nil,'A stopped recovery reads nothing')
+-- An online session: the respawn waits D.FRIEND s so a friend can revive her first. The call comes at 10 s, not
+-- before; a friend's revive within the wait ends the death with no failure; TRY counts from the end of the wait.
+assert(D.FRIEND==10)
+assert(r.friend_wait()==nil,'Out of an online session no wait')
+together=true
+-- friend_wait(): the s left before the call (the online notice's count); nil when no call comes or it is asked.
+assert(r.friend_wait()==nil,'A stopped recovery asks no respawn')
+r=fresh()
+assert(r.friend_wait()==10,tostring(r.friend_wait()))
+walk(r,6)
+playing=true
+die()
+pass(r,39)
+assert(#respawns==0 and logged('respawn waits: a friend may revive her'),last())
+pass(r)
+assert(#respawns==1 and last()==ASKED,last())
+assert(r.friend_wait()==nil,'Asked already')
+r=fresh()
+r.mode('off')
+assert(r.friend_wait()==nil,'The mode off asks no respawn')
+r=fresh()
+walk(r,6)
+playing=true
+die()
+pass(r,16)
+assert(r.friend_wait()==6,tostring(r.friend_wait()))
+warp_line='sboxionwarp=entered asks=1 life=1' -- The friend's revive at 4 s.
+pass(r)
+assert(logs[#logs-1]=='death: over before the respawn was asked (life 1)' and #respawns==0,logs[#logs-1])
+-- Her revive is the same in-place call: SB's dead HUD still holds the cursor, so it is told its revival ended.
+assert(tolds==1 and last()=='respawn: death screen told its revival ended',last())
+assert(not logged('failure'),'No failure')
+pass(r,12)
+assert(tolds==1,'Told once')
+-- A raise of that call is one line: the death still ends.
+r=fresh()
+walk(r,6)
+playing=true
+die()
+pass(r,16)
+warp_line='sboxionwarp=entered asks=1 life=1'
+told_error='boom'
+pass(r)
+assert(last()=='respawn: death screen not told its revival ended: boom',last())
+r=fresh()
+walk(r,6)
+playing,standalone=true,false
+die()
+pass(r,79)
+assert(not logged('failure') and #respawns==0,last())
+pass(r)
+assert(last()=='respawn not asked in 20 s: the game is not standalone: failure 1 of 2',last())
+-- No session: the call at once, as before.
+together=false
+r=fresh()
+walk(r,6)
+playing=true
+die()
+pass(r)
+assert(#respawns==1,last())
+
+-- arrive with a point (the follow's way in, next to the host): a fall with no ground point goes to that point.
+r=fresh()
+r.arrive('host',{X=1000,Y=2000,Z=300,Yaw=45})
+assert(last()=='recovery on: floor Z -3275, arrival point host (1000, 2000, 300)',last())
+fall()
+pass(r,3)
+assert(#puts==1 and puts[1].at.X==1000 and puts[1].at.Y==2000 and puts[1].at.Z==310 and puts[1].yaw==45,
+    logs[#logs])
+assert(logged('to the arrival point host (1000, 2000, 300), no ground point'),last())
 print('sboxion_recover_test ok')

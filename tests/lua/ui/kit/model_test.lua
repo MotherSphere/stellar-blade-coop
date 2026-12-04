@@ -77,6 +77,17 @@ assert(menu.current({}).id=='options','A header in its place: the next row')
 -- Select: each row's action; Leave asks first and counts a second Select within 3 s.
 menu=M.new()
 assert(menu.select(NONE,0)=='host')
+-- The pause menu's Online page asks for a second Select on Host a session too (its model's confirm set); the co-op
+-- menu's model, made with none, hosts at once (above and below).
+do
+    local page=M.new(nil,{host=true})
+    assert(page.select(NONE,0)=='confirm_host' and page.select(NONE,1)=='host','Host: asked, then hosted')
+    assert(page.select(NONE,10)=='confirm_host' and page.select(NONE,14)=='confirm_host','Past 3 s: asked again')
+    page.move(NONE,1); page.move(NONE,-1)
+    assert(page.select(NONE,15)=='confirm_host','A move between two Selects: asked again')
+    assert(page.select(NONE,16)=='host')
+    assert(M.new().select(NONE,20)=='host','The co-op menu\'s model hosts at once')
+end
 menu.move(NONE,1)
 assert(menu.select(NONE,0)=='find')
 menu.move(NONE,1)
@@ -251,7 +262,7 @@ assert(ids(menu,NONE)=='head:controls menu_key status_key leave_key follow_key r
     ..'same_place hit_reactions stagger_resist '
     ..'aggro same_spawns enemy_extra bosses boss_finish enemy_hp_scale enemy_balance_scale boss_hp_scale kill_credit '
     ..'head:display '
-    ..'status_overlay ui_scale ui_sounds ui_language daynight head:chat chat',
+    ..'status_overlay ui_scale ui_sounds ui_language daynight weather daynight_dark head:chat chat',
     ids(menu,NONE))
 -- The ones the mod takes at its next load only: the name tag is part of the ghost's build; gun mode reads gun_mode and
 -- gun_key when it starts (fight/gunmode/mode.lua). The shared enemies apply at once (main.lua asks coop fight on or off).

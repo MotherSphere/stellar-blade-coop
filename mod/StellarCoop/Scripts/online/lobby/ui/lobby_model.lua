@@ -42,6 +42,9 @@ local VALUE={race={ranking='race_ranking'}}
 local PICK={challenge='sa',track='dr'}
 -- A Private match's map: a draw, or one of the hall lobbies.
 local ROOMS={'random',table.unpack(Maps.order)}
+-- A Private match's hour: the shared clock, else a minute of the game day every 3 hours.
+local HOURS={'clock'}
+for h=0,21,3 do HOURS[#HOURS+1]=tostring(h*60) end
 -- The other members (link.members()), our own SteamID left out.
 local function others(o)
     local me,out=(o.me or {}).id,{}
@@ -133,10 +136,12 @@ function M.move(rows,at,step) return (at-1+step)%#rows+1 end
 -- values keys of the lobby table (args when they format), the score attack's challenge and the Doro race's track their
 -- pick (pick: 'random', a challenge id or a track's name, or 'host', as the row's value on B); idle with the hall
 -- lobbies in use, the room row is not locked: the map of a Private match, 'random' or a hall's key, shown by its word
--- (shown: a key of the lobby table, or the hall's name). Tab sbo: headers 'chat', 'display', 'help'; values the setting's own ('on', 'off', 'game',
+-- (shown: a key of the lobby table, or the hall's name); idle, the hour row is not locked either: the hour a Private
+-- match pins, 'clock' or a minute of the game day every 3 hours (o.hour), shown as val.clock or val.hour. Tab sbo: headers 'chat', 'display', 'help'; values the setting's own ('on', 'off', 'game',
 -- 'english') with the values a change cycles through; one mute row per other member, its action the link request.
 -- o: M.view's, plus settings=
--- (main.lua's: chat, ui_language, ui_sounds), halls= (true: the hall lobbies are in use) and room= (the map picked).
+-- (main.lua's: chat, ui_language, ui_sounds), halls= (true: the hall lobbies are in use), room= (the map picked) and
+-- hour= (the hour picked).
 function M.settings(view,tab,o)
     local rows={}
     local function add(row) rows[#rows+1]=row end
@@ -156,6 +161,12 @@ function M.settings(view,tab,o)
         if o.halls and view.state=='idle' then
             local room=Maps.maps[o.room] and o.room or 'random'
             add({id='room',value=room,values=ROOMS,shown=room=='random' and 'val.random' or Maps.maps[room].name})
+        end
+        if view.state=='idle' then
+            local hour='clock'
+            for _,v in ipairs(HOURS) do if v==o.hour then hour=v end end
+            add({id='hour',value=hour,values=HOURS,shown=hour=='clock' and 'val.clock' or 'val.hour',
+                args=hour~='clock' and {string.format('%02d',tonumber(hour)//60)} or nil})
         end
         add({id='version',value='val.version',args={o.version or '-',o.proto or 0},locked=true})
         return rows

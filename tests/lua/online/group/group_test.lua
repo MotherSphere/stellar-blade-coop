@@ -54,10 +54,16 @@ local pc=uobject('SBNetworkPlayerController /Game/Map.Map:PersistentLevel.SBNetw
         if W.revival then W.revival() end
     end,
     ServerRequest_ResetZone=function(_,guid,zone) W.resets[#W.resets+1]={guid=guid,zone=U.text(zone)} end})
+-- W.notes: each event NotifyBlueprint got (W.note_error: it raises). W.dead_gone: the widget no longer valid.
 local dead=uobject('WB_MainHUD_Dead_C /Engine/Transient.GameEngine_1:WB_MainHUD_Master_C_1.WB_MainHUD_Dead',{
+    IsValid=function() return not W.dead_gone end,
     IsAnyAnimationPlaying=function() return W.playing end,
     GetVisibility=function() return W.vis end,
-    SetVisibility=function(_,v) W.vis=v; W.sets[#W.sets+1]=v end})
+    SetVisibility=function(_,v) W.vis=v; W.sets[#W.sets+1]=v end,
+    NotifyBlueprint=function(_,name)
+        if W.note_error then error(W.note_error,0) end
+        W.notes[#W.notes+1]=name
+    end})
 local huds={uobject('WB_MainHUD_Master_C /Game/UI/WB_MainHUD_Master.Default__WB_MainHUD_Master_C',
     {WB_MainHUD_Dead=uobject('x',{IsValid=function() return false end})}),
     uobject('WB_MainHUD_Master_C /Engine/Transient.GameEngine_1:WB_MainHUD_Master_C_1',{WB_MainHUD_Dead=dead})}
@@ -120,7 +126,7 @@ local function world(change,reload)
             ghost={X=1150,Y=2000,Z=300},shown=true,map='/game/e04',her_map='/game/e04',standalone=true,playing=true,
             vis=4,huds=huds,eve=eve,world=map,
             settings={revive=true,cutscene_wait=true,follow_host='ask',follow_key={key='F7',name='F7'}},calls={},
-            said={},logs={},sets={},finds={},observers={},gone={},requests={},resets={}}
+            said={},logs={},sets={},finds={},observers={},gone={},requests={},resets={},notes={}}
         clock=0
     end
     if change then change(W) end
@@ -164,6 +170,7 @@ local function world(change,reload)
         name=function(_,name) return name and name~='' and name or 'Kaanta' end,night=function() return W.night end,
         -- The return's warp (online/group/travel.lua's go) and the follow's pause read.
         go=function(id) W.gone[#W.gone+1]=id; return true end,paused=function() return W.paused end,
+        xion_wait=function() return W.xion_wait end, -- sboxion's respawn wait in an online session, or nil.
         -- Ghost slot k (W.ghosts[k]: {map=, feet=}), as main.lua's ghost(k) gives it.
         ghost=function(k)
             local gh=W.ghosts and W.ghosts[k]
@@ -179,6 +186,15 @@ local function run(g,seconds) -- Ticks of 250 ms, as main.lua's loop gives them.
 end
 local function logged(text)
     for _,line in ipairs(W.logs) do if line:find(text,1,true) then return line end end
+end
+-- Line a is logged before line b (each found by its start).
+local function logs_before(a,b)
+    local at={}
+    for i,line in ipairs(W.logs) do
+        if not at[a] and line:find(a,1,true) then at[a]=i end
+        if not at[b] and line:find(b,1,true) then at[b]=i end
+    end
+    return at[a]~=nil and at[b]~=nil and at[a]<at[b]
 end
 local WAIT,REVIVED='Kaanta can revive you: wait, or respawn at a camp.','Revived by Kaanta.'
 local RESPAWN,REVIVAL='respawn 4242 false','revival 4242 false'
@@ -229,6 +245,34 @@ run(g,7.25)
 assert(#W.calls==2 and W.said[2]==REVIVED and #W.sets==0)
 assert(logged('revive result (Kaanta): life 3/6, hp 0/1600, death screen up/off, recovery items not read, EVE pawn '
     ..'new'),table.concat(W.logs,'|'))
+
+-- The end of SB's death screen after each respawn: told once that its revival ended, by the event name SB's dead HUD
+-- compares, when the result reads alive and before the screen is hidden; never while our life stays down. No widget
+-- and a call that raises each change one log line and not the result.
+local FINISH='FinishComaRevivalAnimation'
+g=world(function(w) w.respawn=function() w.life={state=1,hp=1600} end end)
+run(g,5)
+assert(#W.notes==0,'Not before the result')
+run(g,0.25)
+assert(#W.notes==1 and W.notes[1]==FINISH
+    and logs_before('revive: death screen told its revival ended','revive result'),table.concat(W.logs,'|'))
+run(g,10)
+assert(#W.notes==1,'Once per death')
+g=world() -- The respawn and its fallback both leave our life at 3: never told.
+run(g,10)
+assert(#W.notes==0 and not logged('death screen told') and not logged('not told'),table.concat(W.logs,'|'))
+g=world(function(w) w.respawn=function() w.life,w.dead_gone={state=1,hp=1600},true end end)
+run(g,5.25)
+assert(#W.notes==0 and logged('revive: death screen not told its revival ended: no widget')
+    and logged('revive result (Kaanta): life 3/1, hp 0/1600, death screen up/gone'),table.concat(W.logs,'|'))
+g=world(function(w)
+    w.respawn=function() w.life={state=1,hp=1600} end
+    w.note_error='NotifyBlueprint: bad parameter'
+end)
+run(g,5.25)
+assert(logged('revive: death screen not told its revival ended: NotifyBlueprint: bad parameter')
+    and logged('revive result (Kaanta): life 3/1, hp 0/1600, death screen up/hidden') and W.vis==2
+    and W.said[2]==REVIVED,table.concat(W.logs,'|'))
 
 -- The detector, each condition alone failing for 6 s: no call. Together only: the friend farther than 2 m across or
 -- 1 m up or down, her ghost hidden or on another map, her vitals missing or down.
@@ -851,6 +895,14 @@ assert(W.said[#W.said]=='Kaanta is in a Boss Challenge. Online play waits until 
 local n=#W.said; local m=W.mate; W.mate=nil; run(g,3); W.mate=m; run(g,0.5); assert(#W.said==n)
 W.mate.zone=1; run(g,0.25); assert(W.said[#W.said]=='Kaanta is back.')
 W.zonetype=2; run(g,0.5); assert(W.said[#W.said]=='Kaanta is back.','Our own stay says nothing to us')
+-- In SBO Xion both players stand in its type-5 zone: no notice.
+W.zonetype,W.area=5,'Zone_SBO_Xion'; n=#W.said
+W.mate.zone=5; run(g,0.5); assert(#W.said==n,'No Boss Challenge notice in SBO Xion')
+W.zonetype,W.area,W.mate.zone=nil,nil,1; run(g,0.25)
+-- She stands in SBO Xion (her ghost's map) while we stand elsewhere: no notice either, as the follow offers to go in.
+n=#W.said; W.her_map='/game/sbo_world/xion_p'
+W.mate.zone=5; run(g,0.5); assert(#W.said==n,'No Boss Challenge notice for a member in SBO Xion: '..W.said[#W.said])
+W.her_map,W.mate.zone=W.map,1; run(g,0.25)
 -- The revive and the cutscene wait leave a member in a solo area out.
 g=world(function(w) w.mate.zone=6 end); run(g,4); assert(#W.calls==0 and logged('revive waits: friend in a solo area'))
 g=world(function(w) w.zonetype=3 end); run(g,4); assert(#W.calls==0 and logged('revive waits: solo area'))
@@ -967,4 +1019,45 @@ W.paused=false; run(g,1); assert(#W.resets==1)
 g=world(function(w) ready(w); w.paused=true end); run(g,0.25); g.rest('Zone_A','2'); run(g,2)
 W.rest='rest=1:Zone_A:1 starts=1'; run(g,0.25); W.paused=false; run(g,1)
 assert(#W.requests==1 and #W.resets==0 and logged('rest: Zone_A already reset'),'Our own rest while hers waited')
+-- SBO Xion (area Zone_SBO_Xion, type 5 on both sides, her ghost on our map): no solo area. The shared fight does not
+-- run there (no boss= on the fight line), so a co-op save takes its place: the respawn call after 3 s, for any member,
+-- the host and the pair or not. The wait notice gives sboxion's seconds. Another type-5 zone stays a solo area; SBO
+-- Xion off a co-op save waits. No return offer: SB has no spot warp there.
+local XMAP='/game/sbo_world/xion_p'
+local function xion(w)
+    w.zonetype,w.area,w.mate.zone,w.map,w.her_map=5,'Zone_SBO_Xion',5,XMAP,XMAP
+    w.fight,w.slot,w.host='fight=waiting mode=on why=no shared fight here',COOP,{id='9',pair='8'}
+    w.respawn=function() w.life={state=1,hp=1600} end
+end
+g=world(function(w) xion(w); w.xion_wait=10 end)
+run(g,0.25)
+assert(W.said[1]=='Kaanta can revive you. Otherwise you get up here in 10 s.',tostring(W.said[1]))
+run(g,3)
+assert(#W.calls==1 and W.calls[1]==RESPAWN,table.concat(W.logs,'|'))
+g=world(xion); run(g,0.25)
+assert(W.said[1]==WAIT,'No sboxion wait: the usual notice')
+-- In SBO Xion the death screen is not told by us: world/maps/sboxion tells it after a friend's revive.
+run(g,5)
+assert(logged('revive result (Kaanta): life 3/1') and #W.notes==0 and not logged('revival ended'),
+    table.concat(W.logs,'|'))
+g=world(function(w) xion(w); w.area='Zone_BossChallenge_X' end); run(g,4)
+assert(#W.calls==0 and logged('revive waits: solo area'))
+g=world(function(w) xion(w); w.slot=nil end); run(g,4)
+assert(#W.calls==0 and logged('revive waits: not a co-op save'),table.concat(W.logs,'|'))
+-- The friend's side in SBO Xion: a member who is neither host nor pair is said down, then revived by us.
+g=world(function(w)
+    xion(w)
+    w.life,w.members={state=1,hp=1600},{{id='9',slot=0,linked=true,name='Host'},{id='3',slot=1,linked=true,name='Cara'}}
+    w.vits={['3']={life=3,hp=0,max_hp=1600,zone=5}}
+    w.ghosts={[1]={map=XMAP,feet={X=1100,Y=2000,Z=300}}}
+end)
+run(g,2)
+assert(W.said[1]=='Cara is down. Stand next to them for 3 s to revive them.',table.concat(W.said,'|'))
+W.vits['3']={life=1,hp=1600,max_hp=1600,zone=5}
+run(g,0.25)
+assert(W.said[#W.said]=='You revived Cara.',table.concat(W.said,'|'))
+-- No return offer in SBO Xion.
+g=world(function(w) xion(w); far(w); w.respawn=nil end); run(g,1)
+for _,said in ipairs(W.said) do assert(said~=BACK,'No return offer in SBO Xion') end
+assert(g.back()==nil)
 print('group_test ok')

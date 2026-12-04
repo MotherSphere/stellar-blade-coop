@@ -270,7 +270,7 @@ at(162.25); rox.tick()
 assert(last()=='roxanne: another co-op save (index 3): the booked normal run dropped' and rox.cancel()==nil,last())
 at(170); rox.tick(); assert(shops==1,'No supplies on the other save')
 status_text='mod=v\nslot=coop index=4\nlink=none lobby=0\nroxanne=on asks=2 want=on why=none\n'
--- A host's booking (a co-op session): the start only asks the partner, so the booking holds while the run asks, is
+-- A host's booking (an online session): the start only asks the partner, so the booking holds while the run asks, is
 -- tried again 30 s after an ask the partner could not join, and goes once the run counts down.
 local run_phase,host_starts=nil,0
 local host=Roxanne.new({log=function(m) logs[#logs+1]=m end,status=function() return status_text end,

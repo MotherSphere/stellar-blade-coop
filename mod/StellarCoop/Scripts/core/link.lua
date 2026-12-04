@@ -235,8 +235,14 @@ card_details=on
 # status_overlay, a strip above her card: off, compact (the status line and the ping) or detailed (and what is shared).
 status_overlay=compact
 # Day and night: on or off, on by default. On, the sky follows one clock shared by every player: one real hour is one
-# game day, with the night from about :52 to :12 past each hour (UTC). Off gives each map Stellar Blade's own light.
+# game day, with the night from about :52 to :12 past each hour (UTC). Off gives each map Stellar Blade's own light in
+# solo only: in an online session, a match or the realm the cycle stays on.
 daynight=on
+# Night darkness: 0 (light nights) to 100 (dark nights), 50 by default.
+daynight_dark=50
+# Weather: on or off, on by default. On, each region has its own weather from the same clock, the same for every
+# player. Off keeps the sky clear in solo only: in an online session, a match or the realm the weather stays on.
+weather=on
 # Shortcut saves, a test tool: on or off, on by default. On, coop shortcut load <map> <1-4> writes one of the game's
 # cut developer saves as your co-op slot 5 (StellarBladeCoop04.sav, backed up first), without its achievement list.
 # A Steam achievement it still unlocks cannot be taken back: use it only on a Steam account whose achievements do not
@@ -250,7 +256,7 @@ pvp_spike=on
 # and each co-op save is copied before the game rewrites it (the 10 newest kept per slot).
 sbo_lobby=on
 # Online tab: on or off, on by default. On, the pause menu gets an Online tab after Settings. RB on Settings (E on
-# the keyboard) or a click on the tab closes the pause menu and opens the co-op menu.
+# the keyboard) or a click on the tab opens the Online page inside the pause menu.
 pause_tab=on
 # Popups during online play: on or off, on by default. On, the game's tutorial popups and record popups are off while
 # you play online with at least one other player. Your own values come back when you leave. The game's settings file
@@ -285,7 +291,8 @@ local DEFAULTS={menu_key='F5',host_key='none',status_key='F6',leave_key='F8',rac
     status_overlay='compact',who_can_join='public',friends_ask='off',max_players='4',auto_coop_save='ask',
     shared_quests='on',
     quest_deny='',revive='on',cutscene_wait='on',follow_host='ask',follow_key='F7',collide='on',mod_names='on',shortcut_load='on',
-    pvp_spike='on',sbo_lobby='on',shared_world='on',shared_story='on',daynight='on',pause_tab='on',hide_popups='on',
+    pvp_spike='on',sbo_lobby='on',shared_world='on',shared_story='on',daynight='on',daynight_dark='50',weather='on',
+    pause_tab='on',hide_popups='on',
     gun_mode='on',gun_key='F4',scoreattack='on',fishing='on',race_match='on',emote_key='F2',emote_pad='dpad_left',
     photohunt='on',closet_key='F1'}
 -- Gun mode's test lines (fight/gunmode/config.lua): no template line, no menu row. Kept as written, empty when absent;
@@ -299,7 +306,7 @@ local SWITCHES={name_tag=true,shared_enemies=true,same_place=true,same_spawns=tr
     hit_reactions=true,stagger_resist=true,
     photo_ghost=true,photo_name_tag=true,ui_sounds=true,chat=true,partner_bar=true,partner_arrow=true,partner_card=true,
     card_details=true,shared_quests=true,revive=true,cutscene_wait=true,collide=true,mod_names=true,shortcut_load=true,
-    pvp_spike=true,sbo_lobby=true,shared_world=true,shared_story=true,friends_ask=true,bike=true,daynight=true,
+    pvp_spike=true,sbo_lobby=true,shared_world=true,shared_story=true,friends_ask=true,bike=true,daynight=true,weather=true,
     pause_tab=true,hide_popups=true,gun_mode=true,scoreattack=true,fishing=true,race_match=true,
     photohunt=true,spectate=true}
 -- What the ghost shows (online/partner/puppet.lua), each on or off.
@@ -355,7 +362,7 @@ function Link.solo(type) return math.type(type)=='integer' and type>=2 and type<
 -- each from 1 to 2^32-1), empty for auto (every Monster, the native part's rule), which an empty value means too (a
 -- file written before auto); a choice (CHOICES: photo_sync, ui_language, guest_kills, kill_credit, who_can_join,
 -- auto_coop_save, aggro, photo_pause, follow_host, status_overlay, boss_finish, bike_pose) one of its words;
--- photo_freeze_max a whole number of seconds; ui_scale one of percent; max_players a whole number from 2 to 4; the
+-- photo_freeze_max a whole number of seconds; ui_scale one of percent; daynight_dark a whole number from 0 to 100; max_players a whole number from 2 to 4; the
 -- scales a number from 1 to 4, digits with a decimal point or none
 -- (fight/enemies/commands.lua sends them in whole percents); quest_deny its text, letters, digits, '_', spaces and
 -- commas only, at most 200 bytes (the native part's request limit; it names the entries that are no shared quest);
@@ -417,6 +424,10 @@ local function setting(name,text)
     elseif name=='quest_deny' then
         if #text<=200 and text:match('^[%w_, ]*$') then return text end
         return nil,'use quest names or numbers separated by spaces or commas, at most 200 characters'
+    elseif name=='daynight_dark' then
+        local dark=text:match('^%d+$') and tonumber(text)
+        if dark and dark<=100 then return math.tointeger(dark) end
+        return nil,'use 0 to 100'
     elseif name=='ui_scale' then
         local pct=text:match('^%d+$') and tonumber(text)
         if pct and pct>=75 and pct<=150 then return pct end
@@ -649,6 +660,11 @@ function Link.new(folder,fs)
     fs=fs or Link.files
     local function path(name) return folder..'\\'..name end
     local status_path=path('coop-status.txt')
+    -- coop-status.txt reads refused in a row while the last one worked. Under Proton a read can meet the native part's
+    -- rename of the next status and fail: each failed read is tried again at once. Up to MISSED refusals in a row (an
+    -- error other than ENOENT, 2) keep the last state (ghost, session, bike); past that, or with the file gone, all is
+    -- reset.
+    local missed,MISSED,read_once,said_refused=0,8,false,nil
     local seen,remote,engine={},{},'' -- engine: the pose path's line as of the last changes() (remote(k)).
     -- As of the last changes(); dead: the worker stopped for good (a fault or another Steamworks build); held: an
     -- invite waits for a save; rejoin: the tries started to get back into a lost game; shown: the last notice number
@@ -671,6 +687,7 @@ function Link.new(folder,fs)
     local match,round=nil,nil -- The match line and our last round's line (match(), round()).
     local uidev,my_name,owner=nil,nil,nil -- uidev(), me(), owner(): SB's input device, our name, the lobby's owner.
     local room,hall=nil,nil -- room(), hall(): the match lobby's map and lobby pak version words.
+    local hour=nil -- hour(): a private match's pinned minute of the game day.
     -- list(): the session list's list= line and its session= rows; wait(): a joiner's wait= line.
     local search,found,wait=nil,{},nil
     -- As of the last changes() too: lobby, the link line's; code, our join code while we host with one; refused, the
@@ -927,7 +944,19 @@ function Link.new(folder,fs)
     function self.changes()
         send()
         self.race_flush()
-        local text,now,new=fs.read(status_path),{},{}
+        local text,why,errno=fs.read(status_path)
+        if not text then text,why,errno=fs.read(status_path) end -- Once more at once, whatever the error.
+        local now,new={},{}
+        if not text and errno~=2 and read_once and missed<MISSED then
+            missed=missed+1
+            if said_refused==nil then -- Once a Lua load: the error a test needs to see.
+                said_refused=tostring(why)
+                new[1]='coop-status.txt read refused for a moment ('..said_refused..', code '..tostring(errno)
+                    ..'): the last state stays'
+            end
+            return new
+        end
+        missed,read_once=0,text~=nil
         pass=text
         -- From the pose path's line only: a peer line before it carries a Steam name the other player chooses.
         engine=('\n'..(text or '')):match('\nengine=[^\r\n]*') or ''
@@ -939,7 +968,7 @@ function Link.new(folder,fs)
         quests,noted,sbo,world,story=nil,nil,nil,nil,nil
         camps_asked,camps_answer,match,round=nil,nil,nil,nil
         spot_asked,spot_answer=nil,nil
-        uidev,my_name,owner,room,hall=nil,nil,nil,nil,nil
+        uidev,my_name,owner,room,hall,hour=nil,nil,nil,nil,nil,nil
         local waited=wait~=nil
         search,found,wait=nil,{},nil
         -- The engine off on another game build (check_build's reasons): a game update, said at the title
@@ -969,7 +998,9 @@ function Link.new(folder,fs)
                 -- Its sent= and received= move with each position of a shared scene; the native log has its events.
                 and not line:find('^story=')
                 -- Its hour and sun move each second; the native log has each change of its state.
-                and not line:find('^sky=') then
+                and not line:find('^sky=')
+                -- The weather's amount and bolt move each 250 ms; the native log has each change of its state.
+                and not line:find('^wx=') and not line:find('^wxf=') then
                 new[#new+1]=line
             end
             if line:find('^mate=') then
@@ -991,6 +1022,7 @@ function Link.new(folder,fs)
                 mode,held,rejoin=line:match('^link=(%a+)'),line:match(' held=(%d+)'),line:match(' rejoin=(%d)/3')
                 lobby,owner=line:match(' lobby=(%d+)'),line:match(' owner=(%d+)')
                 room,hall=line:match(' room=([%w_]+)'),line:match(' hall=([%w_]+)')
+                hour=tonumber(line:match(' hour=(%d+)'))
             end
             uidev=tonumber(line:match('^uidev=(%d+)$')) or uidev
             local named=line:match('^me=(.*)$')
@@ -1294,6 +1326,8 @@ function Link.new(folder,fs)
     -- pak), as its owner's lobby data names them; nil outside a match lobby or when it names none.
     function self.room() return room end
     function self.hall() return hall end
+    -- A private match's pinned minute of the game day (0 to 1439) as its owner's lobby data names it, nil for none.
+    function self.hour() return hour end
     -- Ghost slot k's files (1 to 6, online/partner/ghosts.lua), shaped as online/partner/puppet.lua reads this link:
     -- coop-remote-<k>.txt, coop-display-<k>.txt, coop-puppet-<k>.txt, coop-names-<k>.txt and coop-loaded-<k>.txt;
     -- the name of the member holding slot k.

@@ -63,6 +63,9 @@ local T=require('ui.text')
 local clean=require('core.line').clean
 local valid,value_of,each,text,find,address,hex,word=U.valid,U.value_of,U.each,U.text,U.find,U.address,U.hex,U.word
 local Puppet={}
+-- SBO Xion's map (world/maps/sboxion/data.lua's D.MAP, as core/unreal.lua's map_of gives it): its zone row has type 5
+-- (Boss Challenge) for SB's arrival rules only, so a ghost there is in no solo area.
+local SBO_XION='/game/sbo_world/xion_p'
 -- cm: in loopback the ghost is yours, so it walks 2 m to your right. The side is taken each time it shows and kept
 -- while it shows: taken at each pose, a turn would swing the ghost around her and throw its cloth sideways.
 local RIGHT=200
@@ -295,8 +298,8 @@ end
 -- basesuit=true, as coop basesuit; bare=true, a part with no fallback is left out. words: the words for
 -- the screen now (ui/text.lua's T.en or T.fr; English when nil). sentinel: online/partner/sentinel.lua's (none: nothing
 -- marked or set aside). solo: true while her vitals' zone type is a solo area (core/link.lua's Link.solo): her ghost
--- stays hidden, as a Boss Challenge can sit on a story map (nil: never). slot: the ghost slot whose files link gives (0
--- unless said).
+-- stays hidden, as a Boss Challenge can sit on a story map, apart from SBO Xion's (nil: never). slot: the ghost slot
+-- whose files link gives (0 unless said).
 function Puppet.new(link,capture,say,name_tag,look,words,sentinel,solo,slot)
     look,slot=look or {},slot or 0
     sentinel=sentinel or require('online.partner.sentinel').new(nil)
@@ -312,6 +315,7 @@ function Puppet.new(link,capture,say,name_tag,look,words,sentinel,solo,slot)
     local failed,tries=nil,0 -- After a failure: when her table may be built again (os.clock; math.huge: not by itself).
     local said_pair -- The map pair last said on screen: a new table on it (an outfit, a new EVE) says nothing.
     local solo_said -- Her stay in a solo area is said: until she leaves it.
+    local function alone() return solo and solo() and not (remote and remote.map==SBO_XION) end
     local mods_said -- The generation whose parts from mods not shown were said on screen.
     -- Meshes and materials by class and path, for one EVE; false: none this Lua load (a missing DLC stays missing).
     local cache={}
@@ -322,7 +326,16 @@ function Puppet.new(link,capture,say,name_tag,look,words,sentinel,solo,slot)
     local doro_top=nil -- While a race drives: its top speed (cm/s), for her Doro's dash, play rate and tilt.
     -- Whose ghost: a friend's Steam name, else where her table comes from ('loopback', 'replay').
     local function whose() return source=='peer' and files.friend() or tostring(source) end
+    -- The last ghost kept on screen while the next one builds (a new table: her drone, a weapon drawn, an outfit): its
+    -- actor stands still where it was, as the native part no longer drives a ghost of another generation (glue/tick's
+    -- rebuild). Destroyed once the new ghost is drawn, or with it by clear().
+    local held
+    local function drop_held()
+        if held and valid(held) then held:K2_DestroyActor() end
+        held=nil
+    end
     local function clear(why)
+        drop_held()
         local g=ghost
         ghost=nil
         if not g then return nil end
@@ -1013,6 +1026,7 @@ function Puppet.new(link,capture,say,name_tag,look,words,sentinel,solo,slot)
             end
             local published,why=files.display(table.concat(lines,'\n')..'\n')
             g.built=true
+            drop_held()
             -- Her sounds (and her effects' events): what her game names, loaded for the native part to play.
             if files.names and (look.sounds or look.effects) then
                 assets=assets or Assets.new(sentinel,function(path) return files.mod_assets()[path]~=nil end)
@@ -1110,6 +1124,14 @@ function Puppet.new(link,capture,say,name_tag,look,words,sentinel,solo,slot)
             return said_value()
         end
         remote,failed,tries,hidden_pair=t,nil,0,nil
+        local g=ghost
+        if g and g.built and valid(g.actor) and not g.hidden then -- On screen: kept until the new one is drawn.
+            drop_held()
+            held,ghost=g.actor,nil
+            if assets then assets.unwatch(slot) end
+            return true,string.format('Ghost %d kept on screen until %d is built (a new table).',g.generation,
+                t.generation)
+        end
         local message=clear('a new table')
         return message and true,message
     end
@@ -1469,7 +1491,7 @@ function Puppet.new(link,capture,say,name_tag,look,words,sentinel,solo,slot)
                 g.tag:SetVisibility(not veiled,false)
                 g.tag_veiled=veiled
             end
-            local unseen=veil_ghost or solo and solo()
+            local unseen=veil_ghost or alone()
             if unseen and not g.hidden then
                 g.actor:SetActorHiddenInGame(true)
                 g.hidden=true
@@ -1676,7 +1698,7 @@ function Puppet.new(link,capture,say,name_tag,look,words,sentinel,solo,slot)
             clear('level changed')
             back_since=nil
         end
-        if not (solo and solo()) then solo_said=nil
+        if not alone() then solo_said=nil
         elseif not solo_said then -- place() hides her ghost: said once a stay.
             solo_said=true
             return true,'Ghost hidden: she is in a solo area.'

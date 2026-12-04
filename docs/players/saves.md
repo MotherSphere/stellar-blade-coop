@@ -110,7 +110,13 @@ experimental shared enemies (`coop fight`), shared quests (`coop quests`), share
 together (`coop scenes`). So do [Doro races](../online/modes/race.md) (`coop race start` and the race rounds of a
 match), the [fishing tournament](../online/modes/fishing.md), the [photo hunt](../online/modes/photohunt.md), gifts
 ([`coop gift`](../cutmenus/menus.md#cut-mailbox-coop-gift)) and the [PvP test](../online/lobby.md#the-pvp-test)
-(`coop pvp`). The ghost, the keys and the Steam link work on any save. Nothing is copied back from a co-op
+(`coop pvp`). So do these commands: `coop revive test`, `coop spectate test`, `coop race look on`,
+`coop race probe doro`, `coop race drive probe`, a scene of `coop scene`, `coop mxiii`, `coop lily signal` and
+`coop lily talk` (`coop lily signal status` works on any save), `coop lift place`, `coop lift remove`,
+`coop lift ride`, `coop chainspin`, `coop glide on`, `coop fly on`, `coop slowmo on` and a row of `coop devmenu`. The
+cut boss fights (`coop lion`, `coop gardener fight`, `coop tendril fight`) spawn only on a co-op save, as do the cut
+enemy viewers' `show` and the `cam` that turns their camera on. See [usage.md](../usage.md#commands-that-need-a-co-op-save) for the exact words.
+The ghost, the keys and the Steam link work on any save. Nothing is copied back from a co-op
 save to your own saves unless you export it (below).
 
 A co-op save is either a co-op copy, which the mod makes, or the manual co-op slot of `StellarCoopSlot.txt` (below).
@@ -195,10 +201,9 @@ copies, and switches neither. As with a refresh, the first time it only says wha
   of the released game uses);
 - refuses it, before it writes anything, while it names an item of the team shop (`coop teamshop`, see
   [world/teamshop.md](../world/teamshop.md)): an item name (`ItemAlias`) anywhere in the save or a quick slot name
-  that starts with `SBOTeam_`. The inventory and a pickup left in the world hold such names. So does the game's record
-  of limited buys (`SBShopHistory`). The team shop sells each item once, so that record may keep the item's name after
-  the buy. Nobody has checked yet. The save may then stay a co-op save after EVE no longer holds the item. The refusal
-  names each one;
+  that starts with `SBOTeam_`. The inventory and a pickup left in the world hold such names. The game's record of
+  limited buys (`SBShopHistory`) keeps a bought item's name for good: a sell does not take it out. That record is left
+  out, so the save stops being a co-op save once EVE no longer holds the item. The refusal names each one;
 - refuses it, before it writes anything, when any other name in the save starts with `DLC02_` (names that start with
   `Zone_DLC02_` excepted): the rows of the area's zones the save keeps once it has played there, such as an enemy's
   saved death, an opened box, a door's state or a pickup. None of the user's 15 released-game saves holds such a name.

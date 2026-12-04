@@ -390,6 +390,7 @@ void stream(uint64_t now_us) {
       h.generation = live.capture.generation;
       h.publication = now_us;
       h.sequence = ++sequence;
+      h.map = map_hash_now.load(std::memory_order_relaxed); // The map's hash (online/mmo/hash.lua), 0 until Lua sends one.
       uint32_t clamped = 0;
       if (lost_key(out_back, out_ready)) // A keyframe the worker never got: overwritten.
         live.encoder.lose();

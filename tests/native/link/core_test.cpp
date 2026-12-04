@@ -178,6 +178,16 @@ int main() {
     });
     assert(missing == "SteamAPI_ISteamMatchmaking_CreateLobby");
   }
+  // Steam's server time is optional: without it the load goes on, the clock stays the PC's.
+  {
+    Api api{};
+    std::string missing = load(api, [](const char *name) -> void * {
+      return std::strcmp(name, "SteamAPI_ISteamUtils_GetServerRealTime") ? reinterpret_cast<void *>(&dummy) : nullptr;
+    });
+    assert(missing.empty() && api.server_time == nullptr);
+    missing = load(api, [](const char *) -> void * { return reinterpret_cast<void *>(&dummy); });
+    assert(missing.empty() && api.server_time != nullptr);
+  }
 
   // Not ready until the game started Steam; ready once; relay unknown until measured.
   reset();

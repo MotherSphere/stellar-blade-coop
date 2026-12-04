@@ -44,7 +44,7 @@ local UE=require('UEHelpers')
 local U=require('core.unreal')
 local valid,value_of,each,text,find,address,hex,word=U.valid,U.value_of,U.each,U.text,U.find,U.address,U.hex,U.word
 local Capture={}
-local MAX_PARTS,MAX_BONES=16,1024 -- The native part's kMaxParts and kMaxBones: past them it refuses the whole table.
+local MAX_PARTS,MAX_BONES=32,1024 -- The native part's kMaxParts and kMaxBones: past them it refuses the whole table.
 local MAX_MATERIALS,MAX_SLOTS=16,64 -- Its kMaxMaterials and kMaxSlots too.
 local MAX_VALUES,MAX_SLOT_VALUES,MAX_NUMBER=512,32,1e5 -- Its kMaxValues, kMaxSlotValues and kMaxValue.
 -- Value lines stop here: past the native part's 64 KiB it would refuse the whole table, and the ghost with it.
@@ -619,8 +619,18 @@ function Capture.new(publish,looks,assets,private,drone)
         local ok,why=publish(table.concat(final,'\n')..'\n')
         if not ok then return false,'Capture not published: '..tostring(why) end
         local named_new=published and effects and #named>(published.named or 0)
+        -- Each part as its component's name and its mesh's, to name what a new generation added or took away.
+        local tags,had,changed={},{},{}
+        for _,c in ipairs(parts) do
+            tags[#tags+1]=word(text(c.handle:GetFName()))..'='..(c.path:match('([^./]+)$') or '?')
+        end
+        for _,t in ipairs(published and published.tags or {}) do had[t]=(had[t] or 0)+1 end
+        for _,t in ipairs(tags) do if had[t] and had[t]>0 then had[t]=had[t]-1 else changed[#changed+1]='+'..t end end
+        for t,n in pairs(had) do for _=1,n do changed[#changed+1]='-'..t end end
+        table.sort(changed)
+        local was=published
         published={generation=generation,key=key,dress=dress,tint=tint,names=names,map=map,at=started,fx=fx_key,
-            named=#named,morphs=kept}
+            named=#named,morphs=kept,tags=tags}
         if renewed then
             local tail=(looks.dyes and string.format('; dyes: %d slots (%d dynamic)',slots,dynamic) or '')
                 ..(value_count>0 and string.format('; values: %d',value_count) or '')
@@ -635,6 +645,7 @@ function Capture.new(publish,looks,assets,private,drone)
                 ..(morph_room>0 and string.format('; morphs of %d parts left out, over the table size',morph_room)
                     or '')
                 ..(capped[1] and '; morphs left out: '..table.concat(capped,', ') or '')
+                ..(was and changed[1] and '; parts '..table.concat(changed,' ') or '')
             return true,string.format('Capture %d: %d parts, %d bone names, map %s, %.1f ms%s',generation,#parts,count,
                 map,(os.clock()-started)*1000,tail)
         end

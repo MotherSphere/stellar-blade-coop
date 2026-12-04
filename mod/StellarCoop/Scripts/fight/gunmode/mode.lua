@@ -779,6 +779,7 @@ function GunMode.new(env)
     -- Everything back, SB's rows too: a start that failed (67ea7e8c L2), or coop off (now: SB's held fields at once).
     local function give_all_back(now)
         put_away()
+        pcall(single.release) -- The rifle put away goes too (fight/gunmode/rifle.lua), whatever the stance now.
         pcall(data.put_back,now); s.native_taken=false; aim.row=nil; s.aim_hold=false
     end
 
@@ -884,10 +885,9 @@ function GunMode.new(env)
                 params('ActiveCustomMovingStanceData'); params('DeactiveCustomMovingStanceData'); params('IsActiveCustomMovingStanceData')
                 -- the struct's fields
                 pcall(function()
-                    local st
-                    for _,n in ipairs({'/Script/SB.SBCharMovingStanceData','/Script/SB.SBCharacterMovingStanceData'}) do
-                        local o=StaticFindObject(n); if o and o:IsValid() then st=st or o end
-                    end
+                    -- SB registers the struct as /Script/SB SBCharMovingStanceData (FUN_140839720, read in Ghidra on
+                    -- build 26123051); the character's CustomMovingStanceData (+0xea8) holds one.
+                    local st=StaticFindObject('/Script/SB.SBCharMovingStanceData')
                     if st and st:IsValid() then
                         local out={}
                         local function walk(stt,pre,d)
@@ -902,7 +902,7 @@ function GunMode.new(env)
                         end
                         walk(st,'',0)
                         g.log('struct '..st:GetFullName()..': '..table.concat(out,', '))
-                    else g.log('struct: not found by guessed names') end
+                    else g.log('struct: SBCharMovingStanceData not found') end
                 end)
                 local ai=g.try(function() return p.Mesh:GetAnimInstance() end)
                 if ai then scan(ai,'anim') end

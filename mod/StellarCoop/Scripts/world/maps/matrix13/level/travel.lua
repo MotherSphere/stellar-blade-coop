@@ -77,8 +77,8 @@ Mxiii.KIT='DLC02_10_EnvS'
 Mxiii.CAMPS_MAP='MXIII_Camps_A.umap'
 -- What the checks line says of each test pak: the camp's spawn point, where SB's arrival puts EVE.
 Mxiii.VERSIONS={
-    'v1 (no '..Mxiii.KIT..' point in its .ucas: the camp has no objects; arrival at the dungeon start, 40368 35663 '
-        ..'-846)',
+    'v1 (no '..Mxiii.KIT..' point in its .ucas: the camp has no objects; arrival at the start of the area, 40368 '
+        ..'35663 -846)',
     'v2 ('..Mxiii.KIT..' points in its .ucas: the zone 10 camp kit stood at them on paks v2 to v4; arrival at the kit, '
         ..'36624 16140 -2136)',
     'v3 ('..Mxiii.CAMP30..' point in its .ucas: v2 and a zone 30 camp with no kit; coop mxiii 30 arrives at 26392 '
