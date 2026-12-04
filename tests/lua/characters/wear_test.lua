@@ -440,7 +440,7 @@ own_look(w)
 
 -- Real size (characters/size.lua) for Kaya, the roster's row with resize=true. Her body is on EVE's skeleton; the slots
 -- come from the skeleton fake's own table, not from the body.
-local fake=dofile('tests/lua/characters/skeleton_fake.lua')
+local fake=dofile('tests/lua/core/skeleton_fake.lua')
 local KAYA=Roster.get('kaya')
 assert(KAYA and KAYA.resize and KAYA.hide_hair,'Kaya keeps her size and hides EVE\'s hair')
 local roster_get=Roster.get

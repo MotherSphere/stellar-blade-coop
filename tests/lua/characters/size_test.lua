@@ -9,7 +9,7 @@
 -- A failed write puts back what was written. A new skeleton object gets the size after the old one has its bytes back.
 -- Wear's use is in wear_test.lua.
 package.path='mod/StellarCoop/Scripts/?.lua;'..package.path
-local fake=dofile('tests/lua/characters/skeleton_fake.lua')
+local fake=dofile('tests/lua/core/skeleton_fake.lua')
 StaticFindObject=function() return nil end
 local Size=require('characters.size')
 local TABLE=fake().table
@@ -80,7 +80,7 @@ assert(same(f.modes(),before))
 
 -- The shipped table (tools/characters/bonetree.py on CH_P_EVE_01_Skeleton of build 26123051): 3765 slots, the 8 breast
 -- bytes at 194-201 and Bip001-Prop1 at 313 (1-based), sorted runs that leave out Root and those 9 slots.
-local EVE=dofile('mod/StellarCoop/Scripts/characters/eve_bones.lua')
+local EVE=dofile('mod/StellarCoop/Scripts/core/eve_bones.lua')
 assert(EVE.count==3765)
 assert(same(EVE.modes[1],{194,195,196,197,198,199,200,201}) and same(EVE.modes[3],{313}) and EVE.modes[0]==nil)
 local last,n,set=1,0,{}
