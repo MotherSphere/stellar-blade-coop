@@ -26,6 +26,15 @@ function Commands.new(o)
         if sub==nil or sub=='status' then return o.wear.status() end
         return o.wear.put(sub,mix)
     end
+    -- coop character stage <name>|eve|off: a roster row on SB's menu stage, or EVE back there (o.stage,
+    -- characters/stage.lua). It needs no Steam link.
+    local character=self.character
+    function self.character(sub,extra)
+        if sub~='stage' then return character(sub,extra) end
+        if extra==nil then return false,'Use: coop character stage <name>|eve|off' end
+        if extra=='off' then return o.stage.off() end
+        return o.stage.show(extra)
+    end
     return self
 end
 return Commands

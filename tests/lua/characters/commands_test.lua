@@ -157,7 +157,8 @@ for _,word in ipairs({'tachy','off','status'}) do
 end
 ok,line=bare.character('nobody')
 assert(not ok and line==USE,line)
--- wiring
+-- wiring (it builds characters/stage.lua, which reads characters/wear.lua's helpers)
+package.loaded.UEHelpers={GetPlayer=function() return nil end}
 local shown={}
 local M={characters={put=function(id) return true,'wired '..id end,worn=function() end},
     tell=function(build) shown[#shown+1]=build(require('ui.text').en) end}

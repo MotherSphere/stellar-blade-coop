@@ -1,0 +1,226 @@
+-- Copyright (C) 2026 MotherSphere and the Stellar Blade Online contributors
+-- SPDX-License-Identifier: LicenseRef-SBO-1.0-or-later
+-- SBO License 1.0 or later, in LICENSE and at github.com/MotherSphere/stellar-blade-coop; NOTICE adds a permission.
+-- A characters/roster.lua row on the EVE of SB's menu stage (BP_Studio_GameMenu_C, the studio SB's Esc menu views),
+-- on the stage's own components, fed the same row as characters/wear.lua's put. MeshBody gets the row's body, its own
+-- materials on their slots (the suit's overrides off) and its physics asset or none (the mesh's own). Its studio
+-- AnimBP stays: SB's shows play through it. Mesh_Face_Jali gets the row's face or EVE's, hidden under hide_face.
+-- Mesh_Frindge (the slot of the pawn's SBHair) wears the row's hair (mesh, AnimBP class, physics asset, relative
+-- rotation and location), shown. A row without hair leaves EVE's fringe, hidden under hide_hair, as Mesh_Ponytail.
+-- Mesh_Acc1, Mesh_Acc2 and Mesh_Weapon stay as SB set them, as wear.lua leaves EVE's accessories and sword alone.
+-- Hiding uses SetHiddenInGame, which SB's shows (SetVisibility on the EVE tag) do not undo.
+-- Before the first row each component's mesh, AnimBP class, physics asset, materials, rotation, location and hidden
+-- state are kept. EVE's entry and off write a kept value back on each field that still holds what the swap put: a
+-- value SB wrote since stays. Nothing is kept on disk: a Lua reload leaves the row until SB rebuilds the stage EVE.
+-- It never calls characters/size.lua, whose retarget bytes are on the skeleton the worn EVE shares: the stage body
+-- shows the row at the scaling of the row worn on the pawn.
+-- SB rebuilds the stage EVE from her equipment in FUN_141cab890 (build 26123051), which ends with the Blueprint event
+-- NotifyBP_SetupTarget. Its post-hook (o.hook, registered by characters/wiring.lua) runs rebuilt: while a row shows,
+-- each field that SB changed is kept anew, then the row goes on again.
+local U=require('core.unreal')
+local Roster=require('characters.roster')
+local Wear=require('characters.wear')
+local valid,text=U.valid,U.text
+local Stage={}
+Stage.CLASS='BP_Studio_GameMenu_C'
+-- FUN_141cab890 fires it on the studio its tag finds: the FName at 0x146f7e050 (read at 0x141cac3e9; FUN_1408ff0e0
+-- makes it from "NotifyBP_SetupTarget"), then ProcessEvent (vtable +0x218, call at 0x141cac40b). Build 26123051.
+Stage.HOOK='/Game/GameDesign/Level/Studio/BP_Studio_GameMenu.BP_Studio_GameMenu_C:NotifyBP_SetupTarget'
+-- The stage EVE's components by property. MeshBody is SBStudioActor's (descriptor 0x145f00458: object property at
+-- +0x358, build 26123051) and holds Mesh_Body; the other three are the Blueprint's (BP_Studio_GameMenu pak data).
+local ORDER={'body','face','fringe','ponytail'}
+Stage.PARTS={body='MeshBody',face='Mesh_Face_Jali',fringe='Mesh_Frindge',ponytail='Mesh_Ponytail'}
+-- The calls, each a UFunction of build 26123051 (name, exec thunk, the vtable slot it calls):
+-- SetSkeletalMesh (pair 0x14665f1e0, thunk 0x14492a420, +0x910), SetAnimClass (pair 0x146659ae0, thunk 0x144920a70,
+-- +0xa08), SetPhysicsAsset (pair 0x14665f1a0, thunk 0x14492aea0, +0x908). SetAnimClass(nil) clears the class,
+-- SetPhysicsAsset(nil) the override. The mesh goes first: the rest applies to it.
+local FIELDS={'mesh','anim','physics','mats','rotation','location','hidden'}
+local function name_of(path) return tostring(path):match('[^.]+$') end
+local function need(x,path) return assert(x,name_of(path)..' cannot be loaded') end
+local WRITE={
+    mesh=function(c,v) c:SetSkeletalMesh(v~='' and need(Wear.load(v),v) or nil,true) end,
+    anim=function(c,v) c:SetAnimClass(v~='' and need(Wear.class_of(v),v) or nil) end,
+    physics=function(c,v) c:SetPhysicsAsset(v~='' and need(Wear.load(v),v) or nil,true) end,
+    mats=function(c,v)
+        for _,rec in ipairs(Wear.snapshot(c)) do c:SetMaterial(rec.slot,nil) end
+        Wear.put_back(c,v)
+    end,
+    rotation=function(c,v) c:K2_SetRelativeRotation(v,false,{},false) end,
+    location=function(c,v) c:K2_SetRelativeLocation(v,false,{},false) end,
+    hidden=function(c,v) c:SetHiddenInGame(v,false) end,
+}
+local function write(c,rec) for _,f in ipairs(FIELDS) do if rec[f]~=nil then WRITE[f](c,rec[f]) end end end
+local function same(a,b)
+    if type(a)~='table' or type(b)~='table' then return a==b end
+    for k,v in pairs(a) do if not same(v,b[k]) then return false end end
+    for k in pairs(b) do if a[k]==nil then return false end end
+    return true
+end
+-- Each component's values as data (paths, never the objects): Wear's read of SBHair, the materials, hidden.
+local function read_all(p)
+    local out={}
+    for k,c in pairs(p) do
+        local v=Wear.read_hair(c)
+        v.mats,v.hidden=Wear.snapshot(c),c.bHiddenInGame==true
+        out[k]=v
+    end
+    return out
+end
+-- The stage's components, or nil and the property missing.
+local function parts(studio)
+    local p={}
+    for k,name in pairs(Stage.PARTS) do
+        p[k]=valid(studio[name])
+        if not p[k] then return nil,name end
+    end
+    return p
+end
+-- What row puts on each component, over the kept values s.
+local function target(row,s)
+    local h,f=row.hair,s.fringe
+    local mats={}
+    for i,m in ipairs(row.materials or {}) do mats[i]={slot=m.slot,path=m.path} end
+    return {
+        body={mesh=row.body,physics=row.physics or '',mats=mats},
+        face={mesh=row.face or s.face.mesh,hidden=row.hide_face==true or s.face.hidden},
+        fringe=h and {mesh=h.mesh,anim=h.anim or '',physics=h.physics or '',rotation=h.rotation,location=h.location,
+            hidden=false}
+            or {mesh=f.mesh,anim=f.anim,physics=f.physics,rotation=f.rotation,location=f.location,
+                hidden=row.hide_hair==true or f.hidden},
+        ponytail={hidden=row.hide_hair==true or s.ponytail.hidden},
+    }
+end
+-- The first path of t that is not on this PC, or nil.
+local function missing(t)
+    for _,k in ipairs(ORDER) do
+        local r=t[k]
+        for _,path in ipairs({r.mesh or '',r.physics or ''}) do
+            if path~='' and not Wear.load(path) then return path end
+        end
+        if (r.anim or '')~='' and not Wear.class_of(r.anim) then return r.anim end
+        for _,m in ipairs(r.mats or {}) do if not Wear.load(m.path) then return m.path end end
+    end
+end
+
+-- o: log (the [CH] lines), hook(path, callback) registers a post-hook on path and raises when it cannot.
+function Stage.new(o)
+    local log=o.log
+    local self={}
+    local studio,at -- The stage actor the kept values belong to, its address.
+    local kept,put,shown -- EVE's values before the first row, the values the last swap left, the id shown.
+    local hooked,tried=false,nil
+    local function find()
+        local s
+        U.each(FindAllOf and FindAllOf(Stage.CLASS) or {},function(_,a) s=s or valid(a) end)
+        return s
+    end
+    -- Once a Lua load. A failed try is logged once and not tried again on the same stage (its full name holds its
+    -- map): a RegisterHook that misses walks every object, 25 to 35 ms (world/maps/matrix13/level/drone.lua).
+    local function hook(s)
+        if hooked then return end
+        local map=text(s:GetFullName())
+        if tried==map then return end
+        tried=map
+        local ok,e=pcall(o.hook,Stage.HOOK,self.rebuilt)
+        hooked=ok
+        if not ok then log('stage: no rebuild hook in this map: '..tostring(e)) end
+    end
+    local function forget() studio,at,kept,put,shown=nil,nil,nil,nil,nil end
+    -- row on p over kept. Every asset is checked first. A failing call writes kept back on what the swap writes.
+    local function swap(p,row)
+        local t=target(row,kept)
+        local lost=missing(t)
+        if lost then return false,name_of(lost)..' is missing on this PC' end
+        local ok,e=pcall(function() for _,k in ipairs(ORDER) do write(p[k],t[k]) end end)
+        if not ok then
+            local back,missed=pcall(function()
+                for _,k in ipairs(ORDER) do
+                    local rec={}
+                    for f in pairs(t[k]) do rec[f]=kept[k][f] end
+                    write(p[k],rec)
+                end
+            end)
+            forget()
+            log(string.format('stage %s failed: %s; %s',row.id,tostring(e),back and "EVE's own look back"
+                or "EVE's own look not given back: "..tostring(missed)))
+            return false,'the menu stage could not show '..row.name..': '..tostring(e)
+        end
+        put=read_all(p)
+        return true
+    end
+    -- A kept value back on each field that the swap changed and that still holds what it put.
+    local function give_back(p)
+        local now=read_all(p)
+        for _,k in ipairs(ORDER) do
+            local rec={}
+            for _,f in ipairs(FIELDS) do
+                if not same(kept[k][f],put[k][f]) and same(now[k][f],put[k][f]) then rec[f]=kept[k][f] end
+            end
+            write(p[k],rec)
+        end
+    end
+    -- EVE's entry and off: her kept look back on the stage.
+    function self.off()
+        if not kept then return true,'EVE is on the menu stage.' end
+        local p=valid(studio) and U.address(studio)==at and parts(studio)
+        local ok,why=true,nil
+        if p then ok,why=pcall(give_back,p) end
+        forget()
+        if not p then
+            log('stage off: the stage went with its map: nothing to give back')
+        elseif not ok then
+            log('stage off: '..tostring(why))
+            return false,"EVE's own look not given back on the menu stage: "..tostring(why)
+        else log("stage off: EVE's own look back") end
+        return true,'EVE is on the menu stage.'
+    end
+    -- The row id on the stage EVE; 'eve' gives her own look back.
+    function self.show(id)
+        if id=='eve' then return self.off() end
+        local row=Roster.get(id)
+        if not row then return false,'no character '..tostring(id) end
+        local s=find()
+        if not s then return false,'no stage in this map' end
+        hook(s)
+        local p,lack=parts(s)
+        if not p then return false,'the menu stage has no '..lack end
+        local addr=U.address(s)
+        if kept and at~=addr then
+            forget()
+            log('stage: a new stage; the kept look went with the old one')
+        end
+        local first=not kept
+        if first then studio,at,kept=s,addr,read_all(p) end
+        local ok,why=swap(p,row)
+        if not ok then
+            if first then forget() end
+            log('stage '..id..' refused: '..why)
+            return false,why
+        end
+        shown=id
+        log('stage: '..id..' shown')
+        return true,row.name..' is on the menu stage. coop character stage off gives EVE back.'
+    end
+    -- NotifyBP_SetupTarget's post-hook: SB has just rebuilt the stage EVE. A field that no longer holds what the swap
+    -- put is SB's new value: it is kept in place of the old one, so a later off writes the rebuilt look back.
+    function self.rebuilt()
+        if not shown then return end
+        local p=valid(studio) and U.address(studio)==at and parts(studio)
+        if not p then return end
+        local now=read_all(p)
+        for _,k in ipairs(ORDER) do
+            for _,f in ipairs(FIELDS) do
+                if not same(now[k][f],put[k][f]) then kept[k][f]=now[k][f] end
+            end
+        end
+        local id=shown
+        local ok,why=swap(p,Roster.get(id))
+        if ok then log('stage: '..id..' shown again after SB rebuilt the stage')
+        else
+            forget()
+            log('stage: '..id..' not shown again after SB rebuilt the stage: '..why)
+        end
+    end
+    return self
+end
+return Stage

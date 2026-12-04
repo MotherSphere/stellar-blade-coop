@@ -177,6 +177,8 @@ local function put_back(c,mats)
         end
     end
 end
+-- The same loads, reads and material writes for SB's menu stage (characters/stage.lua).
+Wear.load,Wear.class_of,Wear.read_hair,Wear.snapshot,Wear.put_back=load,class_of,read_hair,snapshot,put_back
 -- The roster rows' own materials (a row's materials field) taken off the body's slots that still hold them: a
 -- material the game put on a slot since stays. Returns the slots cleared ({[slot]=true}).
 local function roster_mats_off(c)

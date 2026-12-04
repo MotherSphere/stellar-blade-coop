@@ -331,7 +331,7 @@ with tempfile.TemporaryDirectory() as tmp:
                               'closet/head/wear', 'closet/head/made', 'closet/suits', 'closet/pin',
                               'world/maps/sboxion/npcs/npcs',
                               'characters/aside', 'characters/commands', 'characters/eve_bones', 'characters/front',
-                              'characters/roster',
+                              'characters/roster', 'characters/stage',
                               'characters/size', 'characters/wear',
                               'world/xionlift/commands', 'world/xionlift/data', 'world/xionlift/engine',
                               'world/xionlift/lift', 'world/xionlift/spot',
