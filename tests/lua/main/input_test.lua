@@ -613,6 +613,29 @@ end)()
     in_world,kit_ready=false,false
 end)()
 
+-- The Online page's SBO category: the blocks of name_block, staff_block, then character_block, each called with the
+-- player's words; one that answers nil, or an off module's stub, gives no block.
+;(function()
+    local Loader=require('main.loader')
+    local M,page_o
+    local run=Loader.run
+    Loader.run=function(state,list) M=state; return run(state,list) end
+    local real=package.loaded['ui.kit.online_page']
+    package.loaded['ui.kit.online_page']={new=function(o) page_o=o; return real.new(o) end}
+    settings_text,status_text,link_mode,in_world,photo_mode='',plain,'none',true,false
+    load_main(true)
+    Loader.run,package.loaded['ui.kit.online_page']=run,real
+    local w={}
+    M.name_block=function(words) assert(words==w); return {id='sboname'} end
+    M.staff_block=function() return nil end
+    M.character_block=function(words) assert(words==w); return {id='character'} end
+    local list=page_o.blocks(w)
+    assert(#list==2 and list[1].id=='sboname' and list[2].id=='character',tostring(list[2] and list[2].id))
+    M.character_block=Loader.STUB
+    assert(#page_o.blocks(w)==1,'The stub: no block')
+    in_world=false
+end)()
+
 -- The pause tab's open with a module page (its 'open_menu' answer; the Online page has no Test tools row since stage 3,
 -- F5 keeps them): the co-op menu opens on that page; with none, on its main page as before.
 ;(function()

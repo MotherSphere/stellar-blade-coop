@@ -13,7 +13,8 @@
 -- character creator's; its stop closes the creator, gives EVE's look back on the stage and leaves it, then runs wear's
 -- stop.
 -- The character creator (M.character_creator, characters/ui/creator_view.lua over characters/ui/creator.lua) is built
--- at main/ui.lua's step creator with the Steam link only; coop character pick opens it on the Character tab. Its
+-- at main/ui.lua's step creator with the Steam link only; coop character pick and the Online page's row
+-- (M.character_block) open it on the Character tab. Its
 -- guards are read here and passed to the model as functions: EVE in the world, no map load, no cutscene, no photo
 -- mode, the game not paused, no fight, nothing of busy_of on, no match, no black hold of the lobby's arrival, no other
 -- screen of ours and no other holder of the game's input. Its pick goes to coop-creator.txt, to the SBO server
@@ -85,7 +86,7 @@ local function guards(M)
 end
 return {
 uses={'closet','eve','fight.gunmode','online.modes.race','online.mmo','online.lobby'},
-exports={'characters','character_creator','character_look'},
+exports={'characters','character_creator','character_look','character_block'},
 new=function(M)
 if M.link then
     M.characters=require('characters.wear').new({log=function(m) M.print('[StellarCoop][CH] '..tostring(m)..'\n') end,
@@ -172,6 +173,22 @@ creator=function(M,Ui)
         enter=function() stage.tick(); return stage.enter() end,
         signed=function() return signed(M.link.status()) end,steam=function() return M.link.me() end,
         stored=function() return store.load() end})
+    -- The Online page's Characters block (main/input.lua lists it): the stored pick's name, EVE when none is stored.
+    -- Its press answers a function that ui/kit/online_page.lua runs once SB's menu closed: the creator on its
+    -- Character tab. A refused open says its why on screen, as coop character pick does.
+    function M.character_block(w)
+        local t=w.characters.creator
+        local row=Roster.get(store.load() or '')
+        return {id='character',label=t.head,rows={{id='pick',text=t.character,shown=row and row.name or 'EVE',
+            desc=t.change,press=function()
+                return true,nil,function()
+                    local ok,why=M.character_creator.open(2)
+                    if ok then return end
+                    log('creator: not opened from the Online page: '..tostring(why))
+                    M.tell(function(words) return words.characters.said:format(tostring(why)) end)
+                end
+            end}}}
+    end
 end,
 },
 }

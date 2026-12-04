@@ -256,7 +256,7 @@ local page_built,page=pcall(function()
         -- The modules' blocks of the SBO category: each export a function(words) -> its block or nil.
         blocks=function(words)
             local list={}
-            for _,name in ipairs({'name_block','staff_block'}) do
+            for _,name in ipairs({'name_block','staff_block','character_block'}) do
                 local b=type(M[name])=='function' and M[name](words) or nil
                 if type(b)=='table' then list[#list+1]=b end
             end

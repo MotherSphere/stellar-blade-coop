@@ -73,7 +73,8 @@ assert(table.concat(order,',')=='wear tick,state',table.concat(order,','))
 local W=require('characters.wiring')
 assert(table.concat(W.uses,',')=='closet,eve,fight.gunmode,online.modes.race,online.mmo,online.lobby',
     table.concat(W.uses,','))
-assert(table.concat(W.exports,',')=='characters,character_creator,character_look',table.concat(W.exports,','))
+assert(table.concat(W.exports,',')=='characters,character_creator,character_look,character_block',
+    table.concat(W.exports,','))
 local U,Player=require('core.unreal'),require('core.player')
 local her,engaged_of,player_of=U.her,Player.engaged,package.loaded.UEHelpers.GetPlayer
 local eve={battle=false,seq=false}
@@ -103,8 +104,12 @@ M.doro={active=function() return busy.doro end}
 M.gun={out=function() return busy.rifle end}
 M.emote={active=function() return busy.emote end}
 M.wear={worn=function() return busy.wear end}
+local stored=nil
+M.link.store=function() return {save=function() return true end,load=function() return stored end,
+    clear=function() end} end
 W.build.creator(M,{})
 local C=M.character_creator
+local Mc=M -- The build's M, for the Online page row below.
 local function refused(why)
     local ok,line=C.open(2)
     assert(ok==false and line==why and not C.is_open(),tostring(line))
@@ -167,5 +172,30 @@ assert(table.concat(looks,',')=='17,17,0',table.concat(looks,','))
 M.character_creator=C
 C.stop()
 assert(not C.is_open() and holder==nil,'coop off: closed, the input given back')
+-- The Online page's row (character_block, main/input.lua lists it): the stored pick's name, EVE when none is stored.
+-- Its press answers ok and a function, run once SB's menu closed: the creator on its Character tab. A refused open
+-- says its why on screen.
+local en=require('ui.text').en
+local t=en.characters.creator
+local b=Mc.character_block(en)
+assert(b.id=='character' and b.label==t.head and #b.rows==1 and b.rows[1].text==t.character
+    and b.rows[1].shown=='EVE' and b.rows[1].desc==t.change and t.change~=nil,tostring(b.rows[1].shown))
+stored='eve'; assert(Mc.character_block(en).rows[1].shown=='EVE')
+stored='kaya'; assert(Mc.character_block(en).rows[1].shown=='Kaya')
+stored='lily_yorha'
+local row=Mc.character_block(en).rows[1]
+assert(row.shown=='Lily (YoRHa No.9 Type S)',row.shown)
+local tabs,told={},{}
+Mc.character_creator={open=function(tab,at) tabs[#tabs+1]=tab; return C.open(tab,at) end}
+Mc.tell=function(build) told[#told+1]=build(en) end
+local pressed,note,run=row.press(1)
+assert(pressed==true and note==nil and type(run)=='function' and #tabs==0,'Nothing opens before the close')
+run()
+assert(tabs[1]==2 and C.is_open() and holder=='character_creator' and #told==0,tostring(told[1]))
+C.stop()
+Mc.hud_shown=false
+run()
+assert(not C.is_open() and told[1]=='the character creator opens in the game world only',tostring(told[1]))
+Mc.hud_shown=true
 U.her,Player.engaged,package.loaded.UEHelpers.GetPlayer=her,engaged_of,player_of
 print('characters_wiring_test ok')
