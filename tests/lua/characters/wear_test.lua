@@ -988,6 +988,24 @@ ok,line=w.c.probe()
 assert(ok and line:find('4 of 13 slots AnimationScaled',1,true) and line:find('thigh L 40.0 R 40.0, calf L 37.0 R 37.0',1,true)
     and line:find('upper arm L 25.0 cm; pelvis 85.4 cm over Root',1,true),line)
 assert(count(w,'probe SBO_Kaya_Body: 4 of 13 slots')==1,'The probe line goes to the log')
+-- No post-process instance, the flag unset, SBHair without an instance.
+assert(line:find('post-process none (disabled nil), hair AnimBP none',1,true),line)
+-- The classes of the body's post-process instance and of SBHair's anim instance, the flag the body holds.
+local function instance(class_path)
+    local i=obj('/Game/Maps/World.World:PersistentLevel.EVE.Mesh.Inst')
+    function i:GetClass() return obj(class_path) end
+    return i
+end
+w.eve.Mesh.PostProcessAnimInstance=instance('/Game/Art/Character/PC/CH_P_EVE_50/CH_P_EVE_50_AnimBP.CH_P_EVE_50_AnimBP_C')
+w.eve.Mesh.bDisablePostProcessBlueprint=false
+w.eve.SBHair.AnimScriptInstance=instance('/Game/DLC_1/Art/Character/PC/00_HR/EVE_HR_Nier_03/EVE_HR_Nier_03_AnimBP.EVE_HR_Nier_03_AnimBP_C')
+ok,line=w.c.probe()
+assert(ok and line:find('post-process CH_P_EVE_50_AnimBP_C (disabled false), hair AnimBP EVE_HR_Nier_03_AnimBP_C',1,true),line)
+-- A read that fails gives '?'.
+w.eve.Mesh.PostProcessAnimInstance=obj('/Game/Maps/World.World:PersistentLevel.EVE.Mesh.Gone')
+function w.eve.Mesh.PostProcessAnimInstance:GetClass() error('gone') end
+ok,line=w.c.probe()
+assert(ok and line:find('post-process ? (disabled false)',1,true),line)
 w.eve=nil
 ok,line=w.c.probe()
 assert(not ok and line=='no EVE in the world',line)

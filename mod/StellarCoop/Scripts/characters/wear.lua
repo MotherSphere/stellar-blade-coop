@@ -561,6 +561,9 @@ function Wear.new(o)
     -- skeleton hold AnimationScaled (2), and the bone lengths the animation gives (world distances between joints from
     -- GetSocketLocation: thigh = Thigh to Calf, calf = Calf to Foot, upper arm = UpperArm to Forearm) with the
     -- pelvis height over Root. The lengths are the worn mesh's when the real size works, EVE's when it does not.
+    -- Then the class of the body's PostProcessAnimInstance, its bDisablePostProcessBlueprint and the class of SBHair's
+    -- AnimScriptInstance (reflected properties of USkeletalMeshComponent, UE 4.26 SkeletalMeshComponent.h): 'none'
+    -- for no instance, '?' when the read fails.
     function self.probe()
         local p=parts()
         if not p then return false,'no EVE in the world' end
@@ -585,12 +588,20 @@ function Wear.new(o)
             return string.format('%.1f',math.sqrt((x[1]-y[1])^2+(x[2]-y[2])^2+(x[3]-y[3])^2))
         end
         local root,pelvis=at('Root'),at('Bip001-Pelvis')
+        local function class_name(o)
+            local ok,v=pcall(function() local x=valid(o); return x and name_of(path_of(x:GetClass())) or 'none' end)
+            return ok and v or '?'
+        end
+        local ok_pp,pp_off=pcall(function() return tostring(U.value_of(p.body.bDisablePostProcessBlueprint)) end)
         local line=string.format('probe %s: %s of %s slots AnimationScaled; thigh L %s R %s, calf L %s R %s,'
-            ..' upper arm L %s cm; pelvis %s cm over Root',mesh and name_of(path_of(mesh)) or '?',scaled,slots,
+            ..' upper arm L %s cm; pelvis %s cm over Root; post-process %s (disabled %s), hair AnimBP %s',
+            mesh and name_of(path_of(mesh)) or '?',scaled,slots,
             far('Bip001-L-Thigh','Bip001-L-Calf'),far('Bip001-R-Thigh','Bip001-R-Calf'),
             far('Bip001-L-Calf','Bip001-L-Foot'),far('Bip001-R-Calf','Bip001-R-Foot'),
             far('Bip001-L-UpperArm','Bip001-L-Forearm'),
-            root and pelvis and string.format('%.1f',pelvis[3]-root[3]) or '?')
+            root and pelvis and string.format('%.1f',pelvis[3]-root[3]) or '?',
+            class_name(p.body.PostProcessAnimInstance),ok_pp and pp_off or '?',
+            class_name(p.hairs[HAIR] and p.hairs[HAIR].AnimScriptInstance))
         log(line)
         return true,'coop character: '..line
     end
