@@ -895,7 +895,7 @@ end)()
 end)()
 
 -- The character creator (characters/ui/creator_view.lua) is one of the screens open_screen hands the keys to, as the
--- closet menu: E, Q and F reach its nav as tab_right, tab_left and refresh, Enter and Space select, Esc goes back. On
+-- SBO menu: E, Q and F reach its nav as tab_right, tab_left and refresh, Enter and Space select, Esc goes back. On
 -- its Identity tab with the sign-in its text box takes the letters: only the arrows, Enter and Esc reach it. coop ui
 -- reset and coop ui off close it. Off, its loader stub answers nothing.
 ;(function()

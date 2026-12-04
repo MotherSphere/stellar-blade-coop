@@ -28,7 +28,7 @@
 local Roster=require('characters.roster')
 local Stage=require('characters.stage')
 local made={} -- new's stage and front, for the build step.
-local NEAR=3000 -- cm: an engaged enemy that near is a fight (closet/ui/menu.lua's Menu.NEAR).
+local NEAR=3000 -- cm: an engaged enemy that near is a fight (the old closet menu's Menu.NEAR).
 -- characters' copy of closet/wiring.lua's busy_of.
 -- SBO's own state that holds EVE's body or her rig, read at each call: its key, then the console's words. An off
 -- module's stub reads nil: it holds nothing.
