@@ -222,7 +222,7 @@ const JobVtable kTiersJobVtable = {fight::job_release, tiers_job_simulate, fight
 // ---- The colours: each kept actor's ASBCharacter for fight/tiers/paint.lua (status line tc=) ----
 // The game thread finds each kept actor's character every kTiersPaintMs through SB's two read-only lookups by GUID, as
 // game/pilot.h's find_character makes them: FSBActorManager::FindActor 0x141aae0d0 (glue/tick/pilot_game_shared.inc's
-// kFindFsb; it logs, and so allocates, only when its two maps disagree), then the registry's character map by the
+// kFindFsb; it logs (so allocates) only when its two maps disagree), then the registry's character map by the
 // FSBActor's FGuid (+0x4a4) 0x14201d4e0 (kFindCharacter; 0 when pending kill or not an ASBCharacter). Never while a
 // logic task runs: that task may grow both maps (pilot::logic_busy). Lua paints on its own game thread loop.
 using TiersCharacterOf = void *(*)(void *map, const int32_t *guid); // 0x14201d4e0: (character map, int32 guid[4])

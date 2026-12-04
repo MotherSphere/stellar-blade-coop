@@ -24,7 +24,7 @@
 -- The parameter names and the classes with a body tint are SP's, from the game's material data.
 local Paint={
     COLOURS={{0.10,1.00,0.15},{0.10,0.35,1.00},{1.00,0.05,0.05}}, -- tiers 1-3 (SP's green, blue, red); bosses alike
-    PER_PASS=4,       -- paints a pass, and slot-0 checks a pass
+    PER_PASS=4,       -- paints a pass; also slot-0 checks a pass
     SCAN=1,           -- seconds between two actor scans
     RESTORE_AFTER=8,  -- seconds after an actor left the list
     SLOW_MS=8,        -- a pass slower than this is logged, once a minute at most

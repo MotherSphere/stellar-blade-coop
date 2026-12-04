@@ -28,6 +28,38 @@ parked boss does not hold back the Monsters of its spawn row's zone.
 Lua sends the native part its lines one a pass: `tiers off`, one `tiers set <n> <hp> <atk> <e1> <e2> <e3>` per SP line
 (1 to 3 for the tier enemies, 4 to 6 for the boss lines up to SP's highest open tier), then `tiers on`.
 
+## Colours
+
+A raised enemy shows its tier by colour, as in SP. These are SP's colours for its first three enemy tiers:
+
+| Tier | Colour |
+| --- | --- |
+| 1 | green |
+| 2 | blue |
+| 3 | red |
+
+A boss of boss tier `n` gets tier `n`'s colour. SP's purple, gold and orange are not used in the open world.
+
+The native part finds each raised actor's character on the game thread every 250 ms. It uses SB's two lookups by
+GUID and never runs them while a logic task runs. It lists the addresses in the status line as
+`tc=<tier>.<boss>.<hex address>;...`. `fight/tiers/paint.lua` is a copy of SP's tint code. It finds those addresses
+among the SBCharacter actors of EVE's world, at most one scan a second. It paints at most 4 actors a pass. Before the
+first paint it saves each slot's material. A class with a body tint (8 classes, SP's list) gets its `Base Color Tint`
+at 1.8 times the colour and its `EmissiveColor` set to the colour. Any other class gets `EmissiveColor` and
+`EmissivePower` 4. SB turns each slot into a dynamic material instance on the first call.
+
+- Held (map load, net mode, zone, theater, photo mode): no engine call. Painted enemies keep their colour.
+- Off, `coop tiers off`, an online session, a race, Night Operation, an SP trip, a fault and coop off: the saved
+  materials go back at once. The stat raise stays on those actors until they leave the map. The colour does not.
+- A raised enemy that dies or despawns gets its saved materials back 8 s after it leaves the list. SB pools bodies,
+  so a body that comes back plain must not look raised. An actor that no longer exists is forgotten with no call.
+- A slot 0 that is no longer the painted instance (streaming made the mesh again, or SB set its own material) is
+  painted again. 4 enemies are checked a pass.
+- An engine error is logged once per class. That actor stays unpainted until it leaves the list.
+- A pass slower than 8 ms is logged as `paint: slow pass`, at most once a minute.
+
+A class with no `EmissiveColor` parameter keeps its look. That has not been checked in game.
+
 ## Pay
 
 A kill pays once. The first kill of a spawn pays in full: tier `n` pays `n` seeds, a boss `10 x n`. Later kills of the
@@ -52,6 +84,7 @@ setting over, says why the tiers are off or held, or pays now.
 ## Tests
 
 `tests/lua/fight/tiers/`: `pay_test` (the journal, first kills, the cap, the batches), `tiers_test` (on and off, the
-lines one a pass, the kill intake), `commands_test`, `ui/page_test`, `wiring_test` and `off_test`.
+lines one a pass, the kill intake, the `tc=` list handed to paint), `paint_test` (the colour per tier, 4 paints a
+pass, held, off, the 8 s restore, the slot-0 repaint), `commands_test`, `ui/page_test`, `wiring_test` and `off_test`.
 `tests/native/fight/tiers/tiers_test.cpp` checks the native rules. `tests/native/fight/tiers/beat_test.cpp` checks the
 job's arm, its beat, the stale and doubled runs and its latch.
