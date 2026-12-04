@@ -68,12 +68,13 @@ return run('hints', {
             return F.obj('Texture2D', {GetFullName = function() return 'Texture2D ' .. path end})
         end
         local made = F.paths[Parts.CLASS.hint].make
+        local sb_glyphs = XBOX -- The textures SB draws: a DualSense's are KeyIcon_DualSense_ ones.
         F.paths[Parts.CLASS.hint].make = function()
             local w = made()
             -- Tree names in the other order than the fields: the fields pick the Images (icon_ps, icon_ps_2).
             local root, img, img2 = F.panel('Overlay'), F.panel('Image_z'), F.panel('Image_a')
             for _, i in ipairs({img, img2}) do
-                i.Brush = {ResourceObject = glyph(XBOX .. 'Gamepad_FaceButton_Bottom')}
+                i.Brush = {ResourceObject = glyph(sb_glyphs .. 'Gamepad_FaceButton_Bottom')}
                 function i:SetBrushFromTexture(t) self.tex = t end
                 root:AddChild(i)
             end
@@ -143,7 +144,7 @@ return run('hints', {
         h.show({{'Pan', 'UI_LeftTrigger', 'UI_RightThumbstick'}})
         ok(p.root.children[1].glyph.tex == tex[DS .. 'Gamepad_LeftTrigger'], 'a new pause menu asks again')
         p = old
-        ps = true; h.show(line)
+        ps, sb_glyphs = true, DS; h.show(line)
         k = p.root.children
         eq(k[1].icon, 'Negative') eq(k[1].glyph.tex, nil, "a DualSense: SB's own glyph")
         ps = nil; h.show({{'Sort: Name', 'UI_FaceButton_Top'}})
@@ -171,11 +172,14 @@ return run('hints', {
             root:AddChild(img)
             w.WidgetTree = F.obj('WidgetTree', {RootWidget = root})
             w.glyph, w.icon_ps = img, img
-            -- SB's own glyph for an action it knows; none (its white dot) for UI_SpecialLeft.
+            -- SB's own glyph for an action it knows; its white dot for UI_SpecialLeft. The dot is an Interaction
+            -- texture that is no DualSense glyph (the game run of 4 Dec 2026 skipped it as a glyph). Its name here
+            -- is made up: the test needs only that it is no KeyIcon_DualSense_ texture.
             function w:SetResourceAction(a)
                 self.icon = a
                 self.InputAction1 = ({Positive = 'UI_FaceButton_Bottom'})[a] or a
-                img.Brush = {ResourceObject = a ~= 'UI_SpecialLeft' and glyph(DS .. 'Gamepad_FaceButton_Bottom') or nil}
+                img.Brush = {ResourceObject = glyph(a ~= 'UI_SpecialLeft' and DS .. 'Gamepad_FaceButton_Bottom'
+                    or '/Game/Art/UI/Texture/Interaction/Blank_Dot')}
             end
             return w
         end

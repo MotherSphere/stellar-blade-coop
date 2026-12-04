@@ -434,8 +434,9 @@ function Hints.new(o)
     -- glyph or with none: SB has no glyph of its own for UI_SpecialLeft (Make preview, Save preset) and draws a blank
     -- white dot there on every pad (Schizo's DualSense screenshot, 3 Dec 2026; SB's touchpad textures are a dotted
     -- trapezoid, read from the game's paks). A keyboard key Image is never used. Without those fields the shown glyph
-    -- Images in name order are used. blank (a DualSense): only a field's Image with no Interaction glyph is drawn on,
-    -- SB's own glyphs stay.
+    -- Images in name order are used. blank (a DualSense): only a field's Image that shows no KeyIcon_DualSense_
+    -- texture is drawn on, SB's own glyphs stay. SB's white dot is an Interaction texture of its own (the game run of
+    -- 4 Dec 2026 skipped it as a glyph), so a DualSense glyph is told by its name, not by its folder.
     local function ps_draw(w,h,blank)
         local acts={}
         local ok1,a1=pcall(function() return U.text(w.InputAction1) end)
@@ -448,8 +449,6 @@ function Hints.new(o)
             if r:find(Hints.GLYPHS,1,true) and not r:find('KeyIcon_KeyBoard_',1,true) then names[#names+1]=name end
         end
         table.sort(names)
-        local glyph={}
-        for _,name in ipairs(names) do glyph[name]=true end
         local field={'icon_ps','icon_ps_2'}
         for i,a in pairs(acts) do
             -- The field's Image by its name in the tree (a UE4SS object read twice is two Lua values).
@@ -458,8 +457,15 @@ function Hints.new(o)
             if okf and fname then
                 img=all[fname]
                 local r=img and resource(img) or ''
-                if r:find('KeyIcon_KeyBoard_',1,true) or (blank and glyph[fname]) then img=nil end
-            elseif not blank then img=names[i] and all[names[i]] end
+                if r:find('KeyIcon_KeyBoard_',1,true) or (blank and r:find('KeyIcon_DualSense_',1,true)) then
+                    img=nil
+                elseif blank and img then
+                    once('equip hints: '..a..' on a DualSense: SB showed '..(r~='' and r or 'no texture')
+                        ..': our PlayStation glyph drawn on it')
+                end
+            elseif blank then
+                once('equip hints: no '..field[i]..' Image in our hint for '..a..": SB's glyph stays")
+            else img=names[i] and all[names[i]] end
             local t=img and ps_glyph(a)
             if t then img:SetBrushFromTexture(t,false)
             elseif not img and not blank then
