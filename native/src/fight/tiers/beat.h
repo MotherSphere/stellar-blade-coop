@@ -63,6 +63,8 @@ public:
     return &j;
   }
 
+  // Logic thread, before any read: an old arm's job, which returns with no latch, as fight's Engine::simulate does.
+  bool stale(const fight::Job &job) const { return job.generation != generation_; }
   // Logic thread, first in Simulate: false for an old arm's job or a second run in one turn (nothing done, no push).
   bool fresh(fight::Job &job, uint32_t turn) {
     if (job.generation != generation_)

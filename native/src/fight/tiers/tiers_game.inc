@@ -135,6 +135,8 @@ void tiers_watch(uint64_t logic) {
 __declspec(noinline) void tiers_simulate_body(fight::Job &job) {
   const uint64_t block = base + (game::kGlobalsBlock - game::kImageBase);
   const uint64_t net = at<uint64_t>(block + fight::kNetAt), logic = at<uint64_t>(block + fight::kLogicAt);
+  if (tiers_beat.stale(job)) // First, as fight's Engine::simulate: a stale job never latches the run.
+    return;
   if (!game::plausible(logic))
     return tiers_beat.latch("nologic");
   const uint32_t turn = at<uint32_t>(logic + fight::kTurn);

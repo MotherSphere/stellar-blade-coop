@@ -31,6 +31,7 @@ int main() {
     assert(a && !b.arm(true, 10, false, 0, 600));
     Job *c = b.arm(true, 11, false, 0, 700);
     assert(c && c != a && !b.fresh(*a, 12) && b.fresh(*c, 12));
+    assert(b.stale(*a) && !b.stale(*c));
   }
   { // Off: no arm. The next on arms at once.
     Beat b;
