@@ -466,10 +466,11 @@ std::string ask_guard(const coop::Request &request);
 // The realm sender (online/mmo/acts/acts_game.inc, DESIGN 6), worker thread. realm_latest: the game thread's latest
 // state of her EVE (position, velocity, state and anim bytes, newest action record), false while it writes or before
 // the first. ask_realm_game: glue/realm.h's realm on and off (the sender runs while the realm is on or its probe
-// runs), realm probe on|off, realm mirror, the bodies' realm display <gen> and realm view <bits>
-// (online/mmo/bodies/bodies_game.inc); returns the line for the log (empty for on and off). realm_game_status: the
-// realm_acts counters line while the probe runs, the realm_outfit line once her outfit was read (outfit.h) and the
-// realm_bodies line while a body is drawn or asked, each on its own line, no newline at the end; empty for none.
+// runs), realm probe on|off, realm mirror, realm at when its gun stance changed, the bodies' realm display <gen> and
+// realm view <bits> (online/mmo/bodies/bodies_game.inc); returns the line for the log (empty for on and off).
+// realm_game_status: the realm_acts counters line while the probe runs, the realm_outfit line once her outfit was read
+// (outfit.h) and the realm_bodies line while a body is drawn or asked, each on its own line, no newline at the end;
+// empty for none.
 // realm_game_lines: the probe's log lines since the last call, the sender's fault once and the bodies' fault and
 // refused notify slot once.
 bool realm_latest(coop::mmo::acts::LatestValue &out);

@@ -13,7 +13,8 @@
 // show's id with arg bit 7); a show with no such clip gets its own record after 100 ms; a second anim key of the show
 // last recorded, inside the show's longest key, is not new. Only the newest record rides in a presence: one made less
 // than 100 ms after the last supersedes it (counted), two in one frame are a same-frame pair (counted, test A's rule
-// for a second record). Watch allocates nothing.
+// for a second record). Watch allocates nothing. GunShowFilter: while her gun stance is on, SB's NIKKE shot show
+// started on her is dropped before Watch sees it (the gunshot record of realm at is its one sender).
 #pragma once
 
 #include <algorithm>
@@ -247,6 +248,34 @@ private:
   size_t unknown_count_ = 0, unknown_queued_ = 0;
   std::array<Seen, kSeenQueue> seen_{};
   uint32_t seen_read_ = 0, seen_write_ = 0;
+};
+
+// While her gun stance is on (realm at's stance word), the gunshot record (online/mmo/session.h's Mine, from realm at)
+// is the only sender of gun mode's shot (DESIGN 6.4): the show hook's start of SB's NIKKE shot show on her is dropped.
+// Its FName pair is learnt from its text once (the name read only while the stance is on and the pair unknown); then a
+// pair compare.
+constexpr std::string_view kGunShotShow = "P_Eve_GunNikke_ShootSlug1";
+class GunShowFilter {
+public:
+  explicit GunShowFilter(NameFn name) : name_(name) {}
+  // A show start of the ring by its FName: true when it is dropped.
+  bool drops(bool stance, int32_t index, int32_t number) {
+    if (!stance)
+      return false;
+    if (!known_) {
+      char text[64];
+      size_t len = 0;
+      if (!name_(index, number, text, sizeof text, len) || std::string_view(text, len) != kGunShotShow)
+        return false;
+      known_ = true, index_ = index, number_ = number;
+    }
+    return index == index_ && number == number_;
+  }
+
+private:
+  NameFn name_;
+  bool known_ = false;
+  int32_t index_ = 0, number_ = 0;
 };
 
 } // namespace coop::mmo::acts

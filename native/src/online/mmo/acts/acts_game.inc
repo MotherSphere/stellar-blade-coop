@@ -76,6 +76,7 @@ std::atomic<uint64_t> realm_fault_code{0}, realm_fault_rva{0}, realm_fault_addre
 acts::Latest realm_latest_block;
 std::atomic<uint32_t> realm_counts[6] = {}; // acts::Counters in its order, published each frame.
 std::atomic<uint32_t> realm_shows_dropped{0};
+std::atomic<bool> realm_gun_stance{false}; // realm at's stance, from the worker (ask_realm_game) when it changes.
 std::mutex realm_m;
 std::vector<std::string> realm_lines; // Under realm_m: probe lines for the worker's log.
 std::string realm_outfit_text;        // Under realm_m: outfit.h's status line, empty before the first.
@@ -102,6 +103,7 @@ __declspec(noinline) bool acts_name(int32_t index, int32_t number, char *out, si
                       len);
 }
 acts::Watch realm_watch(acts_name, coop::mmo::bodies::clip_id, coop::mmo::bodies::show_row);
+acts::GunShowFilter realm_gun_show(acts_name);
 acts::OutfitWatch realm_outfit;
 acts::Motion realm_motion;
 std::vector<std::string> realm_pending; // Probe lines not handed over yet.
@@ -221,6 +223,11 @@ __declspec(noinline) void realm_frame() {
   realm_her = her;
   for (RealmShow &e : realm_shows) // The shows the hook saw on her, in no order (a few a second).
     if (e.state.load(std::memory_order_acquire) == 1) {
+      if (realm_gun_show.drops(realm_gun_stance.load(std::memory_order_relaxed), int32_t(e.index),
+                               int32_t(e.number))) { // The gunshot record sends this one.
+        e.state.store(0, std::memory_order_release);
+        continue;
+      }
       char text[256];
       size_t len = 0;
       const uint16_t id =
@@ -438,6 +445,9 @@ std::string ask_realm_game(const coop::Request &r) {
   case coop::RealmAsk::display:
   case coop::RealmAsk::view:
     return realm_bodies_ask(r);
+  case coop::RealmAsk::at: // glue/realm.h passes realm at on when its gun stance changed.
+    realm_gun_stance.store(r.realm_stance, std::memory_order_relaxed);
+    return std::string();
   case coop::RealmAsk::probe:
     if (blocked)
       return "realm probe refused: coop off";

@@ -33,6 +33,17 @@ const coop::mmo::bodies::ShowRow *fake_row(uint16_t id) {
   return id == 600 ? &kRows[0] : id == 601 ? &kRows[1] : nullptr;
 }
 Watch make() { return Watch(fake_name, fake_clip, fake_row); }
+// The show names of the gun filter's case: index 7 SB's NIKKE shot show, 8 another show; the reads counted.
+int gun_reads = 0;
+bool gun_name(int32_t index, int32_t, char *out, size_t cap, size_t &len) {
+  ++gun_reads;
+  const char *n = index == 7 ? "P_Eve_GunNikke_ShootSlug1" : index == 8 ? "P_Eve_Sword_Normal_Attack1" : nullptr;
+  if (!n || std::strlen(n) >= cap)
+    return false;
+  len = std::strlen(n);
+  std::memcpy(out, n, len);
+  return true;
+}
 Slot play(uint8_t guid, int32_t name) {
   Slot s;
   s.playing = true;
@@ -248,6 +259,17 @@ int main() {
     assert(state_bits(Flags{}, false, false, false) == 0);
     assert(state_bits(Flags{}, true, false, false) == 1 && state_bits(Flags{}, false, true, false) == 2 &&
            state_bits(Flags{}, false, false, true) == 0x10 && state_bits(Flags{}, true, true, true) == 0x13);
+  }
+  { // gun_stance_drops_shoot_show: with the stance on, SB's NIKKE shot show is dropped (the gunshot record sends it),
+    // by its FName pair once learnt; another show, another number or the stance off pass.
+    GunShowFilter g(gun_name);
+    assert(!g.drops(false, 7, 0) && gun_reads == 0); // Stance off: no name read, nothing dropped.
+    assert(!g.drops(true, 8, 0));
+    assert(g.drops(true, 7, 0));
+    const int reads = gun_reads;
+    assert(g.drops(true, 7, 0) && gun_reads == reads); // Learnt: a pair compare, no name read.
+    assert(!g.drops(true, 7, 1) && !g.drops(true, 8, 0) && gun_reads == reads);
+    assert(!g.drops(false, 7, 0));
   }
   std::puts("mmo_acts_test ok");
 }

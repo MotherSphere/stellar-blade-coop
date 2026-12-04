@@ -2,7 +2,8 @@
 -- SPDX-License-Identifier: LicenseRef-SBO-1.0-or-later
 -- SBO License 1.0 or later, in LICENSE and at github.com/MotherSphere/stellar-blade-coop; NOTICE adds a permission.
 -- online/mmo/bodies/frame.lua: the 30 m rule of the name tags (bodies.lua adds and removes them by it) and the frame
--- work that turns each tag to the camera; nothing read while no body has a tag.
+-- work that turns each tag to the camera; nothing read while no body has a tag. Her gun mode's shots: fight.gunmode's
+-- gunshot read once a frame; a moved count gives one clip id with the clock it was seen at, taken once.
 package.path='mod/StellarCoop/Scripts/?.lua;'..package.path
 local Frame=require('online.mmo.bodies.frame')
 
@@ -37,4 +38,45 @@ assert(turned[1].sweep==false and turned[1].teleport==true)
 F=Frame.new({tagged=function() return list end,camera=function() return nil end})
 F.tick()
 assert(#turned==2)
+
+-- The gunshot read. clips.lua's ids of the two gun clips.
+local SHOOT,RELOAD
+for _,c in ipairs(require('online.mmo.bodies.clips')) do
+    if c.name=='P_Eve_GunNikke_Shoot' then SHOOT=c.id elseif c.name=='P_Eve_GunNikke_Reload' then RELOAD=c.id end
+end
+assert(SHOOT and RELOAD)
+local n,clip,now=0,nil,10
+local G=Frame.new({tagged=function() return {} end,camera=function() return nil end,
+    gunshot=function() return n,clip end,clock=function() return now end})
+-- unchanged gives none: the first read is the start, the same count after it nothing.
+n,clip=3,'P_Eve_GunNikke_Shoot'
+G.tick(); G.tick()
+assert(G.take_shot()==nil,'unchanged gives none')
+-- moved counter gives one clip id with its wait: the id and the clock of the frame it moved, taken once.
+n=4; now=10.5
+G.tick()
+now=10.6
+G.tick()
+local id,seen=G.take_shot()
+assert(id==SHOOT and seen==10.5,'moved counter gives one clip id with its wait: '..tostring(id)..' '..tostring(seen))
+assert(G.take_shot()==nil,'taken once')
+-- Two changes before a take: the newest.
+n,clip,now=5,'P_Eve_GunNikke_Reload',11
+G.tick()
+n,clip,now=6,'P_Eve_GunNikke_Shoot',11.2
+G.tick()
+id,seen=G.take_shot()
+assert(id==SHOOT and seen==11.2)
+-- lower count is a change: a reset to 0 after 5 gives one record.
+n,clip,now=0,'P_Eve_GunNikke_Reload',12
+G.tick()
+id,seen=G.take_shot()
+assert(id==RELOAD and seen==12,'lower count is a change')
+-- A name not in the clip table, or gun mode off (nothing read): no record.
+n,clip=1,'Not_A_Clip'
+G.tick()
+assert(G.take_shot()==nil)
+n,clip=nil,nil
+G.tick()
+assert(G.take_shot()==nil)
 print('online/mmo/bodies frame_test ok')

@@ -9,7 +9,8 @@
 -- each body runs it (URO on, shadows on, EvePonytail on EVE bodies) and the display file carries one vars line read
 -- once per class, the two UFunctions and the two slot FNames. Tiers (DESIGN 10.4): a simple body's setup, the flip
 -- back and forth on the same actor, the realm view word on each change. Name tags (10.7): on full bodies with a name,
--- drawn and under 30 m from her camera only, the text kept up with the name.
+-- drawn and under 30 m from her camera only, the text kept up with the name. Gear (10.2): by the file's gear bits, the
+-- sword or the rifle at the hand socket on the full tier, the bike on both tiers, shown and hidden with no rebuild.
 package.path='mod/StellarCoop/Scripts/?.lua;'..package.path
 local U=require('core.unreal')
 local calls={}
@@ -144,7 +145,7 @@ local function fresh()
 end
 local ZERO='01'..string.rep('00',23)
 local function bodies_file(lines) return 'gen 1\n'..table.concat(lines,'\n')..'\n' end
-local function b(slot,who,look,name) return ('b %d f %d %d %s %s'):format(slot,who,look,ZERO,name or '-') end
+local function b(slot,who,look,name) return ('b %d f %d %d %s %s 0'):format(slot,who,look,ZERO,name or '-') end
 local function called(pattern)
     for _,c in ipairs(calls) do if c:find(pattern,1,true) then return c end end
 end
@@ -368,7 +369,7 @@ do
     view=0
     status='realm_bodies slots=2 rb_need=-'
     local function line(slot,tier,who,look,name)
-        return ('b %d %s %d %d %s %s'):format(slot,tier,who,look,ZERO,name or '-')
+        return ('b %d %s %d %d %s %s 0'):format(slot,tier,who,look,ZERO,name or '-')
     end
     local function since(mark,pattern)
         local n=0
@@ -457,5 +458,83 @@ do
     assert(body_line(20):find(' s$') and body_line(21):find(' s$'),files['coop-realm-display.txt'])
     assert(since(mark,'PlayAnimation IdleRun_BS_Peaceful true')==2,'both bodies simple')
     assert(count(logs,'the post-process AnimBP stays on')==said_before+1,'said once')
+end
+
+-- Gear by the file's gear bits (online/mmo/bodies/feed.h's gear(): 1 the sword while combat or a move plays, 2 the
+-- rifle while anim bit 5, 4 the bike while state bit 3).
+do
+    eve=her('EVE6')
+    camera=nil
+    FName=function(s) return s end -- The socket names as text in the calls (the AnimBP block's FName has a table).
+    mesh(Paths.SWORD); mesh(Paths.RIFLE); mesh(Paths.BIKE)
+    local B5=fresh()
+    status='realm_bodies slots=1 rb_need=-'
+    local function line(tier,gear) return ('b 30 %s 30 3 %s - %d'):format(tier,ZERO,gear) end
+    local function since(mark,pattern)
+        local n=0
+        for i=mark+1,#calls do if calls[i]:find(pattern,1,true) then n=n+1 end end
+        return n
+    end
+    local function comp(mark,piece) -- The component that took the piece's mesh since mark.
+        for i=mark+1,#calls do
+            local c=calls[i]:match('^(%S+) SetSkeletalMesh '..piece..'$')
+            if c then return c end
+        end
+    end
+    files['coop-realm-bodies.txt']=bodies_file({line('f',0)})
+    passes(B5)
+    local actor=actor_of(30)
+    assert(actor and not called('SetSkeletalMesh CH_W_Sword_01'),'no gear: no piece')
+    -- sword while combat: at the hand socket, never ticking, shown.
+    local mark=#calls
+    files['coop-realm-bodies.txt']=bodies_file({line('f',1)})
+    passes(B5,2)
+    local sword=comp(mark,'CH_W_Sword_01')
+    assert(sword,'sword while combat')
+    assert(since(mark,sword..' K2_AttachToComponent ')==1 and since(mark,sword..' K2_AttachToComponent C')==1)
+    assert(called(sword..' K2_AttachToComponent'):find(' Weapon 0 0 0 false$'),'at the hand socket')
+    assert(since(mark,sword..' SetComponentTickEnabled false')==1 and since(mark,sword..' SetVisibility true false')==1)
+    passes(B5,2)
+    assert(since(mark,sword..' SetVisibility')==1,'shown once')
+    -- rifle while bit 5: the sword hidden, the rifle at the hand socket.
+    mark=#calls
+    files['coop-realm-bodies.txt']=bodies_file({line('f',2)})
+    passes(B5,2)
+    local rifle=comp(mark,'GunNikke_Weapon')
+    assert(rifle and since(mark,sword..' SetVisibility false false')==1,'rifle while bit 5')
+    assert(called(rifle..' K2_AttachToComponent'):find(' Weapon 0 0 0 false$'))
+    assert(since(mark,rifle..' SetVisibility true false')==1)
+    -- bike while bit 3: the rifle hidden, the bike on the body at the seat (no socket), its tick off (no wheel motion).
+    mark=#calls
+    files['coop-realm-bodies.txt']=bodies_file({line('f',4)})
+    passes(B5,2)
+    local bike=comp(mark,'Adam_Vehicle_02')
+    assert(bike and since(mark,rifle..' SetVisibility false false')==1,'bike while bit 3')
+    assert(called(bike..' K2_AttachToComponent'):find(' None 0 0 0 false$'))
+    assert(since(mark,bike..' K2_SetRelativeLocationAndRotation {X=1.53,Y=0.52,Z=2.95} {Pitch=0.69,Roll=0,Yaw=0}')==1)
+    assert(since(mark,bike..' SetComponentTickEnabled false')==1 and since(mark,bike..' SetVisibility true false')==1)
+    -- The simple tier: the bike stays (no shadow), a weapon is not drawn.
+    mark=#calls
+    files['coop-realm-bodies.txt']=bodies_file({line('s',4)})
+    passes(B5,2)
+    assert(since(mark,bike..' SetCastShadow false')==1 and since(mark,bike..' SetVisibility')==0)
+    files['coop-realm-bodies.txt']=bodies_file({line('s',1)})
+    passes(B5,2)
+    assert(since(mark,bike..' SetVisibility false false')==1 and since(mark,sword..' SetVisibility')==0,'no weapon')
+    files['coop-realm-bodies.txt']=bodies_file({line('f',1)})
+    passes(B5,2)
+    assert(since(mark,sword..' SetVisibility true false')==1,'the sword back on the full tier')
+    files['coop-realm-bodies.txt']=bodies_file({line('f',0)})
+    passes(B5,2)
+    assert(since(mark,sword..' SetVisibility false false')==1)
+    assert(actor_of(30)==actor and not comp(0,'CH_W_Sword_01 '),'the gear never rebuilds the body')
+    -- A gear mesh that does not load: said once, never drawn.
+    eve=her('EVE7')
+    memory[Paths.BIKE]=nil
+    local B6=fresh()
+    files['coop-realm-bodies.txt']=bodies_file({line('f',4)})
+    mark=#calls
+    passes(B6)
+    assert(count(logs,'bike: '..Paths.BIKE..' does not load')==1 and not comp(mark,'Adam_Vehicle_02'))
 end
 print('online/mmo/bodies bodies_test ok')

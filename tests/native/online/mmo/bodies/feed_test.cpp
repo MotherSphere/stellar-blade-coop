@@ -37,15 +37,15 @@ int main() {
     p->slots[200].tier = 0, p->slots[200].who = 9, p->names[200] = "gone"; // Tier 0: no line.
     assert(bodies_file(7, p->slots, p->names) ==
            "gen 7\n"
-           "b 3 f 1 0 010100000003ffff00000000000000000000000000000000 416e61\n"
-           "b 191 s 4 13 000000000000000000000000000000000000000000000000 -\n");
+           "b 3 f 1 0 010100000003ffff00000000000000000000000000000000 416e61 0\n"
+           "b 191 s 4 13 000000000000000000000000000000000000000000000000 - 0\n");
   }
   { // name_is_hex: spaces, a newline, # and UTF-8 bytes stay inside one line.
     auto p = std::make_unique<Pass>();
     p->slots[0].tier = 1;
     p->names[0] = "a b\n#\xc3\xa9";
     const std::string f = bodies_file(1, p->slots, p->names);
-    assert(f == "gen 1\nb 0 f 0 0 000000000000000000000000000000000000000000000000 6120620a23c3a9\n");
+    assert(f == "gen 1\nb 0 f 0 0 000000000000000000000000000000000000000000000000 6120620a23c3a9 0\n");
     assert(count(f, "\n") == 2);
   }
   { // slot_reuse_bumps_who: the same slot, another SteamID: who + 1 and a rewrite.
@@ -93,6 +93,36 @@ int main() {
     p->slots[kMirrorSlot].tier = 0, p->ids[kMirrorSlot] = 0;
     assert(feed.pass(4'000'000, p->slots, p->ids, p->names) == "gen 2\n");
     assert(feed.pass(5'000'000, p->slots, p->ids, p->names).empty());
+  }
+  { // gear_bits: the sword while combat or a move plays, the rifle while anim bit 5, the bike while state bit 3; the
+    // bike leaves out the weapons, the rifle the sword. A jump or a stop is no move.
+    BodySlot b;
+    assert(gear(b) == 0);
+    b.state = 0x01;
+    assert(gear(b) == kGearSword); // sword while combat
+    b.state = 0, b.act.action = 1600;
+    assert(gear(b) == kGearSword); // a move plays
+    b.act.action = 1;
+    assert(gear(b) == 0); // a jump
+    b.act.action = 0;
+    assert(gear(b) == 0); // back to locomotion
+    b.state = 0x01, b.anim = 0x26;
+    assert(gear(b) == kGearRifle); // rifle while bit 5
+    b.state = 0x09;
+    assert(gear(b) == kGearBike); // bike while bit 3
+  }
+  { // gear_change_rewrites: the gear is part of the file; a change gives a rewrite, the same gear none.
+    Feed feed;
+    auto p = std::make_unique<Pass>();
+    p->slots[4].tier = 1, p->ids[4] = 76561198100000001ull;
+    assert(!feed.pass(1'000'000, p->slots, p->ids, p->names).empty());
+    p->slots[4].state = 0x01;
+    const std::string f = feed.pass(2'000'000, p->slots, p->ids, p->names);
+    assert(f.find(" - 1\n") != std::string::npos);
+    p->slots[4].act.action = 700; // Still the sword: no rewrite.
+    assert(feed.pass(3'000'000, p->slots, p->ids, p->names).empty());
+    p->slots[4].state = 0x08;
+    assert(feed.pass(4'000'000, p->slots, p->ids, p->names).find(" - 4\n") != std::string::npos);
   }
   { // mirror_placed_3m: 300 cm on her right vector, her yaw and her act, same z.
     coop::mmo::acts::LatestValue v;

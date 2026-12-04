@@ -279,6 +279,8 @@ public:
         p.vx = p.vy = p.vz = 0;
       }
       place_ = p, place_ms_ = now_ms, has_place_ = true;
+      if (r.realm_stance != at_extra_.stance) // The game thread's drain drops SB's NIKKE shot show while it holds.
+        coop::pose::ask_realm_game(r);
       // The shot's start: now less its ms since; a saturated wait (65535) has no start to keep.
       const uint64_t clock_us = coop::pose::realm_clock_us();
       at_extra_ = coop::mmo::AtExtra{r.realm_state, r.realm_stance, r.shot_ms < 65535 ? r.shot_id : uint16_t(0),

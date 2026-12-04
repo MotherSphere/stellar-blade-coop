@@ -636,6 +636,11 @@ coop::net::RealmLink realm_link;
 coop::mmo::bodies::Feed bodies_feed;
 coop::mmo::acts::LatestValue bodies_latest;
 bool bodies_has_latest = false;
+// The mirror's presence as her own presence makes it (online/mmo/session.h's Mine): realm at's state bits, gun stance
+// and gun shots merged into her sender's latest state, so the mirror shows her bike, rifle and shots.
+coop::mmo::Mine bodies_mirror_mine;
+coop::mmo::Presence bodies_mirror_presence;
+bool bodies_has_mirror_presence = false;
 
 // The co-op saves (game/twins.h): this account's file functions once the SteamID is known, and the requests and
 // passes, against the game as glue/tick.cpp reads it.
@@ -964,8 +969,14 @@ void realm_bodies() {
   else if (coop::mmo::acts::LatestValue v; coop::pose::realm_latest(v)) // Refused while the game thread writes:
     bodies_latest = v, bodies_has_latest = true;                         // the last whole one stands in.
   if (bodies_has_latest) {
-    coop::mmo::bodies::fill_mirror(slots[coop::mmo::bodies::kMirrorSlot], bodies_latest, look,
-                                   realm_link.outfit().bytes, now_us);
+    coop::mmo::bodies::BodySlot &mirror = slots[coop::mmo::bodies::kMirrorSlot];
+    coop::mmo::bodies::fill_mirror(mirror, bodies_latest, look, realm_link.outfit().bytes, now_us);
+    if (bodies_mirror_mine.make(&bodies_latest, nullptr, realm_link.at_extra(), 0, now_us, bodies_mirror_presence))
+      bodies_has_mirror_presence = true;
+    if (bodies_has_mirror_presence) { // Its own aseq: one record source for the mirror once it has one.
+      mirror.state = bodies_mirror_presence.state, mirror.anim = bodies_mirror_presence.anim;
+      mirror.act = bodies_mirror_presence.act;
+    }
     ids[coop::mmo::bodies::kMirrorSlot] = coop::mmo::bodies::kMirrorId;
   }
   if (const std::string file = bodies_feed.pass(now_us, slots, ids, names); !file.empty())

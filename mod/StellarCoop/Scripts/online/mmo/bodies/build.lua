@@ -17,7 +17,10 @@
 -- AnimBPs cleared, earrings and face accessories out of sight, the body's post-process AnimBP off
 -- (USkeletalMeshComponent.SetDisablePostProcessBlueprint: native table entry 0x146659b50, exec 0x1449222b0, which
 -- writes bDisablePostProcessBlueprint +0xbf2 bit 0; Ghidra, build 26123051). The name tag (DESIGN 10.7): a text line
--- on the body mesh 200 cm over her feet, as the partner's (online/partner/puppet.lua). o: find(path) -> a class;
+-- on the body mesh 200 cm over her feet, as the partner's (online/partner/puppet.lua). Gear (DESIGN 10.2): by the gear
+-- bits of coop-realm-bodies.txt (online/mmo/bodies/feed.h), EVE's sword or gun mode's rifle at the hand socket on the
+-- full tier, the bike under her on both tiers; each made once on the body, shown and hidden after, never ticking (its
+-- reference pose: no wheel motion). o: find(path) -> a class;
 -- identity() -> an identity transform; valid(object) -> it or nil; value(v) -> v unwrapped; label(actor, size) -> a
 -- text component (core/unreal.lua's U.label).
 local Build={}
@@ -30,6 +33,13 @@ Build.TAG_SIZE,Build.TAG_HEIGHT=18,200 -- cm: the tag's letters and its height o
 -- The realm AnimBP's variables the native part writes: number ones, then bools (offset and byte mask).
 Build.NUMBERS={speed='Speed',direction='Direction',mode='Mode',jump_kind='JumpKind'}
 Build.BOOLS={sprint='Sprint',battle='Battle',lock_on='LockOn',rifle='Rifle'}
+-- The gear bits (feed.h's kGearSword, kGearRifle, kGearBike) and where each piece goes.
+Build.SWORD,Build.RIFLE,Build.BIKE=1,2,4
+-- online.mmo's copy of vehicles/bike/ride.lua's SEAT and SEAT_PITCH (December 2026): the bike relative to her main
+-- mesh, cm and degrees (SD20's attach tracks).
+Build.BIKE_SEAT,Build.BIKE_PITCH={X=1.53,Y=0.52,Z=2.95},0.69
+local GEAR={{key='sword',bit=Build.SWORD,hand=true},{key='rifle',bit=Build.RIFLE,hand=true},
+    {key='bike',bit=Build.BIKE}}
 local ACTOR,SCENE,SKINNED='/Script/Engine.Actor','/Script/Engine.SceneComponent','/Script/Engine.SkeletalMeshComponent'
 function Build.new(o)
     local self={}
@@ -145,6 +155,38 @@ function Build.new(o)
         h.post_why=not ok and tostring(why) or nil
         h.anim,h.abp=animate(h.body,not simple and h.anim_class or nil,h.pony,h.loco)
         h.tier=tier
+    end
+    -- The gear of h for the bits (Build.SWORD, RIFLE, BIKE): meshes {sword=, rifle=, bike=} (nil: not loaded, never
+    -- drawn); hand the hand socket's name. The sword and the rifle only on the full tier (DESIGN 10.4: no weapon on the
+    -- simple one). Raises on a failed call; a piece made stays on h.gear.
+    function self.gear(h,bits,meshes,hand)
+        h.gear=h.gear or {}
+        for _,g in ipairs(GEAR) do
+            local want=(bits or 0)&g.bit~=0 and (h.tier=='f' or not g.hand) and meshes[g.key]~=nil
+            local p=h.gear[g.key]
+            if want and not p then
+                local c=add(h.actor,SKINNED)
+                on(h.body,c,g.hand and hand or nil)
+                c:SetCollisionEnabled(0)
+                c:SetComponentTickEnabled(false)
+                c.VisibilityBasedAnimTickOption=Build.ONLY_WHEN_RENDERED
+                c:SetSkeletalMesh(meshes[g.key],true)
+                if not g.hand then
+                    c:K2_SetRelativeLocationAndRotation(Build.BIKE_SEAT,{Pitch=Build.BIKE_PITCH,Yaw=0,Roll=0},false,{},
+                        false)
+                end
+                p={c=c,on=false}
+                h.gear[g.key]=p
+            end
+            if p and p.on~=want then
+                p.c:SetVisibility(want,false) -- Not the hidden flag: the native part's.
+                p.on=want
+            end
+            if p and want and not g.hand and p.shadow~=(h.tier=='f') then
+                p.c:SetCastShadow(h.tier=='f')
+                p.shadow=h.tier=='f'
+            end
+        end
     end
     -- The root's place while it is drawn (the native part shows and hides it), else nil.
     function self.seen(h)

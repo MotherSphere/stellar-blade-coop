@@ -21,8 +21,9 @@ code is written from those pages.
   The status gets a `realm_acts` counter line. `coop realm probe off` stops the log. It is refused after `coop off`.
 - `coop realm mirror <0-18>` feeds her own sender into the realm's body slot 191, 3 m to her right: look 0 is EVE in
   her outfit, 1 to 18 a roster body. It needs no sign-in and no session. The native part writes the drawn slots to
-  `coop-realm-bodies.txt` (`gen <n>`, then one `b <slot> <f|s> <who> <look> <outfit hex> <name hex|->` line a slot),
-  at most twice a second. `coop realm mirror off` empties the slot.
+  `coop-realm-bodies.txt` (`gen <n>`, then one `b <slot> <f|s> <who> <look> <outfit hex> <name hex|-> <gear>` line a
+  slot), at most twice a second. `coop realm mirror off` empties the slot. The mirror takes `realm at`'s state bits,
+  gun stance and gun shots as her presence does, so her bike, her rifle and her shots show on it.
 
 ## Realm bodies
 
@@ -40,7 +41,12 @@ inside an interior, is not sent yet: no module says when EVE is inside an SBO Xi
 simple body on the same actor: single-node on the locomotion blend space, no shadow, the last LOD on every mesh, no
 hair AnimBP, no earrings or face accessory, the post-process AnimBP off, no moves. Its speed comes from its two newest
 places in steps of 0, 150, 300, 500 and 700 cm/s. A full body with a name gets a name tag while it is drawn and
-under 30 m from her camera; `realm_frame` (run by `main/frame.lua`) turns the tags to the camera each frame. The
+under 30 m from her camera; `realm_frame` (run by `main/frame.lua`) turns the tags to the camera each frame. The gear
+number of each `b` line adds pieces on the same actor (no rebuild): 1 EVE's sword `LightSword1` at the hand socket
+`Weapon` while the slot is in combat or plays a move (a clip or show record), 2 gun mode's rifle there while its
+animation byte has the rifle bit, 4 SB's bike under it while its state has the bike bit. The bike leaves out the
+weapons and the rifle the sword. A simple body draws the bike only. Each mesh loads the first time a body wants it.
+One that does not load gives one log line. The
 native part checks each object against the object array, places each root 100 ms late (a far body 500 ms late) and
 hides the bodies in her cutscene, her photo mode and SB solo areas. A stranger marked interior (state bit 7) hides
 while she is not inside. On an AnimBP body it writes
@@ -125,9 +131,12 @@ it at Confirm.
   While the realm sender runs on the game thread, the place, the velocity, the native state bits, the animation class
   and the records come from its latest state. A latest state older than 500 ms (a load, a fault) gives way to
   `realm at`'s place. Lua's state bits of `realm at` (photo, bike, menu, passage, interior) are added to it. Its gun
-  stance sets the rifle bit and the aim mode (air, swim, glide, climb and interaction keep theirs). Its newest gun shot
-  is a record too: one `aseq` counts over the game thread's records and the shots, a newer one of either gets the next
-  `aseq` and an older one is dropped.
+  stance (the rifle out) sets the rifle bit and the aim mode (air, swim, glide, climb and interaction keep theirs).
+  Its newest gun shot is a record too: one `aseq` counts over the game thread's records and the shots, a newer one of
+  either gets the next `aseq` and an older one is dropped. Lua reads gun mode's `gunshot` export once a frame: a count
+  that changed keeps the clip's id (`P_Eve_GunNikke_Shoot` or `P_Eve_GunNikke_Reload`) and the time, sent once as
+  `<id>,<ms since>` in the next `realm at`, so the replay starts as late as the shot did. While the stance holds, the
+  game thread drops SB's NIKKE shot show (`P_Eve_GunNikke_ShootSlug1`) its show hook sees, so each shot is sent once.
 - The look and the outfit: `hello` and `presence` carry the worn character's look number (`characters/roster.lua`'s
   `look`, 0 for EVE). Lua gives it with `realm look <n>` at each change of the worn character. `hello` and `profile`
   carry her 24-byte outfit record (`realm outfit`) while she plays EVE, else version 1 and zeros. A change of either

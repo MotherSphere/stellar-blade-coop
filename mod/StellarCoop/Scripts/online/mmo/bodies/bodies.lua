@@ -18,7 +18,9 @@
 -- (a map load, a respawn) frees every body and the clip cache. After a Lua reload the actors listed in
 -- coop-realm-actors.txt are swept at the first pass. Name tags (DESIGN 10.7): a full body with a name, drawn and under
 -- 30 m from her camera (frame.lua's Frame.near) gets its tag at the pass, loses it when that no longer holds;
--- tagged() lists them for frame.lua's turn each frame.
+-- tagged() lists them for frame.lua's turn each frame. Gear (DESIGN 10.2): the file's gear bits per body give the
+-- sword, the rifle or the bike (build.lua's gear); each mesh loads the first time a body wants it, one a pass. A mesh
+-- that does not load is said once and never drawn.
 -- o: read(name) -> text or nil; write(name, text) -> ok; ask(line) -> ok, why; her() -> EVE or nil; address(object)
 -- -> number; status() -> the native status text; skel (core.skeleton_size); log(line); view() -> bits (1 photo, 2 SB
 -- solo area, 4 inside); camera() -> her camera's place {X,Y,Z} or nil; valid(object) -> it or nil; outfit
@@ -60,6 +62,9 @@ function Bodies.new(o)
     local her_addr,swept,gen,view_sent,claimed,cored,last_file=nil,false,0,nil,false,false,nil
     local written=Display.text(0,{},{}) -- Nothing drawn: no file, no ask.
     local said={} -- Looks said once.
+    local gear={} -- [key]=mesh, or false when it does not load (the gear meshes of paths.lua).
+    local GEAR_PATHS={sword=Paths.SWORD,rifle=Paths.RIFLE,bike=Paths.BIKE}
+    local GEAR_BITS={sword=1,rifle=2,bike=4} -- build.lua's Build.SWORD, RIFLE, BIKE.
     local realm -- nil: not looked up yet; false: missing; else {class=, lines=} (Display.text's realm).
     local function log(line) if o.log then o.log('realm bodies: '..line) end end
     local function want_clip(id)
@@ -305,11 +310,11 @@ function Bodies.new(o)
         for slot,b in pairs(bodies) do
             local w=want[slot]
             if not w or w.who~=b.who or w.look~=b.look or w.outfit~=b.outfit then free(slot)
-            else b.tier,b.name=w.tier,w.name end -- A name or a tier: the same body.
+            else b.tier,b.name,b.gear=w.tier,w.name,w.gear end -- A name, a tier or the gear: the same body.
         end
         for slot,w in pairs(want) do
             if not bodies[slot] then
-                local b={who=w.who,look=w.look,outfit=w.outfit,name=w.name,tier=w.tier}
+                local b={who=w.who,look=w.look,outfit=w.outfit,name=w.name,tier=w.tier,gear=w.gear}
                 bodies[slot]=b
                 plan(b,false)
             end
@@ -341,6 +346,16 @@ function Bodies.new(o)
                 log('clip '..tostring(id)..' does not load')
             end
         end
+        for _,key in ipairs({'sword','rifle','bike'}) do -- The gear a body wants: one mesh loaded a pass.
+            local wanted=false
+            for _,b in pairs(bodies) do if b.handle and (b.gear or 0)&GEAR_BITS[key]~=0 then wanted=true end end
+            if wanted and gear[key]==nil then
+                gear[key]=o.load.mesh(GEAR_PATHS[key]) or false
+                if not gear[key] then log(key..': '..GEAR_PATHS[key]..' does not load') end
+                break
+            end
+        end
+        local meshes={sword=gear.sword or nil,rifle=gear.rifle or nil,bike=gear.bike or nil}
         local listed={}
         tags={}
         local cam=next(bodies) and o.camera()
@@ -348,6 +363,11 @@ function Bodies.new(o)
             if b.handle then
                 retier(slot,b)
                 retag(b,cam)
+                local ok,why=pcall(o.build.gear,b.handle,b.gear,meshes,Paths.HAND_SOCKET)
+                if not ok and not said.gear then
+                    said.gear=true
+                    log('slot '..slot..': gear: '..tostring(why))
+                end
                 listed[#listed+1]={slot=slot,who=b.who,actor=o.address(b.handle.actor),mesh=o.address(b.handle.body),
                     anim=o.address(b.handle.anim),tier=b.handle.tier,abp=b.handle.abp}
             end

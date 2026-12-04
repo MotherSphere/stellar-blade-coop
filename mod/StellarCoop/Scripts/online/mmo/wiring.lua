@@ -9,9 +9,11 @@
 -- EquipmentMaterialTable) read once a session through UE4SS (ForEachRow, then FindRow, each field turned plain), her
 -- view bits from photo mode and core/link.lua's Link.solo (bit 4, inside an interior, has no source yet: no module says
 -- when EVE is inside an SBO Xion room). realm_frame: the bodies' frame work (online/mmo/bodies/frame.lua, the name
--- tags turned to her camera), run by main/frame.lua's loop.
+-- tags turned to her camera, her gun mode's shots read), run by main/frame.lua's loop. Read late from other modules:
+-- fight.gunmode's gun (the rifle out: realm at's stance) and gunshot (her shots and reloads), vehicles.bike's bike (her
+-- ride: realm at's state bit 3).
 return {
-uses={},
+uses={'fight.gunmode','vehicles.bike'},
 exports={'realm','name_block','realm_frame'},
 new=function(M)
 local U=require('core.unreal')
@@ -20,6 +22,9 @@ local function her() -- EVE, or nil while no pawn stands (a loading screen, the 
     return ok and eve or nil
 end
 local Link=require('core.link')
+local Loader=require('main.loader')
+local gun,gunshot,bike=Loader.get(M,'fight.gunmode','gun'),Loader.get(M,'fight.gunmode','gunshot'),
+    Loader.get(M,'vehicles.bike','bike')
 -- A row field as a plain value: a number, a boolean, a text (FName, FString, a path) or a {X,Y,Z}/{Pitch,Yaw,Roll}.
 local function plain(v)
     v=U.value_of(v)
@@ -59,6 +64,7 @@ local function camera()
     end)
     return ok and at or nil
 end
+local work -- The bodies' frame work (online/mmo/bodies/frame.lua), made below.
 local bodies=require('online.mmo.bodies.bodies').new({
     read=function(name) return M.link and M.link.read_file(name) end,
     write=function(name,text) return M.link~=nil and M.link.write_file(name,text) end,
@@ -100,16 +106,22 @@ M.realm=require('online.mmo.mmo').new({
         end
         return ids
     end,
-    -- realm at's extra words: photo mode (bit 2) and the co-op menu open (bit 5); the stance and the shot wait for
-    -- fight.gunmode's gunshot export, the bike, passage and interior bits for theirs.
+    -- realm at's extra words: photo mode (bit 2), her bike ride (bit 3), the co-op menu open (bit 5) and the gun stance
+    -- (the rifle out); the passage and interior bits wait for a source.
     at_state=function()
         local st=0
         if M.photo_state()~='0' then st=st|0x04 end
+        local b=bike()
+        if b and b.riding()==true then st=st|0x08 end
         if M.menu and M.menu.is_open() then st=st|0x20 end
-        return st,0,'-'
+        local g=gun()
+        return st,g and g.out()==true and 1 or 0
     end,
+    shot=function() return work.take_shot() end,
     tell=M.tell,log=M.log})
-M.realm_frame=require('online.mmo.bodies.frame').new({tagged=bodies.tagged,camera=camera}).tick
+work=require('online.mmo.bodies.frame').new({tagged=bodies.tagged,camera=camera,
+    gunshot=function() local f=gunshot(); if f then return f() end end})
+M.realm_frame=work.tick
 -- The Online page's SBO name block (main/input.lua lists it).
 function M.name_block(w) return M.realm.name_block(w) end
 return require('online.mmo.commands').new({realm=M.realm})

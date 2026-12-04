@@ -187,7 +187,8 @@ ms.tick()
 assert(passes==2,'the bodies pass runs at each tick: '..passes)
 
 -- The realm sender: coop realm probe on|off; each new realm_outfit gen sends one realm outfit <hex> (acts/items.lua's
--- record, the ItemTable read through o.item_rows), the same gen none; realm at's three extra words from o.at_state.
+-- record, the ItemTable read through o.item_rows), the same gen none; realm at's three extra words: the state bits and
+-- the stance from o.at_state, the newest gun shot from o.shot as <clip id>,<ms since> once, then -.
 asks={}
 assert(select(2,m.command('probe','on'))=='realm probe on' and asks[1]=='realm probe on')
 assert(m.command('probe','off') and asks[2]=='realm probe off')
@@ -211,7 +212,8 @@ local rows=0
 local f=Mmo.new({ask=function(l) asks[#asks+1]=l return true end,status=function() return status end,
     her=function() return map and eve or nil end,map_of=function() return map end,
     place=function() return 100.4,-200.6,3000,-90 end,tell=function() end,log=function() end,
-    item_rows=function() rows=rows+1 return {A=101,B=202} end,at_state=function() return 36,1,'512,700' end})
+    item_rows=function() rows=rows+1 return {A=101,B=202} end,at_state=function() return 36,1 end,
+    shot=function() return 512,1.0 end,clock=function() return 1.7 end})
 asks={}
 map=nil
 status='realm=off signin=1\nrealm_outfit gen=1 suit=A hair=B ear=- face=- colours=0,3,255,300 pony=1 player=1'
@@ -227,4 +229,20 @@ status='realm=on joined=1 map=77c240fe r=77c240fe ch=2 n=0 rtt=0 mid=0 far=0 err
 asks={}
 f.tick()
 assert(#asks==1 and asks[1]=='realm at 100 -201 3000 270 36 1 512,700') -- The native part holds this map.
+-- A shot of clip id 400 seen 120 ms before the realm at: sent once with its wait, then -; a wait past 65535 ms
+-- saturates (the native part keeps no start for it).
+local shot,clock_now={400,5.0},5.12
+local g=Mmo.new({ask=function(l) asks[#asks+1]=l return true end,status=function() return status end,
+    her=function() return eve end,map_of=function() return map end,
+    place=function() return 100.4,-200.6,3000,-90 end,tell=function() end,log=function() end,
+    item_rows=function() return {} end,at_state=function() return 0,1 end,
+    shot=function() local s=shot; shot=nil; if s then return s[1],s[2] end end,clock=function() return clock_now end})
+asks={}
+g.tick()
+assert(asks[#asks]=='realm at 100 -201 3000 270 0 1 400,120','the shot: '..tostring(asks[#asks]))
+g.tick()
+assert(asks[#asks]=='realm at 100 -201 3000 270 0 1 -','the shot is sent once: '..tostring(asks[#asks]))
+shot,clock_now={1823,1.0},80.0
+g.tick()
+assert(asks[#asks]=='realm at 100 -201 3000 270 0 1 1823,65535')
 print('online.mmo mmo_test ok')

@@ -25,7 +25,7 @@ local function run(off)
     status_text='mod=v proto=3 steam=ready\nlink=none lobby=0\nlast=#1 ready\nrealm=on joined=1 map=77c240fe '
         ..'r=77c240fe ch=2 n=0 rtt=0 mid=0 far=0 err=- note=0:- until=0 signin=1\nrealm_outfit gen=1 suit=A hair=B '
         ..'ear=- face=- colours=0,3,255,300 pony=1 player=1\nrealm_bodies slots=1 rb_need=-\n'
-    link_files['coop-realm-bodies.txt']='gen 1\nb 191 f 1 0 01'..string.rep('00',23)..' -\n'
+    link_files['coop-realm-bodies.txt']='gen 1\nb 191 f 1 0 01'..string.rep('00',23)..' - 0\n'
     link_files['coop-realm-display.txt']=nil
     bt.me={at={X=0,Y=0,Z=0},map='/game/e04'}
     load_main(true)

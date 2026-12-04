@@ -2,7 +2,8 @@
 -- SPDX-License-Identifier: LicenseRef-SBO-1.0-or-later
 -- SBO License 1.0 or later, in LICENSE and at github.com/MotherSphere/stellar-blade-coop; NOTICE adds a permission.
 -- The realm bodies' files between Lua and the native part. coop-realm-bodies.txt, the native worker's
--- (online/mmo/bodies/feed.h): "gen <n>", then "b <slot> <f|s> <who> <look> <outfit: 48 hex> <name hex or ->" a body.
+-- (online/mmo/bodies/feed.h): "gen <n>", then "b <slot> <f|s> <who> <look> <outfit: 48 hex> <name hex or -> <gear>" a
+-- body (gear: 1 sword, 2 rifle, 4 bike).
 -- coop-realm-display.txt, Lua's, read natively on "realm display <gen>" (online/mmo/bodies/display.h): "gen <n>",
 -- "body <slot> <who> <actor> <mesh> <anim> <f|s|n> [a]" (addresses 0x...; a: the body runs the realm AnimBP),
 -- "clip <id> <object>" (0 the locomotion blend space); while the realm AnimBP's class is loaded also "vars" (its
@@ -15,7 +16,8 @@ local function unhex(h)
     if h=='-' then return '' end
     return (h:gsub('%x%x',function(x) return string.char(tonumber(x,16)) end))
 end
--- coop-realm-bodies.txt: {gen=, bodies={[slot]={tier='f'|'s', who=, look=, outfit=<hex>, name=}}}, nil when malformed.
+-- coop-realm-bodies.txt: {gen=, bodies={[slot]={tier='f'|'s', who=, look=, outfit=<hex>, name=, gear=}}}, nil when
+-- malformed.
 function Display.read_bodies(text)
     if type(text)~='string' then return nil end
     local gen=tonumber(text:match('^gen (%d+)\n'))
@@ -23,13 +25,15 @@ function Display.read_bodies(text)
     local out={gen=gen,bodies={}}
     for line in text:gmatch('[^\n]+') do
         if line:sub(1,2)=='b ' then
-            local slot,tier,who,look,outfit,name=line:match('^b (%d+) ([fs]) (%d+) (%d+) (%x+) (%S+)$')
+            local slot,tier,who,look,outfit,name,gear=line:match('^b (%d+) ([fs]) (%d+) (%d+) (%x+) (%S+) (%d+)$')
             slot=tonumber(slot)
-            if not slot or slot>255 or #outfit~=48 or not (name=='-' or name:match('^%x+$') and #name%2==0) then
+            gear=math.tointeger(tonumber(gear))
+            if not slot or slot>255 or #outfit~=48 or not (name=='-' or name:match('^%x+$') and #name%2==0) or
+                gear>7 then
                 return nil
             end
             out.bodies[slot]={tier=tier,who=math.tointeger(tonumber(who)),look=math.tointeger(tonumber(look)),
-                outfit=outfit,name=unhex(name)}
+                outfit=outfit,name=unhex(name),gear=gear}
         elseif line:sub(1,4)~='gen ' then
             return nil
         end

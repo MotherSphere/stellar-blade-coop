@@ -5,10 +5,12 @@
 // slot's SteamID changes, so Lua frees the old body and builds a new one), coop-realm-bodies.txt for Lua's body pass
 // and the mirror slot (coop realm mirror <0-18>: her own sender drawn 3 m to her right, no wire). The file:
 //   gen <n>
-//   b <slot> <f|s> <who> <look> <outfit: 48 hex> <name: hex of its UTF-8 bytes, or ->
-// one b line per slot with tier 1 (f) or 2 (s), slots ascending. It is written when the set of slots, a who, a look,
-// an outfit, a name or a tier changed, at most twice a second. It is never written while no slot was ever drawn. Pure:
-// tests/native/online/mmo/bodies/feed_test.cpp checks it.
+//   b <slot> <f|s> <who> <look> <outfit: 48 hex> <name: hex of its UTF-8 bytes, or -> <gear>
+// one b line per slot with tier 1 (f) or 2 (s), slots ascending. gear (DESIGN 10.2): 1 the sword (combat, or a move
+// plays: a clip or show record, 0 coming back when her slots stop), 2 gun mode's rifle (anim bit 5), 4 the bike (state
+// bit 3); the bike leaves out the weapons, the rifle the sword. It is written when the set of slots, a who, a look, an
+// outfit, a name, a tier or the gear changed, at most twice a second. It is never written while no slot was ever drawn.
+// Pure: tests/native/online/mmo/bodies/feed_test.cpp checks it.
 #pragma once
 
 #include "online/mmo/acts/latest.h" // LatestValue
@@ -29,6 +31,17 @@ constexpr uint64_t kFileGapUs = 500'000; // At most 2 writes a second.
 constexpr double kMirrorCm = 300;
 using Ids = std::array<uint64_t, kSlots>;
 using Names = std::array<std::string, kSlots>;
+constexpr uint8_t kGearSword = 1, kGearRifle = 2, kGearBike = 4;
+
+// The gear a body shows, from its presence: state bit 0 combat, bit 3 bike; anim bit 5 rifle; a move plays while the
+// newest record is a clip or a show (ids 16 and up).
+inline uint8_t gear(const BodySlot &b) {
+  if (b.state & 0x08)
+    return kGearBike;
+  if (b.anim & 0x20)
+    return kGearRifle;
+  return (b.state & 0x01) || b.act.action >= 16 ? kGearSword : 0;
+}
 
 inline std::string bodies_file(uint32_t gen, const Slots &slots, const Names &names) {
   std::string out = "gen " + std::to_string(gen) + "\n";
@@ -39,19 +52,19 @@ inline std::string bodies_file(uint32_t gen, const Slots &slots, const Names &na
     out += "b " + std::to_string(i) + (b.tier == 1 ? " f " : " s ") + std::to_string(b.who) + " " +
            std::to_string(b.look) + " " +
            hex_of(std::string_view(reinterpret_cast<const char *>(b.outfit.data()), b.outfit.size())) + " " +
-           hex_of(names[i]) + "\n";
+           hex_of(names[i]) + " " + std::to_string(gear(b)) + "\n";
   }
   return out;
 }
 
-// Whether the file would say the same: per drawn slot its tier, who, look, outfit and name.
+// Whether the file would say the same: per drawn slot its tier, who, look, outfit, name and gear.
 inline bool same_set(const Slots &a, const Names &an, const Slots &b, const Names &bn) {
   for (size_t i = 0; i < kSlots; ++i) {
     const bool da = a[i].tier == 1 || a[i].tier == 2, db = b[i].tier == 1 || b[i].tier == 2;
     if (da != db)
       return false;
     if (da && (a[i].tier != b[i].tier || a[i].who != b[i].who || a[i].look != b[i].look ||
-               a[i].outfit != b[i].outfit || an[i] != bn[i]))
+               a[i].outfit != b[i].outfit || an[i] != bn[i] || gear(a[i]) != gear(b[i])))
       return false;
   }
   return true;
