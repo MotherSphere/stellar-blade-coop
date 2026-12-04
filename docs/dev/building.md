@@ -497,7 +497,7 @@ Platform-free headers, tested on the build machine:
 | `game/camps.h` | The camps the save has activated, as SB's own camp list builds them, and the camp EVE respawns at: the calls and offsets, the guard, when to read and the `activated=` status line |
 | `game/dev_panels.h` | `coop devinfo`: the guard, the plan that opens one of SB's two read-only developer panels (the quest debugger, the player info) and closes the other, and their logic types and names |
 | `game/anim.h` | `coop emote`'s native clips: which clip paths pass, the path as the game's string, the call's arguments, the custom animation slot as read, our EVE and the check that she is still the object played on, what each frame does, and the track of the last play (its answer, the watch, the stop) with its log lines |
-| `game/keep.h` | The keep: the object paths Lua lists in `coop-keep.txt` (at most 128, each under `/Game/` or `/Engine/`), each asked once of SB's async loader, and the `keep=` status word |
+| `game/keep.h` | The keep: the object paths Lua lists in `coop-keep.txt` (at most 256, each under `/Game/`, `/Engine/` or `/SkyCreatorPlugin/`), each asked once of SB's async loader, and the `keep=` status word |
 | `game/theater.h` | SB's theater for Lua: whether SB's theater manager plays a theater and the name of its sequence, read every 100 ms the way SB's widgets read them, and the `theater=` status word |
 | `link/pak_list.h` | The `.pak` mods a game loads beyond the base game, as a count and a hash and as mod containers by name; the CNS packs, their outfits and the assets they declare; the assets a mod's `.utoc` indexes and those of the mods both players have |
 

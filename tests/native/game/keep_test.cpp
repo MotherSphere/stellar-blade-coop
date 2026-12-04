@@ -1,7 +1,8 @@
 // Copyright (C) 2026 MotherSphere and the Stellar Blade Online contributors
 // SPDX-License-Identifier: LicenseRef-SBO-1.0-or-later
 // SBO License 1.0 or later, in LICENSE and at github.com/MotherSphere/stellar-blade-coop; NOTICE adds a permission.
-// game/keep.h on the build machine: the path rule (object and class paths under /Game/ and /Engine/, nothing else),
+// game/keep.h on the build machine: the path rule (object and class paths under /Game/, /Engine/ and SB's weather
+// plugin mount /SkyCreatorPlugin/, nothing else),
 // the list (each path asked once, a bad one refused, kMaxPaths at most, the batch of what came since the last look,
 // the counts once a batch settles), coop-keep.txt's lines (70 at once, the same text again adding nothing, a bad line
 // counted) and the status field.
@@ -18,7 +19,9 @@ int main() {
   assert(path_ok("/Game/GameDesign/Level/Theater/NPC/XionExtraEngineer/Theater/Q.Q"));
   assert(path_ok("/Game/GameDesign/Level/ZoneEventActor/BP_Destruction_Box_01.BP_Destruction_Box_01_C"));
   assert(path_ok("/Engine/EngineFonts/Roboto.Roboto"));
-  for (const char *bad : {"/Game/A/B", "/Game/A/B.C", "/Other/A/B.B", "Game/A/B.B", "/Game/A/B.B_X", "/Game/A B/C.C",
+  assert(path_ok("/SkyCreatorPlugin/Effects/SC_WeatherFX_System.SC_WeatherFX_System"));
+  for (const char *bad : {"/Game/A/B", "/Game/A/B.C", "/Other/A/B.B", "/Foo/A/B.B", "/SkyCreatorPluginX/A/B.B",
+                          "SkyCreatorPlugin/A/B.B", "Game/A/B.B", "/Game/A/B.B_X", "/Game/A B/C.C",
                           "/Game/A/B.B;x", ""})
     assert(!path_ok(bad));
   const std::string n(100, 'a');
@@ -34,8 +37,12 @@ int main() {
   l.settle(2, 1);
   assert(line(l) == "keep=2 2 1" && l.settled() == 2 && l.in() == 1);
   assert(l.add("/Game/A/D.D") == Add::added && l.batch(first) == 1 && first == 2);
-  // 3. kMaxPaths at most; a path already in stays "again" when full. In a file, a new path past the limit counts as
+  // 3. 200 paths all kept (about 190 asked today); kMaxPaths (256) at most; a path already in stays "again" when full. In a file, a new path past the limit counts as
   //    refused (the log line names both causes), one already in does not.
+  static_assert(kMaxPaths == 256);
+  for (int i = l.asked(); i < 200; ++i)
+    assert(l.add("/Game/N/P" + std::to_string(i) + ".P" + std::to_string(i)) == Add::added);
+  assert(l.asked() == 200);
   for (int i = l.asked(); i < kMaxPaths; ++i)
     assert(l.add("/Game/N/P" + std::to_string(i) + ".P" + std::to_string(i)) == Add::added);
   assert(l.add("/Game/N/Q.Q") == Add::full && l.asked() == kMaxPaths && l.add("/Game/A/B.B") == Add::again);

@@ -724,7 +724,7 @@ function Studio.new(o)
     -- whose Lua marshalling is not checked in game yet. StaticFindObject
     -- 0x142b957b0 passes internal flags 0 to 0x142b956b0 (0x142b95a87): no AsyncLoading exclusion there, so a find
     -- during the load could give SetSkeletalMesh a mesh still loading. The keep (core/keep.lua, game/keep.h) holds
-    -- at most 128 paths for the whole game run: no room for preview assets without a change to that shared piece.
+    -- at most 256 paths for the whole game run. About 190 are asked already: little room for preview assets.
     local warm_fit,warm_paths,warm_i=nil,{},1
     local function ctx()
         local ok,pc=pcall(U.controller)
