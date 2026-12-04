@@ -1,0 +1,95 @@
+[
+ {
+  "Type": "SBShowData",
+  "Name": "P_Eve_GunNikke_ShootSlug1",
+  "Package": "/Game/Art/Show/CH_P_EVE_01/Skill/P_Eve_GunNikke_ShootSlug1",
+  "Properties": {}
+ },
+ {
+  "Type": "SBShowAnimKey",
+  "Name": "SBShowAnimKey_1",
+  "Properties": {
+   "AnimResourcePath": "/Game/DLC_2/Art/Character/PC/CH_P_EVE_01/Animation/P_Eve_GunNikke_Shoot",
+   "Duration": 0.46666667
+  }
+ },
+ {
+  "Type": "SBShowSoundKey",
+  "Name": "SBShowSoundKey_0",
+  "Properties": {
+   "SoundSoftObject": {
+    "AssetPathName": "/Game/DLC_2/Sound/SFX_D2/PC/GUN/P_Eve_GunNikke_ShootSlug_Cue.P_Eve_GunNikke_ShootSlug_Cue",
+    "SubPathString": ""
+   },
+   "bFollow": true,
+   "RelativeLocation": {
+    "X": 0.0,
+    "Y": 0.0,
+    "Z": 15.0
+   },
+   "StartTime": 0.017203074
+  }
+ },
+ {
+  "Type": "SBShowParticleKey",
+  "Name": "SBShowParticleKey_1",
+  "Properties": {
+   "NiagaraSystem": {
+    "NiagaraSystemPath": {
+     "AssetPathName": "/Game/DLC_2/Art/FX/MiniGame/NS_A_NikkeGunFire.NS_A_NikkeGunFire",
+     "SubPathString": ""
+    }
+   },
+   "SocketName": "FX_Fire",
+   "bUseTargetEquipment": true,
+   "TargetEquipment": "ESBEquipmentType::EquipmentType_SecondaryWeapon",
+   "StartTime": 0.018285103
+  }
+ },
+ {
+  "Type": "SBShowVibrationKey",
+  "Name": "SBShowVibrationKey_0",
+  "Properties": {
+   "StartTime": 0.015255552
+  }
+ },
+ {
+  "Type": "SBShowSoundKey",
+  "Name": "SBShowSoundKey_9",
+  "Properties": {
+   "SoundSoftObject": {
+    "AssetPathName": "/Game/Sound/Character/SE/EVE_PC_SwordMechanismOpen_Cue.EVE_PC_SwordMechanismOpen_Cue",
+    "SubPathString": ""
+   },
+   "CheckShowKeyTag": [
+    "EveMode"
+   ],
+   "StartTime": 0.05
+  }
+ },
+ {
+  "Type": "SBShowParticleKey",
+  "Name": "SBShowParticleKey_9",
+  "Properties": {
+   "NiagaraSystem": {
+    "NiagaraSystemPath": {
+     "AssetPathName": "/Game/Art/FX/Char/PC/WeaponFX/NS_A_Weapon_FastDraw_01.NS_A_Weapon_FastDraw_01",
+     "SubPathString": ""
+    }
+   },
+   "Target": "ESBShowParticleTarget::ShowParticleTarget_OtherActor",
+   "StartTime": 0.02
+  }
+ },
+ {
+  "Type": "SBShowCharSESoundKey",
+  "Name": "SBShowCharSESoundKey_0",
+  "Properties": {
+   "Sound": {
+    "ObjectName": "SoundCue'PC_LinkAttack_Common_Flesh_Stab2_Cue'",
+    "ObjectPath": "/Game/Sound/Character/Skill/Link/PC_LinkAttack_Common_Flesh_Stab2_Cue.0"
+   },
+   "StartTime": 0.01
+  }
+ }
+]
