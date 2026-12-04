@@ -13,8 +13,9 @@
 local Pay=require('fight.tiers.pay')
 local Tiers={BATCH=30} -- Seconds between two batches.
 
--- The status line's tiers field: {state, why, run, seen, raised, kept, full, events, ways}, or nil with none. ways: the
--- nearest raised enemies from tw=, nearest first, {tier, boss, metres, up, hour} (hour 12 ahead of EVE, 3 right).
+-- The status line's tiers field: {state, why, run, seen, raised, kept, full, events, ways, paint}, or nil with none.
+-- ways: the nearest raised enemies from tw=, nearest first, {tier, boss, metres, up, hour} (hour 12 ahead of EVE, 3
+-- right). paint: the kept actors' characters from tc=, {tier, boss, addr} (paint.lua colours them).
 local function parse(status)
     local line=('\n'..(status or '')):match('\ntiers=([^\r\n]*)')
     if not line then return nil end
@@ -27,6 +28,10 @@ local function parse(status)
     s.ways={}
     for t,b,m,u,h in (s.tw or ''):gmatch('(%d+)%.(%d+)%.(%d+)%.(%-?%d+)%.(%d+)') do
         s.ways[#s.ways+1]={tier=tonumber(t),boss=b=='1',metres=tonumber(m),up=tonumber(u),hour=tonumber(h)}
+    end
+    s.paint={}
+    for t,b,h in (s.tc or ''):gmatch('(%d+)%.(%d)%.(%x+)') do
+        s.paint[#s.paint+1]={tier=tonumber(t),boss=b=='1',addr=math.tointeger(tonumber(h,16))}
     end
     return s
 end
@@ -44,7 +49,8 @@ end
 -- installed(), lines(), tiers(), busy(), pay(key, amount)); runs, a list of functions giving why another mode's run is
 -- on (nil when none); mode() the link mode (none, host, guest, nil before the Steam link); off() true after coop off;
 -- files (core/link.lua's read, write, remove, rename); folder (the mod's); tell(build) a notice from the text table
--- (its tiers words); log(m); clock() in seconds; now() unix time.
+-- (its tiers words); log(m); clock() in seconds; now() unix time; paint (optional: paint.lua's tick(state, list) and
+-- stop()).
 function Tiers.new(o)
     local self={}
     local pay,pay_name -- This save's journal, made again when the save changes.
@@ -187,6 +193,9 @@ function Tiers.new(o)
 
     function self.tick()
         native=parse(o.status())
+        if o.paint then
+            if o.off() then o.paint.stop() else o.paint.tick(native and native.state,native and native.paint or {}) end
+        end
         -- Without SP no journal is opened or written: the native part gets tiers off and nothing more.
         local p=o.world.installed()==true and journal()
         if p and native then take(p,native) end

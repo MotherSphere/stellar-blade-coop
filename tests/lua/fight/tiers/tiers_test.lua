@@ -19,7 +19,7 @@ local SLOT='slot=coop index=2\nmod=x steamid=42\n'
 -- s.fail (a path whose read fails with code 5); asks in s.asks; notices in s.told; files in s.files.
 local function world(status)
     local s={status=status or SLOT..'tiers=off why=none run=5 seen=0 raised=0 kept=0 full=0 tk=-\n',mode='none',
-        off=false,open=2,asks={},told={},files={},t=100,now=1000000,paid={},total=0}
+        off=false,open=2,asks={},told={},files={},t=100,now=1000000,paid={},total=0,painted={},stops=0}
     s.world={
         installed=function() return s.installed~=false end,
         lines=function() if s.lines==false then return nil,'no world lines' end return s.lines or LINES end,
@@ -66,6 +66,8 @@ local function world(status)
         log=function() end,
         clock=function() return s.t end,
         now=function() return s.now end,
+        paint={tick=function(state,list) s.painted[#s.painted+1]={state=state,list=list} end,
+            stop=function() s.stops=s.stops+1 end},
     })
     return s
 end
@@ -398,5 +400,22 @@ asks(s)
 assert(s.tiers.force('2') and asks(s)=='tiers force 2')
 assert(s.tiers.force('boss') and asks(s)=='tiers force 4')
 assert(not s.tiers.force('4') and not s.tiers.force('x') and asks(s)=='')
+
+-- tc=: the colour list goes to paint each tick with the native state; none without a line; coop off stops paint
+s=world(SLOT..'tiers=on why=none run=6 seen=3 raised=2 kept=2 full=0 tk=- tw=- tc=1.0.1a2b3c;3.1.7ff6aa00\n')
+s.tiers.tick()
+local got=s.painted[1]
+assert(#s.painted==1 and got.state=='on' and #got.list==2)
+assert(got.list[1].tier==1 and got.list[1].boss==false and got.list[1].addr==0x1a2b3c)
+assert(got.list[2].tier==3 and got.list[2].boss==true and got.list[2].addr==0x7ff6aa00)
+s.status=SLOT..'tiers=held why=zone run=6 seen=3 raised=2 kept=2 full=0 tk=- tw=- tc=-\n'
+s.tiers.tick()
+assert(s.painted[2].state=='held' and #s.painted[2].list==0)
+s.status=SLOT
+s.tiers.tick()
+assert(s.painted[3].state==nil and #s.painted[3].list==0 and s.stops==0)
+s.off=true
+s.tiers.tick()
+assert(#s.painted==3 and s.stops==1)
 
 print('ok')

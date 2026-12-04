@@ -5,8 +5,8 @@
 -- Seeds through online.modes.sp's sp_world export. Without SP installed it opens no file and sends the native part
 -- tiers off only.
 -- main/pass.lua ticks M.tiers every 250 ms, also after coop off (the tick then takes the kills it saw and asks
--- nothing). The page (ui/page.lua, export tiers_page) is a module page under MODES while SP is installed. coop tiers
--- is commands.lua's.
+-- nothing; its first tick after coop off gives the raised enemies their own look back). The page (ui/page.lua,
+-- export tiers_page) is a module page under MODES while SP is installed. coop tiers is commands.lua's.
 return {
 uses={'online.modes.sp','online.modes.race'},
 exports={'tiers','tiers_page'},
@@ -15,6 +15,10 @@ local print=M.print
 local log=function(m) print('[StellarCoop][WT] '..tostring(m)..'\n') end
 -- online.modes.sp's view, read at each call: its stub while that module is off answers nothing (not installed).
 local world=require('main.loader').view(M,'sp_world')
+local U=require('core.unreal')
+-- The colours of the raised enemies (paint.lua), in EVE's world.
+local paint=require('fight.tiers.paint').new({U=U,
+    ctx=function() local pc=U.controller() return pc and pc.Pawn end,clock=os.clock,log=log})
 M.tiers=require('fight.tiers.tiers').new({
     status=function() return M.link and M.link.status() end,
     ask=function(line) return M.ask(line)() end,
@@ -30,6 +34,7 @@ M.tiers=require('fight.tiers.tiers').new({
     log=log,
     clock=os.clock,
     now=os.time,
+    paint=paint,
 })
 M.tiers.installed=function() return world.installed()==true end
 M.tiers_page=require('fight.tiers.ui.page').new({installed=M.tiers.installed,state=M.tiers.state,set=M.tiers.set,
