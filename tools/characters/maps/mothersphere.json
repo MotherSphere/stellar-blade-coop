@@ -1,0 +1,224 @@
+{
+  "character": "mothersphere",
+  "about": "Mother Sphere (CH_NPC_Motherspier_Body, CH_NPC_Motherspier_Skeleton: Root, Base, Bip001; pelvis 83.01, head 127.56, the smallest body) has Kaya's helper families. Each target is the EVE body bone at the place of the skin it carries (bind pose, weighted mean t on its main segment, 0 = upper joint; audit night-ms/audit-ms.txt): UpperArm Twist upper arm 61 % t 0.30 / clavicle 39 % -> UpperArm-Tw0; Twist1 t 0.60 -> UpperArm-Tw1; Sub t 0.80 -> Bip001-UpperArm; Forearm Sub t 0.24 -> Bip001-Forearm; ForeArm Twist t 0.65 -> Forearm-Tw1; Twist1 t 0.89 -> Forearm-Tw0; Thigh Twist t 0.22 -> Thigh-Tw0; Twist1 t 0.56 -> Thigh-Tw1; Sub t 0.79 -> Bip001-Thigh; Calf Sub t 0.19 -> Bip001-Calf; Calf Twist t 0.32 -> Calf-Tw1; Twist1 t 0.87 -> Calf-Tw0. Elbow (child of her upper arm, t 0.98) -> Bip001-UpperArm; Knee half thigh, half calf (as Enya). Sleeve01-04 (single bones under the hand, hand 91-98 %) -> Bip001-Hand. Ab-NeckSub (face only) -> Bip001-Neck. Skirt (forward is +X): her six chains hang from the pelvis as in her own rig: front A L/R (4 bones, 31 cm) on CH_P_EVE_50's Ab_X_SkirtD_00, side B (31.5 cm) on Ab_X_SkirtG_00, back C (33.6 cm) on Ab_X_SkirtE_00 (5 bones each, from the pelvis; the thigh-rooted front chains Ab-X-SkirtD-01 of EVE_50 would drag her waist band with the leg): CH_P_EVE_50_AnimBP simulates them from _02, its Skirt ControlRig turns _00/_01 by the thigh. Bone counts are those of the CH_P_EVE_50 mesh. The ribbon bow and its two straps at her back follow the nearest of those skirt bones. CH_P_EVE_Nier_01_AnimBP is not used: it also has Kawaii on Ab-X-Forearm-Tw1, which this body weights. Shipped build: --joints kaya (her own weights at every joint). No joint zone build met the night ship rule (night-ms: knee, knee+ankle, elbow, wrist, elbow+wrist, shoulder, all): her own knees bend better than EVE's knee zone on her.",
+  "dest": "/Game/Art/Character/SBO/MotherSphere",
+  "body": {
+    "asset": "SBO_MotherSphere_Body",
+    "uv_sets": 1,
+    "slots": [
+      [
+        "MI_CH_NPC_Motherspier_Hair01",
+        "/Game/Art/Character/NPC/CH_NPC_Motherspier/Materials/MI_CH_NPC_Motherspier_Hair"
+      ],
+      [
+        "MI_CH_NPC_Motherspier_Lower",
+        "/Game/Art/Character/NPC/CH_NPC_Motherspier/Materials/MI_CH_NPC_Motherspiar_Cos02"
+      ],
+      [
+        "MI_CH_NPC_Motherspier_Skin",
+        "/Game/Art/Character/NPC/CH_NPC_Motherspier/Materials/MI_CH_NPC_Motherspier_Skin"
+      ],
+      [
+        "MI_CH_NPC_Motherspier_Upper",
+        "/Game/Art/Character/NPC/CH_NPC_Motherspier/Materials/MI_CH_NPC_Motherspiar_Cos01"
+      ]
+    ],
+    "slot_on_bone": {
+      "MI_CH_NPC_Motherspier_Hair01": "Bip001-Head"
+    },
+    "post_process_anim": "/Game/Art/Character/PC/CH_P_EVE_50/Blueprints/CH_P_EVE_50_AnimBP"
+  },
+  "face": {
+    "asset": "SBO_MotherSphere_Face",
+    "uv_sets": 4,
+    "slots": [
+      [
+        "MI_CH_NPC_Motherspier_Head1",
+        "/Game/Art/Character/NPC/CH_NPC_Motherspier/Materials/MI_CH_NPC_Motherspier_Head"
+      ],
+      [
+        "MI_CH_NPC_Motherspier_Tearline1",
+        "/Game/Art/Character/NPC/CH_NPC_Motherspier/Materials/MI_CH_NPC_Motherspier_Tearline"
+      ],
+      [
+        "MI_CH_NPC_Motherspier_Teeth1",
+        "/Game/Art/Character/NPC/CH_NPC_Motherspier/Materials/MI_Teeth"
+      ],
+      [
+        "MI_CH_NPC_Motherspier_Eyebrow1",
+        "/Game/Art/Character/NPC/CH_NPC_Motherspier/Materials/MI_CH_NPC_Motherspier_Eyeshadow02"
+      ],
+      [
+        "MI_CH_NPC_Motherspier_Eyelashes1",
+        "/Game/Art/Character/NPC/CH_NPC_Motherspier/Materials/MI_CH_NPC_Motherspier_Eyelashes"
+      ],
+      [
+        "MI_CH_NPC_Motherspier_Eyes1",
+        "/Game/Art/Character/NPC/CH_NPC_Motherspier/Materials/MI_CH_NPC_Motherspier_Eyes"
+      ],
+      [
+        "MI_CH_NPC_Motherspier_Eyeshadow03",
+        "/Game/Art/Character/NPC/CH_NPC_Motherspier/Materials/MI_CH_NPC_Motherspier_Eyeshadow"
+      ],
+      [
+        "MI_CH_NPC_Motherspier_Eyeshadow04",
+        "/Game/Art/Character/NPC/CH_NPC_Motherspier/Materials/MI_CH_NPC_Lilly_Eyeshadow2"
+      ]
+    ],
+    "slot_on_bone": {}
+  },
+  "drop": [
+    "Base"
+  ],
+  "bones": {
+    "Ab-L-UpperArm-Twist": "Ab-L-UpperArm-Tw0",
+    "Ab-L-UpperArm-Twist1": "Ab-L-UpperArm-Tw1",
+    "Ab-L-UpperArm-Sub": "Bip001-L-UpperArm",
+    "Ab-L-biceps": "Bip001-L-UpperArm",
+    "Ab-L-Elbow": "Bip001-L-UpperArm",
+    "Ab-L-Forearm-Sub": "Bip001-L-Forearm",
+    "Ab-L-ForeArm-Twist": "Ab-L-Forearm-Tw1",
+    "Ab-L-ForeArm-Twist1": "Ab-L-Forearm-Tw0",
+    "Ab-L-Thigh-Twist": "Ab-L-Thigh-Tw0",
+    "Ab-L-Thigh-Twist1": "Ab-L-Thigh-Tw1",
+    "Ab-L-Thigh-Sub": "Bip001-L-Thigh",
+    "Ab-L-Calf-Sub": "Bip001-L-Calf",
+    "Ab-L-Calf-Twist": "Ab-L-Calf-Tw1",
+    "Ab-L-Calf-Twist1": "Ab-L-Calf-Tw0",
+    "Ab-L-Hip": {
+      "Bip001-Pelvis": 0.5,
+      "Ab-L-Hip-Reg": 0.5
+    },
+    "Ab-L-Knee": {
+      "Bip001-L-Thigh": 0.5,
+      "Bip001-L-Calf": 0.5
+    },
+    "Ab-R-UpperArm-Twist": "Ab-R-UpperArm-Tw0",
+    "Ab-R-UpperArm-Twist1": "Ab-R-UpperArm-Tw1",
+    "Ab-R-UpperArm-Sub": "Bip001-R-UpperArm",
+    "Ab-R-biceps": "Bip001-R-UpperArm",
+    "Ab-R-Elbow": "Bip001-R-UpperArm",
+    "Ab-R-Forearm-Sub": "Bip001-R-Forearm",
+    "Ab-R-ForeArm-Twist": "Ab-R-Forearm-Tw1",
+    "Ab-R-ForeArm-Twist1": "Ab-R-Forearm-Tw0",
+    "Ab-R-Thigh-Twist": "Ab-R-Thigh-Tw0",
+    "Ab-R-Thigh-Twist1": "Ab-R-Thigh-Tw1",
+    "Ab-R-Thigh-Sub": "Bip001-R-Thigh",
+    "Ab-R-Calf-Sub": "Bip001-R-Calf",
+    "Ab-R-Calf-Twist": "Ab-R-Calf-Tw1",
+    "Ab-R-Calf-Twist1": "Ab-R-Calf-Tw0",
+    "Ab-R-Hip": {
+      "Bip001-Pelvis": 0.5,
+      "Ab-R-Hip-Reg": 0.5
+    },
+    "Ab-R-Knee": {
+      "Bip001-R-Thigh": 0.5,
+      "Bip001-R-Calf": 0.5
+    },
+    "Ab-NeckSub": "Bip001-Neck",
+    "Ab-L-Sleeve01": "Bip001-L-Hand",
+    "Ab-L-Sleeve02": "Bip001-L-Hand",
+    "Ab-L-Sleeve03": "Bip001-L-Hand",
+    "Ab-L-Sleeve04": "Bip001-L-Hand",
+    "Ab-R-Sleeve01": "Bip001-R-Hand",
+    "Ab-R-Sleeve02": "Bip001-R-Hand",
+    "Ab-R-Sleeve03": "Bip001-R-Hand",
+    "Ab-R-Sleeve04": "Bip001-R-Hand"
+  },
+  "chains": {
+    "Ab-L-SkirtA01": [
+      "Ab_L_SkirtD_00",
+      5
+    ],
+    "Ab-L-SkirtB01": [
+      "Ab_L_SkirtG_00",
+      5
+    ],
+    "Ab-L-SkirtC01": [
+      "Ab_L_SkirtE_00",
+      5
+    ],
+    "Ab-R-SkirtA01": [
+      "Ab_R_SkirtD_00",
+      5
+    ],
+    "Ab-R-SkirtB01": [
+      "Ab_R_SkirtG_00",
+      5
+    ],
+    "Ab-R-SkirtC01": [
+      "Ab_R_SkirtE_00",
+      5
+    ]
+  },
+  "to_nearest_chain": [
+    "Ab-L-Ribbon01",
+    "Ab-L-Ribbon02",
+    "Ab-L-Ribbon03",
+    "Ab-L-Ribbon04",
+    "Ab-R-Ribbon01",
+    "Ab-R-Ribbon02",
+    "Ab-R-Ribbon03",
+    "Ab-R-Ribbon04",
+    "Ab-L-RibbonStrap01",
+    "Ab-L-RibbonStrap02",
+    "Ab-L-RibbonStrap03",
+    "Ab-L-RibbonStrap04",
+    "Ab-L-RibbonStrap05",
+    "Ab-L-RibbonStrap06",
+    "Ab-R-RibbonStrap01",
+    "Ab-R-RibbonStrap02",
+    "Ab-R-RibbonStrap03",
+    "Ab-R-RibbonStrap04",
+    "Ab-R-RibbonStrap05",
+    "Ab-R-RibbonStrap06",
+    "Ab-R-RibbonStrap07",
+    "Ab-R-RibbonStrap08"
+  ],
+  "joints": {
+    "skip_slots": [
+      "MI_CH_NPC_Motherspier_Hair01"
+    ],
+    "keep_vertices_on": [
+      "Ab-L-Skirt",
+      "Ab-R-Skirt",
+      "Ab-L-Ribbon",
+      "Ab-R-Ribbon"
+    ],
+    "zones_off": []
+  },
+  "smooth": {
+    "iterations": 10,
+    "factor": 0.5
+  },
+  "neck_seam": {
+    "full_cm": 1.5,
+    "fade_cm": 3.0
+  },
+  "spring": {
+    "groups": [
+      "Ab-L-Breast",
+      "Ab-R-Breast",
+      "Ab-L-Hip-Reg",
+      "Ab-R-Hip-Reg"
+    ],
+    "only_on": [
+      "Bip001-Spine",
+      "Bip001-Spine1",
+      "Bip001-Spine2",
+      "Bip001-Pelvis",
+      "Bip001-L-Thigh",
+      "Bip001-R-Thigh",
+      "Ab-L-Thigh-Tw0",
+      "Ab-R-Thigh-Tw0"
+    ],
+    "skip_slots": [
+      "MI_CH_NPC_Motherspier_Hair01"
+    ],
+    "neighbours": 8,
+    "fade_cm": [
+      5.0,
+      10.0
+    ]
+  }
+}

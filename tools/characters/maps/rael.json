@@ -1,0 +1,283 @@
+{
+  "character": "rael",
+  "about": "Rael (CH_NPC_Rael_Body, CH_NPC_Rael_Skeleton: Root, SC_LinkTarget, Bip001; pelvis 107.90, head 168.25, the tallest body) has Kaya's helper families with Kaya's roles (audit night-rael/audit-rael.txt, weighted mean t on the main segment, 0 = upper joint): UpperArm Twist t 0.29 -> UpperArm-Tw0; Twist1 t 0.49 -> UpperArm-Tw1; Sub t 0.74 -> Bip001-UpperArm; Forearm Sub t 0.17 -> Bip001-Forearm; ForeArm Twist t 0.46 -> Forearm-Tw1; Twist1 t 0.82 -> Forearm-Tw0; Thigh Twist t 0.16 -> Thigh-Tw0; Twist1 t 0.36 -> Thigh-Tw1; Sub t 0.79 -> Bip001-Thigh; Calf Sub t 0.15 -> Bip001-Calf; Calf Twist t 0.29 -> Calf-Tw1; Twist1 t 0.88 -> Calf-Tw0. Ab-X-Toe0 -> Bip001-X-Toe0. Breast_X (child of Spine2) -> EVE's breast spring Ab-X-Breast. The body glb is CH_NPC_Rael_Body without slot 5 (Hide: the FX rings Mark, Head_Ring, Body_Ring). The mask slot is rigid on Bip001-Head (HeadMask1-3 have no EVE chain). The hair slot leaves the body for SBHair (rael_hair.json). Cape (forward is +X, left is -Y): CH_P_EVE_20_AnimBP simulates Ab-CapeA-BKL01 and BKR01 (11 bones each on EVE's skeleton, from the clavicles, Kawaii). Her back panels CapeC_L/R (7 bones, 95.3 cm, from the clavicles, roots 0.2 cm off EVE's in Y) lie on those chains. Her side panels CapeB_L/R (101.2 cm) follow the same chain bones by the share of their own arc length. Her middle BackCape (7 bones, 91.4 cm, from Spine2) goes half to BKL, half to BKR, each bone to the chain bone nearest by arc length (a split by span gave 12 influences on a vertex). Her front panels CapeA_L/R get no driven chain: they stay on the clavicle they hang from, as the belt bones LeftCapeBelt2/RightCapeBelt2 (children of CapeA_X_1). LeftCapeBelt1/RightCapeBelt1 follow the breast they hang from, MidCapeBelt Spine2. The cape bones keep their own weights through the joint zones and get no spring weights. Shipped build: EVE's own weights at the knees only (zones_off). Night 2026-12-04 posetest (night-rael): her own weights 22 fails, knee 16 with no region worse by more than 2 points; all zones 16 fails with 26 regions worse; knee + ankle and knee + elbow 16 fails with regions worse; a wider knee zone (10/18 cm) and the knee from CH_P_EVE_08 gave the same 16 fails. Her NvCloth (CH_NPC_Rael_Body_Clothing_0, CH_NPC_Rael_Clothing_1) does not survive the glb export.",
+  "dest": "/Game/Art/Character/SBO/Rael",
+  "body": {
+    "asset": "SBO_Rael_Body",
+    "uv_sets": 1,
+    "slots": [
+      [
+        "CH_NPC_Guard_Female_01_01",
+        "/Game/Art/Character/NPC/CH_NPC_Rael/Material/CH_NPC_Guard_Female_01_01"
+      ],
+      [
+        "CH_NPC_Guard_Female_01_02",
+        "/Game/Art/Character/NPC/CH_NPC_Rael/Material/CH_NPC_Guard_Female_01_02"
+      ],
+      [
+        "CH_NPC_Guard_Female_01_03_skin",
+        "/Game/Art/Character/NPC/CH_NPC_Rael/Material/CH_NPC_Guard_Female_01_03"
+      ],
+      [
+        "CH_NPC_Guard_Female_01_04_alpha",
+        "/Game/Art/Character/NPC/CH_NPC_Rael/Material/MI_CH_NPC_Rael_Cape"
+      ],
+      [
+        "CH_NPC_Guard_Female_01_08_hair",
+        "/Game/Art/Character/NPC/CH_NPC_Rael/Material/CH_NPC_Guard_Female_01_13"
+      ],
+      [
+        "CH_NPC_Rael_Mask",
+        "/Game/Art/Character/NPC/CH_NPC_Rael/Material/CH_NPC_Guard_Female_01_Mask"
+      ]
+    ],
+    "slot_on_bone": {
+      "CH_NPC_Guard_Female_01_08_hair": "Bip001-Head",
+      "CH_NPC_Rael_Mask": "Bip001-Head"
+    },
+    "post_process_anim": "/Game/Art/Character/PC/CH_P_EVE_20/Blueprints/CH_P_EVE_20_AnimBP"
+  },
+  "face": {
+    "asset": "SBO_Rael_Face",
+    "uv_sets": 1,
+    "slots": [
+      [
+        "Head_Skin",
+        "/Game/Art/Character/NPC/CH_NPC_Rael/Material/CH_NPC_Rael_Head"
+      ],
+      [
+        "CH_NPC_Guard_Female_01_07_eye",
+        "/Game/Art/Character/NPC/CH_NPC_Rael/Material/CH_NPC_Guard_Female_01_07"
+      ],
+      [
+        "CH_NPC_Guard_Female_01_14_eyelash",
+        "/Game/Art/Character/NPC/CH_NPC_Rael/Material/CH_NPC_Guard_Female_01_08"
+      ],
+      [
+        "CH_NPC_Guard_Female_01_10_eyeshadow",
+        "/Game/Art/Character/NPC/CH_NPC_Rael/Material/CH_NPC_Guard_Female_01_10"
+      ],
+      [
+        "CH_NPC_Guard_Female_01_11_Tearline",
+        "/Game/Art/Character/NPC/CH_NPC_Rael/Material/CH_NPC_Guard_Female_01_11"
+      ],
+      [
+        "CH_NPC_Guard_Female_01_12_Eyebrow",
+        "/Game/Art/Character/NPC/CH_NPC_Rael/Material/MI_CH_NPC_RaelBrow"
+      ],
+      [
+        "CH_NPC_Guard_Female_01_13_EyeBlend",
+        "/Game/Art/Character/NPC/CH_NPC_Rael/Material/CH_NPC_Guard_Female_01_14"
+      ]
+    ],
+    "slot_on_bone": {}
+  },
+  "drop": [
+    "SC_LinkTarget"
+  ],
+  "bones": {
+    "Ab-NeckSub": "Bip001-Neck",
+    "Ab-L-UpperArm-Twist": "Ab-L-UpperArm-Tw0",
+    "Ab-L-UpperArm-Twist1": "Ab-L-UpperArm-Tw1",
+    "Ab-L-UpperArm-Sub": "Bip001-L-UpperArm",
+    "Ab-L-ForeArm-Twist": "Ab-L-Forearm-Tw1",
+    "Ab-L-ForeArm-Twist1": "Ab-L-Forearm-Tw0",
+    "Ab-L-Forearm-Sub": "Bip001-L-Forearm",
+    "Ab-L-Thigh-Twist": "Ab-L-Thigh-Tw0",
+    "Ab-L-Thigh-Twist1": "Ab-L-Thigh-Tw1",
+    "Ab-L-Thigh-Sub": "Bip001-L-Thigh",
+    "Ab-L-Calf-Twist": "Ab-L-Calf-Tw1",
+    "Ab-L-Calf-Twist1": "Ab-L-Calf-Tw0",
+    "Ab-L-Calf-Sub": "Bip001-L-Calf",
+    "Ab-R-UpperArm-Twist": "Ab-R-UpperArm-Tw0",
+    "Ab-R-UpperArm-Twist1": "Ab-R-UpperArm-Tw1",
+    "Ab-R-UpperArm-Sub": "Bip001-R-UpperArm",
+    "Ab-R-ForeArm-Twist": "Ab-R-Forearm-Tw1",
+    "Ab-R-ForeArm-Twist1": "Ab-R-Forearm-Tw0",
+    "Ab-R-Forearm-Sub": "Bip001-R-Forearm",
+    "Ab-R-Thigh-Twist": "Ab-R-Thigh-Tw0",
+    "Ab-R-Thigh-Twist1": "Ab-R-Thigh-Tw1",
+    "Ab-R-Thigh-Sub": "Bip001-R-Thigh",
+    "Ab-R-Calf-Twist": "Ab-R-Calf-Tw1",
+    "Ab-R-Calf-Twist1": "Ab-R-Calf-Tw0",
+    "Ab-R-Calf-Sub": "Bip001-R-Calf",
+    "Ab-L-Toe0": "Bip001-L-Toe0",
+    "Breast_L": "Ab-L-Breast",
+    "LeftCapeBelt1_RSJnt": "Ab-L-Breast",
+    "LeftCapeBelt2_RSJnt": "Bip001-L-Clavicle",
+    "CapeA_L_1": "Bip001-L-Clavicle",
+    "CapeA_L_2": "Bip001-L-Clavicle",
+    "CapeA_L_3": "Bip001-L-Clavicle",
+    "CapeA_L_4": "Bip001-L-Clavicle",
+    "CapeA_L_5": "Bip001-L-Clavicle",
+    "CapeA_L_6": "Bip001-L-Clavicle",
+    "CapeA_L_7": "Bip001-L-Clavicle",
+    "CapeB_L_1": {
+      "Ab-CapeA-BKL01": 0.5293,
+      "Ab-CapeA-BKL02": 0.4707
+    },
+    "CapeB_L_2": {
+      "Ab-CapeA-BKL02": 0.0616,
+      "Ab-CapeA-BKL03": 0.5555,
+      "Ab-CapeA-BKL04": 0.3829
+    },
+    "CapeB_L_3": {
+      "Ab-CapeA-BKL04": 0.1815,
+      "Ab-CapeA-BKL05": 0.5844,
+      "Ab-CapeA-BKL06": 0.2341
+    },
+    "CapeB_L_4": {
+      "Ab-CapeA-BKL06": 0.3695,
+      "Ab-CapeA-BKL07": 0.6165,
+      "Ab-CapeA-BKL08": 0.014
+    },
+    "CapeB_L_5": {
+      "Ab-CapeA-BKL08": 0.6374,
+      "Ab-CapeA-BKL09": 0.3626
+    },
+    "CapeB_L_6": {
+      "Ab-CapeA-BKL09": 0.3075,
+      "Ab-CapeA-BKL10": 0.6925
+    },
+    "CapeB_L_7": {
+      "Ab-CapeA-BKL11": 1.0
+    },
+    "Ab-R-Toe0": "Bip001-R-Toe0",
+    "Breast_R": "Ab-R-Breast",
+    "RightCapeBelt1_RSJnt": "Ab-R-Breast",
+    "RightCapeBelt2_RSJnt": "Bip001-R-Clavicle",
+    "CapeA_R_1": "Bip001-R-Clavicle",
+    "CapeA_R_2": "Bip001-R-Clavicle",
+    "CapeA_R_3": "Bip001-R-Clavicle",
+    "CapeA_R_4": "Bip001-R-Clavicle",
+    "CapeA_R_5": "Bip001-R-Clavicle",
+    "CapeA_R_6": "Bip001-R-Clavicle",
+    "CapeA_R_7": "Bip001-R-Clavicle",
+    "CapeB_R_1": {
+      "Ab-CapeA-BKR01": 0.5293,
+      "Ab-CapeA-BKR02": 0.4707
+    },
+    "CapeB_R_2": {
+      "Ab-CapeA-BKR02": 0.0615,
+      "Ab-CapeA-BKR03": 0.5555,
+      "Ab-CapeA-BKR04": 0.3829
+    },
+    "CapeB_R_3": {
+      "Ab-CapeA-BKR04": 0.1816,
+      "Ab-CapeA-BKR05": 0.5844,
+      "Ab-CapeA-BKR06": 0.2341
+    },
+    "CapeB_R_4": {
+      "Ab-CapeA-BKR06": 0.3695,
+      "Ab-CapeA-BKR07": 0.6165,
+      "Ab-CapeA-BKR08": 0.014
+    },
+    "CapeB_R_5": {
+      "Ab-CapeA-BKR08": 0.6374,
+      "Ab-CapeA-BKR09": 0.3626
+    },
+    "CapeB_R_6": {
+      "Ab-CapeA-BKR09": 0.3075,
+      "Ab-CapeA-BKR10": 0.6925
+    },
+    "CapeB_R_7": {
+      "Ab-CapeA-BKR11": 1.0
+    },
+    "MidCapeBelt_RSJnt": "Bip001-Spine2",
+    "BackCape_1": {
+      "Ab-CapeA-BKL01": 0.5,
+      "Ab-CapeA-BKR01": 0.5
+    },
+    "BackCape_2": {
+      "Ab-CapeA-BKL03": 0.5,
+      "Ab-CapeA-BKR03": 0.5
+    },
+    "BackCape_3": {
+      "Ab-CapeA-BKL05": 0.5,
+      "Ab-CapeA-BKR05": 0.5
+    },
+    "BackCape_4": {
+      "Ab-CapeA-BKL06": 0.5,
+      "Ab-CapeA-BKR06": 0.5
+    },
+    "BackCape_5": {
+      "Ab-CapeA-BKL08": 0.5,
+      "Ab-CapeA-BKR08": 0.5
+    },
+    "BackCape_6": {
+      "Ab-CapeA-BKL10": 0.5,
+      "Ab-CapeA-BKR10": 0.5
+    },
+    "BackCape_7": {
+      "Ab-CapeA-BKL11": 0.5,
+      "Ab-CapeA-BKR11": 0.5
+    }
+  },
+  "chains": {
+    "CapeC_L_1": [
+      "Ab-CapeA-BKL01",
+      11
+    ],
+    "CapeC_R_1": [
+      "Ab-CapeA-BKR01",
+      11
+    ]
+  },
+  "joints": {
+    "skip_slots": [
+      "CH_NPC_Guard_Female_01_04_alpha",
+      "CH_NPC_Guard_Female_01_08_hair",
+      "CH_NPC_Rael_Mask"
+    ],
+    "keep_vertices_on": [
+      "CapeA_",
+      "CapeB_",
+      "CapeC_",
+      "BackCape_"
+    ],
+    "zones_off": [
+      "hips",
+      "X hip",
+      "X ankle",
+      "X shoulder",
+      "X elbow",
+      "X wrist"
+    ]
+  },
+  "smooth": {
+    "iterations": 10,
+    "factor": 0.5
+  },
+  "neck_seam": {
+    "full_cm": 1.5,
+    "fade_cm": 3.0
+  },
+  "spring": {
+    "groups": [
+      "Ab-L-Breast",
+      "Ab-R-Breast",
+      "Ab-L-Hip-Reg",
+      "Ab-R-Hip-Reg"
+    ],
+    "only_on": [
+      "Bip001-Spine",
+      "Bip001-Spine1",
+      "Bip001-Spine2",
+      "Bip001-Pelvis",
+      "Bip001-L-Thigh",
+      "Bip001-R-Thigh",
+      "Ab-L-Thigh-Tw0",
+      "Ab-R-Thigh-Tw0"
+    ],
+    "skip_slots": [
+      "CH_NPC_Guard_Female_01_04_alpha",
+      "CH_NPC_Guard_Female_01_08_hair",
+      "CH_NPC_Rael_Mask"
+    ],
+    "neighbours": 8,
+    "fade_cm": [
+      5.0,
+      10.0
+    ]
+  }
+}

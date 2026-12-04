@@ -1,0 +1,124 @@
+{
+  "character": "kara",
+  "about": "Kara's body (CH_NPC_Kara slots 6 and 7) is on the scavenger skeleton but weighted unlike Hazel's: the skin of these bones lies elsewhere along the limb (bind pose, weighted mean t on the main segment, 0 = upper joint), so they go to the EVE bone at that place (EVE t from scavenger.json's about and the Kaya audit). Calf Twist t 0.22 (Hazel 0.49) -> Bip001-Calf (EVE 0.19); Thigh Twist t 0.20 L, 0.12 R (Hazel 0.34) -> Thigh-Tw0 (0.22); Thigh Twist1 t 0.43 (Hazel 0.68) -> Thigh-Tw1 (0.41); UpperArm Twist1 t 0.82 (77 % upper arm) -> Bip001-UpperArm (0.77); Deltoid: clavicle 44 % t 0.81 and neck 43 % (Hazel: upper arm 66 % t 0.15) -> Bip001-Clavicle, not an upper arm bone. Her face is Kaya's CH_NPC_Kaya_Facial with Kaya's materials, placed on her head by a similarity fit before the rebind (her own head has no JALI morphs). Her hair slot goes on SBHair (kara_hair.json).",
+  "base": "scavenger.json",
+  "dest": "/Game/Art/Character/SBO/Kara",
+  "body": {
+    "asset": "SBO_Kara_Body",
+    "uv_sets": 4,
+    "slots": [
+      [
+        "MI_CH_NPC_Kara_Hair",
+        "/Game/Art/Character/NPC/CH_NPC_Kara/Materials/MI_CH_NPC_Kara_Hair"
+      ],
+      [
+        "MI_ScavengerFemale_CV2",
+        "/Game/Art/Character/NPC/CH_NPC_ScavengerFemale_A/Material/MI_ScavengerFemale_CV2"
+      ]
+    ],
+    "slot_on_bone": {}
+  },
+  "face": {
+    "asset": "SBO_Kara_Face",
+    "uv_sets": 4,
+    "slots": [
+      [
+        "MI_CH_NPC_Kaya_Eyebrow",
+        "/Game/Art/Character/NPC/CH_NPC_Kaya/Materials/MI_CH_NPC_Kaya_Eyebrow"
+      ],
+      [
+        "MI_CH_NPC_Kaya_Eyelashes",
+        "/Game/Art/Character/NPC/CH_NPC_Kaya/Materials/MI_CH_NPC_Kaya_Eyelashes"
+      ],
+      [
+        "MI_CH_NPC_Kaya_Eyes",
+        "/Game/Art/Character/NPC/CH_NPC_Kaya/Materials/MI_CH_NPC_Kaya_Eyes"
+      ],
+      [
+        "MI_CH_NPC_Kaya_Eyeshadow",
+        "/Game/Art/Character/NPC/CH_NPC_Kaya/Materials/MI_CH_NPC_Kaya_Eyeshadow"
+      ],
+      [
+        "defaultMat",
+        "/Game/Art/Character/NPC/CH_NPC_Kaya/Materials/MI_CH_NPC_Kaya_Head"
+      ],
+      [
+        "MI_CH_NPC_Kaya_Tearline",
+        "/Game/Art/Character/NPC/CH_NPC_Kaya/Materials/MI_CH_NPC_Kaya_Tearline"
+      ],
+      [
+        "MI_CH_NPC_Kaya_Teeth",
+        "/Game/Art/Character/NPC/CH_NPC_Kaya/Materials/MI_Teeth"
+      ],
+      [
+        "Handle1",
+        "/Game/Art/Character/NPC/CH_NPC_Kaya/Materials/MI_CH_NPC_Kaya_MouthOC"
+      ]
+    ],
+    "slot_on_bone": {}
+  },
+  "drop": [],
+  "bones": {
+    "Ab-L-Calf-Twist": "Bip001-L-Calf",
+    "Ab-L-Thigh-Twist": "Ab-L-Thigh-Tw0",
+    "Ab-L-Thigh-Twist1": "Ab-L-Thigh-Tw1",
+    "Ab-L-UpperArm-Twist1": "Bip001-L-UpperArm",
+    "Ab-L-Deltoid": "Bip001-L-Clavicle",
+    "Ab-R-Calf-Twist": "Bip001-R-Calf",
+    "Ab-R-Thigh-Twist": "Ab-R-Thigh-Tw0",
+    "Ab-R-Thigh-Twist1": "Ab-R-Thigh-Tw1",
+    "Ab-R-UpperArm-Twist1": "Bip001-R-UpperArm",
+    "Ab-R-Deltoid": "Bip001-R-Clavicle"
+  },
+  "joints": {
+    "skip_slots": [
+      "MI_CH_NPC_Kara_Hair"
+    ],
+    "keep_vertices_on": [
+      "Ab_BAcc",
+      "Ab_Bag"
+    ],
+    "zones_off": [
+      "hips",
+      "X hip",
+      "X shoulder",
+      "X elbow",
+      "X wrist",
+      "X ankle"
+    ]
+  },
+  "smooth": {
+    "iterations": 10,
+    "factor": 0.5
+  },
+  "neck_seam": {
+    "full_cm": 1.5,
+    "fade_cm": 3.0
+  },
+  "spring": {
+    "groups": [
+      "Ab-L-Breast",
+      "Ab-R-Breast",
+      "Ab-L-Hip-Reg",
+      "Ab-R-Hip-Reg"
+    ],
+    "only_on": [
+      "Bip001-Spine",
+      "Bip001-Spine1",
+      "Bip001-Spine2",
+      "Bip001-Pelvis",
+      "Bip001-L-Thigh",
+      "Bip001-R-Thigh",
+      "Ab-L-Thigh-Tw0",
+      "Ab-R-Thigh-Tw0"
+    ],
+    "skip_slots": [
+      "MI_CH_NPC_Kara_Hair"
+    ],
+    "neighbours": 8,
+    "fade_cm": [
+      5.0,
+      10.0
+    ]
+  }
+}

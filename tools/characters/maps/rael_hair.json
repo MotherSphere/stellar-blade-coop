@@ -1,0 +1,26 @@
+{
+  "about": "Rael's hair (CH_NPC_Rael_Body slot CH_NPC_Guard_Female_01_08_hair, material CH_NPC_Guard_Female_01_13): a 7-bone ponytail Hair1-7 (60.0 cm) on Bip001-Head, rebound on SB's EVE_HR_Nier_03 rig (Kaya's). In SBHair's frame (+X back, +Y left, Z up; night-rael/hairplace.py) her ponytail runs in the middle at y 0 from (3.6, 0, 3.0) to (23.6, 0, -53.2): Hair1 -> Ab-Long-Bk-B-01 (10 bones, 60.8 cm, root y -0.1). The rest of the slot (the hair on her head) goes to the rig Root.",
+  "asset": "SBO_Rael_Hair",
+  "from": "CH_NPC_Guard_Female_01_08_hair",
+  "slots": [
+    [
+      "CH_NPC_Guard_Female_01_08_hair",
+      "/Game/Art/Character/NPC/CH_NPC_Rael/Material/CH_NPC_Guard_Female_01_13"
+    ]
+  ],
+  "uv_sets": 1,
+  "skeleton": "/Game/DLC_1/Art/Character/PC/00_HR/EVE_HR_Nier_03/EVE_HR_Nier_03_Skeleton",
+  "socket": "Bip001-Head",
+  "rotation": [
+    -90.0,
+    0.0,
+    -90.0
+  ],
+  "anim_class": "/Game/DLC_1/Art/Character/PC/00_HR/EVE_HR_Nier_03/EVE_HR_Nier_03_AnimBP.EVE_HR_Nier_03_AnimBP_C",
+  "root": {
+    "Bip001-Head": "Root"
+  },
+  "chains": {
+    "Hair1": "Ab-Long-Bk-B-01"
+  }
+}

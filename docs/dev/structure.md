@@ -1,9 +1,9 @@
 # How the code is organised
 
 The Lua scripts and the native sources have one folder per module in each tree. Most modules sit in the category folders
-`online/`, `fight/`, `world/`, `story/` and `vehicles/`. Three modules have a folder of their own at the top of each
-tree: `eve/`, `cutmenus/` and `closet/`. Modules do not depend on each other, so a module that fails to load is off
-alone while the rest of Stellar Blade Online keeps working.
+`online/`, `fight/`, `world/`, `story/` and `vehicles/`. Four modules have a folder of their own at the top of each
+tree: `eve/`, `cutmenus/`, `closet/` and `characters/`. Modules do not depend on each other, so a module that fails to
+load is off alone while the rest of Stellar Blade Online keeps working.
 
 ## Modules
 
@@ -46,6 +46,7 @@ category folders (`online/`, `online/modes/`, `fight/`, `world/`, `world/maps/`,
 | `online.modes.photohunt` | Photo hunt | `online/modes/photohunt/` | `online/modes/photohunt/` | [Photo hunt](../online/modes/photohunt.md) | `online/modes/photohunt/records.lua`, its copy of score attack's records |
 | `world.maps.sboxion` | SBO Xion | `world/maps/sboxion/` | `world/maps/sboxion/` | [SBO Xion](../world/maps/sboxion.md) | Its rows in `world/maps/sboxion/sboxion_rows.h`; `world/maps/sboxion/recover.lua`, its copy of score attack's in-place respawn and of the group's ground read; `world/maps/sboxion/engine.lua`, its copy of the lobby's black call |
 | `closet` | Stellar Closet | `closet/` | `closet/` (`keys.h`, `packs.h` and the mouse wheel's part `wheel_game.inc`; and the shared `ui/pad.h`'s D-pad Left tap, which `closet on` turns on) | [Stellar Closet](../closet/closet.md) | `closet/dress.lua` (the ghost's resolve and skeleton guard), `closet/colour.lua`, `closet/shape.lua`, `closet/thumbs.lua`, `closet/ui/camera.lua` and `closet/ui/hud.lua` (gun mode's HUD entry and its helpers), its copies |
+| `characters` | Characters | `characters/` | none | none | |
 | `world.xionlift` | Xion lift | `world/xionlift/` | none | [Xion lift](../world/xionlift.md) | `world/xionlift/spot.lua`, its copy of the bike's record key and read; `world/xionlift/engine.lua`, its copy of SBO Xion's put and black calls |
 | `online.auth` | SBO sign-in | `online/auth/` | `online/auth/` (headers only; its Windows part is in the shared `glue/auth.h` and `glue/steam.cpp`) | [SBO sign-in](../online/auth.md) | |
 | `online.mmo` | Shared world | `online/mmo/` | `online/mmo/` (headers only; its Windows part is in the shared `glue/realm.h`, `glue/realm_crypt.h` and `glue/steam.cpp`) | [SBO shared world](../online/mmo.md) | `online/mmo/json.h`, its copy of online.auth's JSON reader |

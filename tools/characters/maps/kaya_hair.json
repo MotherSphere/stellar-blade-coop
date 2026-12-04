@@ -1,0 +1,27 @@
+{
+  "asset": "SBO_Kaya_Hair",
+  "from": "MI_CH_NPC_Kaya_Hair",
+  "slots": [
+    ["MI_CH_NPC_Kaya_Hair", "/Game/Art/Character/NPC/CH_NPC_Kaya/Materials/MI_CH_NPC_Kaya_Hair"]
+  ],
+  "uv_sets": 1,
+  "skeleton": "/Game/DLC_1/Art/Character/PC/00_HR/EVE_HR_Nier_03/EVE_HR_Nier_03_Skeleton",
+  "socket": "Bip001-Head",
+  "rotation": [-90.0, 0.0, -90.0],
+  "anim_class": "/Game/DLC_1/Art/Character/PC/00_HR/EVE_HR_Nier_03/EVE_HR_Nier_03_AnimBP.EVE_HR_Nier_03_AnimBP_C",
+  "root": {"Bip001-Head": "Root"},
+  "chains": {
+    "Ab_BackHairA_1_L": "Ab-Long-L-A-01",
+    "Ab_BackHairA_1_R": "Ab-Long-R-A-01",
+    "Ab_BackHairB_1_L": "Ab-Long-Bk-A-01",
+    "Ab_BackHairB_1_R": "Ab-Long-R-B-01",
+    "Ab_BackHairC_1": "Ab-Long-Bk-B-01",
+    "Ab_SideHairA_1_L": "Ab-Side-R-A-01",
+    "Ab_SideHairB_1_L": "Ab-Side-R-C-01",
+    "Ab_SideHairA_1_R": "Ab-Side-L-A-01",
+    "Ab_SideHairB_1_R": "Ab-Side-L-D-01",
+    "Ab_FrontHairA_1": "Ab-Front-A-01",
+    "Ab_FrontHairB_1": "Ab-Front-B-01",
+    "Ab_FrontHairC_1": "Ab-Front-C-01"
+  }
+}

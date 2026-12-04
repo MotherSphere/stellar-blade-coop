@@ -1,0 +1,31 @@
+{
+  "about": "Iberis's hair (CH_NPC_Iberis slot MI_CH_NPC_Iberis_Hair) rebound on SB's CH_P_EVE_Hair25 rig (11 Kawaii chains of 4-8 bones, no RigidBody node). Chains by place in SBHair's frame (+X back, +Y left, Z up; night-iberis/hairplace.py): back HairBc (5 bones, 33.6 cm, y 0) -> Ab-Hair_Bc01 (y 0); L/R_HairBc (y +-4.3) -> Ab-Hair_BcL01, Ab-Hair_BcR01 (y +-5.1); front locks L/R_HairFrA (8 bones, 29.4 cm) -> Ab-Hair_BcLL01, Ab-Hair_BcRR01 (8 bones, y +-5.3); Bc_HairTail (6 bones, 26.7 cm, y 0) -> Ab-Hair_BcRRR01, the last free unbranched chain (it sits at y -4.5 on the rig; the rebind lays it on her tail).",
+  "asset": "SBO_Iberis_Hair",
+  "from": "MI_CH_NPC_Iberis_Hair",
+  "slots": [
+    [
+      "MI_CH_NPC_Iberis_Hair",
+      "/Game/Art/Character/NPC/CH_NPC_Iberis/Materials/MI_CH_NPC_Iberis_Hair"
+    ]
+  ],
+  "uv_sets": 4,
+  "skeleton": "/Game/Art/Character/PC/00_HR/EVE_HR_25/CH_P_EVE_Hair25_Skeleton",
+  "socket": "Bip001-Head",
+  "rotation": [
+    -90.0,
+    0.0,
+    -90.0
+  ],
+  "anim_class": "/Game/Art/Character/PC/00_HR/EVE_HR_25/CH_P_EVE_Hair25_AnimBP.CH_P_EVE_Hair25_AnimBP_C",
+  "root": {
+    "Bip001-Head": "Root"
+  },
+  "chains": {
+    "Ab-HairBc1": "Ab-Hair_Bc01",
+    "Ab-L_HairBc1": "Ab-Hair_BcL01",
+    "Ab-R_HairBc1": "Ab-Hair_BcR01",
+    "Ab-L_HairFrA1": "Ab-Hair_BcLL01",
+    "Ab-R_HairFrA1": "Ab-Hair_BcRR01",
+    "Ab-Bc_HairTail1": "Ab-Hair_BcRRR01"
+  }
+}

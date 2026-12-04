@@ -1,0 +1,142 @@
+{
+  "character": "lily_rainy",
+  "about": "Lily, Rainy Day (CH_NPC_Lily_02_TypeB: the same vertices and weights as CH_NPC_Lily_TypeC, other materials). lily_base.json's map plus: the two coat panels on her thighs, Chain-01..04 (from her pelvis, thigh t 0.02-0.51, 3000-4000 vertices each) -> Thigh-Tw0 (01, 02) and Thigh-Tw1 (03, 04), rigid on the thigh they cover (EVE's Ab-X-Chain-01/02 are other suits' chains: not used); the straps from her neck, Strap-01..04 -> Bip001-Spine2 (01, 02) and Bip001-Spine1 (03, 04) by the segment their skin lies on; Ab_ArmX_Spring (under her upper arm, upper arm t 0.74-0.79; EVE's bone of that name hangs from the forearm) -> Bip001-UpperArm; Ab-PT-AXX (pelvis 63 %) -> Bip001-Pelvis. Her Bip001-X-Clavicle carries most of the coat's upper sleeve (69-75 % of its weight on the upper arm): kept as hers. Shipped build: EVE's own weights at the knees and ankles (zones_off): posetest 26 fails against 37 for her own weights, no region worse by more than 2 points.",
+  "base": "lily_base.json",
+  "dest": "/Game/Art/Character/SBO/Lily",
+  "body": {
+    "asset": "SBO_Lily_Rainy_Body",
+    "uv_sets": 1,
+    "slots": [
+      [
+        "MI_NPC_Lilly_Body_01",
+        "/Game/Art/Character/NPC/CH_NPC_01/Materials/MI_NPC_Lilly_Body_01"
+      ],
+      [
+        "MI_CH_NPC_Lily_02_TypeB_Upper",
+        "/Game/Art/Character/NPC/CH_NPC_Lily_02/Materials/MI_CH_NPC_Lily_02_TypeB_Upper"
+      ],
+      [
+        "MI_CH_NPC_Lily_02_TypeB_Lower",
+        "/Game/Art/Character/NPC/CH_NPC_Lily_02/Materials/MI_CH_NPC_Lily_02_TypeB_Lower"
+      ],
+      [
+        "MI_CH_HR_NPC_Lily",
+        "/Game/Art/Character/NPC/CH_NPC_01/Materials/MI_CH_HR_NPC_Lily"
+      ]
+    ],
+    "slot_on_bone": {
+      "MI_CH_HR_NPC_Lily": "Bip001-Head"
+    }
+  },
+  "face": {
+    "asset": "SBO_Lily_Rainy_Face",
+    "uv_sets": 1,
+    "slot_on_bone": {},
+    "slots": [
+      [
+        "MI_Teeth",
+        "/Game/Art/Character/NPC/CH_NPC_01/Materials/MI_Teeth"
+      ],
+      [
+        "MI_CH_NPC_Lilly_Eyeshadow",
+        "/Game/Art/Character/NPC/CH_NPC_01/Materials/MI_CH_NPC_Lilly_Eyeshadow"
+      ],
+      [
+        "MI_CH_NPC_Lilly_Eyebrow",
+        "/Game/Art/Character/NPC/CH_NPC_01/Materials/MI_CH_NPC_Lilly_Eyebrow"
+      ],
+      [
+        "MI_Tearline_Lily",
+        "/Game/Art/Character/NPC/CH_NPC_01/Materials/MI_Tearline_Lily"
+      ],
+      [
+        "MI_CH_NPC_Lilly_Eyeshadow2",
+        "/Game/Art/Character/NPC/CH_NPC_01/Materials/MI_CH_NPC_Lilly_Eyeshadow2"
+      ],
+      [
+        "MI_NPC_Lilly_Head",
+        "/Game/Art/Character/NPC/CH_NPC_01/Materials/MI_NPC_Lilly_Head"
+      ],
+      [
+        "NewMaterial",
+        "/Game/Art/Character/PC/CH_P_EVE_Head/Materials/NewMaterial"
+      ],
+      [
+        "MI_CH_NPC_Lilly_Eyes",
+        "/Game/Art/Character/NPC/CH_NPC_01/Materials/MI_CH_NPC_Lilly_Eyes"
+      ],
+      [
+        "MA_TeethOcculusion_Inst1",
+        "/Game/Art/Character/NPC/CH_NPC_01/Materials/MA_TeethOcculusion_Inst1"
+      ]
+    ]
+  },
+  "drop": [],
+  "bones": {
+    "Ab-PT-AXX": "Bip001-Pelvis",
+    "Ab_ArmL_Spring": "Bip001-L-UpperArm",
+    "Ab_ArmR_Spring": "Bip001-R-UpperArm",
+    "Ab-L-Strap-01": "Bip001-Spine2",
+    "Ab-L-Strap-02": "Bip001-Spine2",
+    "Ab-L-Strap-03": "Bip001-Spine1",
+    "Ab-L-Strap-04": "Bip001-Spine1",
+    "Ab-R-Strap-01": "Bip001-Spine2",
+    "Ab-R-Strap-02": "Bip001-Spine2",
+    "Ab-R-Strap-03": "Bip001-Spine1",
+    "Ab-L-Chain-01": "Ab-L-Thigh-Tw0",
+    "Ab-L-Chain-02": "Ab-L-Thigh-Tw0",
+    "Ab-L-Chain-03": "Ab-L-Thigh-Tw1",
+    "Ab-L-Chain-04": "Ab-L-Thigh-Tw1",
+    "Ab-R-Chain-01": "Ab-R-Thigh-Tw0",
+    "Ab-R-Chain-02": "Ab-R-Thigh-Tw0",
+    "Ab-R-Chain-03": "Ab-R-Thigh-Tw1",
+    "Ab-R-Chain-04": "Ab-R-Thigh-Tw1"
+  },
+  "joints": {
+    "skip_slots": [
+      "MI_CH_HR_NPC_Lily"
+    ],
+    "keep_vertices_on": [],
+    "zones_off": [
+      "hips",
+      "X hip",
+      "X shoulder",
+      "X elbow",
+      "X wrist"
+    ]
+  },
+  "smooth": {
+    "iterations": 10,
+    "factor": 0.5
+  },
+  "neck_seam": {
+    "full_cm": 1.5,
+    "fade_cm": 3.0
+  },
+  "spring": {
+    "groups": [
+      "Ab-L-Breast",
+      "Ab-R-Breast",
+      "Ab-L-Hip-Reg",
+      "Ab-R-Hip-Reg"
+    ],
+    "only_on": [
+      "Bip001-Spine",
+      "Bip001-Spine1",
+      "Bip001-Spine2",
+      "Bip001-Pelvis",
+      "Bip001-L-Thigh",
+      "Bip001-R-Thigh",
+      "Ab-L-Thigh-Tw0",
+      "Ab-R-Thigh-Tw0"
+    ],
+    "skip_slots": [
+      "MI_CH_HR_NPC_Lily"
+    ],
+    "neighbours": 8,
+    "fade_cm": [
+      5.0,
+      10.0
+    ]
+  }
+}

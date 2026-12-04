@@ -49,6 +49,8 @@ if M.link then
         if not M.off then
             M.guarded('closet',switch_pass,'closet','closet',not M.off_modules.closet)
         end
+        -- coop character's watchdog (characters/wear.lua): a new EVE, a cutscene, a body the game puts on.
+        if not M.off and M.characters then M.guarded('characters',M.characters.tick) end
         if not M.off then M.guarded('nightop',M.night.tick) end -- Night Operation's run, if any: it logs its own lines.
         -- Roxanne's Night Operation choices: likewise; after coop off, only her two choices and the rows back.
         M.guarded('roxanne',M.roxanne.tick,M.off)

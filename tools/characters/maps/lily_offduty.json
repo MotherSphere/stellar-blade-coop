@@ -1,0 +1,131 @@
+{
+  "character": "lily_offduty",
+  "about": "Lily, Off-duty (CH_NPC_Lily_03: the same vertices and weights as CH_NPC_Lily_03_TypeB, other materials). lily_base.json's map plus her jacket's single bones: String (on the clavicle) -> Bip001-Clavicle, Zipper (on her neck) -> Bip001-Neck, Ab-PT-AXX (on Bip001, pelvis 40 %) -> Bip001-Pelvis. Her Bip001-X-Clavicle also carries the jacket's upper sleeve and side down to the waist (45 % of its weight on the upper arm): kept as hers. Shipped build: her own weights at every joint (--joints kaya); no joint zone build met the night ship rule (night-lily: knee, knee + ankle, wrist, shoulder; all zones and the elbow zone break the 8-influence cap; a split of her clavicle weight by limb segment moved the tear into her jacket's side).",
+  "base": "lily_base.json",
+  "dest": "/Game/Art/Character/SBO/Lily",
+  "body": {
+    "asset": "SBO_Lily_OffDuty_Body",
+    "uv_sets": 1,
+    "slots": [
+      [
+        "MI_CH_NPC_Lilly_03_Lower",
+        "/Game/Art/Character/NPC/CH_NPC_Lily_03/Materials/MI_CH_NPC_Lilly_03_Lower"
+      ],
+      [
+        "MI_NPC_Lilly_Body_01",
+        "/Game/Art/Character/NPC/CH_NPC_01/Materials/MI_NPC_Lilly_Body_01"
+      ],
+      [
+        "MI_CH_NPC_Lilly_03_Upper",
+        "/Game/Art/Character/NPC/CH_NPC_Lily_03/Materials/MI_CH_NPC_Lilly_03_Upper"
+      ],
+      [
+        "MI_CH_HR_NPC_Lily",
+        "/Game/Art/Character/NPC/CH_NPC_01/Materials/MI_CH_HR_NPC_Lily"
+      ]
+    ],
+    "slot_on_bone": {
+      "MI_CH_HR_NPC_Lily": "Bip001-Head"
+    }
+  },
+  "face": {
+    "asset": "SBO_Lily_OffDuty_Face",
+    "uv_sets": 1,
+    "slot_on_bone": {},
+    "slots": [
+      [
+        "MI_Teeth",
+        "/Game/Art/Character/NPC/CH_NPC_01/Materials/MI_Teeth"
+      ],
+      [
+        "MI_CH_NPC_Lilly_Eyeshadow",
+        "/Game/Art/Character/NPC/CH_NPC_01/Materials/MI_CH_NPC_Lilly_Eyeshadow"
+      ],
+      [
+        "MI_CH_NPC_Lilly_Eyebrow",
+        "/Game/Art/Character/NPC/CH_NPC_01/Materials/MI_CH_NPC_Lilly_Eyebrow"
+      ],
+      [
+        "MI_Tearline_Lily",
+        "/Game/Art/Character/NPC/CH_NPC_01/Materials/MI_Tearline_Lily"
+      ],
+      [
+        "MI_CH_NPC_Lilly_Eyeshadow2",
+        "/Game/Art/Character/NPC/CH_NPC_01/Materials/MI_CH_NPC_Lilly_Eyeshadow2"
+      ],
+      [
+        "MI_NPC_Lilly_Head",
+        "/Game/Art/Character/NPC/CH_NPC_01/Materials/MI_NPC_Lilly_Head"
+      ],
+      [
+        "NewMaterial",
+        "/Game/Art/Character/PC/CH_P_EVE_Head/Materials/NewMaterial"
+      ],
+      [
+        "MI_CH_NPC_Lilly_Eyes",
+        "/Game/Art/Character/NPC/CH_NPC_01/Materials/MI_CH_NPC_Lilly_Eyes"
+      ],
+      [
+        "MA_TeethOcculusion_Inst1",
+        "/Game/Art/Character/NPC/CH_NPC_01/Materials/MA_TeethOcculusion_Inst1"
+      ]
+    ]
+  },
+  "drop": [],
+  "bones": {
+    "Ab-L-String": "Bip001-L-Clavicle",
+    "Ab-R-String": "Bip001-R-Clavicle",
+    "Ab-L-Zipper": "Bip001-Neck",
+    "Ab-R-Zipper": "Bip001-Neck",
+    "Ab-PT-AXX": "Bip001-Pelvis"
+  },
+  "joints": {
+    "skip_slots": [
+      "MI_CH_HR_NPC_Lily"
+    ],
+    "keep_vertices_on": [],
+    "zones_off": [
+      "hips",
+      "X hip",
+      "X knee",
+      "X ankle",
+      "X shoulder",
+      "X elbow",
+      "X wrist"
+    ]
+  },
+  "smooth": {
+    "iterations": 10,
+    "factor": 0.5
+  },
+  "neck_seam": {
+    "full_cm": 1.5,
+    "fade_cm": 3.0
+  },
+  "spring": {
+    "groups": [
+      "Ab-L-Breast",
+      "Ab-R-Breast",
+      "Ab-L-Hip-Reg",
+      "Ab-R-Hip-Reg"
+    ],
+    "only_on": [
+      "Bip001-Spine",
+      "Bip001-Spine1",
+      "Bip001-Spine2",
+      "Bip001-Pelvis",
+      "Bip001-L-Thigh",
+      "Bip001-R-Thigh",
+      "Ab-L-Thigh-Tw0",
+      "Ab-R-Thigh-Tw0"
+    ],
+    "skip_slots": [
+      "MI_CH_HR_NPC_Lily"
+    ],
+    "neighbours": 8,
+    "fade_cm": [
+      5.0,
+      10.0
+    ]
+  }
+}
