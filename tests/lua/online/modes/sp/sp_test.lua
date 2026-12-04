@@ -84,6 +84,20 @@ for _,bad in ipairs({{'start'},{'start','x'},{'start','2.5'},{'back','1'},{'star
     ok,said=Run.sp(bad[1],bad[2],bad[3])
     assert(not ok and said:find('start <tier>|back',1,true) and #runs==2,said)
 end
+-- players_command_range: coop sp players <1-4> sets the fake count, off clears it; anything else is the usage line
+local fake
+local Pl=require('online.modes.sp.commands').new({sp={set_fake=function(n) fake=n return n end}})
+for n=1,4 do
+    ok,said=Pl.sp('players',tostring(n))
+    assert(ok and fake==n and said:find('n='..n,1,true) and said:find('fake',1,true),said)
+end
+ok,said=Pl.sp('players','off')
+assert(ok and fake==nil and said:find('off',1,true),said)
+fake=2
+for _,bad in ipairs({{'players'},{'players','0'},{'players','5'},{'players','x'},{'players','2.5'},{'players','1','2'}}) do
+    ok,said=Pl.sp(bad[1],bad[2],bad[3])
+    assert(not ok and said:find('players <1-4|off>',1,true) and fake==2,said)
+end
 -- the tick calls after() once the bridge stepped
 local after=0
 require('online.modes.sp.coop').new({link=link,log=function() end,clock=function() return 0 end,

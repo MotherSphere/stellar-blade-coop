@@ -30,7 +30,7 @@ The game's own Exit or `coop sp back` bring EVE back.
 
 | Command | What it does |
 | --- | --- |
-| `coop sp` / `coop sp status` | `sp: <mode>[ linked][ with <friend>], relay <n> out <m> in`: the link role, the partner and the SP lines relayed each way |
+| `coop sp` / `coop sp status` | `sp: <mode>[ linked][ with <friend>], n=<players>[ (fake)], relay <n> out <m> in`: the link role, the partner, the player count and the SP lines relayed each way |
 | `coop sp host` / `coop sp host friends` | Host a friends-only online session for 2 players |
 | `coop sp host public` | Host a public online session for 2 players |
 | `coop sp host invitation` | Host an invitation online session for 2 players |
@@ -39,6 +39,7 @@ The game's own Exit or `coop sp back` bring EVE back.
 | `coop sp leave` | Leave the session |
 | `coop sp invite` | Open Steam's invite dialog |
 | `coop sp start <tier>` | Start a run of SP's tier 1 to 6 from the co-op save. Alone with no session, or as the host of an online session |
+| `coop sp players <1-4>` / `coop sp players off` | Set a fake player count for tests, or clear it. It counts only while no one is linked: a linked pair is always 2. The status line shows `n=<n> (fake)` |
 | `coop sp back` | Leave the run now: SB reloads the co-op save |
 | `coop sp seeds` | The Beta Seeds on this co-op save |
 | `coop sp shop` | SP's rewards, one a line: number, name, tier, price, then `owned`, `not for sale`, `locked` or `needs …` |
@@ -146,9 +147,14 @@ The relay's files:
 - SP writes `sbo-link-out.txt` in `Mods\RoguelikeMode\`: lines `<seq>|<line>`, the newest 64. SBO sends each line
   with a seq above the last one taken on the mode line with word `sp`, 2 a pass at most. Lines from before the Lua
   load, or that come while no one is linked, are not sent. The file is not read while no one is linked.
-- SBO writes `coop-sp-link-in.txt` in `Mods\StellarCoop\`: first `link=<up|down> role=<host|guest|none>`, then
+- SBO writes `coop-sp-link-in.txt` in `Mods\StellarCoop\`: first `link=<up|down> role=<host|guest|none> n=<players>`, then
   `<seq>|<line>` for each `sp` line heard, the newest 64. The seq only rises. The first pass, the session's end and
   `coop off` write `link=down`. Without SP installed the file is not written.
+  `n` is 2 while the pair is linked. Otherwise it is the fake count of `coop sp players`, or 1.
+- SP writes `sbo-wave.txt` in its folder: `run=<id> wave=<n> seq=<k> state=<hold|run|end>`, with `down=<0|1>` once SP writes it. The
+  `sp_party` export (`n()`, `in_run()`, `wave()`) hands the player count, the run's phase (`in_run()` is true while
+  the phase is `run`) and that line (`{run, wave, seq, state, down}`, `down` a boolean, nil when the file is missing
+  or bad) to `online.group`.
 
 Both files are rewritten whole through a `.tmp`, a remove and a rename. A reader takes the `.tmp` while the file is
 missing.
@@ -253,7 +259,8 @@ The run (`run/run.lua`) calls it right before `sprun start`, never before a relo
 | `sbo-result.txt` | `Mods\RoguelikeMode` | SP | The last run's result. A request SP refused gives `ended=quit` and `why=<word>` |
 | `sbo-catalogue.txt` | `Mods\RoguelikeMode` | SP | The rewards, the cleared count of each tier, `sbo=<n>` (SP's SBO mode) and one line a tier: `tier=<1-6>\|<open 0/1>\|<stage word>\|<name>` |
 | `sbo-link-out.txt` | `Mods\RoguelikeMode` | SP | SP's online-session lines for the partner |
-| `coop-sp-link-in.txt` | `Mods\StellarCoop` | SBO | The link state and the partner's SP lines |
+| `sbo-wave.txt` | `Mods\RoguelikeMode` | SP | The run's wave, its start seq and state |
+| `coop-sp-link-in.txt` | `Mods\StellarCoop` | SBO | The link state, the player count and the partner's SP lines |
 
 SBO writes its files through a `.tmp` file and a rename.
 When the rename fails, the complete `.tmp` stays. The file is never written in place.

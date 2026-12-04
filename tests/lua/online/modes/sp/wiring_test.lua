@@ -22,4 +22,11 @@ for _,k in ipairs({'list','points','keys','pay','spend','busy','leave_xion','lef
 end
 local id,why=r.arena(9)
 assert(id==nil and why=='the tier is a whole number from 1 to 6',tostring(why))
+-- wiring_exports_sp_party
+local p=M.sp_party
+assert(p~=Loader.STUB,'sp_party is the stub: online.modes.sp is off')
+for _,k in ipairs({'n','in_run','wave'}) do
+    assert(type(rawget(p,k))=='function','sp_party.'..k..' is not a function')
+end
+assert(p.n()==1 and p.in_run()==false and p.wave()==nil)
 io.stdout:write('online.modes.sp wiring_test ok\n')

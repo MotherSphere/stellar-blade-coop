@@ -13,9 +13,10 @@
 -- The world export (sp_world): SP's world tier lines and their pay through this save's ledger, for fight.tiers.
 -- The raid export (sp_raid): SP's raid lines, the one ledger, the way out of SBO Xion and the arena trip, for
 -- world.raids.
+-- The party export (sp_party): the player count (a fake one from coop sp players), the run's phase and SP's wave file.
 return {
 uses={'online.modes.nightop','online.lobby'},
-exports={'sp','sp_page','sp_spots','sp_world','sp_raid'},
+exports={'sp','sp_page','sp_spots','sp_world','sp_raid','sp_party'},
 new=function(M)
 local print=M.print
 local log=function(m) print('[StellarCoop][SP] '..tostring(m)..'\n') end
@@ -106,6 +107,9 @@ M.sp_raid={list=economy.raids,points=economy.points,keys=economy.ledger_keys,pay
         return id,why
     end,
     result=economy.raid_result}
+-- The party's view (online.group reads it): n() the players, in_run() true while the run's phase is run, wave() SP's
+-- sbo-wave.txt as {run, wave, seq, state, down} or nil.
+M.sp_party={n=M.sp.n,in_run=function() return run.state().phase=='run' end,wave=M.sp.wave}
 return require('online.modes.sp.commands').new({sp=M.sp,economy=economy,run=run})
 end,
 }

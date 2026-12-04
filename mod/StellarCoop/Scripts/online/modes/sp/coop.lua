@@ -8,9 +8,11 @@
 -- Lua load takes none: they are from before it (SP sends its newest line again every 2 s). A line that comes while no
 -- one is linked is not sent.
 -- In: the members' sp lines and the link state go to coop-sp-link-in.txt in Mods\StellarCoop\: first
--- link=<up|down> role=<host|guest|none>, then <seq>|<line>, the newest 64. The seq only rises: a Lua load goes on after
+-- link=<up|down> role=<host|guest|none> n=<players>, then <seq>|<line>, the newest 64. The seq only rises: a Lua load goes on after
 -- the old file's highest. The first pass, the session's end and coop off write link=down, so SP never takes an old
 -- file's link=up for a session.
+-- n is 2 while the pair is linked, else 1. coop sp players <1-4> sets a fake count for tests: it counts only while no one
+-- is linked. SP's sbo-wave.txt (run=<id> wave=<n> seq=<k> state=<hold|run|end> [down=<0|1>]) is read by wave().
 -- Both files are rewritten whole through a .tmp, a remove and a rename. A reader takes the .tmp while the file is
 -- missing.
 -- SBO's own start goes on mode word spstart: the host's run sends "<tier> <run>" once SB's entry returned 1. The
@@ -26,6 +28,7 @@ C.PER_PASS=2 -- SP's lines sent a pass at most: the request queue holds 8, the l
 C.MAX=400 -- Bytes of one line at most: the link's message holds 512 with its own words before the line.
 C.IN='coop-sp-link-in.txt'
 C.OUT='sbo-link-out.txt'
+C.WAVE='sbo-wave.txt'
 
 -- Console host words. Each maps to the who word the native host request takes.
 local HOST_WHO={host='friends',['host friends']='friends',['host public']='public',
@@ -44,6 +47,14 @@ function C.parse(text)
     end
     table.sort(p.lines,function(a,b) return a.seq<b.seq end)
     return p
+end
+-- SP's sbo-wave.txt line: {run, wave, seq, state, down(boolean)}, or nil when a field is missing or not as SP writes it.
+function C.parse_wave(text)
+    local t={}
+    for k,v in tostring(text or ''):gmatch('(%a+)=(%S+)') do t[k]=v end
+    local wave,seq=math.tointeger(tonumber(t.wave)),math.tointeger(tonumber(t.seq))
+    if not (t.run and wave and seq and (t.state=='hold' or t.state=='run' or t.state=='end')) then return nil end
+    return {run=t.run,wave=wave,seq=seq,state=t.state,down=t.down=='1'}
 end
 -- A line the link carries for SP: h or g first, printable ASCII only, C.MAX bytes at most.
 function C.lineOk(text)
@@ -67,10 +78,12 @@ function C.new(o)
     local link,files,log=o.link,o.files,o.log or function() end
     local inPath=files and o.folder and o.folder..'\\'..C.IN
     local outPath=files and o.sp_folder and o.sp_folder..'\\'..C.OUT
+    local wavePath=files and o.sp_folder and o.sp_folder..'\\'..C.WAVE
     local self={status={online=false},sent=0,heard=0}
     local incoming,starts={},{} -- Lines taken from the link by poll(), handled by the next pass.
     local inSeq,inLines,inHead,inDirty,inFailed=nil,{},nil,true,false -- inSeq: nil until the first pass.
     local outLast=nil -- SP's last seq taken: nil until the first pass.
+    local fake=nil -- coop sp players: a test player count, used while no one is linked.
     local pending=nil -- The host's tier, sent to the guest once SB's entry returned 1.
 
     -- A file's text, or its .tmp's while the file is missing; nil when neither is there.
@@ -201,10 +214,23 @@ function C.new(o)
         if ok and role=='host' then pending=tier end
         return ok,why
     end
+    -- The players: 2 for the linked pair, else the fake count if one is set, else 1.
+    function self.n()
+        local s=self.status
+        if s.linked and s.mode~='none' then return 2 end
+        return fake or 1
+    end
+    -- coop sp players: n 1 to 4 sets the fake count, nil clears it. Returns the count.
+    function self.set_fake(n) fake=n return n end
+    -- SP's wave line, or nil without the file (its .tmp counts while the file is missing) or with a bad one.
+    function self.wave()
+        return wavePath and C.parse_wave(read(wavePath)) or nil
+    end
     function self.status_line()
         local s=self.status
-        return string.format('sp: %s%s%s, relay %d out %d in',s.mode,s.linked and ' linked' or '',
-            s.friend and (' with '..s.friend) or '',self.sent,self.heard)
+        local linked=s.linked and s.mode~='none'
+        return string.format('sp: %s%s%s, n=%d%s, relay %d out %d in',s.mode,s.linked and ' linked' or '',
+            s.friend and (' with '..s.friend) or '',self.n(),(fake and not linked) and ' (fake)' or '',self.sent,self.heard)
     end
     -- The 250 ms pass (main/pass.lua), also after coop off.
     function self.tick()
@@ -212,13 +238,13 @@ function C.new(o)
         if sp then first() end
         if o.off and o.off() then -- SP reads the session's end. Nothing is relayed any more.
             if not sp then return end
-            head('link=down role=none')
+            head('link=down role=none n=1')
             return flush()
         end
         local s=self.poll()
         local up=s.linked and s.mode~='none'
         if sp then
-            head(string.format('link=%s role=%s',up and 'up' or 'down',s.mode))
+            head(string.format('link=%s role=%s n=%d',up and 'up' or 'down',s.mode,self.n()))
             for _,text in ipairs(incoming) do
                 if up and type(text)=='string' and not text:find('[\r\n]') then
                     inSeq,self.heard=inSeq+1,self.heard+1

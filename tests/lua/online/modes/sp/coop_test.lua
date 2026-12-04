@@ -80,7 +80,7 @@ local R=C.new({link=L,files=files,folder='SBO',sp_folder='SP',run=run,off=functi
 -- First pass: link=down, the old lines kept, nothing of SP's old lines sent.
 R.tick()
 local f=lines(disk[IN])
-assert(f[1]=='link=down role=none' and f[#f]=='7|h sp old 7' and #f==4,disk[IN])
+assert(f[1]=='link=down role=none n=1' and f[#f]=='7|h sp old 7' and #f==4,disk[IN])
 assert(#L._sent==0 and afters==1)
 -- Lines SP writes while no one is linked are not sent, not even later.
 out(1,4); R.tick()
@@ -90,7 +90,7 @@ L._mode,L._linked='guest',true
 hear('sp','h sp hello')
 R.tick()
 f=lines(disk[IN])
-assert(f[1]=='link=up role=guest' and f[#f]=='8|h sp hello',disk[IN])
+assert(f[1]=='link=up role=guest n=2' and f[#f]=='8|h sp hello',disk[IN])
 -- SP's new lines go once, in seq order. A line not h/g, with a byte the link refuses, or too long, is dropped and
 -- logged.
 disk[OUT]='4|g sp line 4\n9|g sp line 9\n5|g sp line 5\n6|x not ours\n7|g sp \1bad\n8|g '..('a'):rep(C.MAX)..'\n'
@@ -137,7 +137,7 @@ L._mode,L._linked='none',false
 hear('sp','h sp late')
 R.tick()
 f=lines(disk[IN])
-assert(f[1]=='link=down role=none' and not disk[IN]:find('late'),disk[IN])
+assert(f[1]=='link=down role=none n=1' and not disk[IN]:find('late'),disk[IN])
 
 -- The start: solo with no session, the host's with a guest linked, refused for a guest.
 local ok,why=R.start(2)
@@ -181,14 +181,14 @@ assert(#starts==n and has('not a guest'))
 -- coop off: link=down role=none, nothing relayed, the run's tick not called.
 L._mode,L._linked='guest',true
 R.tick()
-assert(lines(disk[IN])[1]=='link=up role=guest')
+assert(lines(disk[IN])[1]=='link=up role=guest n=2')
 off=true
 local a=afters
 sent=#L._sent
 out(1,40)
 hear('sp','h sp after off')
 R.tick()
-assert(lines(disk[IN])[1]=='link=down role=none' and afters==a and #L._sent==sent and not disk[IN]:find('after off'))
+assert(lines(disk[IN])[1]=='link=down role=none n=1' and afters==a and #L._sent==sent and not disk[IN]:find('after off'))
 
 -- No in file, SP's lines from before a Lua load in a session that is linked at the first pass: none sent, seq from 1.
 disk={}
@@ -199,9 +199,9 @@ local S=C.new({link=L,files=files,folder='SBO',sp_folder='SP',run=run,log=functi
 L._mode,L._linked='host',true
 sent=#L._sent
 S.tick()
-assert(#L._sent==sent and disk[IN]=='link=up role=host\n',disk[IN])
+assert(#L._sent==sent and disk[IN]=='link=up role=host n=2\n',disk[IN])
 hear('sp','g sp one'); S.tick()
-assert(disk[IN]=='link=up role=host\n1|g sp one\n',disk[IN])
+assert(disk[IN]=='link=up role=host n=2\n1|g sp one\n',disk[IN])
 assert(S.status_line():find('sp: host linked with Ada') and S.status_line():find('1 in'),S.status_line())
 -- No out file at the first pass: SP has not written one in this game run. Its first lines are new and go.
 disk[OUT]=nil
@@ -213,7 +213,7 @@ out(1,1); T.tick()
 assert(#L._sent==sent+1 and L._sent[#L._sent]=='sp g sp line 1',tostring(L._sent[#L._sent]))
 -- Linked with no role (no host or guest): down for SP.
 L._mode='none'; S.tick()
-assert(lines(disk[IN])[1]=='link=down role=none',disk[IN])
+assert(lines(disk[IN])[1]=='link=down role=none n=1',disk[IN])
 
 -- The host words: host alone is friends, 2 players; friends_ask adds ask on public and invitation.
 L._mode,L._linked='none',false
@@ -248,8 +248,40 @@ assert(opened==0 and disk[IN]==nil)
 sent=#L._sent
 sp_here=true
 D.tick()
-assert(disk[IN]=='link=up role=host\n' and #L._sent==sent,tostring(disk[IN]))
+assert(disk[IN]=='link=up role=host n=2\n' and #L._sent==sent,tostring(disk[IN]))
 out(1,4); D.tick()
 assert(#L._sent==sent+1 and L._sent[#L._sent]=='sp g sp line 4',tostring(L._sent[#L._sent]))
 L._mode,L._linked='none',false
+
+-- n: the head line carries the player count; a fake count counts only while no one is linked (coop sp players).
+L._mode,L._linked='none',false
+local P=C.new({link=L,files=files,folder='SBO',sp_folder='SP',run=run,log=function() end})
+disk={}
+P.tick()
+-- head_line_has_n
+assert(lines(disk[IN])[1]=='link=down role=none n=1',disk[IN])
+assert(P.n()==1)
+-- fake_count_only_unlinked
+assert(P.set_fake(3)==3 and P.n()==3)
+P.tick(); assert(lines(disk[IN])[1]=='link=down role=none n=3',disk[IN])
+assert(P.status_line():find('n=3 (fake)',1,true),P.status_line())
+L._mode,L._linked='host',true
+P.tick(); assert(P.n()==2 and lines(disk[IN])[1]=='link=up role=host n=2',disk[IN])
+assert(P.status_line():find('n=2',1,true) and not P.status_line():find('fake'),P.status_line())
+L._mode,L._linked='none',false
+P.poll(); assert(P.n()==3) -- the fake count is kept for the next unlinked time
+P.set_fake(nil); assert(P.n()==1 and not P.status_line():find('fake'))
+-- wave_file_parse
+local w=C.parse_wave('run=R9 wave=4 seq=7 state=run down=1\n')
+assert(w.run=='R9' and w.wave==4 and w.seq==7 and w.state=='run' and w.down==true)
+w=C.parse_wave('run=R9 wave=10 seq=8 state=hold')
+assert(w.wave==10 and w.state=='hold' and w.down==false)
+assert(C.parse_wave('')==nil and C.parse_wave(nil)==nil and C.parse_wave('wave=3 seq=1 state=run')==nil)
+assert(C.parse_wave('run=R wave=x seq=1 state=run')==nil and C.parse_wave('run=R wave=1 seq=1 state=bad')==nil)
+disk['SP\\sbo-wave.txt']='run=R1 wave=2 seq=3 state=end\n'
+w=P.wave(); assert(w and w.run=='R1' and w.wave==2 and w.state=='end',tostring(w))
+disk['SP\\sbo-wave.txt']=nil
+assert(P.wave()==nil)
+disk['SP\\sbo-wave.txt.tmp']='run=R2 wave=1 seq=1 state=run\n' -- the .tmp while the file is missing
+assert(P.wave().run=='R2')
 print('sp_coop_test ok')

@@ -1,12 +1,12 @@
 -- Copyright (C) 2026 MotherSphere and the Stellar Blade Online contributors
 -- SPDX-License-Identifier: LicenseRef-SBO-1.0-or-later
 -- SBO License 1.0 or later, in LICENSE and at github.com/MotherSphere/stellar-blade-coop; NOTICE adds a permission.
--- coop sp: status, host, join, leave, invite, start <tier>, back, seeds, shop, buy <n|id>, pay.
+-- coop sp: status, host, join, leave, invite, start <tier>, back, players <1-4|off>, seeds, shop, buy <n|id>, pay.
 -- online/modes/sp/wiring.lua builds it with new(o) at each Lua load.
 -- o: sp (online/modes/sp/coop.lua's: start picks solo or host), economy (online/modes/sp/economy/economy.lua's), run
 -- (online/modes/sp/run/run.lua's).
 local Commands={}
-local USE='Use: coop sp [status|host [public|friends|invitation|closed]|join|leave|invite|start <tier>|back|seeds|shop|'
+local USE='Use: coop sp [status|host [public|friends|invitation|closed]|join|leave|invite|start <tier>|back|players <1-4|off>|seeds|shop|'
     ..'buy <n|id>|pay]'
 local WHO={public=true,friends=true,invitation=true,closed=true}
 function Commands.new(o)
@@ -40,6 +40,13 @@ function Commands.new(o)
         if sub=='back' then
             if extra~=nil then return false,USE end
             return o.run.back()
+        end
+        if sub=='players' then
+            if extra=='off' then o.sp.set_fake(nil) return true,'Survival Protocol: fake player count off' end
+            local n=math.tointeger(tonumber(extra))
+            if not n or n<1 or n>4 then return false,USE end
+            o.sp.set_fake(n)
+            return true,'Survival Protocol: n='..n..' (fake) while no one is linked'
         end
         if sub=='seeds' or sub=='shop' or sub=='pay' then
             if extra~=nil then return false,USE end
