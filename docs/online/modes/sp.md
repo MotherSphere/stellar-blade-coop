@@ -38,7 +38,7 @@ The game's own Exit or `coop sp back` bring EVE back.
 | `coop sp join` | Join a friend's online session |
 | `coop sp leave` | Leave the session |
 | `coop sp invite` | Open Steam's invite dialog |
-| `coop sp start <tier>` | Start a run of SP's tier 1 to 6 from the co-op save. Alone with no session, or as the host of an online session |
+| `coop sp start <tier>` | Start a run of SP's tier 1 to 6 from the co-op save. Alone with no session, or as the host of any online session that is not a match lobby |
 | `coop sp players <1-4>` / `coop sp players off` | Set a fake player count for tests, or clear it. It counts only while no one is linked: a linked pair is always 2. The status line shows `n=<n> (fake)` |
 | `coop sp back` | Leave the run now: SB reloads the co-op save |
 | `coop sp seeds` | The Beta Seeds on this co-op save |
@@ -134,7 +134,8 @@ The native part runs on the game thread behind its own fault latch. `held=` is r
 
 ## Online sessions
 
-Two players run together in a plain `coop sp host` session. A match lobby does not carry SP's lines.
+A run is played in the normal SBO online session: any session we host that is not a match lobby (`coop host`, the
+menu's Host a session or `coop sp host`). A match lobby does not carry SP's lines: `coop sp start` refuses there.
 
 - The host's `coop sp start <tier>` (or the page) starts the host's run. Once SB's entry has started it, SBO sends
   `spstart <tier> <run id>` on the mode line.
@@ -162,8 +163,8 @@ missing.
 Ghosts stay `online.partner`. Revive stays `online.group`. Shared enemies stay `fight.enemies`. SP's partner puppet
 stays off in SBO mode: the partner is not seen in the arena.
 
-The SBO lobby has no Survival Protocol match mode: a match lobby does not carry SP's lines. Two players use a
-`coop sp host` session.
+The SBO lobby has no Survival Protocol match mode: a match lobby does not carry SP's lines. Players use the normal
+online session.
 
 ## Beta Seeds and the reward shop
 

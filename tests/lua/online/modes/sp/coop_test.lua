@@ -179,6 +179,29 @@ L._mode='host'
 hear('spstart','2 R2'); R.tick()
 assert(#starts==n and has('not a guest'))
 
+-- start_from_normal_session: a host session opened by the normal session path (coop host's line), one guest linked:
+-- the start sends spstart once SB's entry returned 1. In a match lobby (link.match()) the start is refused.
+trip={phase='idle'}
+L._mode,L._linked,L._members='none',false,nil
+R.tick()
+assert(L.request('host public 4'))
+L._mode,L._linked,L._members='host',true,{{id='11',linked=true}}
+R.tick()
+n=#starts
+ok,why=R.start(2)
+assert(ok and starts[#starts]=='2 host',why)
+trip.phase='run'
+R.tick()
+assert(L._sent[#L._sent]=='spstart 2 R2',L._sent[#L._sent])
+trip={phase='idle'}
+R.tick()
+L.match=function() return {state='open',mode='race'} end
+n=#starts
+ok,why=R.start(2)
+assert(not ok and why:find('match lobby') and #starts==n,why)
+L.match=nil
+L._members=nil
+
 -- announce_to_late_guest: a guest linked while the run is in its phase run gets spstart once for that run.
 L._mode,L._linked,L._members='host',true,{{id='11',linked=true}}
 trip={phase='idle'}

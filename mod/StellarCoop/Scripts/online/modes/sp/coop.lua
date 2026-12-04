@@ -227,10 +227,14 @@ function C.new(o)
         log('SP request '..word)
         return true,word
     end
-    -- coop sp start <tier>: solo with no online session, the host's run in one. A guest's run starts from the host's.
+    -- coop sp start <tier>: solo with no online session, the host's run in any SBO session we host that is not a match
+    -- lobby (its mode lines do not pass). A guest's run starts from the host's.
     function self.start(tier)
         local mode=self.poll().mode
         if mode=='guest' then return false,'coop sp start: in an online session the host starts the run' end
+        if link and link.match and link.match() then
+            return false,'coop sp start: a match lobby does not carry Survival Protocol: host a normal session'
+        end
         local role=mode=='host' and 'host' or 'solo'
         local ok,why=o.run.start(tier,role)
         if ok and role=='host' then pending=tier end
