@@ -521,9 +521,9 @@ os.date=date
 -- The line helpers live in core/line.lua: these names are its functions.
 local Line=require('core.line')
 assert(Chat.clean==Line.clean and Chat.wrap==Line.wrap and Chat.columns==Line.columns)
--- Chat.entry: the function wheel's Chat (main/functions.lua gathers it as M.chat_wheel), the pad's way to the chat
--- keyboard now that D-pad Left tapped opens nothing. Its title is the menu's Chat row word; run opens the box on its
--- keyboard (open_pad('keys')), a refusal's words shown, no box a refusal.
+-- Chat.entry: M.chat_wheel, run by the function wheel's Chat (main/functions.lua) and LB + D-pad Left (main/input.lua).
+-- Its title is the menu's Chat row word; run with no device opens the box on its keyboard (open_pad('keys')), a
+-- refusal's words shown, no box a refusal.
 do
     local T=require('ui.text')
     local asked
@@ -539,22 +539,25 @@ do
     ok,message=e.run()
     assert(ok==false and message=='chat: no chat box','no box: refused')
 end
--- SB's device a keyboard (the wheel opened by the closet key): the box opened for typing (open(), the Enter path),
--- no pad keyboard; a pad or a device not known yet: open_pad('keys') as before.
+-- The device that asked (main/functions.lua's wheel: 'key' for the closet key, 'pad' for D-pad Right; main/input.lua's
+-- LB + D-pad Left: 'pad'): a key gets the box for typing (open(), the Enter path), no pad keyboard; a pad or no device
+-- open_pad('keys'). A quiet refusal of the box (no words: again within 10 s, the root not up) gives shown false, so
+-- nothing is said.
 do
-    local keyboard,how=true
+    local how
     local box={open=function(m) how='open:'..tostring(m); return true end,
         open_pad=function(m) how='pad:'..m; return true end}
-    local e=Chat.entry(function() return box end,function() return keyboard end)
-    local ok,message=e.run()
-    assert(ok==true and message=='chat: opened' and how=='open:nil','a keyboard: the box for typing, no pad keyboard')
-    keyboard=false
-    ok=e.run()
+    local e=Chat.entry(function() return box end)
+    local ok,message=e.run('key')
+    assert(ok==true and message=='chat: opened' and how=='open:nil','a key: the box for typing, no pad keyboard')
+    ok=e.run('pad')
     assert(ok==true and how=='pad:keys','a pad: the pad keyboard')
     box.open=function() return false,'Pas de session','No session' end
-    keyboard=true
     local shown
-    ok,message,shown=e.run()
-    assert(ok==false and message=='chat: No session' and shown=='Pas de session','a keyboard refusal: its words shown')
+    ok,message,shown=e.run('key')
+    assert(ok==false and message=='chat: No session' and shown=='Pas de session','a key refusal: its words shown')
+    box.open_pad=function() return false end
+    ok,message,shown=e.run('pad')
+    assert(ok==false and message=='chat: not opened' and shown==false,'a quiet refusal: nothing to say')
 end
 stdout:write('chat_test ok\n')
