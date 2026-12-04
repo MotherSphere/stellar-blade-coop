@@ -1297,6 +1297,21 @@ int main() {
          std::vector<std::string>{"realm name 4", "realm name 4G", "realm name 4A", "realm name " + std::string(98, 'a'),
                                   "realm name  41", "realm name 41 42", "realm watch", "realm watch yes"})
       assert(parse_request(bad).command == Command::none);
+    // realm name check <hex>: a check alone, the same bytes; realm character: her stored character asked, or set to
+    // an id of 1 to 32 bytes of a-z, 0-9 and _ (online/mmo/character.h).
+    r = parse_request("realm name check 416e61204c6961");
+    assert(r.command == Command::realm && r.realm == RealmAsk::name_check && r.text == "Ana Lia");
+    r = parse_request("realm character");
+    assert(r.command == Command::realm && r.realm == RealmAsk::character && r.text.empty());
+    r = parse_request("realm character lily_stargazer");
+    assert(r.command == Command::realm && r.realm == RealmAsk::character && r.text == "lily_stargazer");
+    assert(parse_request("realm character " + std::string(32, 'a')).text.size() == 32);
+    for (const std::string &bad : std::vector<std::string>{
+             "realm name check", "realm name check ", "realm name check 4", "realm name check 4G",
+             "realm name check " + std::string(98, 'a'), "realm name check 41 42", "realm characters",
+             "realm character Kaya", "realm character lily-yorha", "realm character kaya eve",
+             "realm character  kaya", "realm character " + std::string(33, 'a')})
+      assert(parse_request(bad).command == Command::none);
     // gm: the staff module's words (online/staff/staff.h reads them), printable ASCII, "" for none.
     r = parse_request("gm kick 3 6c6167\r\n");
     assert(r.command == Command::gm && r.text == "kick 3 6c6167");

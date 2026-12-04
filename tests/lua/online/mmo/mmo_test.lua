@@ -126,4 +126,42 @@ block=m.name_block(T.en)
 assert(block.rows[1].shown==W.unknown and select(2,block.rows[1].press())==W.busy)
 status='realm=off signin=0\nname=- shown=- next=0 note=8:set why=- until=0 busy=0'
 assert(m.name_block(T.en)==nil and select(2,m.name('Lyra'))==Mmo.NAME_REFUSED)
+
+-- A name checked alone (the creator's Identity tab): its bytes as hex; its answer read from the name= line.
+asks={}
+status='realm=off signin=1\nname=set shown=4c797261 next=0 note=9:free why=- until=0 busy=0'
+assert(m.name_check('Ana Lia')==true and asks[1]=='realm name check 416e61204c6961')
+local nc,why_nc=m.name_check(('a'):rep(49))
+assert(not nc and why_nc:find('48 bytes') and #asks==1)
+assert(not m.name_check('') and not m.name_check(nil) and #asks==1)
+local ns=m.name_state()
+assert(ns.word=='free' and ns.note==9 and ns.name=='Lyra' and not ns.busy)
+status='realm=off signin=0\nname=- shown=- next=0 note=9:free why=- until=0 busy=0'
+assert(select(2,m.name_check('Lyra'))==Mmo.NAME_REFUSED and #asks==1)
+status='auth=off 0 0 0'
+assert(m.name_state()==nil)
+
+-- Her stored character (online/mmo/character.h): the chr= line read; asked with no id, set with one.
+local cl=Rule.read_character('realm=off signin=1\nname=- shown=- next=0 note=0:- why=- until=0 busy=0\n'..
+    'chr=set id=lily_rainy note=3:set busy=1\ngm=-')
+assert(cl.state=='set' and cl.id=='lily_rainy' and cl.note==3 and cl.word=='set' and cl.busy)
+cl=Rule.read_character('chr=- id=- note=0:- busy=0')
+assert(cl.state=='-' and cl.id==nil and cl.note==0 and cl.word=='-' and not cl.busy)
+assert(Rule.read_character('realm=off signin=1')==nil and Rule.read_character(nil)==nil)
+asks={}
+status='realm=off signin=1\nchr=none id=- note=2:character_unknown busy=0'
+assert(m.character()==true and asks[1]=='realm character')
+assert(m.character('lily_stargazer')==true and asks[2]=='realm character lily_stargazer')
+for _,bad in ipairs({'Kaya','lily-yorha','',('a'):rep(33),'kaya eve'}) do
+    local ok,why_bad=m.character(bad)
+    assert(not ok and why_bad==Mmo.CHARACTER_BAD)
+end
+assert(#asks==2)
+local cs=m.character_state()
+assert(cs.state=='none' and cs.id==nil and cs.note==2 and cs.word=='character_unknown')
+status='realm=off signin=0\nchr=- id=- note=0:- busy=0'
+assert(select(2,m.character('kaya'))==Mmo.CHARACTER_REFUSED and select(2,m.character())==Mmo.CHARACTER_REFUSED)
+assert(#asks==2)
+status=''
+assert(m.character_state()==nil)
 print('online.mmo mmo_test ok')

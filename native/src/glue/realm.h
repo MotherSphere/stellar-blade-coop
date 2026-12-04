@@ -23,6 +23,7 @@
 
 #include "glue/auth.h"        // Http, auth_detail::request, wide
 #include "glue/realm_crypt.h" // RealmCipher
+#include "online/mmo/character.h"
 #include "online/mmo/join.h"
 #include "online/mmo/name.h"
 #include "online/mmo/session.h"
@@ -31,7 +32,8 @@
 namespace coop::net {
 
 // One request to sbo-api with the API token: the join's POST, then the relay's IPv4 address from its 200 answer; or a
-// name call or a staff request (verb and path set by the caller). phase 0 idle, 1 running (the thread owns it), 2 done.
+// name call, a character call or a staff request (verb and path set by the caller). phase 0 idle, 1 running (the
+// thread owns it), 2 done.
 struct RealmJob {
   const wchar_t *verb = L"POST";
   std::string path = coop::mmo::kJoinPath, body, token;
@@ -67,7 +69,7 @@ inline void work(RealmJob &job) {
   WinHttpCloseHandle(session);
   job.token.clear();
   if (job.path != coop::mmo::kJoinPath)
-    return; // A name call or a staff request: its answer is all.
+    return; // A name call, a character call or a staff request: its answer is all.
   const coop::mmo::Read r = coop::mmo::read_answer(job.answer.status, job.answer.body);
   if (r.answer != coop::mmo::Answer::seat)
     return;
@@ -192,6 +194,18 @@ public:
       if (!(r.text.empty() ? namer_.show() : namer_.set(r.text)))
         return "realm name refused: a name request runs";
       return r.text.empty() ? "realm name asked" : "realm name check asked";
+    case coop::RealmAsk::name_check: // The creator's Identity tab: a check alone (online/mmo/name.h).
+      if (!coop::kSignIn)
+        return "realm name refused: SBO names need the SBO sign-in of the local test build";
+      if (!namer_.check(r.text))
+        return "realm name refused: a name request runs";
+      return "realm name check alone asked";
+    case coop::RealmAsk::character: // Her stored character: read (no id) or set (online/mmo/character.h).
+      if (!coop::kSignIn)
+        return "realm character refused: the stored character needs the SBO sign-in of the local test build";
+      if (!(r.text.empty() ? chooser_.show() : chooser_.set(r.text)))
+        return "realm character refused: a character request runs";
+      return r.text.empty() ? "realm character asked" : "realm character " + r.text + " asked";
     case coop::RealmAsk::watch: // A staff member's hidden watch: her next joins carry "watch":true.
       if (r.on && role_.empty())
         return "realm watch refused: not staff";
@@ -246,6 +260,7 @@ public:
     if (!token.empty())
       signed_once_ = true, role_ = coop::staff::role_of(token);
     names(now_ms, token, signing, sign_failed, ask, event);
+    characters(token, signing, sign_failed, ask, event);
     staff(token, signing, sign_failed, ask, event);
     if (coop::mmo::Group g = coop::mmo::group_of(me, leader, members, with_); g != group_) {
       group_ = std::move(g);
@@ -314,17 +329,18 @@ public:
   bool clock(int64_t &measured_ms) { return socket_.is_open() && session_.welcomed() && session_.clock(measured_ms); }
   bool joined(uint64_t now_ms) const { return realm_.joined(now_ms); }
   uint32_t map() const { return realm_.map(); }
-  // Whether the realm wants the sign-in to run: on, with a map, waiting to post; or a name call waits.
+  // Whether the realm wants the sign-in to run: on, with a map, waiting to post; or a name, character or staff call
+  // waits.
   bool wants_sign_in() const {
     return (realm_.wanted() && realm_.map() && realm_.phase() == coop::mmo::Phase::signing) || namer_.due() ||
-           desk_.due() || !gm_wait_.empty();
+           chooser_.due() || desk_.due() || !gm_wait_.empty();
   }
 
   // realm=... note=<n>:<word> until=<unix s> signin=<0|1> watch=<0|1>: the status line with the newest notice and its
   // count (Lua shows each new count once), a ban's end (0: none), whether this build has the sign-in (link/protocol.h's
-  // kSignIn: Lua refuses realm on where request() would) and the watch flag. Then the name=
-  // line (online/mmo/name.h) and the gm= line (online/staff/staff.h) on lines of their own; for staff, gmr= with each
-  // roster slot and its name as hex (the staff block and coop gm's confirmations show them).
+  // kSignIn: Lua refuses realm on where request() would) and the watch flag. Then the name= line (online/mmo/name.h),
+  // the chr= line (online/mmo/character.h) and the gm= line (online/staff/staff.h) on lines of their own; for staff,
+  // gmr= with each roster slot and its name as hex (the staff block and coop gm's confirmations show them).
   std::string status(uint64_t now_ms) const {
     const bool live = socket_.is_open();
     return coop::mmo::status_line(realm_.phase(), realm_.joined(now_ms), realm_.map(), live ? session_.region() : 0,
@@ -333,7 +349,8 @@ public:
                                   realm_.err()) +
            " note=" + std::to_string(note_) + ":" + (note_word_.empty() ? "-" : note_word_) +
            " until=" + std::to_string(realm_.until()) + " signin=" + (coop::kSignIn ? "1" : "0") +
-           " watch=" + (watch_ ? "1" : "0") + "\n" + namer_.status_line() + "\n" + desk_.status_line(role_) +
+           " watch=" + (watch_ ? "1" : "0") + "\n" + namer_.status_line() + "\n" + chooser_.status_line() + "\n" +
+           desk_.status_line(role_) +
            (role_.empty() ? std::string() : "\n" + roster_line());
   }
 
@@ -379,6 +396,39 @@ private:
     if (!start(name_job_)) {
       name_job_.token.clear();
       namer_.answer(0, "");
+    }
+  }
+
+  // The character calls, as the staff requests: an answer taken (a first 401 asks one fresh sign-in, a 404 is named in
+  // the log line), then the next call posted once a token holds. No call goes out in a pass that asked a sign-in.
+  void characters(const std::string &token, bool signing, bool sign_failed, Ask &ask,
+                  const std::function<void(const std::string &)> &event) {
+    if (chr_job_.phase.load(std::memory_order_acquire) == 2) {
+      chr_job_.phase.store(0, std::memory_order_relaxed);
+      const int status = chr_job_.answer.status;
+      const bool renew = chooser_.answer(status, chr_job_.answer.body);
+      chr_job_.answer.body.clear();
+      event(coop::mmo::Chooser::log_line(status));
+      if (renew) {
+        ask.renew = true;
+        return;
+      }
+    }
+    if (ask.renew || !chooser_.due() || chr_job_.phase.load(std::memory_order_acquire) != 0)
+      return;
+    if (token.empty()) {
+      if (sign_failed && !signing)
+        chooser_.drop();
+      return;
+    }
+    const coop::mmo::Chooser::Call call = chooser_.next();
+    chr_job_.verb = call.put ? L"PUT" : L"GET";
+    chr_job_.path = coop::mmo::kCharacterPath;
+    chr_job_.body = call.body;
+    chr_job_.token = token;
+    if (!start(chr_job_)) {
+      chr_job_.token.clear();
+      chooser_.answer(0, "");
     }
   }
 
@@ -492,8 +542,9 @@ private:
   coop::mmo::Session session_;
   coop::mmo::Replay replay_;
   coop::mmo::Presence place_;
-  RealmJob job_, name_job_, staff_job_;
+  RealmJob job_, name_job_, chr_job_, staff_job_;
   coop::mmo::Namer namer_;
+  coop::mmo::Chooser chooser_;
   coop::staff::Desk desk_;
   std::string role_, gm_wait_; // The stf claim of the last token; coop gm words that wait for the first sign-in.
   bool signed_once_ = false;

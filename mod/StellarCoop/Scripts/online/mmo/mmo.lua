@@ -5,7 +5,9 @@
 -- while realm is on, EVE's place and yaw (realm at), read through UE's reflection (no game memory read); it says each
 -- new notice of the native part's realm= line in the player's language. Her SBO name: coop name asks it, coop name
 -- <pseudo> sets it (the native part checks it first, online/mmo/name.h); each answer of its name= line is said in the
--- player's language; name_block() is the Online page's SBO name block. The join, the UDP session and the clock are
+-- player's language; name_block() is the Online page's SBO name block. name_check() checks a name alone and
+-- name_state() reads the answer; character() reads or sets her stored character and character_state() reads its chr=
+-- line (online/mmo/character.h): the character creator's calls. The join, the UDP session and the clock are
 -- native (online/mmo/, glue/realm.h). o: ask(line) -> ok, why; status() -> the native status text; her() -> EVE or
 -- nil; map_of(eve); place(eve) -> x, y, z (cm), yaw (degrees); tell(fn(words) -> text); log(line).
 local Rule=require('online.mmo.rule')
@@ -14,6 +16,8 @@ Mmo.USE='Use: coop realm [on|off|status|with <steamid>|with off]'
 Mmo.REFUSED='realm on: the shared world needs the SBO sign-in of the local test build'
 Mmo.NAME_REFUSED='coop name: SBO names need the SBO sign-in of the local test build'
 Mmo.NAME_BYTES=48 -- api.md: at most 48 bytes of UTF-8.
+Mmo.CHARACTER_REFUSED='character: the stored character needs the SBO sign-in of the local test build'
+Mmo.CHARACTER_BAD='character: an id is 1 to 32 bytes of a-z, 0-9 and _'
 function Mmo.new(o)
     local self={}
     local sent_map,seen_note,seen_name=nil,nil,nil
@@ -79,6 +83,31 @@ function Mmo.new(o)
         local ok,why=o.ask('realm name '..Rule.hex(text))
         return ok,ok and 'name check asked' or why
     end
+    -- A name checked alone, nothing set: the name= line's word is free when no one holds it.
+    function self.name_check(text)
+        local r=Rule.read(o.status())
+        if r and not r.signin then return false,Mmo.NAME_REFUSED end
+        if text==nil or text=='' then return false,'coop name: no name to check' end
+        if #text>Mmo.NAME_BYTES then return false,'coop name: at most '..Mmo.NAME_BYTES..' bytes' end
+        local ok,why=o.ask('realm name check '..Rule.hex(text))
+        return ok,ok and 'name check asked' or why
+    end
+    -- The name= line now (Rule.read_name's), nil before the native part wrote one.
+    function self.name_state() return Rule.read_name(o.status()) end
+    -- Her stored character: asked with no id, set with one ('eve' or a roster id).
+    function self.character(id)
+        local r=Rule.read(o.status())
+        if r and not r.signin then return false,Mmo.CHARACTER_REFUSED end
+        if id==nil then
+            local ok,why=o.ask('realm character')
+            return ok,ok and 'character asked' or why
+        end
+        if type(id)~='string' or #id>32 or not id:match('^[a-z0-9_]+$') then return false,Mmo.CHARACTER_BAD end
+        local ok,why=o.ask('realm character '..id)
+        return ok,ok and 'character '..id..' asked' or why
+    end
+    -- The chr= line now (Rule.read_character's), nil before the native part wrote one.
+    function self.character_state() return Rule.read_character(o.status()) end
     -- The Online page's SBO name block in words w (ui/kit/online_page.lua's o.blocks): her name, its state and when
     -- she may change it; select reads it again. Nothing in a build without the sign-in.
     function self.name_block(w)
