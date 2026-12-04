@@ -81,13 +81,20 @@ local s=world()
 s.installed=false
 tick(s)
 assert(asks(s)=='tiers off' and next(s.files)==nil)
--- default off: a save with no file sends tiers off once
+-- default on: a save with no file sends the full group once; set(false) writes on=0 and sends tiers off once
 s=world()
+tick(s)
+assert(asks(s)==GROUP)
+tick(s)
+assert(asks(s)=='')
+assert(s.tiers.state().want=='on' and s.tiers.state().save==true and s.tiers.state().open==0)
+assert(s.tiers.set(false))
+assert(s.files[FILE]:find('\non=0\n') and s.tiers.state().save==false)
 tick(s)
 assert(asks(s)=='tiers off')
 tick(s)
 assert(asks(s)=='')
-assert(s.tiers.state().want=='off' and s.tiers.state().save==false and s.tiers.state().open==0)
+assert(s.tiers.state().want=='off')
 
 -- the setting on: the full group, boss lines only up to SP's highest open tier, then tiers on; once
 assert(s.tiers.set(true))

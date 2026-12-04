@@ -38,13 +38,13 @@ local function ledger()
 end
 local function sum(list) local n=0 for _,e in ipairs(list) do n=n+e.amount end return n end
 
--- default off; a save with no file is off; the setting round trips
+-- default on: a save with no file is on; the setting round trips
 local f=fake(nil)
-assert(f.pay.on()==false)
-assert(f.pay.set(true))
-assert(f.pay.on()==true and Pay.new(f.io).on()==true)
-assert(f.file:match('^version=1\n') and f.file:find('\non=1\n'),f.file)
-assert(f.pay.set(false) and Pay.new(f.io).on()==false)
+assert(f.pay.on()==true)
+assert(f.pay.set(false))
+assert(f.pay.on()==false and Pay.new(f.io).on()==false)
+assert(f.file:match('^version=1\n') and f.file:find('\non=0\n'),f.file)
+assert(f.pay.set(true) and Pay.new(f.io).on()==true)
 
 -- first kills pay in full: tier n pays n, a boss 10 x tier
 f=fake(nil)

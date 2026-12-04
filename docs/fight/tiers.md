@@ -10,7 +10,7 @@ enemies and watches their deaths is not built yet: `native/src/fight/tiers/tiers
 
 ## When it is on
 
-`coop tiers on` turns it on for this co-op save. It is off by default. It stays off while:
+World tiers are on by default on every co-op save. `coop tiers off` turns them off for this save. They stay off while:
 
 - SP is not installed or has no world tier lines;
 - an online session is on;

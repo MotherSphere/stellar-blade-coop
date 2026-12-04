@@ -15,7 +15,7 @@ local function int(v,lo,hi)
 end
 local function key_ok(k) return k and k:match('^%d+%.%d+$') and k end
 
-local function blank() return {on=false,run=0,seq=0,next=1,first={},firsts={},caps={},kills={}} end
+local function blank() return {on=true,run=0,seq=0,next=1,first={},firsts={},caps={},kills={}} end
 
 -- The state of text, or nil and why when a line does not parse (a rewrite would drop it).
 local function parse(text)
