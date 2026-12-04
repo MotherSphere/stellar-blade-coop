@@ -128,13 +128,20 @@ if M.settings then
     -- The lobby's screens take them all, and on C (L4-menus-b-c 3.6) E is the right tab and Q the left one, or A on an
     -- AZERTY keyboard, where Q is left; the other of A and Q stays left. The Sessions screen takes them the same way,
     -- with F for Refresh (the key Stellar Blade binds to the UI_FaceButton_Top action its Refresh hint shows). The Create
-    -- a session screen takes the navigation keys only. E and F do nothing anywhere else.
+    -- a session screen takes the navigation keys only. E and F do nothing anywhere else. The character creator takes
+    -- them as the closet menu does (F is No on its question); on its Identity tab the text box has the keys: only the
+    -- arrows reach it.
     local function lobby_key(key,word)
         local screen=M.lobby.is_open() and M.lobby or M.open_screen()
-        if M.lobby.is_open()=='settings' or screen==M.sessions or screen==M.closet_menu then
+        local typing=screen and screen==M.character_creator and not M.lobby.is_open() and screen.typing()
+        if typing and not key:find('_ARROW$') then return end
+        if M.lobby.is_open()=='settings' or screen==M.sessions or screen==M.closet_menu
+            or screen==M.character_creator then
             if key=='E' then word='tab_right' elseif key==(M.kit.azerty() and 'A' or 'Q') then word='tab_left' end
         end
-        if key=='F' then word=(screen==M.sessions or screen==M.closet_menu) and 'refresh' or nil end
+        if key=='F' then
+            word=(screen==M.sessions or screen==M.closet_menu or screen==M.character_creator) and 'refresh' or nil
+        end
         if word and screen then screen.nav(word) end -- Closed on the game thread meanwhile: nothing.
     end
     for _,nav in ipairs({{'UP_ARROW','up'},{'W','up'},{'Z','up'},{'DOWN_ARROW','down'},{'S','down'},

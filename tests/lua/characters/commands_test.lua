@@ -157,6 +157,20 @@ for _,word in ipairs({'tachy','off','status'}) do
 end
 ok,line=bare.character('nobody')
 assert(not ok and line==USE,line)
+-- coop character pick: the character creator (o.creator()) on its Character tab, its answer given back; a word after
+-- pick is refused; no creator (no Steam link) or an off module's stub says what it needs.
+local tabs={}
+local picker=Commands.new({creator=function()
+    return {open=function(tab) tabs[#tabs+1]=tab; return false,'EVE is in a fight' end}
+end})
+ok,line=picker.character('pick')
+assert(ok==false and line=='EVE is in a fight' and tabs[1]==2,tostring(line))
+ok,line=picker.character('pick','now')
+assert(not ok and line=='Use: coop character pick' and #tabs==1,line)
+for _,creator in ipairs({function() end,function() return require('main.loader').STUB end}) do
+    ok,line=Commands.new({creator=creator}).character('pick')
+    assert(not ok and line=='coop character pick needs the Steam link and the co-op UI',tostring(line))
+end
 -- wiring (it builds characters/stage.lua, which reads characters/wear.lua's helpers)
 package.loaded.UEHelpers={GetPlayer=function() return nil end}
 local shown={}

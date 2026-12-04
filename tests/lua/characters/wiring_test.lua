@@ -4,7 +4,7 @@
 -- The characters' wiring (characters/wiring.lua) with the Steam link: M.characters.tick runs wear's tick, then the
 -- stage's; M.characters.stop gives EVE's look back on the menu stage, then leaves it, then runs wear's stop; the stage's
 -- DLL calls go through package.loadlib on the mod folder's StellarCoop.dll; a new Lua load whose first tick finds the
--- stage still entered leaves it.
+-- stage still entered leaves it. The character creator's export, uses, guards and its place in the tick and the stop.
 package.path='mod/StellarCoop/Scripts/?.lua;'..package.path
 package.loaded.UEHelpers={GetPlayer=function() return nil end}
 local order={}
@@ -66,4 +66,80 @@ answer.state=8
 M=wired()
 M.characters.tick()
 assert(table.concat(order,',')=='wear tick,state',table.concat(order,','))
+-- The character creator: exported as character_creator, built at main/ui.lua's step creator (with the Steam link).
+-- characters' uses names each module its late reads reach. The guards read M and are fed to the model: the first that
+-- fails refuses the open with its why; a lobby without arrival_held holds nothing. The wrapped tick runs the creator's
+-- tick after the stage's; the wrapped stop runs the creator's stop first.
+local W=require('characters.wiring')
+assert(table.concat(W.uses,',')=='closet,eve,fight.gunmode,online.modes.race,online.mmo,online.lobby',
+    table.concat(W.uses,','))
+assert(table.concat(W.exports,',')=='characters,character_creator',table.concat(W.exports,','))
+local U,Player=require('core.unreal'),require('core.player')
+local her,engaged_of,player_of=U.her,Player.engaged,package.loaded.UEHelpers.GetPlayer
+local eve={battle=false,seq=false}
+eve.IsBattle=function() return eve.battle end
+eve.IsAttachedToLevelSequenceWithoutPlayable=function() return eve.seq end
+local present,near=true,false
+U.her=function(p) return p end
+Player.engaged=function(e,cm) assert(e==eve and cm==3000); return near end
+package.loaded.UEHelpers.GetPlayer=function() return present and eve or nil end
+answer.state,answer.enter=8,1
+M=wired()
+local status,match,photo,paused,screen,holder='',nil,'0',false,nil,nil
+local held,busy=false,{}
+local kit={add=function() end,view=function() end,off=function() return false end,ready=function() return true end,
+    show=function() end,sound=function() end,input=function(on,who) holder=on and who or nil end,
+    holding=function(who) return holder~=nil and (who==nil or holder==who) end,paused=function() return paused end}
+M.kit,M.hud_shown,M.photo_state=kit,true,function() return photo end
+M.link.status=function() return status end
+M.link.match=function() return match end
+M.link.me=function() return 'Nine' end
+M.open_screen=function() return screen end
+M.sbo={}
+M.realm={name_state=function() end}
+M.words=function() return require('ui.text').en end
+M.riding=function() return busy.bike end
+M.doro={active=function() return busy.doro end}
+M.gun={out=function() return busy.rifle end}
+M.emote={active=function() return busy.emote end}
+M.wear={worn=function() return busy.wear end}
+W.build.creator(M,{})
+local C=M.character_creator
+local function refused(why)
+    local ok,line=C.open(2)
+    assert(ok==false and line==why and not C.is_open(),tostring(line))
+end
+M.hud_shown=false; refused('the character creator opens in the game world only'); M.hud_shown=true
+present=false; refused('EVE is not in the world yet'); present=true
+status='theater=intro'; refused('a cutscene plays'); status='theater=none'
+eve.seq=true; refused('a cutscene plays'); eve.seq=false
+photo='1'; refused('the photo mode is on'); photo='0'
+paused=true; refused('the game is paused or shows one of its screens'); paused=false
+eve.battle=true; refused('EVE is in a fight'); eve.battle=false
+near=true; refused('EVE is in a fight'); near=false
+busy.rifle=true; refused('the rifle is out: put it away first'); busy.rifle=nil
+busy.bike=true; refused('EVE rides the bike: bike_key gets her off'); busy.bike=nil
+match={}; refused('a match is on'); match=nil
+screen={}; refused('another screen of ours is open'); screen=nil -- No arrival_held yet (M9 adds it): not held.
+M.sbo.arrival_held=function() return held end
+held=true; refused('the lobby arrival is on'); held=false
+M.off_modules['online.lobby']=true; held=true
+screen={}; refused('another screen of ours is open'); screen=nil
+holder='menu'; refused('another panel of ours has the game\'s input'); holder=nil
+-- Every guard passes (the lobby off holds nothing): open on the Character tab, the screen's group holding the input.
+local ok,line=C.open(2)
+assert(ok and C.is_open() and holder=='character_creator',tostring(line))
+M.off_modules['online.lobby']=nil; held=false
+M.character_creator={tick=function() order[#order+1]='creator tick' end,
+    stop=function() order[#order+1]='creator stop' end}
+order={}
+M.characters.tick()
+assert(table.concat(order,',')=='wear tick,state,creator tick',table.concat(order,','))
+order={}
+M.characters.stop()
+assert(table.concat(order,',')=='creator stop,restore,leave,wear stop',table.concat(order,','))
+M.character_creator=C
+C.stop()
+assert(not C.is_open() and holder==nil,'coop off: closed, the input given back')
+U.her,Player.engaged,package.loaded.UEHelpers.GetPlayer=her,engaged_of,player_of
 print('characters_wiring_test ok')

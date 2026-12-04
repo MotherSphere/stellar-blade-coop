@@ -37,6 +37,18 @@ function Commands.new(o)
         if extra=='off' then return o.stage.close() end
         return o.stage.show(extra)
     end
+    -- coop character pick: the character creator (o.creator(): M.character_creator, nil without the Steam link) on
+    -- its Character tab, on the pick in coop-creator.txt.
+    local before_pick=self.character
+    function self.character(sub,extra)
+        if sub~='pick' then return before_pick(sub,extra) end
+        if extra~=nil then return false,'Use: coop character pick' end
+        local creator=o.creator and o.creator()
+        local ok,why
+        if creator then ok,why=creator.open(2) end
+        if ok==nil then return false,'coop character pick needs the Steam link and the co-op UI' end
+        return ok,why
+    end
     return self
 end
 return Commands

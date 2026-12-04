@@ -332,7 +332,7 @@ with tempfile.TemporaryDirectory() as tmp:
                               'world/maps/sboxion/npcs/npcs',
                               'characters/aside', 'characters/commands', 'characters/eve_bones', 'characters/front',
                               'characters/roster', 'characters/stage', 'characters/ui/creator',
-                              'characters/size', 'characters/wear',
+                              'characters/ui/creator_view', 'characters/size', 'characters/wear',
                               'world/xionlift/commands', 'world/xionlift/data', 'world/xionlift/engine',
                               'world/xionlift/lift', 'world/xionlift/spot',
                               'online/staff/commands', 'online/staff/hash', 'online/staff/staff',

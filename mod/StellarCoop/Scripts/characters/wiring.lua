@@ -9,11 +9,79 @@
 -- answer (ui/text's characters words), and a Stellar Closet look set aside first through the closet's exports
 -- (choices, off, wear; characters/aside.lua, kept in coop-character-closet.txt) and worn again at coop character off.
 -- An off module's stub reads nil: it holds nothing. The stage's DLL calls (coop character stage on|off) go through
--- M.characters too: its tick runs wear's tick, then the stage's (the leave asked again, the menu show); its stop gives
--- EVE's look back on the stage and leaves it, then runs wear's stop.
+-- M.characters too: its tick runs wear's tick, then the stage's (the leave asked again, the menu show), then the
+-- character creator's; its stop closes the creator, gives EVE's look back on the stage and leaves it, then runs wear's
+-- stop.
+-- The character creator (M.character_creator, characters/ui/creator_view.lua over characters/ui/creator.lua) is built
+-- at main/ui.lua's step creator with the Steam link only; coop character pick opens it on the Character tab. Its
+-- guards are read here and passed to the model as functions: EVE in the world, no map load, no cutscene, no photo
+-- mode, the game not paused, no fight, nothing of busy_of on, no match, no black hold of the lobby's arrival, no other
+-- screen of ours and no other holder of the game's input. Its pick goes to coop-creator.txt, to the SBO server
+-- (online.mmo's realm) when signed in, then on EVE through coop character.
+local made={} -- new's stage and front, for the build step.
+local NEAR=3000 -- cm: an engaged enemy that near is a fight (closet/ui/menu.lua's Menu.NEAR).
+-- characters' copy of closet/wiring.lua's busy_of.
+-- SBO's own state that holds EVE's body or her rig, read at each call: its key, then the console's words. An off
+-- module's stub reads nil: it holds nothing.
+local function busy_of(M)
+    if M.riding() then return 'bike','EVE rides the bike: bike_key gets her off' end
+    if M.doro.active() then return 'doro','the Doro look is on: coop race look off ends it' end
+    if M.gun.out() then return 'rifle','the rifle is out: put it away first' end
+    if M.emote.active() then return 'emote','coop emote plays: coop emote off ends it' end
+    if M.wear.worn() then return 'wear',"a coop wear suit is on: coop wear off suit gives the game's back" end
+end
+-- Signed in to SBO: the native part's auth= line says ok (online/auth/auth.lua reads the same line).
+local function signed(status)
+    local line=('\n'..(status or '')):match('\nauth=([^\r\n]*)')
+    return line~=nil and (line:match('^local (.*)$') or line):match('^ok ')~=nil
+end
+-- The creator's guards over M, in the order they are checked: each answers true, or false and why.
+local function guards(M)
+    local U,UE,Player=require('core.unreal'),require('UEHelpers'),require('core.player')
+    local sbo=require('main.loader').get(M,'online.lobby','sbo')
+    local function eve()
+        local ok,e=pcall(function() return U.her(UE.GetPlayer()) end)
+        return ok and e or nil
+    end
+    return {
+        function() return M.hud_shown==true,'the character creator opens in the game world only' end,
+        function() return eve()~=nil,'EVE is not in the world yet' end,
+        function()
+            local theater=(M.link.status() or ''):match('theater=(%S+)')
+            local e=eve()
+            local playing=theater and theater~='none' and theater~='fault'
+                or e~=nil and e:IsAttachedToLevelSequenceWithoutPlayable()==true
+            return not playing,'a cutscene plays'
+        end,
+        function() return M.photo_state()=='0','the photo mode is on' end,
+        function() return not (M.kit and M.kit.paused(true)),'the game is paused or shows one of its screens' end,
+        function()
+            local e=eve()
+            return not (e and (e:IsBattle()==true or Player.engaged(e,NEAR))),'EVE is in a fight'
+        end,
+        function()
+            local _,why=busy_of(M)
+            return why==nil,why
+        end,
+        function() return M.link.match()==nil,'a match is on' end,
+        function()
+            local s=sbo()
+            local held=s and type(s.arrival_held)=='function' and s.arrival_held()
+            return not held,'the lobby arrival is on'
+        end,
+        function()
+            local screen=M.open_screen()
+            if screen~=nil and screen~=M.character_creator then return false,'another screen of ours is open' end
+            if M.kit and M.kit.holding() and not (M.kit.holding('character_creator')
+                or M.kit.holding('character_creator_name')) then
+                return false,'another panel of ours has the game\'s input'
+            end
+            return true
+        end}
+end
 return {
-uses={'closet','eve'},
-exports={'characters'},
+uses={'closet','eve','fight.gunmode','online.modes.race','online.mmo','online.lobby'},
+exports={'characters','character_creator'},
 new=function(M)
 if M.link then
     M.characters=require('characters.wear').new({log=function(m) M.print('[StellarCoop][CH] '..tostring(m)..'\n') end,
@@ -35,17 +103,50 @@ if M.characters then
     function M.characters.tick()
         tick()
         stage.tick()
+        if M.character_creator then M.character_creator.tick() end
     end
     function M.characters.stop()
+        if M.character_creator then
+            local ok,e=pcall(M.character_creator.stop)
+            if not ok then M.print('[StellarCoop][CH] creator stop: '..tostring(e)..'\n') end
+        end
         local ok,e=pcall(stage.close)
         if not ok then M.print('[StellarCoop][CH] stage stop: '..tostring(e)..'\n') end
         stop()
     end
 end
-local commands=require('characters.commands').new({wear=M.characters,stage=stage})
+local commands=require('characters.commands').new({wear=M.characters,stage=stage,
+    creator=function() return M.character_creator end})
 local aside=M.link and require('characters.aside').new({log=function(m) M.print('[StellarCoop][CH] '..tostring(m)..'\n') end,
     store=M.link.store('coop-character-closet.txt'),closet=function() return M.closet end})
-return require('characters.front').new({commands=commands,wear=M.characters,aside=aside,
+local front=require('characters.front').new({commands=commands,wear=M.characters,aside=aside,
     tell=function(key,arg) M.tell(function(w) return string.format(w.characters[key],arg) end) end})
+made.stage,made.front=stage,front
+return front
 end,
+build={
+-- The creator's model and screen (main/ui.lua's step creator: the kit exists by then), with the Steam link only.
+creator=function(M,Ui)
+    local stage,front=made.stage,made.front
+    local log=function(m) M.print('[StellarCoop][CH] '..tostring(m)..'\n') end
+    local store=M.link.store('coop-creator.txt')
+    local model=require('characters.ui.creator').new({guards=guards(M),
+        signed=function() return signed(M.link.status()) end,
+        name_state=function() return M.realm.name_state() end,
+        name_check=function(text) return M.realm.name_check(text) end,
+        set_name=function(text) return M.realm.name(text) end,
+        put_character=function(id) return M.realm.character(id) end,
+        store=store,
+        put=function(id) return front.character(id) end,
+        -- EVE: the worn character off; nothing when none is worn (its notice would say so).
+        off=function() if M.characters and M.characters.worn() then return front.character('off') end end,
+        show=stage.show,restore=stage.off,leave=stage.leave})
+    M.character_creator=require('characters.ui.creator_view').new({kit=M.kit,model=model,words=M.words,log=log,
+        -- The stage's tick first: before the first tick of a Lua load, a stage still entered from an earlier load is
+        -- left, so that leave never ends this entry.
+        enter=function() stage.tick(); return stage.enter() end,
+        signed=function() return signed(M.link.status()) end,steam=function() return M.link.me() end,
+        stored=function() return store.load() end})
+end,
+},
 }

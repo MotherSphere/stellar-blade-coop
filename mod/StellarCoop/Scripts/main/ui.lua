@@ -69,6 +69,7 @@ if M.settings then
     -- The closet menu before the host's question (online.session's create step adds it): the question draws over the
     -- closet and takes its clicks.
     require('main.loader').build(M,'closet','menu',Ui)
+    require('main.loader').build(M,'characters','creator',Ui) -- The character creator, under the question too.
     require('main.loader').build(M,'online.session','create',Ui)
     require('main.loader').build(M,'online.saves','saves',Ui)
     require('main.loader').build(M,'online.lobby','screens',Ui)
