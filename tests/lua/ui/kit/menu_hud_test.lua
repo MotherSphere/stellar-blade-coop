@@ -5,7 +5,8 @@
 -- The SBO menu's HUD entry: the chat glyph, then on a pad SB's PlayStation LB and D-pad Left glyphs (pad chat, every
 -- pad: one scheme), on the keyboard the chat key's icon, right of gun mode's entry. The real entry over a fake UMG: on
 -- the keyboard the key's glyph sits on the D-pad marker's own key cell; with no such cell or no closet key the entry
--- shows none (an Image with no brush draws a white square). After a Lua reload the entry takes an earlier load's widgets again and makes none over them.
+-- shows none (an Image with no brush draws a white square). After a Lua reload the entry takes an earlier load's
+-- widgets again and makes none over them.
 package.path='mod/StellarCoop/Scripts/?.lua;'..package.path
 local H=require('ui.kit.menu_hud')
 local P='/Game/Art/UI/Texture/Interaction/'

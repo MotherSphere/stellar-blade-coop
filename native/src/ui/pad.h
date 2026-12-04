@@ -11,9 +11,9 @@
 // again. D-pad Left pressed while LB is already held opens the chat box (kChat, the maintainer's OK of Dec 2026): that
 // press starts no emote wheel and no closet tap. SB still gets LB and D-pad Left (nothing here blocks a press). View
 // held opens nothing outside our screens. D-pad Right held opens the function wheel. D-pad Left held opens the emote
-// wheel. Both wheels read the right stick's direction and whether their D-pad button is still held (dpad_held) from the last step.
-// The closet reads X, L3 and R3, the right stick and the triggers (closet/keys.h). tests/native/ui/pad_test.cpp checks
-// this file on the build machine.
+// wheel. Both wheels read the right stick's direction and whether their D-pad button is still held (dpad_held) from
+// the last step. The closet reads X, L3 and R3, the right stick and the triggers (closet/keys.h).
+// tests/native/ui/pad_test.cpp checks this file on the build machine.
 #pragma once
 
 #include <algorithm>
