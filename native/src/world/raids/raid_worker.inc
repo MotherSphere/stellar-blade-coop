@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: LicenseRef-SBO-1.0-or-later
 // SBO License 1.0 or later, in LICENSE and at github.com/MotherSphere/stellar-blade-coop; NOTICE adds a permission.
 // Part of glue/tick.cpp, one translation unit with it (see there).
-// Raid bosses, the worker's side (world/raids/raid.h): Lua's raid spawn and raid drop, and the raid status line. No
+// Raid bosses, the worker's side (world/raids/raid.h): Lua's raid spawn, raid drop and the raid status line. No
 // raid spot is read in game yet (every one in world/raids/spots.lua has no place), so a spawn is checked and refused
 // with why nospot, with no game read and no SB call. The game half (NewActor, the watch on SB's logic thread) comes
 // with the first spot read in game. Everything here runs on the worker only.

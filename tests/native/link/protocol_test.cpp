@@ -1941,8 +1941,8 @@ int main() {
         std::string("sprun start 1 ") + stage40 + "a", std::string("sprun list 1"), std::string("sprun back 1"),
         std::string("sprun go"), std::string("sprun stop"), std::string("sprun  list"), std::string("sprunlist")})
     assert(parse_request(bad).command != Command::sprun);
-  // World tiers (fight/tiers/tiers.h): on, off, a line of rates in decimal digits (0 to 10, in millionths) with three
-  // EffectTable ids, and the test word force <0-4>. Rates take no sign, exponent, comma or seventh decimal.
+  // World tiers (fight/tiers/tiers.h): on, off, the test word force <0-4> and a line of rates in decimal digits (0 to
+  // 10, in millionths) with three EffectTable ids. Rates take no sign, exponent, comma or seventh decimal.
   assert(parse_request("tiers on").command == Command::tiers && parse_request("tiers on").tiers == 1);
   assert(parse_request("tiers off\r\n").command == Command::tiers && parse_request("tiers off").tiers == 2);
   const Request tl = parse_request("tiers set 4 1.5 0.000001 7 0 2147483647");
@@ -1965,7 +1965,7 @@ int main() {
         std::string("tiers set 1  0 0 0 0 0"),
         std::string("tiers force 5"), std::string("tiers force"), std::string("tiers force boss"), std::string("tiers go")})
     assert(parse_request(bad).command != Command::tiers);
-  // Raid bosses (world/raids/raid.h): drop, and spawn with its ten fields as text, each 1 to 24 digits, dots or minus
+  // Raid bosses (world/raids/raid.h): drop and spawn with its ten fields as text, each 1 to 24 digits, dots or minus
   // signs; raid.h's parse_spawn reads their values.
   assert(parse_request("raid drop").command == Command::raid && parse_request("raid drop").raid == 2);
   const Request rs = parse_request("raid spawn 2 5004001 41 0 -1250.5 300 12.25 90 1.5 0.5");
