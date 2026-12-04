@@ -755,6 +755,10 @@ function EquipPage.new(o)
                 w=U.valid(w)
                 if w then e.hid[#e.hid+1]={w=w,full=full(w),vis=w:GetVisibility()}; w:SetVisibility(HIDDEN) end
             end
+            -- SB's salon hint bar (Zoom In/Out, Rotate, Back) drew its Back beside our page's own (game check of
+            -- 4 Dec 2026): Hidden as the pause menu's bar is. The bar the salon's find kept, no FindAllOf walk.
+            local b=salon.shown() and salon.bar and U.valid(salon.bar())
+            if b and b:IsVisible() then e.hid[#e.hid+1]={w=b,full=full(b),vis=b:GetVisibility()}; b:SetVisibility(HIDDEN) end
             return
         end
         local inven=U.valid(set.WB_Equip_Inven)

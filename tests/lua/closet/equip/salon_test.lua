@@ -795,8 +795,10 @@ return run('salon', {
         bar.IndicatorType = 'HairSalon'
         eq(Salon.find(), g) eq(walks, 2)
         eq(Salon.find(), g, 'kept') eq(walks, 2, 'no walk')
+        eq(Salon.bar(), bar, 'the kept hint bar') eq(walks, 2, 'the bar read with no walk')
         bar.IndicatorType = 'Equip'
         eq(Salon.find(), nil, 'the bar changed: walked again') eq(walks, 4)
+        eq(Salon.bar(), nil, 'no bar kept once the salon is not up')
         bar.IndicatorType = 'HairSalon'
         eq(Salon.find(), g) g.vis = 2
         eq(Salon.find(), nil, 'the grid hidden: walked again')

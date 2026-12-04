@@ -13,8 +13,8 @@
 --     options page hides the grid: the salon stays up on the live view while it does), log}
 -- log: one line per fill (its count), once a Lua load when there is no hair row or a tile is not made.
 -- owned: the set of ItemAlias names of SB's own tiles read this tick.
--- Salon.new(o) -> {tick, shown, hovered, selected, worn_alias, mark, aim, master, grid, chrome, forget, stop}: see each
--- function.
+-- Salon.new(o) -> {tick, shown, hovered, selected, worn_alias, mark, aim, master, grid, chrome, bar, forget, stop}: see
+-- each function.
 --
 -- Facts:
 --   SALON: grid WB_HairSalonGridList_C (in WB_HairSalon_Master_C), child TileView_ItemList (a UMG TileView), tiles
@@ -153,6 +153,13 @@ function Salon.find()
     end
     pcall(function() kept={g=found,g_full=full(found),bar=up,bar_full=full(up)} end)
     return found
+end
+-- The hint bar the last find kept (SALON_UP: IndicatorType HairSalon or HairSalon_Back: Zoom In/Out, Rotate, Back)
+-- while it lives by its full name, or nil. No walk: the closet's options page hides it while it shows.
+function Salon.bar()
+    local k=kept
+    local b=k and U.valid(k.bar)
+    if b and full(b)==k.bar_full then return b end
 end
 
 -- SB tile src's PROPS that read as a Lua table (one read of each for a chunk of copies), or nil.
@@ -770,6 +777,8 @@ function Salon.new(o)
         local g=up and grid and U.valid(grid.w)
         if g and full(g)==grid.full then return g end
     end
+    -- The salon's hint bar (Salon.bar) while the salon is up, or nil.
+    function self.bar() return up and Salon.bar() or nil end
     -- The SelectDetail panel (name, desc, swatches) on the live master, or nil.
     function self.detail()
         local m=self.master()

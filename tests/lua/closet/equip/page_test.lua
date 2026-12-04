@@ -153,6 +153,7 @@ local function make(w, real, opts)
     function S.grid() return s.salon_grid end
     function S.detail() return s.salon_detail end
     function S.chrome() return s.salon_chrome or {} end
+    function S.bar() return s.salon_bar end
     local ST = {shown = nil, ticks = 0, stops = 0, forgets = 0, shows = 0}
     function ST.show(c) ST.shown = c; ST.shows = ST.shows + 1; return true end
     function ST.showing() return ST.shown end
@@ -5275,6 +5276,8 @@ return run('page', {
             -- SB's salon header ('Gwen Hair Salon', '// SHOP NAME', '// HAIR STYLES'; salon widget dump 1 Dec 2026).
             s.salon_chrome = {F.widget('Text_Header_Title', 0), F.widget('Text_Header_Title_1', 0),
                 F.widget('Text_Header_Title_3', 0)}
+            -- SB's salon hint bar (Zoom In/Out, Rotate, Back): its Back drew beside the page's own Back.
+            s.salon_bar = F.widget('WB_Common_Indicator', 0)
             S.sel = row('pack:h2'); p.tick()
             eq(colour_hint(s), true, how .. ': the Colour & options hint on our tile')
             if how == 'pad' then eq(p.pad('refresh'), true)
@@ -5289,10 +5292,12 @@ return run('page', {
             eq(s.salon_grid.vis, HIDDEN, how .. ": SB's salon grid hidden under the page")
             eq(detail.vis, HIDDEN, how .. ': the SelectDetail panel hidden under the page')
             for _, w in ipairs(s.salon_chrome) do eq(w.vis, HIDDEN, how .. ": SB's salon header hidden under the page") end
+            eq(s.salon_bar.vis, HIDDEN, how .. ": SB's salon hint bar hidden under the page")
             eq(p.pad('back'), true) eq(p.showing(), false)
             eq(s.salon_grid.vis, 4, how .. ': the grid given back')
             eq(detail.vis, 0, how .. ': the SelectDetail panel given back')
             for _, w in ipairs(s.salon_chrome) do eq(w.vis, 0, how .. ": SB's salon header given back") end
+            eq(s.salon_bar.vis, 0, how .. ': the salon hint bar given back')
             -- SB's own tile: nothing.
             s.now = s.now + 1
             S.sel = nil; p.tick()
