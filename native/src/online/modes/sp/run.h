@@ -262,7 +262,9 @@ inline Why trip_guard(const Reads &r, int32_t slot_at_start) {
     return Why::notarena;
   return Why::none;
 }
-// The way out of SBO Xion (a type-5 zone with no run): the co-op slot, the shared guards.
+// The way out of SBO Xion (a type-5 zone with no run): the co-op slot, the shared guards. This side does not name the
+// map (that is world.maps.sboxion's): run.lua asks sprun back with no run only while core.where puts EVE on
+// /game/sbo_world/xion_p.
 inline Why xion_guard(const Reads &r) {
   if (!r.coop)
     return Why::coop;
