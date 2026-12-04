@@ -1921,7 +1921,10 @@ vectors, a flipped tag bit, another session and the other direction refused, the
   (let go before 0.3 s, no other D-pad direction held) making event 14 once at the release and never the wheel's
   event, D-pad Left held 0.3 s the wheel's only, LB held making no difference, another D-pad direction held during the
   press no tap, the stick held left no tap, a disconnect no tap, from `PadKeys` too; without `closet on`, a tap makes
-  no event 14, the tap from the next press once it is on;
+  no event 14, the tap from the next press once it is on; pad chat: D-pad Left pressed while LB was held at the last
+  step making event 15 once a press after its left (closet on or off), that hold making no event 13 at 0.3 s and no
+  event 14 at its release, the next D-pad Left alone the wheel's again, LB pressed after D-pad Left or in the same step
+  no event 15, from `PadKeys` too;
   X, L3 and R3 in the buttons from XInput's slots and `PadKeys`; the triggers from XInput's first pad and from
   `PadKeys` (0 to 1 as 0 to 255, clamped, the one pulled furthest, `clear()`);
 - `closet_keys_test`: the closet's reads as the DLL hands them to Lua (`closet/keys.h`): the camera's held keys as

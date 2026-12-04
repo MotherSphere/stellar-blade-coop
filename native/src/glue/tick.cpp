@@ -520,12 +520,12 @@ void set_map_hash(uint32_t hash) { map_hash_now.store(hash, std::memory_order_re
 
 
 // Called by Lua for each pad event it takes (package.loadlib(dll, "coop_pad")), in lua_CFunction's shape, the Lua state
-// ignored. The DLL links no Lua, so the event is the result count: Lua passes 14 arguments and gets that many of them
-// back, 0 for none or ui/pad.h's event 1 to 14, so this never returns more than 14. Event 12 is the SBO tabs' (RB or LB
+// ignored. The DLL links no Lua, so the event is the result count: Lua passes 15 arguments and gets that many of them
+// back, 0 for none or ui/pad.h's event 1 to 15, so this never returns more than 15. Event 12 is the SBO tabs' (RB or LB
 // at an end of the pause menu's ring, pause_tab_game.inc's hook; coop_pause_asked names the tab), posted before the
 // pads' next one; event 13 is D-pad Left held 300 ms (the emote wheel); event 14 is D-pad Left tapped (ui/pad.h's
-// kCloset), made only while Lua asks closet on. Polls the pads at most once per 8 ms, so Lua can take several events in
-// one frame. Never throws, never waits.
+// kCloset), made only while Lua asks closet on; event 15 is D-pad Left pressed with LB held (ui/pad.h's kChat, the chat
+// box). Polls the pads at most once per 8 ms, so Lua can take several events in one frame. Never throws, never waits.
 extern "C" __declspec(dllexport) int coop_pad(void *) noexcept {
   using namespace coop::pose;
   const uint64_t now = GetTickCount64();
@@ -538,7 +538,7 @@ extern "C" __declspec(dllexport) int coop_pad(void *) noexcept {
     pad.post(coop::Pad::kPauseTab);
   }
   const int event = pad.next();
-  return event >= 0 && event <= 14 ? event : 0;
+  return event >= 0 && event <= 15 ? event : 0;
 }
 
 // The emote wheel's reads while it is open, each in lua_CFunction's shape with the Lua state ignored, its answer the

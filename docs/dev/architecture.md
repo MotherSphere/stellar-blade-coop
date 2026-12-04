@@ -531,13 +531,15 @@ from the game.
   with no other D-pad direction held since its press, gives event 14 at the release: it opens the chat keyboard.
   `main/pass.lua` asks `closet on` at the first 250 ms pass while the kit is up, `closet off` once the kit is off.
   Before the first ask and after `closet off`, a tap of D-pad
-  Left gives only its left. A ring of 8 holds them; a full ring drops the newest. `PadKeys`
+  Left gives only its left. D-pad Left pressed while LB was already held at the last read gives event 15 (`kChat`, the
+  chat box) after its left: that hold gives no emote wheel event and no event 14. LB pressed with D-pad Left or after it
+  gives no event 15. A ring of 8 holds them; a full ring drops the newest. `PadKeys`
   and the XInput slots also read the right stick (`Gamepad_RightX`, `Gamepad_RightY`; `sThumbRX`, `sThumbRY`), the
   triggers (`Gamepad_LeftTriggerAxis`, `Gamepad_RightTriggerAxis`; `bLeftTrigger`, `bRightTrigger`) and X, L3 and R3
   (`Gamepad_FaceButton_Left`, `Gamepad_LeftThumbstick`, `Gamepad_RightThumbstick`), which make no event.
 - The DLL links no Lua, so each event travels as a result count. Lua calls
-  `select('#', native_pad(0,0,0,0,0,0,0,0,0,0,0,0,0,0))`: `coop_pad`, called as a Lua C function, returns n. Lua hands
-  back the top n of the 14 arguments on its stack. n is the event, 1 to 14, or 0 when the ring is empty. `main/frame.lua`
+  `select('#', native_pad(0,0,0,0,0,0,0,0,0,0,0,0,0,0,0))`: `coop_pad`, called as a Lua C function, returns n. Lua hands
+  back the top n of the 15 arguments on its stack. n is the event, 1 to 15, or 0 when the ring is empty. `main/frame.lua`
   takes at most 8 events a frame and `main/input.lua` routes them as the keys route theirs: the join popups get every
   word first while one is open, the SBO lobby's screens get the six navigation words while one is open and View closes
   it to the waiting room, the Sessions screen and the Create a session screen get every word while one is open (Y is the

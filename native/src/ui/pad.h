@@ -5,11 +5,13 @@
 // reads the pads through PadKeys (the game's own controller events, while Slate's handler is hooked) or XInput's
 // PadSlots (the fallback), steps Pad at each poll and hands Lua one event per coop_pad call.
 // The menu and the co-op saves' question take the game's input (UIOnly), so the game ignores the pad then, and UE4SS
-// binds only keyboard keys: this is the pad's only way in. In play, a tap of D-pad Left makes the closet event only
-// while Lua asks closet on (SB binds the tap to CrossKey_Left). main/pass.lua always asks closet off: the path is kept
-// unused on purpose until the maintainer decides on it. Do not wire the tap to anything again. View held opens
-// nothing outside our screens. D-pad Right held opens the function wheel. D-pad Left held opens the emote wheel. Both
-// wheels read the right stick's direction and whether their D-pad button is still held (dpad_held) from the last step.
+// binds only keyboard keys: this is the pad's only way in. In play, a tap of D-pad Left alone makes the closet event
+// only while Lua asks closet on (SB binds the tap to CrossKey_Left and UI_ShowHint). main/pass.lua always asks closet
+// off: the path is kept unused on purpose until the maintainer decides on it. Do not wire the plain tap to anything
+// again. D-pad Left pressed while LB is already held opens the chat box (kChat, the maintainer's OK of Dec 2026): that
+// press starts no emote wheel and no closet tap. SB still gets LB and D-pad Left (nothing here blocks a press). View
+// held opens nothing outside our screens. D-pad Right held opens the function wheel. D-pad Left held opens the emote
+// wheel. Both wheels read the right stick's direction and whether their D-pad button is still held (dpad_held) from the last step.
 // The closet reads X, L3 and R3, the right stick and the triggers (closet/keys.h). tests/native/ui/pad_test.cpp checks
 // this file on the build machine.
 #pragma once
@@ -74,7 +76,8 @@ public:
     kNone = 0, kUp, kDown, kLeft, kRight, kSelect, kBack, kMenu, kTabLeft, kTabRight, kBike, kRefresh,
     kPauseTab, // RB on the pause menu's last tab or LB on its first (ui/pause_tab.h): only posted, never made by step.
     kWheel,    // D-pad Left held kPadWheelHoldMs: the emote wheel.
-    kCloset    // D-pad Left tapped (let go before kPadWheelHoldMs), only with Lua's closet on (14).
+    kCloset,   // D-pad Left tapped (let go before kPadWheelHoldMs), only with Lua's closet on (14).
+    kChat      // D-pad Left pressed while LB was already held at the last step: the chat box (15).
   };
 
   // Each poll. Directions (the D-pad or the left stick) on their press; up and down again after kPadRepeatDelayMs
@@ -84,7 +87,9 @@ public:
   // D-pad Right (kBike, after its kRight) once each was held kPadMenuHoldMs, D-pad Left (kWheel, after its kLeft) once
   // it was held kPadWheelHoldMs, once a hold. With closet (Lua's closet on), D-pad Left let go before that, with no
   // other D-pad direction held since its press, is kCloset at the release. Without it, D-pad Left makes only its own
-  // events. One step's events go in event order. No pad connected forgets what was held, so the next press is a new
+  // events. D-pad Left pressed while LB was held at the last step is kChat (after its kLeft and any kTabLeft): that
+  // hold makes no kWheel and no kCloset until its release. LB pressed in the same step or later is no kChat. One step's
+  // events go in event order. No pad connected forgets what was held, so the next press is a new
   // one; the events already made stay.
   void step(const PadState &s, uint64_t now_ms, bool closet = false) {
     last_ = s.connected ? s : PadState{};
@@ -127,7 +132,7 @@ public:
         continue;
       push(static_cast<Event>(kUp + i));
     }
-    const uint16_t pressed = s.buttons & ~buttons_;
+    const uint16_t before = buttons_, pressed = s.buttons & ~buttons_;
     buttons_ = s.buttons;
     if (pressed & PadState::A)
       push(kSelect);
@@ -146,15 +151,18 @@ public:
     const bool left = s.buttons & PadState::DPAD_LEFT;
     const uint16_t others = PadState::DPAD_UP | PadState::DPAD_DOWN | PadState::DPAD_RIGHT;
     // Let go before the wheel's hold, alone all along: a diagonal is no tap.
-    const bool tapped = closet && left_.held && !left && !left_.sent && left_alone_;
+    const bool tapped = closet && left_.held && !left && !left_.sent && left_alone_ && !left_chat_;
+    const bool chat = left && !left_.held && (before & PadState::LEFT_SHOULDER);
     if (left && !left_.held)
-      left_alone_ = true;
+      left_alone_ = true, left_chat_ = chat;
     if (left && (s.buttons & others))
       left_alone_ = false;
-    if (left_.step(left, now_ms, kPadWheelHoldMs))
+    if (left_.step(left, now_ms, kPadWheelHoldMs) && !left_chat_)
       push(kWheel);
     if (tapped)
       push(kCloset);
+    if (chat)
+      push(kChat);
   }
 
   // The buttons, the right stick's sector (stick_sector) and the whole read at the last step; nothing after a step with
@@ -205,6 +213,7 @@ private:
   std::array<uint64_t, 4> next_{};       // When each held direction repeats next.
   uint16_t buttons_ = 0;                 // The last step's, for A's, B's, LB's, RB's and Y's press.
   bool left_alone_ = false;              // D-pad Left held with no other D-pad direction since its press.
+  bool left_chat_ = false;               // This D-pad Left hold began with LB held: the chat's, no wheel or tap.
   Hold back_, right_, left_; // View, D-pad Right, D-pad Left.
   PadState last_;             // The last step's read, for held() and sector().
   std::array<uint8_t, kPadRing> ring_{};

@@ -21,8 +21,8 @@ if loaded then
     if type(f)=='function' then M.native_pad=f
     else log('Native pad unavailable (no controller in the co-op menu): '..tostring(pad_why)) end
 end
--- The DLL links no Lua: its event (0 for none) is how many of these fourteen arguments it hands back.
-function M.pad() return select('#',M.native_pad(0,0,0,0,0,0,0,0,0,0,0,0,0,0)) end
+-- The DLL links no Lua: its event (0 for none) is how many of these fifteen arguments it hands back.
+function M.pad() return select('#',M.native_pad(0,0,0,0,0,0,0,0,0,0,0,0,0,0,0)) end
 -- The emote wheel's reads (ui/kit/wheel.lua), each how many of its arguments the native part hands back: coop_stick the
 -- right stick's 5 degree sector (73 arguments: 0 at rest, 73 with the game's window not in front and XInput the pad
 -- source; with the game's own controller events 73 after each change of focus until a fresh D-pad press, so a wheel

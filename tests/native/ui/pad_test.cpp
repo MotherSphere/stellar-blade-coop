@@ -5,8 +5,8 @@
 // direction's repeats (up and down only), diagonals, the stick's thresholds, the View hold, LB, RB and Y, a disconnect,
 // the ring and the Online tab's event posted into it, the slots asked at each poll and PadKeys (the game's
 // controller events as one read), PadFocus (the focus rule of pad_game.inc's poll_pad); the emote wheel's D-pad Left
-// hold, right stick sector and held buttons; the closet's D-pad Left tap (with Lua's closet on) and the X, L3, R3 and
-// trigger reads (closet/keys.h hands them to Lua).
+// hold, right stick sector and held buttons; pad chat (D-pad Left pressed with LB already held); the closet's D-pad Left
+// tap (with Lua's closet on) and the X, L3, R3 and trigger reads (closet/keys.h hands them to Lua).
 #include "ui/pad.h"
 
 #include <cassert>
@@ -43,7 +43,8 @@ int main() {
   static_assert(PadState::X == 0x4000 && PadState::LEFT_THUMB == 0x0040 && PadState::RIGHT_THUMB == 0x0080);
   static_assert(Pad::kUp == 1 && Pad::kDown == 2 && Pad::kLeft == 3 && Pad::kRight == 4 && Pad::kSelect == 5 &&
                 Pad::kBack == 6 && Pad::kMenu == 7 && Pad::kTabLeft == 8 && Pad::kTabRight == 9 && Pad::kBike == 10 &&
-                Pad::kRefresh == 11 && Pad::kPauseTab == 12 && Pad::kWheel == 13 && Pad::kCloset == 14);
+                Pad::kRefresh == 11 && Pad::kPauseTab == 12 && Pad::kWheel == 13 && Pad::kCloset == 14 &&
+                Pad::kChat == 15);
   static_assert(coop::slate::kSlots[0] == coop::slate::kHandlerVtable + 0x88 &&
                 coop::slate::kSlots[1] == coop::slate::kHandlerVtable + 0x90 &&
                 coop::slate::kSlots[2] == coop::slate::kHandlerVtable + 0x98 && coop::slate::kHandlerAt == 0x118);
@@ -662,6 +663,47 @@ int main() {
     keys.release(1000 + PadKeys::kDpadLeft, 0);
     tap.step(keys.state(), 100, true);
     assert(drain(tap) == (V{Pad::kLeft, Pad::kCloset}));
+  }
+  { // Pad chat: D-pad Left pressed while LB is already held (held at the last step) is the chat's event, after the
+    // press's left and LB's tab left. That press starts no emote wheel (no kWheel, even held 300 ms) and no closet tap
+    // (closet on or off). The release ends it: the next D-pad Left alone is the wheel's again. LB pressed after D-pad
+    // Left, or in the same step, is not the combo.
+    const uint16_t lb = PadState::LEFT_SHOULDER, left = PadState::DPAD_LEFT;
+    for (const bool closet : {false, true}) {
+      Pad pad;
+      pad.step(buttons(lb), 0, closet);
+      assert(drain(pad) == V{Pad::kTabLeft});
+      pad.step(buttons(lb | left), 16, closet);
+      assert(drain(pad) == (V{Pad::kLeft, Pad::kChat}));
+      pad.step(buttons(lb | left), 400, closet), pad.step(buttons(left), 800, closet); // LB let go: still no wheel.
+      assert(drain(pad).empty());
+      pad.step(buttons(0), 816, closet);
+      assert(drain(pad).empty()); // No closet tap at the release.
+      pad.step(buttons(left), 900, closet), pad.step(buttons(left), 1200, closet);
+      assert(drain(pad) == (V{Pad::kLeft, Pad::kWheel}));
+      pad.step(buttons(left | lb), 1216, closet), pad.step(buttons(left | lb), 1600, closet); // LB after: no chat.
+      assert(drain(pad) == V{Pad::kTabLeft});
+      pad.step(buttons(0), 1616, closet);
+      pad.step(buttons(lb | left), 2000, closet); // Both in one step: no chat.
+      assert(drain(pad) == (V{Pad::kLeft, Pad::kTabLeft}));
+      pad.step(buttons(lb | left), 2300, closet);
+      assert(drain(pad) == V{Pad::kWheel});
+      pad.step(buttons(0), 2316, closet);
+    }
+    // From PadKeys as from XInput, once a press: a second press with LB still held is a second chat event.
+    PadKeys keys;
+    for (size_t i = 0; i < PadKeys::kKeys; ++i)
+      keys.names[i] = 1000 + i;
+    Pad pad;
+    keys.press(1000 + PadKeys::kLB, 0, false);
+    pad.step(keys.state(), 0);
+    keys.press(1000 + PadKeys::kDpadLeft, 0, false);
+    pad.step(keys.state(), 16);
+    keys.release(1000 + PadKeys::kDpadLeft, 0);
+    pad.step(keys.state(), 32);
+    keys.press(1000 + PadKeys::kDpadLeft, 0, false);
+    pad.step(keys.state(), 48);
+    assert(drain(pad) == (V{Pad::kTabLeft, Pad::kLeft, Pad::kChat, Pad::kLeft, Pad::kChat}));
   }
   { // With Lua's closet off (the closet module off or not loaded), D-pad Left as without the closet: a tap makes no
     // closet event, a 300 ms hold the wheel's. Closet on from the next step: the next tap is the closet's.
