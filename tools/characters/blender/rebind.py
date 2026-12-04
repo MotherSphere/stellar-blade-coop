@@ -479,6 +479,8 @@ if JOINTMODE == 'eve':
     JC = MAP.get('joints', {}); jskip = set(JZ['skip_bones']); jkeep = set(MAP['spring']['groups'])   # her breast and hip spring weights stay
     BW0 = [dict(w) for w in BW]
     jslots = {bslots.index(s) for s in JC.get('skip_slots', [])}
+    zoff = set(JC.get('zones_off', []))   # zones whose skin keeps her own weights, by the zone table's names
+    if zoff - {z['name'] for z in JZ['zones']}: sys.exit(f'joints.zones_off names no zone: {sorted(zoff - {z["name"] for z in JZ["zones"]})}')
     me = body.data; nv = len(me.vertices); kco = np.zeros(nv * 3); me.vertices.foreach_get('co', kco); kco = kco.reshape(-1, 3)
     kue = kco @ C3 * 100.0
     lv = np.zeros(len(me.loops), int); me.loops.foreach_get('vertex_index', lv)
@@ -509,6 +511,7 @@ if JOINTMODE == 'eve':
         if miss > 0.01: FAIL.append(f'joints: {key} main joints off by {miss:.4f} cm after the fit')
     acc_t = [collections.defaultdict(float) for _ in range(nv)]; acc_f = np.zeros(nv); acc_d = np.zeros(nv); F = np.zeros(nv)
     for z0 in JZ['zones']:
+        if z0['name'] in zoff: log(f'joints: zone {z0["name"]} off by the map, her own weights stay'); continue
         for x in (('L', 'R') if 'X' in z0['joint'] else ('',)):
             z = json.loads(json.dumps(z0).replace('-X-', f'-{x}-')); name = z['name'].replace('X', x)
             fco, wd, tris, nrm = SRC[z['from']]; groups = set(z['groups'])

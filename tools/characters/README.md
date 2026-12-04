@@ -11,7 +11,7 @@ work folder you name.
 | Script | What it does |
 | --- | --- |
 | `blender/rebind.py` | Blender 5.x, background. Builds an armature with EVE's bone names, parents and local rotations. By default (`--rest eve`) her meshes are first posed onto EVE's rest directions with her own bone lengths; `--rest kaya` keeps her joint positions instead. Moves the weights by bone name through the map, copies EVE's breast and hip spring weights onto the body, keeps materials, shape keys and vertex colours. With `--hair`, cuts the hair slot out of the body and rebinds it on an SB hair rig (see below). Writes `<asset>.fbx` per mesh, `manifest.json` and `rebind.log`. Exits 1 when its self-check fails |
-| `maps/<id>.json` | One file per character: output asset names and folder, material slots in order, bones to drop, bones EVE lacks or that must follow another EVE bone and the EVE bone (or bones, with shares) that gets their weight, the slot that goes rigid on one bone, the slots and bones the joint zones leave alone (`joints`), the weight smoothing, the neck seam band, the spring weight settings |
+| `maps/<id>.json` | One file per character: output asset names and folder, material slots in order, bones to drop, bones EVE lacks or that must follow another EVE bone and the EVE bone (or bones, with shares) that gets their weight, the slot that goes rigid on one bone, the slots, bones and zones the joint zones leave alone (`joints`), the weight smoothing, the neck seam band, the spring weight settings |
 | `maps/joint_zones.json` | The joint zones of `--joints eve`, for any character: each zone's joint, its end joints, its main bones, its sizes in cm, the EVE body its weights come from and its diffusion time; the slots of `CH_P_EVE_08` that count as skin and the EVE spring and Kawaii bones no weight may land on |
 | `maps/<id>_hair.json` | The hair mesh: its asset name, the body slot it comes from, its material slot, the SB hair rig's skeleton, the socket and relative rotation the hair rows of `EquipmentTable` use on `SBHair` (all 14 `Hair_*_Part1` rows: `Bip001-Head`, position 0, rotation -90, 0, -90; no row wears `EVE_HR_Nier_03`), the rig's AnimBP class, the rig root for her head bone and one rig chain per hair chain of hers |
 | `unreal/import_cook.py` | Run with plain Python. Makes a content-only Unreal 4.26 project named `SB` when the folder has none, imports the FBX files on a stand-in of EVE's skeleton into the map's folder, then cooks that folder for `LinuxNoEditor` from an empty output folder. A cook whose log does not end in `Success - 0 error(s)` stops the run |
@@ -60,8 +60,9 @@ work folder you name.
   take the mean of the two, bone sides swapped, so both sides bend alike. Her breast and hip spring weights (the map's
   spring groups) get back the exact weight they had before the zones. EVE's spring and Kawaii bones of the zone table
   carry no weight. The map's
-  `joints` lists the slots the zones skip and the bones whose vertices keep their own weights (the belt straps). The
-  log gives each zone's vertex count, the distance from her skin to EVE's and the left/right weight difference.
+  `joints` lists the slots the zones skip, the bones whose vertices keep their own weights (the belt straps) and the
+  zones that stay off (`zones_off`, by their names in the zone table, `X` for both sides). The log gives each zone's
+  vertex count, the distance from her skin to EVE's and the left/right weight difference.
   `--joints kaya` keeps her own weights everywhere.
 - Smoothing (map `smooth`): each body and face vertex moves its weights toward its neighbours' mean, for the given
   number of passes. It spreads sharp weight steps that tear the skin in deep bends. Vertices at one spot (the UV and
