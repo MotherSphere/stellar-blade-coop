@@ -93,7 +93,9 @@ key('F5'); assert(not screen():find('Survival Protocol',1,true),'A catalogue wit
 disk.files[CATALOGUE]='version=1\nsbo=1\ntier=1|1|Stage_a|One\n'
 clock=clock+2.5
 key('F5'); to('Survival Protocol')
-assert(screen():find('Join with a code||normal\nMODES||disabled\nSurvival Protocol||focus\nSETTINGS',1,true),screen())
+-- World tiers' page is titled while SP is installed; Raid bosses' only once the catalogue has raid lines.
+assert(screen():find('Join with a code||normal\nMODES||disabled\nSurvival Protocol||focus\nWorld tiers||normal\n'
+    ..'SETTINGS',1,true),screen())
 key('RETURN')
 assert(menu_view.title.s=='Survival Protocol' and screen()=='Runs||disabled\nNot available now||focus\n'
     ..'Online||disabled\nHost (2 players)||normal\nJoin a friend||normal',screen())
