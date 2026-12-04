@@ -448,6 +448,7 @@ function Page.new(o)
     local slots={list={},rows={}}
     -- The item under the mouse at the last look ('list1', 'row3'; nil: none; false: no look yet); when to look again.
     local hover,hover_at=false,0
+    local hover_x,hover_y=nil,nil -- The pointer at the last look: only a moved pointer looks again.
     local refresh_at=0 -- When the state is read again (tick); 0 at each show.
     -- The slider row a left press began on ({row, id}; false: a press on anything else; nil: up); the direction held
     -- ({word, since, done}) and whether none was held since the show (hold).
@@ -1094,6 +1095,12 @@ function Page.new(o)
         if now<hover_at or cur.capturing then return end
         hover_at=now+Page.HOVER
         local ok,why=pcall(function()
+            -- A resting pointer looks at nothing: the keys change the rows under it (a category, a scroll), so the
+            -- item under it changes without the mouse moving (game run of 4 Dec 2026: up in the list put the cursor
+            -- in the rows under the parked mouse).
+            local x,y=o.pointer()
+            if hover~=false and x==hover_x and y==hover_y then return end
+            hover_x,hover_y=x,y
             local kind,i=under()
             local key=kind and kind..i
             local moved=hover~=false and key~=hover

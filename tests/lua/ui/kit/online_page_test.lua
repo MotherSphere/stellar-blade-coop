@@ -514,6 +514,21 @@ page.tick(40.5); assert(pane()=='Controls')
 n=#sounds
 mouse=nil
 page.tick(40.6); assert(pane()=='Controls' and not page.off() and #sounds==n,'Off everything: no sound')
+-- A resting mouse with the keys changing the category under it: the rows the mouse sits over change, the mouse did not
+-- move, so the cursor stays in the list (game run of 4 Dec 2026: up from Shared world to Session put the cursor in the
+-- rows under the parked mouse).
+for _=1,4 do page.nav('up') end
+assert(pane()=='Session')
+mouse={row_at(6,CONTROLS_HEADS)} -- Below Session's last row; Controls' 6th line is a row.
+page.tick(40.7); assert(pane()=='Session','Over nothing')
+for _=1,4 do page.nav('down') end
+assert(pane()=='Controls')
+page.tick(40.8); assert(pane()=='Controls','The keys moved the category under a resting mouse: the cursor stays')
+mouse={mouse[1]+5,mouse[2]}
+page.tick(40.9); assert(pane()~='Controls','The mouse moved on the row: it takes the cursor')
+for _=1,2 do page.nav('back') end
+mouse=nil
+page.tick(41)
 -- visibility(): SB's eight page widgets by name.
 assert(page.visibility()=='WB_Equip_Set=Hidden WB_QuestJournal=Hidden WB_Map_Set=Hidden WB_Bag_Set=Hidden '
     ..'WB_NewSkill_Master=Hidden WB_Album_Set=Hidden WB_Manual_Set=Hidden WB_GameMenu_Setting=Collapsed',
