@@ -133,7 +133,10 @@ work folder you name.
   map's `weights_from` and is run with `--hair-mesh <the rig mesh glb>`. A vertex held by her root bone alone then
   takes the weights of the nearest vertices of that mesh (inverse distance over `neighbours`, 8). The map's `fit`
   (3 x 4, component space, cm) first moves the rig mesh and its ref pose onto her hair. The rig bones then sit where
-  that moved ref pose has them. Rig bones the mesh lacks keep the skeleton's offsets and get no weight.
+  that moved ref pose has them. Rig bones the mesh lacks keep the skeleton's offsets and get no weight. With
+  `root_from_mesh` in `weights_from`, the rig root also takes the turn of the rig mesh's ref pose instead of the
+  skeleton's. Kawaii limits driven by the root then sit on her head where they sit on the rig mesh
+  (`EVE_HR_01`: its mesh and its skeleton turn `Root` 90 degrees apart).
 - The rig's AnimBP then simulates her strands. No AnimBP is cooked: the mesh is worn with the game's own class.
 
 ## Commands

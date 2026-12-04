@@ -29,6 +29,7 @@
 # goes to the rig bones by the share of her bone's span each one covers. Her root bone's weight goes to the rig root.
 # A hair map's weights_from (her hair has no strand bones) gives the vertices on her root bone the weights of the rig's
 # own mesh (--hair-mesh), moved by the map's fit, and puts the rig bones where that moved mesh's ref pose has them.
+# Its opt-in root_from_mesh also gives the rig root the turn of that mesh's ref pose.
 # Without --face only the body is rebuilt (a character whose head is part of her body, as a helmet). A map's 'base' names
 # a skeleton family's map next to it (bonemaps/<family>.json): its bones and drop apply under the map's own.
 # A map's 'chains' lays her skirt chains on the skirt chains of an EVE suit the same way (EVE's bone names), its
@@ -843,18 +844,20 @@ if HAIR:
     WF = HAIR.get('weights_from')
     if WF:   # the rig's other bones sit where its mesh's ref pose has them (that mesh's frame), moved by the same fit
         if '--hair-mesh' not in A: sys.exit('the hair map has weights_from: pass the rig mesh glb with --hair-mesh')
-        _, RW0, hg = glb_joints(arg('--hair-mesh')); fit = np.array(WF['fit'], float)
+        RL0, RW0, hg = glb_joints(arg('--hair-mesh')); fit = np.array(WF['fit'], float)
         off = [n for i, n in enumerate(HN) if HPI[i] >= 0 and n not in target and n not in RW0]
         for i, n in enumerate(HN):
             if HPI[i] >= 0 and n not in target and n in RW0: target[n] = fit[:, :3] @ RW0[n][:3, 3] + fit[:, 3]
         if off: log(f'hair: {len(off)} rig bones are not in the rig mesh and keep the skeleton offsets (no weight lands on them): {off}')
     HW, HBONES = {}, []
     for i, n in enumerate(HN):   # rotations and scales stay the rig's; chain bones move onto her strands
-        t, q, s = ref_local(hj, i); pn = HN[HPI[i]] if HPI[i] >= 0 else None
+        t, q, s = ref_local(hj, i); pn = HN[HPI[i]] if HPI[i] >= 0 else None; src = 'skeleton'
+        if pn is None and WF and WF.get('root_from_mesh'):   # the rig mesh's root turn: its limits sit on the head as on the rig mesh
+            q = tuple(float(x) for x in RL0[n][1][1]); src = 'rig mesh'
         if n in target: t = (np.linalg.inv(HW[pn]) @ np.append(target[n], 1.0))[:3]
         HW[n] = (HW[pn] if pn else np.eye(4)) @ trs(t, q, s)
         HBONES.append({'name': n, 'parent': pn, 't': [float(x) for x in t], 'q': [float(x) for x in q], 's': [float(x) for x in s],
-                       'source': 'skeleton', 'rule': 'character position' if n in target else 'skeleton',
+                       'source': src, 'rule': 'character position' if n in target else src,
                        'world': [float(x) for x in HW[n][:3, 3]], 'kaya': [float(x) for x in target[n]] if n in target else None})
     log('hair bones', len(HN), '; on her strands', len(target))
     me = hair.data; R = C3 @ T[:3, :3] @ C3; Mb = Matrix.Identity(4)
