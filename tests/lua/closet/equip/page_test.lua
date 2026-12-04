@@ -1657,6 +1657,22 @@ return run('page', {
         same(R.opens, {'presets'}, 'moved onto the tile: no open')
         B.hover_id = nil; s.now = 9; p.tick()
     end,
+    -- Measured in game (5 Dec 2026: 'f_input 504.0' to 741 ms on each grid click on none of ours, the pause menu's tabs
+    -- among them): sb_hovered walks SB's whole grid. It is read only when our tile shows the hover after the click.
+    a_grid_click_reads_sbs_hover_only_when_ours_comes = function()
+        local p, s, L, _, _, B, R = make({})
+        L.kind = nil; s.W.inven.vis = 1; p.tick()
+        B.info = function() return 'presets copy 0/0, button 0' end
+        local reads = 0
+        B.sb_hovered = function() reads = reads + 1; return false end
+        s.now = 1; p.tick()
+        eq(p.click('left'), false) eq(reads, 0, 'no walk at the click')
+        s.now = 1.1; p.tick() eq(reads, 0, 'none while no tile of ours shows the hover')
+        s.now = 1.2; p.tick() s.now = 1 + EquipPage.CLICK_FOCUS + 0.1; p.tick() eq(reads, 0, 'none at the window end')
+        p.click('left')
+        B.hover_id = 'presets'; s.now = 2.1; p.tick()
+        eq(reads, 1, 'read once our tile shows the hover') same(R.opens, {'presets'})
+    end,
     a_click_that_sbs_list_took_opens_no_page_over_it = function()
         local p, s, L, _, _, B, R = make({})
         L.kind = nil; s.W.inven.vis = 1; p.tick()
