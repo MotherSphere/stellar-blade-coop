@@ -6,7 +6,7 @@
 // place sample and the newest action record with its arrival. One writer (the worker's realm_pass, through
 // glue/tick.h's realm_table_write), one reader (the game thread, online/mmo/bodies/bodies_game.inc). A sequence
 // counter guards the copy, the weather's way (glue/tick/weather_worker_shared.inc): odd while the worker writes; the
-// reader copies when the counter is even and changed, and refuses a copy the writer touched. It never waits.
+// reader copies when the counter is even and changed. It refuses a copy the writer touched. It never waits.
 #pragma once
 
 #include "online/mmo/acts/latest.h" // Act

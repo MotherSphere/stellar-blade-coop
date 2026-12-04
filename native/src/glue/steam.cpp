@@ -946,8 +946,6 @@ int64_t utc_now_ms() {
   return int64_t((t - 116444736000000000ULL) / 10000);
 }
 
-// The shared world's pass, right after auth_pass() with the same now_ms: the join, the session, a sign-in asked for
-// the realm, a renewal after a 401. coop off leaves the session.
 // The realm's 256 body slots at each realm pass, with or without a session: the mirror slot from her own sender while
 // realm mirror holds a look (none after coop off), coop-realm-bodies.txt when the feed says so, the table to the game
 // thread. S4 adds the session's mid and far slots.
@@ -976,6 +974,8 @@ void realm_bodies() {
   drawn = any;
 }
 
+// The shared world's pass, right after auth_pass() with the same now_ms: the join, the session, a sign-in asked for
+// the realm, a renewal after a 401. coop off leaves the session.
 void realm_pass(uint64_t now_ms) {
   realm_bodies(); // Before coop off's return: the set goes empty once, so Lua frees the bodies.
   if (switched_off) {

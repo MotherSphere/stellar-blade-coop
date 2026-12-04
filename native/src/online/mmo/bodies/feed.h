@@ -7,7 +7,7 @@
 //   gen <n>
 //   b <slot> <f|s> <who> <look> <outfit: 48 hex> <name: hex of its UTF-8 bytes, or ->
 // one b line per slot with tier 1 (f) or 2 (s), slots ascending. It is written when the set of slots, a who, a look,
-// an outfit, a name or a tier changed, at most twice a second, and never while no slot was ever drawn. Pure:
+// an outfit, a name or a tier changed, at most twice a second. It is never written while no slot was ever drawn. Pure:
 // tests/native/online/mmo/bodies/feed_test.cpp checks it.
 #pragma once
 
