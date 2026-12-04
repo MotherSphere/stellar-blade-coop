@@ -5116,6 +5116,9 @@ return run('page', {
         p.tick() eq(c.tops, 3, 'once an open') eq(c.released, 1, 'the page open: the hold kept')
         p.pad('back') p.tick() eq(c.tops, 4, 'the grid on the Presets tile again') eq(c.released, 1, 'still held')
         B.focus_id = 'head'; p.tick() p.pad('select') eq(c.released, 3, 'the Head tile and its page release it')
+        -- Final check of 298db9a2: SB's own tile (no id of ours) releases it too, so SB's slot close-up stays SB's.
+        p.pad('back') B.focus_id = 'presets'; p.tick() local held = c.released
+        B.focus_id = nil; p.tick() eq(c.released, held + 1, "SB's tile: the top view's hold released")
         -- The key and the mouse open the page the same way (a click opens it with no focus change).
         for _, how in ipairs({'key', 'click'}) do
             local d = fake_cam()

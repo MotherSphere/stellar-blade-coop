@@ -3298,8 +3298,9 @@ function EquipPage.new(o)
                 focus={id=f}
                 -- SB's camera stays on its last tile's close-up there (closet/equip/camera.lua's TOP).
                 if f=='presets' and not sb_list_shown() and cam.top_view then cam.top_view()
-                -- Another tile focused: SB's own slot camera there (camera.lua's TOP_HOLD released).
-                elseif f and cam.top_view then cam.top_view(false) end
+                -- Another tile focused, ours or SB's (f nil on the grid): SB's own slot camera there (camera.lua's
+                -- TOP_HOLD released).
+                elseif (f or #stack==0) and cam.top_view then cam.top_view(false) end
                 -- Focused after a left click that found no button (Slate's focus came after the click's read).
                 if f and clicked and clock()-clicked<=EquipPage.CLICK_FOCUS then
                     clicked=nil
