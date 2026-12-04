@@ -11,7 +11,9 @@
 -- does: tier n gets SP's TIERS[n] colour, a boss its tier's. A class with a body tint gets the tint x 1.8 and the glow
 -- colour; any other class the glow colour at glow power 4. SB makes each slot a MaterialInstanceDynamic on the first
 -- call. The slot materials are saved before the first paint: off, faulted or stop() (coop off) set them back at once,
--- an actor that left the list gets them back 8 s later (its death dissolve done; SB pools bodies). Held makes no call.
+-- an actor that left the list gets them back 8 s later (its death dissolve done; SB pools bodies). Held and a status
+-- with no tiers state (a refused read) make no call. UE4SS gives a new object for each property read, so a mesh is
+-- known by its address.
 -- The game's parts, read in Ghidra (SB-Win64-Shipping.exe, build 26123051):
 --   ACharacter.Mesh: property params 0x14651b540 (name 0x145bd1ca0 "Mesh", an object property at +0x328, class
 --     SkeletalMeshComponent through 0x140edc3b0 -> 0x144923a70), in ACharacter's property list 0x14651b920.
@@ -40,7 +42,7 @@ local HAS_BASE_TINT={
 function Paint.new(o)
     local U=o.U
     local self={}
-    local records={} -- by address: {actor, mesh, saved (slot materials from 0), count, tier, mid, left_at}
+    local records={} -- by address: {actor, mesh, mesh_at, saved (slot materials from 0), count, tier, mid, left_at}
     local found={}   -- by address: actors of the last scan still to paint
     local failed={}  -- by address: an engine call raised; no retry until it leaves the list
     local said={}    -- classes whose error was logged
@@ -54,7 +56,8 @@ function Paint.new(o)
         records[address],found[address]=nil,nil
     end
     local function restore(address,r)
-        if U.valid(r.actor) then
+        -- The mesh too: streaming may have dropped it (a call on a freed component is not caught by pcall).
+        if U.valid(r.actor) and U.valid(r.mesh) then
             for i=0,r.count-1 do pcall(function() r.mesh:SetMaterial(i,r.saved[i]) end) end
         end
         forget(address)
@@ -69,11 +72,14 @@ function Paint.new(o)
         if not colour then return end
         local ok,e=pcall(function()
             local mesh=assert(U.valid(actor.Mesh),'no mesh')
+            local mesh_at=U.address(mesh)
             local r=records[address]
+            -- Another mesh (streaming made it again): its own materials are the ones to give back.
+            if r and r.mesh_at~=mesh_at then r=nil end
             if not r then
                 local saved,count={},mesh:GetNumMaterials()
                 for i=0,count-1 do saved[i]=U.valid(mesh:GetMaterial(i)) end
-                r={actor=actor,saved=saved,count=count}
+                r={actor=actor,saved=saved,count=count,mesh_at=mesh_at}
                 records[address]=r
             end
             r.mesh,r.tier=mesh,mark.tier
@@ -98,8 +104,8 @@ function Paint.new(o)
             o.log('world tiers: '..class..' not coloured: '..tostring(e))
         end
     end
-    -- The slot-0 check of one record: an actor gone is forgotten with no call; a slot 0 that is not our instance
-    -- (streaming made the mesh again, or SB set its own material) is painted again.
+    -- The slot-0 check of one record: an actor gone is forgotten with no call; another mesh, or a slot 0 that is not
+    -- our instance (SB set its own material), is painted again.
     local function check(address,mark)
         local r=records[address]
         if not U.valid(r.actor) then return forget(address) end
@@ -107,14 +113,14 @@ function Paint.new(o)
         local ok,again=pcall(function()
             local mesh=U.valid(r.actor.Mesh)
             local m=mesh and U.valid(mesh:GetMaterial(0))
-            return mesh~=r.mesh or (m and U.address(m))~=r.mid
+            return not mesh or U.address(mesh)~=r.mesh_at or (m and U.address(m))~=r.mid
         end)
         if ok and again then paint(address,r.actor,mark) end
     end
 
     local function pass(state,list)
-        if state~='on' and state~='held' then return restore_all() end
-        if state=='held' then return end
+        if state=='off' or state=='faulted' then return restore_all() end
+        if state~='on' then return end -- held, or no tiers state this pass
         local now=o.clock()
         local listed={}
         for _,m in ipairs(list) do listed[m.addr]=m end

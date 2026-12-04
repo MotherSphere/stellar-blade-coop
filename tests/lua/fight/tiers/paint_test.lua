@@ -4,7 +4,9 @@
 -- fight/tiers/paint.lua: the colour per tier (bosses as their tier), the body tint of the listed classes, the glow of
 -- the others, 4 paints a pass, one actor scan a second, held makes no call, off and stop() give the saved materials
 -- back, the 8 s restore after an actor leaves the list, the slot-0 repaint and the invalid actor forgotten. A fake U
--- with actors, meshes, materials and a call log; neutral names.
+-- with actors, meshes, materials and a call log; neutral names. As UE4SS, each read of an actor's Mesh gives a new
+-- object for the same component (its address is the same); a status with no tiers state makes no call; a mesh made
+-- again is saved anew.
 package.path='mod/StellarCoop/Scripts/?.lua;'..package.path
 FName=function(s) return s end
 local Paint=require('fight.tiers.paint')
@@ -16,7 +18,8 @@ local function material(name)
     return {name=name,address=next_address}
 end
 local function mesh(id,n)
-    local m={id=id,slots={}}
+    next_address=next_address+0x10
+    local m={id=id,slots={},address=next_address}
     for i=0,n-1 do m.slots[i]=material(id..'.m'..i) end
     function m:GetNumMaterials() calls[#calls+1]={'num',self.id} return n end
     function m:GetMaterial(i) calls[#calls+1]={'get',self.id,i} return self.slots[i] end
@@ -37,7 +40,9 @@ local function mesh(id,n)
     return m
 end
 local function actor(address,class)
-    local a={address=address,class=class,Mesh=mesh('mesh'..address,2)}
+    -- a.mesh is the component; a.Mesh a new object over it at each read.
+    local a=setmetatable({address=address,class=class,mesh=mesh('mesh'..address,2)},
+        {__index=function(self,k) if k=='Mesh' then return setmetatable({},{__index=rawget(self,'mesh')}) end end})
     function a:GetClass()
         return {GetFName=function() return {ToString=function() return class end} end}
     end
@@ -80,11 +85,14 @@ p.tick('on',{{tier=1,boss=false,addr=0xa1}})
 assert(near(find('vector','mesh161','Base Color Tint'),0.18,1.8,0.27))
 assert(near(find('vector','mesh161','EmissiveColor'),0.10,1.00,0.15))
 assert(count('scalar')==0)
--- painted once: the next passes make no paint call
+-- painted once: the next passes (each Mesh read a new object) make no paint call
 calls={}
-t=t+0.25
-p.tick('on',{{tier=1,boss=false,addr=0xa1}})
+for _=1,8 do t=t+0.25 p.tick('on',{{tier=1,boss=false,addr=0xa1}}) end
 assert(count('vector')==0 and count('scalar')==0)
+-- a status with no tiers state (a refused read): no call, the colour stays
+calls={}
+p.tick(nil,{})
+assert(#calls==0 and a.mesh.slots[0].mid)
 
 -- tier 3 on another class: red glow and glow power 4; a boss of tier 2: blue
 p=new()
@@ -194,11 +202,38 @@ assert(count('vector')==0 and count('set')==0)
 -- an engine error: logged once per class, the actor left unpainted until it leaves the list
 p=new()
 a=actor(0xa1,'Y_C')
-a.Mesh.SetScalarParameterValueOnMaterials=function() error('no such parameter') end
+a.mesh.SetScalarParameterValueOnMaterials=function() error('no such parameter') end
 actors={a}
 one={{tier=1,boss=false,addr=0xa1}}
 for _=1,8 do t=t+1.25 p.tick('on',one) end
 assert(#logs==1 and logs[1]:find('Y_C',1,true),logs[1])
+
+-- a mesh made again: painted again, its own materials saved; stop() gives those back and leaves the old mesh alone
+p=new()
+a=actor(0xa1,'X_C')
+actors={a}
+one={{tier=1,boss=false,addr=0xa1}}
+p.tick('on',one)
+local old=a.mesh
+a.mesh=mesh('again',2)
+first0=a.mesh.slots[0]
+calls={}
+t=t+0.25
+p.tick('on',one)
+assert(count('vector','again')==1 and count('num','again')==1)
+calls={}
+p.stop()
+assert(count('set','again')==2 and count('set',old.id)==0 and a.mesh.slots[0]==first0)
+
+-- a mesh no longer valid at a restore: no call on it
+p=new()
+a=actor(0xa1,'X_C')
+actors={a}
+p.tick('on',one)
+a.mesh.gone=true
+calls={}
+p.stop()
+assert(count('set')==0)
 
 -- stop() gives every record back
 p=new()
