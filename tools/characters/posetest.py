@@ -7,7 +7,14 @@
 #
 #   blender -b --factory-startup --python-exit-code 1 -P posetest.py -- --build <rebind.py out folder>
 #     --eve-skeleton <CH_P_EVE_01_Skeleton.json> --eve-body <CH_P_EVE_08.glb> --eve-face <CH_P_EVE_Face_Jali3.glb>
-#     --out <table.txt>
+#     --out <table.txt> [--face <glb>]
+#
+# --face <glb>: a game face worn as it is on Mesh_Face, for a build without a face of its own (EVE's CH_P_EVE_Face_Jali3
+# on Olivia). Mesh_Face is master-posed to the body (DESIGN.md: SetMasterPoseComponent). UE 4.26 gives each of its
+# bones the body's transform of the same name and a bone the body lacks its own ref local under its parent
+# (UpdateRefToLocalMatricesInner, SkeletalRender.cpp 203-270); skin = that x the face's own inverse ref. Its rest is
+# where it lands on the body at rest: stretch, seam and split gaps of the poses are measured from there. The rest pose
+# prints how far that rest is from the face's bind (edge stretch, joint error) and how close its border comes to the body.
 #
 # Bone transforms per pose (AnimCompressionTypes.cpp 800-818 and FAnimationRuntime::RetargetBoneTransform):
 # rotation = the ref rotation (CH_P_EVE_08's mesh ref, else the skeleton's) turned by the pose; translation = the
@@ -91,12 +98,13 @@ def glb_mesh(path):
     for pr in prims:
         tris.append(accessor(g, pr['indices']).reshape(-1, 3).astype(int) + off); off += j['accessors'][pr['attributes']['POSITION']]['count']
     tris = np.concatenate(tris)
-    ed = np.unique(np.sort(np.concatenate([tris[:, [0, 1]], tris[:, [1, 2]], tris[:, [2, 0]]]), axis=1), axis=0)
+    eds, cnt = np.unique(np.sort(np.concatenate([tris[:, [0, 1]], tris[:, [1, 2]], tris[:, [2, 0]]]), axis=1), axis=0, return_counts=True)
+    ed = eds   # border: edges of one triangle
     bones = list(loc); bi = {n: i for i, n in enumerate(bones)}
     mats = [j['materials'][pr['material']]['name'] if 'material' in pr else '' for pr in prims]
     slot = np.repeat(np.arange(len(prims)), [j['accessors'][pr['attributes']['POSITION']]['count'] for pr in prims])
     return {'name': 'EVE CH_P_EVE_08', 'loc': loc, 'co': co, 'idx': np.vectorize(lambda a: bi[names[a]])(jo), 'w': w,
-            'bones': bones, 'edges': ed, 'border': None, 'acc': np.array(['_Acc' in mats[k] for k in slot])}
+            'bones': bones, 'edges': ed, 'border': np.unique(eds[cnt == 1].ravel()), 'acc': np.array(['_Acc' in mats[k] for k in slot])}
 E08 = glb_mesh(arg('--eve-body')); EFACE = glb_mesh(arg('--eve-face'))
 def base_rot(n):
     """The ref rotation the pose turns: CH_P_EVE_08's mesh ref when it has the bone under the same parent, else the skeleton's."""
@@ -121,6 +129,9 @@ def blend_mesh(part):
     return {'name': f'{man["character"]} {part}', 'loc': kloc, 'co': co, 'idx': np.vectorize(lambda a: bi[gn[a]])(idx), 'w': w,
             'bones': bones, 'edges': ed, 'border': border}
 KBODY, KFACE = blend_mesh('body'), blend_mesh('face') if 'face' in man['parts'] else None
+if '--face' in A:
+    if KFACE: sys.exit('--face is for a build without a face')
+    KFACE = dict(glb_mesh(arg('--face')), name=f'{man["character"]} face (as it is)', master=True)
 
 # ---- poses: local turns computed on EVE's ref, the same for both meshes ----
 def world(loc, local_fn):
@@ -187,11 +198,18 @@ def build_pose(ops):
     return D
 
 # ---- skin, measures ----
-def skin(m, D):
-    Wp, Wr = world(m['loc'], anim_local(m, D)), world(m['loc'], ref_local(m))
+def skin(m, D, bWp=None):
+    Wr = world(m['loc'], ref_local(m))
+    if m.get('master'):   # master-posed: the body's transform by name, else the ref local under the parent
+        rl, Wp = ref_local(m), {}
+        def f(n):
+            if n not in Wp: pn = m['loc'][n][0]; Wp[n] = bWp[n] if n in bWp else (f(pn) if pn else np.eye(4)) @ rl(n)
+            return Wp[n]
+        for n in m['loc']: f(n)
+    else: Wp = world(m['loc'], anim_local(m, D))
     Sk = np.array([(Wp[n] @ np.linalg.inv(Wr[n]))[:3] for n in m['bones']])
-    v = np.concatenate([m['co'], np.ones((len(m['co']), 1))], 1)
-    out = np.zeros_like(m['co'])
+    co = m.get('bind', m['co']); v = np.concatenate([co, np.ones((len(co), 1))], 1)
+    out = np.zeros_like(co)
     for s in range(m['w'].shape[1]): out += m['w'][:, s, None] * np.einsum('vij,vj->vi', Sk[m['idx'][:, s]], v)
     return out, Wp, Wr
 ROOTS = {'Bip001-Neck': 'neck', 'Ab-NeckSub': 'neck', 'Bip001-Head': 'head', 'Bip001-Spine': 'torso', 'Bip001-Pelvis': 'hips'}
@@ -214,7 +232,15 @@ def joint_errors(m, Wp, Wr):
     return out
 
 # face border vertices over the body's neck, each with its nearest body vertex at rest
-bco = KBODY['co']; SEAM = (np.zeros(0, int), np.zeros(0, int))
+bco = KBODY['co']; SEAM = (np.zeros(0, int), np.zeros(0, int)); WORN = []
+if KFACE and KFACE.get('master'):   # the face's rest is where it lands on the body at rest
+    _, rWp, _ = skin(KBODY, {}); wco, fWp0, fWr0 = skin(KFACE, {}, rWp)
+    _, s0 = stretch(KFACE, KFACE['co'], wco, np.zeros(len(wco), int)); j0 = joint_errors(KFACE, fWp0, fWr0); jw0 = max(j0, key=j0.get)
+    fb0 = KFACE['border']; d0 = np.array([np.linalg.norm(bco - wco[v], axis=1).min() for v in fb0])
+    WORN = [f'face worn as it is, at rest against its bind: edge stretch p99 {np.percentile(s0, 99):.2f} % max {s0.max():.2f} %, '
+            f'joint error max {j0[jw0]:.4f} cm on {jw0}; border vertices within 0.5 cm of the body {int((d0 < 0.5).sum())}, '
+            f'within 2 cm {int((d0 < 2.0).sum())} of {len(fb0)}']
+    KFACE['bind'], KFACE['co'] = KFACE['co'], wco
 if KFACE:
     fb = KFACE['border']; fco = KFACE['co'][fb]
     near = np.array([np.linalg.norm(bco - p, axis=1).argmin() for p in fco]); dist = np.linalg.norm(bco[near] - fco, axis=1)
@@ -258,9 +284,10 @@ out(f'posetest {man["character"]} rest={man.get("rest", "kaya")} build={build}')
 out(f'pass: {man["character"]} p99 stretch <= EVE + {LIMIT_PTS:g} points per region, joint volume loss <= EVE + {VOLUME_PTS:g} points, '
     f'joint error < {JOINT_CM} cm, neck seam and split-vertex gap < {SEAM_CM} cm')
 out(f'neck seam pairs: {len(SEAM[0])} face border vertices within 2 cm of the body' if KFACE else 'neck seam: no face in this build')
+for s_ in WORN: out(s_)
 for pose, ops in POSES.items():
     D = build_pose(ops)
-    ep, eWp, eWr = skin(E08, D); bp, bWp, bWr = skin(KBODY, D); fp, fWp, fWr = skin(KFACE, D) if KFACE else (None, None, None)
+    ep, eWp, eWr = skin(E08, D); bp, bWp, bWr = skin(KBODY, D); fp, fWp, fWr = skin(KFACE, D, bWp) if KFACE else (None, None, None)
     efp, _, _ = skin(EFACE, D)
     er1, es1 = stretch(E08, E08['co'], ep, REG['E']); er2, es2 = stretch(EFACE, EFACE['co'], efp, REG['EF'])
     er, es = np.concatenate([er1, er2]), np.concatenate([es1, es2])
@@ -277,7 +304,7 @@ for pose, ops in POSES.items():
         bad = np.percentile(k, 99) > np.percentile(e, 99) + LIMIT_PTS
         out(f'  {r:8s} {k.max():9.2f} {np.percentile(k, 99):9.2f} {e.max():9.2f} {np.percentile(e, 99):9.2f}  {"FAIL" if bad else "ok"}')
         if bad: fails.append(f'{pose}: {r} stretch')
-    je = joint_errors(KBODY, bWp, bWr); je.update(joint_errors(KFACE, fWp, fWr) if KFACE else {}); ee = joint_errors(E08, eWp, eWr)
+    je = joint_errors(KBODY, bWp, bWr); je.update({f'face {n}': e for n, e in (joint_errors(KFACE, fWp, fWr) if KFACE else {}).items()}); ee = joint_errors(E08, eWp, eWr)
     jw = max(je, key=je.get); ew = max(ee, key=ee.get)
     out(f'  joint error: {man["character"]} max {je[jw]:.4f} cm on {jw}; EVE max {ee[ew]:.4f} cm on {ew}  {"FAIL" if je[jw] >= JOINT_CM else "ok"}')
     if je[jw] >= JOINT_CM: fails.append(f'{pose}: joint error {jw}')
