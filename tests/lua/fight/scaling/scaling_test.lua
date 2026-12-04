@@ -181,10 +181,20 @@ do
     inbox={{from='1',text='1.5 1.2 1.3 3'},{from='1',text='9 1 1 1'},{from='1',text='x'}}
     f.s.tick()
     assert(last(f)=='scaling set 2 1.5 1.2 1.3 3',tostring(last(f)))
-    -- The host: his own values, sent while the pair is linked.
+    -- guest_uses_host_n: a fifth number is the host's n. The guest uses it while linked. A bad n drops the whole line.
+    -- A 4-number line (an older host) keeps her own n.
+    inbox={{from='1',text='1.5 1.2 1.3 3 3'},{from='1',text='1.5 1.2 1.3 3 5'},{from='1',text='1.5 1.2 1.3 3 2.5'}}
+    f.s.tick()
+    assert(last(f)=='scaling set 3 2 1.4 1.6 5',tostring(last(f)))
+    f.pair=false; f.s.tick(); assert(last(f)=='scaling off','Her own n once no one is linked')
+    f.pair=true
+    inbox={{from='1',text='1.5 1.2 1.3 3'}}
+    f.s.tick()
+    assert(last(f)=='scaling set 2 1.5 1.2 1.3 3',tostring(last(f)))
+    -- The host: his own values and his n, sent while the pair is linked.
     mode='host'
     f.s.tick()
-    assert(last(f)=='scaling set 2 2 2 2 4' and sent[1]=='2 2 2 4' and #sent==1,tostring(sent[1]))
+    assert(last(f)=='scaling set 2 2 2 2 4' and sent[1]=='2 2 2 4 2' and #sent==1,tostring(sent[1]))
     t=4.9; f.s.tick(); assert(#sent==1,'Not again before 5 s')
     t=5; f.s.tick(); assert(#sent==2,'Again after 5 s')
     f.pair=false; t=20; f.s.tick(); assert(#sent==2,'Not while no one is linked')
