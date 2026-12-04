@@ -21,11 +21,8 @@ holds an `sbo=` line of 1 or more (`economy.installed()`). Otherwise:
 
 The check reads the catalogue at most every 2 s. Installing or removing SP shows at the next menu draw after that.
 
-The SBO lobby's match mode list shows its Survival Protocol row on the same check (see
-[SBO lobby and matches](../lobby.md)).
-
 One case still shows SP's parts without a working SP: SP turned off in UE4SS's `Mods\mods.txt` while its catalogue
-file stays. The row, page, lobby row and spots show. A start goes to SP's stage without SP's scripts: no result comes.
+file stays. The row, page and spots show. A start goes to SP's stage without SP's scripts: no result comes.
 The game's own Exit or `coop sp back` bring EVE back.
 
 ## What players see
@@ -157,8 +154,8 @@ missing.
 Ghosts stay `online.partner`. Revive stays `online.group`. Shared enemies stay `fight.enemies`. SP's partner puppet
 stays off in SBO mode: the partner is not seen in the arena.
 
-The lobby menu lists Survival Protocol. Search and Private match ask for mode `sp`. That lobby holds 2 players.
-Mode lines are refused inside a match lobby, so a match lobby's start line for `sp` does not launch a run.
+The SBO lobby has no Survival Protocol match mode: a match lobby does not carry SP's lines. Two players use a
+`coop sp host` session.
 
 ## Beta Seeds and the reward shop
 
