@@ -281,7 +281,7 @@ M.weather=require('world.weather.weather').new({log=M.log,ask=function(line) ret
     parts={rain,fog,storm,wet,wind,clouds,sand,look,toxic,aurora,Notice.new({log=M.log,tell=M.tell})}})
 -- The Online page's forecast section in words w (ui/kit/online_page.lua's o.forecast): nil without the wxf= line.
 function M.forecast(w)
-    return Forecast.block(w,Rule.forecast(M.link and M.link.status()),M.weather.regions(),os.time())
+    return Forecast.block(w,Rule.forecast(M.link and M.link.status()),M.weather.regions())
 end
 return require('world.weather.commands').new({weather=M.weather})
 end,

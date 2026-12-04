@@ -51,9 +51,11 @@ M.puppet,M.ghost_of=Loader.STUB,Loader.STUB
 assert(#got.members()==0,'Partner off: no member\'s map')
 M.link.members=function() return {} end
 -- The forecast export: the block for the weather's regions from the wxf= line; none without it.
-M.link.status=function() return 'wxf=xion:rain:1763380920:1763381370\n' end
+-- The line's shared clock says the rain is still to come, whatever os.time says.
+M.link.status=function() return 'wxf=now=1763380000;xion:rain:1763380920:1763381370\n' end
 local b=M.forecast(require('ui.text').en)
-assert(b and b.id=='forecast' and #b.rows==1 and b.rows[1].text=='Xion' and b.rows[1].shown:find('^Rain '))
+assert(b and b.id=='forecast' and #b.rows==1 and b.rows[1].text=='Xion' and b.rows[1].shown=='Rain '
+    ..os.date('%H:%M',1763380920)..' to '..os.date('%H:%M',1763381370),b.rows[1].shown)
 M.link.status=function() return '' end
 assert(M.forecast(require('ui.text').en)==nil)
 assert(got.sb_sand()==false,'SB\'s story sandstorm read from the sand part')

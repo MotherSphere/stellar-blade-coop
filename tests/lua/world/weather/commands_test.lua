@@ -8,7 +8,7 @@ local Weather=require('world.weather.weather')
 local Commands=require('world.weather.commands')
 local asked,solo={},true
 local status='wx=on r=xion k=clear a=0.000 w=0.000 m=0.000 au=0 bolt=0,0,0 src=pc cal=1\n'
-    ..'wxf=xion:rain:1763380920:1763381370\n'
+    ..'wxf=now=1763380000;xion:rain:1763380920:1763381370\n'
 local w=Weather.new({log=function() end,ask=function(line) asked[#asked+1]=line; return true end,
     status=function() return status end,settings={weather=true},her=function() return nil end,
     address=function() return 0 end,map_of=function() return nil end,solo=function() return solo end,

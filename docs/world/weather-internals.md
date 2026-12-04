@@ -106,13 +106,13 @@ The worker writes two lines into `coop-status.txt`, again after each request and
 
 ```
 wx=on r=xion k=storm a=0.750 w=0.525 m=0.000 au=0 bolt=170000123,2500,1029 src=steam cal=1 tox=0
-wxf=desert:sand:1763380920:1763381370;halls:rain:1763384000:1763385000
+wxf=now=1763380000;desert:sand:1763380920:1763381370;halls:rain:1763384000:1763385000
 ```
 
 `wx=` gives the state, the region, the kind, its amount, the wind, the mist, the aurora, the last bolt (its window
 number, its age in ms, its distance in metres; 0,0,0 for none), the clock's source (`pc` or `steam`, or `test` or
-`server` where an override covers `t`), the calendar and the toxic ticks started on EVE. `wxf=` gives every region's next two spells inside the next
-120 real minutes, in UTC seconds. Both stay out of the `link:` lines of `UE4SS.log`. From the first `weather bench` of
+`server` where an override covers `t`), the calendar and the toxic ticks started on EVE. `wxf=` gives the shared clock's now, then every region's next two
+spells inside the next 120 real minutes, in UTC seconds on that clock. Both stay out of the `link:` lines of `UE4SS.log`. From the first `weather bench` of
 the run a third line follows: `wxt=p50=16667 p95=17012 p99=33340 n=3598`, the frame time of the window since the last
 `weather bench`, in us, with its frame count.
 
@@ -381,7 +381,9 @@ members past the handshake, each once, with the first two spells of each. A memb
 (`online.partner`'s puppet for slot 0, `ghost_of` for the others) through `core/regions.lua`. With the partner module
 off no member has a map. The `forecast` export turns the rows into a block in the menu's words; `main/input.lua` hands
 it to the Online page, which puts it in Display after Sky. A spell that already runs shows its end only. The times
-are `os.date('%H:%M')` of the UTC seconds: the PC's local time. `coop weather forecast` prints the same rows with the
+are `os.date('%H:%M')` of the UTC seconds: the PC's local time. Whether a spell runs or comes, and the 10 minutes of
+the notices below, are measured against the line's `now=`, never against `os.time`: on a PC whose clock is wrong the
+shared clock carries the Steam correction. `coop weather forecast` prints the same rows with the
 native kind words.
 
 The Xion notices are a part of the pass (`ui/notice.lua`). A new map of the `xion` region (`e04` or SBO Xion's

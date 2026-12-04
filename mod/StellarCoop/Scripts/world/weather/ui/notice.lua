@@ -18,23 +18,23 @@ function Notice.new(o)
     local self={}
     local map,pending=nil,false -- Her last map (kept through a loading screen); an arrival not told yet.
     local told={} -- The spells told, by start time.
-    -- s: the weather's pass table (map, region, forecast: Rule.forecast's list or nil, now: UTC s, stopped).
+    -- s: the weather's pass table (map, region, forecast: Rule.forecast's list with its now or nil, stopped).
     function self.pass(s)
         if s.map and s.map~=map then
             map=s.map
             pending=s.region=='xion'
         end
         if s.region~='xion' or s.stopped or not s.forecast then return end
+        local now=s.forecast.now -- The shared clock, as the spells.
         local next=nil
         for _,c in ipairs(s.forecast) do
-            if c.r=='xion' and c.to>s.now then next=c; break end
+            if c.r=='xion' and c.to>now then next=c; break end
         end
-        local soon=next~=nil and next.from>s.now and next.from-s.now<=SOON
+        local soon=next~=nil and next.from>now and next.from-now<=SOON
         if pending then
             pending=false
             if soon then told[next.from]=true end
             o.log('weather: xion notice at arrival: '..(next and next.k..' at '..os.date('%H:%M',next.from) or 'calm'))
-            local now=s.now
             o.tell(function(w)
                 return w.weather.arrive:format(next and Forecast.spell(w,next,now) or w.weather.calm)
             end)

@@ -14,7 +14,7 @@
 -- clouds (the amount of rain, a storm, snow or sand), covered, photo, held, bolt (the wx= line's), hurts (a toxic
 -- storm can hurt her), aurora (the wx= line's au, or coop weather aurora's test),
 -- stopped, engine (the map's core/regions.lua flag), world (EVE's address), region (the region's name), map (EVE's
--- map or nil), forecast (Rule.forecast's list or nil), now (UTC s)}, off() at coop off), members() (the region names
+-- map or nil), forecast (Rule.forecast's list with its now, or nil)}, off() at coop off), members() (the region names
 -- of the session's members, optional), sb_sand() (SB's story sandstorm is on: it stands a sandstorm down; optional),
 -- now() (seconds, os.time by default). coop weather bench, solo only: each kind of BENCH set
 -- for 2 game hours, BENCH_S of ramp, then weather bench starts the measured window (the native frame times start
@@ -129,8 +129,7 @@ function Weather.new(o)
                 wind=n and tonumber(n.w) or 0,clouds=n and CLOUDY[n.k] and tonumber(n.a) or 0,covered=covered,photo=o.why()=='photo mode',
                 held=state=='held',bolt=n and n.bolt,stopped=not DRAWN[state],hurts=hurts,
                 aurora=(n~=nil and n.au==true) or tested(),
-                engine=region~=nil and region.engine,world=eve_at,map=map,forecast=Rule.forecast(o.status()),
-                now=now()}
+                engine=region~=nil and region.engine,world=eve_at,map=map,forecast=Rule.forecast(o.status())}
             for _,p in ipairs(o.parts) do p.pass(s) end
         end
         if bench and not solo then
@@ -161,7 +160,8 @@ function Weather.new(o)
         return list
     end
 
-    -- coop weather forecast: the Online page's rows (world/weather/ui/forecast.lua), English words, local time.
+    -- coop weather forecast: the Online page's rows (world/weather/ui/forecast.lua), English words, local time; running
+    -- or not by the line's shared clock.
     function self.forecast()
         local list=Rule.forecast(o.status())
         if not list then return 'weather: the native part gives no forecast line' end
@@ -171,7 +171,7 @@ function Weather.new(o)
         for i,row in ipairs(rows) do
             local spells={}
             for j,c in ipairs(row.spells) do
-                spells[j]=c.from<=now() and string.format('%s until %s',c.k,os.date('%H:%M',c.to))
+                spells[j]=c.from<=list.now and string.format('%s until %s',c.k,os.date('%H:%M',c.to))
                     or string.format('%s %s to %s',c.k,os.date('%H:%M',c.from),os.date('%H:%M',c.to))
             end
             parts[i]=row.r..' '..(#spells>0 and table.concat(spells,', ') or 'clear')

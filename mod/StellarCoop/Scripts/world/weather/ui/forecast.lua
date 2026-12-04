@@ -20,7 +20,8 @@ function Forecast.rows(list,names)
     return out
 end
 
--- A spell c in w's words, in local time: its kind, its start and end, or its end alone once it runs (now: UTC s).
+-- A spell c in w's words, in local time: its kind, its start and end, or its end alone once it runs (now: the shared
+-- clock's UTC s, Rule.forecast's list.now).
 function Forecast.spell(w,c,now)
     local x=w.weather
     local kind=x.kinds[c.k] or c.k
@@ -29,9 +30,11 @@ function Forecast.spell(w,c,now)
 end
 
 -- The Online page's block (ui/kit/online_page.lua's Page.blocks form): a row a region with its name, its first spell
--- as the value, both spells in the pane, calm for a region with none. nil without the wxf= line.
-function Forecast.block(w,list,names,now)
+-- as the value, both spells in the pane, calm for a region with none; running or not by the line's shared clock
+-- (list.now). nil without the wxf= line.
+function Forecast.block(w,list,names)
     if not list then return nil end
+    local now=list.now
     local x,rows=w.weather,{}
     for i,row in ipairs(Forecast.rows(list,names)) do
         local texts={}

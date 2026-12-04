@@ -14,10 +14,12 @@ local told,logs={},{}
 local N=Notice.new({log=function(l) logs[#logs+1]=l end,tell=function(build) told[#told+1]=build(T.en) end})
 local XION,SBO,DESERT='/game/art/bg/worldmap/level_p/e04','/game/sbo_world/xion_p',
     '/game/art/bg/worldmap/e05_greatdesert_p/e05_greatdesert_p'
-local F=Rule.forecast('wxf=desert:sand:1000:2000;xion:rain:5000:6000;xion:storm:9000:9500\n')
+local F=Rule.forecast('wxf=now=0;desert:sand:1000:2000;xion:rain:5000:6000;xion:storm:9000:9500\n')
 local function pass(map,now,more)
-    local s={map=map,region=map==DESERT and 'desert' or map and 'xion' or nil,forecast=F,now=now,stopped=false}
+    -- now: the line's shared clock; the PC's own clock never reaches the notices.
+    local s={map=map,region=map==DESERT and 'desert' or map and 'xion' or nil,forecast=F,stopped=false}
     for k,v in pairs(more or {}) do s[k]=v end
+    if s.forecast then s.forecast.now=now end
     N.pass(s)
 end
 
@@ -38,7 +40,7 @@ pass(DESERT,8500); pass(XION,8600)
 assert(#told==4 and told[4]=='Weather in Xion: Storm '..hm(9000)..' to '..hm(9500)..'.')
 pass(XION,8700); assert(#told==4,'Named at the arrival')
 -- 4. Calm: no spell of the xion region in the forecast.
-F=Rule.forecast('wxf=desert:sand:1000:2000\n')
+F=Rule.forecast('wxf=now=0;desert:sand:1000:2000\n')
 pass(DESERT,10000); pass(XION,10000)
 assert(#told==5 and told[5]=='Weather in Xion: '..T.en.weather.calm..'.',told[5])
 -- 5. Weather off (stopped) or no wxf= line yet: the arrival waits; it comes once the line is there, on that map only.
