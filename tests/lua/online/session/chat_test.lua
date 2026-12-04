@@ -387,6 +387,11 @@ n=#calls
 menu_open=true; view.slow(41); view.slow(41.25)
 assert(since(n)=='show feed false')
 menu_open=false; view.slow(41.5); assert(since(n)=='show feed false|show feed true')
+-- SB's pause menu (or one of its screens, SBO's Online and Shop tabs among them) over the feed: hidden the same way.
+n=#calls
+state.paused=true; view.slow(41.5); view.slow(41.5)
+assert(since(n)=='show feed false','Paused: the feed hides, once')
+state.paused=false; view.slow(41.5); assert(since(n)=='show feed false|show feed true')
 -- Meanwhile the menu shows the newest notice under 8 s old (UI-DESIGN 4.4), past a chat line after it.
 assert(view.notice()==nil,'The last notice is older than 8 s')
 view.say('Kaanta joined.'); model.receive('Kaanta','hi',41.5)

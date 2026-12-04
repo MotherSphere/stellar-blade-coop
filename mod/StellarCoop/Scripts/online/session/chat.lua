@@ -138,7 +138,9 @@ function Chat.view(o)
     local function draw()
         local v=kit.view('feed')
         if not v then return end
-        local over=o.covered~=nil and o.covered()==true
+        -- Hidden under our menu and while the game is paused or shows one of its screens (SB's pause menu, our Online
+        -- and Shop tabs on it): lines under 8 s old show again after.
+        local over=o.covered~=nil and o.covered()==true or kit.paused()
         if over~=covered then covered=over; kit.show('feed',not over) end
         local lines=model.lines()
         local newest=lines[#lines]
