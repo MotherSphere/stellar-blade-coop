@@ -1083,23 +1083,51 @@ return run('buttons', {
             F.reset()
             local cur = F.page({})
             for i = 1, 7 do watch(cur.buttons[i]) end
-            local spy = {logs = {}}
+            local spy, shown = {logs = {}}, {'presets', 'head'}
             local b = Buttons.new({master = function() return cur.master end,
-                shown = function() return {'presets', 'head'} end, glyph = function() return "Texture2D'/T/glyph'" end,
+                shown = function() return shown end, glyph = function() return "Texture2D'/T/glyph'" end,
                 controller = function() return PC end, log = function(m) spy.logs[#spy.logs + 1] = m end})
-            b.tick()
+            -- Spread, as in game: the build's line says why it ran and its tree walks (Buttons.walks over the build).
+            Buttons.SPREAD = true
+            local function built()
+                local ticks = 0
+                repeat b.tick(); ticks = ticks + 1 until not b.building() or ticks > 60
+                local line = nil
+                for _, m in ipairs(spy.logs) do if m:find('^equip buttons: build of') then line = m end end
+                spy.logs = {}
+                return line
+            end
+            local line = built()
             ok(walked > 0, 'the first build walks')
+            -- The fakes' SB tiles 2 and 4 to 7 have no tree: each build walks them again (the Comrades tiles' Images,
+            -- the five tiles' inner Buttons), 8 walks. The first build also walks LookButton1's tree twice (its Images,
+            -- its inner Buttons) and LookButton3's once (a find by name).
+            ok(line and line:find('; for a new pause menu, 11 tree walks$'), tostring(line))
             cur = F.page({})
             for i = 1, 7 do watch(cur.buttons[i]) end
             cur.buttons[5].bLocked = true
             walked = 0
-            b.tick()
+            line = built()
+            ok(line and line:find('; for a new pause menu, 8 tree walks$'), tostring(line))
             eq(F.count('Create'), 4, 'built again for the new menu') eq(walked, 0, 'no tile tree walked')
             local copy = F.made[#F.made]
             eq(copy.img.tex, TEX, 'its glyph') eq(cur.buttons[5].bLocked, false, 'Lily unlocked')
             copy.btn.hover = true
             eq(b.hovered(), 'head', 'its inner Button read')
+            -- Another build in the same menu: the cause set back after the build started.
+            shown = {'presets', 'body'}
+            line = built()
+            ok(line and line:find('; for other regions, 8 tree walks$'), tostring(line))
+            -- One of our rows freed by SB: the next build says so.
+            local vb = cur.main.VerticalBox_0
+            local row = vb.children[4]
+            eq(row:GetFName(), 'HorizontalBox', 'our row')
+            table.remove(vb.children, 4)
+            F.free(row)
+            line = built()
+            ok(line and line:find('; for our rows gone, %d+ tree walks$'), tostring(line))
         end)
+        Buttons.SPREAD = false
         F.BUTTON_CLASS.make = made
         Buttons.shapes = {}
         if not good then error(why, 0) end
