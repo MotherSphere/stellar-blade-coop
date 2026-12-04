@@ -5092,6 +5092,12 @@ return run('page', {
                 eq(d.tops, 0, how .. ': no focus, no top view') eq(q.click('left'), true)
             end
             eq(d.tops, how == 'key' and 2 or 1, how .. ': the Presets page frames her whole body at its open')
+            -- Game check of f035c2c4 (4 Dec 2026): a click's SB refill runs after our open and puts the slot's close-up
+            -- back; the open drawn again frames her whole body again.
+            if how == 'click' then
+                s.W.lv.vis = 0; q.tick()
+                eq(d.tops, 2, 'click: the refill after the open, framed again') q.tick() eq(d.tops, 2, 'once a refill')
+            end
         end
     end,
     -- Each row change on the Head page logs the studio (cam.probe with the row's id); other pages do not.

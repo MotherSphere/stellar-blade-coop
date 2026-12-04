@@ -3066,6 +3066,9 @@ function EquipPage.new(o)
                     log(("equip: SB's refill (its tile's focus change) ran after our open under the %s page (%d): "..
                         "SB's list frame drawn open again"):format(r,f.reframes))
                     pcall(sb_frame,true,f.region)
+                    -- Game check of f035c2c4 (4 Dec 2026): after a click the refill comes after our open and the
+                    -- Presets page showed the slot's close-up again. Her whole body again, as at the open.
+                    if f.region=='presets' and cam.top_view then cam.top_view() end
                 end
                 -- S5 (game check of 0a043523): one click on the Presets tile opened our page, then SB opened its
                 -- focused Nano Suit list for the same click. Hidden again, SB's ListView went and our rows did not
