@@ -55,6 +55,7 @@ Clerk.LABEL={sp=function(w) return w.spmenu.cabinet end,raid=function(w) return 
 -- -962), at EVE's height there, facing as the keeper does. shortcut: a place from those two reads, not read with him;
 -- coop sp clerk here moves him to EVE and logs the place to put here.
 Clerk.KIOSK={X=-484.6,Y=6624.0,Z=-962.0,yaw=159}
+Clerk.GO_OFF=150 -- cm: coop sp clerk go puts EVE this far from KIOSK on X
 -- s: between looks for him after the spawn, then the last one; after a pick, before the page opens (his goodbye
 -- first); how long a pick waits for the game to stop pausing; how long the swap may take to read on; between two
 -- spclerk on asks while it reads otherwise (before and after he comes).
@@ -133,6 +134,13 @@ function Clerk.game(log)
         c:K2_SetActorLocationAndRotation({X=at.X,Y=at.Y,Z=at.Z},{Pitch=0,Yaw=at.yaw,Roll=0},false,{},false)
         local v=location(c)
         return string.format('%.1f,%.1f,%.1f',v.X,v.Y,v.Z)
+    end
+    -- EVE moved to at ({X,Y,Z,yaw}), a test tool. Gives true, or nil without her.
+    function G.go(at)
+        local eve=her()
+        if not eve then return nil end
+        eve:K2_SetActorLocationAndRotation({X=at.X,Y=at.Y,Z=at.Z},{Pitch=0,Yaw=at.yaw,Roll=0},false,{},false)
+        return true
     end
     -- EVE's place and yaw ({X,Y,Z,yaw}), or nil.
     function G.here()
@@ -339,6 +347,15 @@ function Clerk.new(o)
         local text=g.place(st.clerk,at)
         log(string.format('clerk: here: KIOSK={X=%.1f,Y=%.1f,Z=%.1f,yaw=%.0f}',at.X,at.Y,at.Z,at.yaw))
         return true,'SP clerk moved to '..text
+    end
+    -- coop sp clerk go: EVE moved to the kiosk, GO_OFF in front of his place (a test tool, SBO Xion only).
+    function self.go()
+        local m=o.me()
+        if not (m and m.map==Clerk.MAP) then return false,'EVE is not in SBO Xion' end
+        local k=Clerk.KIOSK
+        if not g.go({X=k.X+Clerk.GO_OFF,Y=k.Y,Z=k.Z,yaw=k.yaw+180}) then return false,'no EVE in the world' end
+        log('clerk: go: EVE moved to the kiosk')
+        return true,'EVE moved to the kiosk of the SP clerk'
     end
     return self
 end

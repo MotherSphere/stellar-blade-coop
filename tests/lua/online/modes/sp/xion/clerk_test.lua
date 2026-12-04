@@ -59,6 +59,7 @@ local game={
     find=function() call('find'); return f.found end,
     place=function(c,at) call('place'); f.placed={c=c,at=at}; return string.format('%.1f,%.1f,%.1f',at.X,at.Y,at.Z) end,
     here=function() return {X=1,Y=2,Z=3,yaw=90} end,
+    go=function(at) call('go'); f.went=at; return true end,
     valid=function(c) return c~=nil end,
     eve=function() return 'eve' end,
     despawn=function() call('despawn'); return f.map==MAP end,
@@ -129,6 +130,9 @@ do
     assert(ok and said:find('^SP clerk: ready; spclerk=on '),said)
     ok,said=c.here()
     assert(ok and said=='SP clerk moved to 1.0,2.0,3.0' and logged('KIOSK={X=1.0,Y=2.0,Z=3.0,yaw=90}'))
+    -- coop sp clerk go: EVE to the kiosk, GO_OFF from his place.
+    ok=c.go()
+    assert(ok and f.went.X==Clerk.KIOSK.X+Clerk.GO_OFF and f.went.Y==Clerk.KIOSK.Y and logged('clerk: go:'))
     -- The game rebuilt its cache: the line reads off, on is asked again, no pick is taken meanwhile.
     f.line='spclerk=off asks=1 want=on why=none'
     f.picks={W.spmenu.cabinet}
@@ -244,9 +248,10 @@ do
     local Commands=require('online.modes.sp.commands')
     local got={}
     local cmd=Commands.new({sp={},economy={},run={},clerk={status=function() got[#got+1]='status'; return true,'s' end,
-        here=function() got[#got+1]='here'; return true,'h' end}})
+        here=function() got[#got+1]='here'; return true,'h' end,go=function() got[#got+1]='go'; return true,'g' end}})
     assert(select(2,cmd.sp('clerk'))=='s' and select(2,cmd.sp('clerk','status'))=='s' and
         select(2,cmd.sp('clerk','here'))=='h')
-    assert(cmd.sp('clerk','go')==false and cmd.sp('clerk','here','x')==false)
+    assert(select(2,cmd.sp('clerk','go'))=='g')
+    assert(cmd.sp('clerk','fly')==false and cmd.sp('clerk','here','x')==false)
 end
 print('online_modes_sp_xion_clerk_test ok')
