@@ -353,6 +353,7 @@ run('presets', {
         local function stock(id, slot, variants)
             local it = hair(id, slot)
             it.Origin, it.Variants = 'original', variants
+            it.UserConfigs.MaterialToggles = {{MaterialIndex = 1, DisplayName = 'Part', Value = true}}
             return it
         end
         local function v(extra)
@@ -392,6 +393,18 @@ run('presets', {
             Fits.PACKS['SB.BS_05_E'] = nil
             r.sb = '5=BS_05_E:0'
             eq(r.p.save(), 6) same(r.p.choices(6), {}) ok(has(r.log, "SB's BS_05_E has no stock fit"), 'a suit too')
+            -- Values kept on SB's own items from an earlier closet wear never show in the world: only the hair's part
+            -- toggles do (head/wear.lua's own_parts). The game run of 4 Dec 2026 saved SB's pink hair with teal
+            -- colours its preset then showed.
+            ok(r.options.set('SB.HR_1', 2, 'colour:1', {R = 0.007, G = 0.223, B = 0.223, A = 1}), 'a kept colour')
+            ok(r.options.set('SB.HR_1', 2, 'toggle:1', false), 'a kept toggle')
+            Fits.PACKS['SB.BS_05_E'] = stock('SB.BS_05_E', 'FullOutfit',
+                {v({Row = 'BS_05_E'}), v({Row = 'BS_05_Var2_E'})})
+            r.choices, r.sb = {}, '5=BS_05_Var2_E:0 8=HR_1:3'
+            eq(r.p.save(), 7)
+            ok(r.pstore.file:find('7 o:SB.HR_1 toggle:1=off', 1, true), 'the hair toggle kept: ' .. r.pstore.file)
+            ok(not r.pstore.file:find('7 o:SB.HR_1 colour:1', 1, true), 'no colour SB never showed')
+            ok(not r.pstore.file:find('7 o:SB.BS_05_E toggle:1', 1, true), 'no value on SB\'s suit')
         end)
         Fits.use(nil)
         Fits.CHOSEN = {}

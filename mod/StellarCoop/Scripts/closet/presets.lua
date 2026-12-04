@@ -339,7 +339,18 @@ function Presets.new(o)
         local sb,rest=sb_choices(look,quiet)
         for _,c in ipairs(sb) do
             table.insert(look,c.slots and #look+1 or 1,{fit=c.fit,slots=c.slots}) -- A whole suit first.
-            if not opts[c.fit] then opts[c.fit]={variant=c.variant,words=options.words(c.fit,c.variant)} end
+            -- An SB item as it shows: the world paints no kept value on SB's own items, only the hair's part toggles
+            -- (closet/head/wear.lua's own_parts). Values kept from an earlier closet wear stay out (game run of 4 Dec
+            -- 2026: SB's pink hair saved with teal colours it never showed).
+            if not opts[c.fit] then
+                local words={}
+                if c.slots and c.slots[1]=='Hair' then
+                    for _,w in ipairs(options.words(c.fit,c.variant)) do
+                        if w:find('^toggle:') then words[#words+1]=w end
+                    end
+                end
+                opts[c.fit]={variant=c.variant,words=words}
+            end
         end
         if not taken_of(look).Ponytail then -- SB's ponytail as worn now.
             local id,why=nil,'no read'
