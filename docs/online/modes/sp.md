@@ -76,6 +76,39 @@ kiosk, at (-84, 6875, -962). There is no cabinet model yet.
 The cabinet's tier row starts the run as the page does. EVE first leaves SBO Xion for her last co-op save. After the
 run she stands where that save put her, not at the cabinet.
 
+### The SP clerk in SBO Xion
+
+A Xion guard, the SP clerk, stands beside the stall keeper at the vending kiosk. Talk to him with the game's own Talk
+prompt. His choice box lists `Survival Protocol`, `Raid bosses`, `Beta Seeds shop` and End Conversation. Each of the
+first three plays the end of his dialogue. 3 s later, once the game is not paused, the co-op menu opens: SP's page on
+its first tier row, the raid page on its first raid row, or SP's page on its first shop row. The labels are the
+menu's words in the menu's language, written when he comes. The kiosk's machines stay scenery. The two spots above
+stay as they are.
+
+He comes at each SBO Xion load with SP installed, on any save. `xion/clerk.lua` does this in memory for the game run
+and saves nothing:
+
+1. Three unused test rows of `TheaterSelectDataTable` get the labels and the exec `Success4`, his graph's End
+   Conversation: `Test_TS_SYS01_Spotter_Choice_1` (ID 180), `Test_TS_SYS01_Spotter_Choice_2` (181) and
+   `Test_TS_Emil_Choice_2` (185). Each is checked, written and read back.
+2. `spclerk on`: the native part points the cache entry of his choice list `TS_Xion_Barry_Choice_TEST` at those three
+   rows and Barry's End Conversation `TS_Xion_Barry_Choice_TEST_4` (`native/src/online/modes/sp/xion/clerk.h`, a copy
+   of Night Operation's `roxanne.h`). He comes only once the `spclerk` line reads `on`, so the list's own rows (Barry's
+   shop and two SubQuest017 rows) never show. After 10 s without `on` the clerk stops for that load.
+3. The unused spawn row `Test_Dialogue_01_E_CharS_022` (ID 75024022) becomes a ZoneEvent spawn of `N_XionGuardA` in
+   zone `Zone_SBO_Xion`, at `TeleportPoint_Xion_MultiPlay`, with SaveType 0, no path and the graph
+   `Xion00_NPC_Barry_Test`. Its despawn filter `LV_TempTestMap_LevelTargetFilter_001` (ID 6604001) is pointed at it.
+   Then `CreateSBZoneEvent(0, row)`. He is looked for every 3 s until +30 s and moved to the kiosk at
+   (-484.6, 6624.0, -962), yaw 159.
+
+Leaving SBO Xion takes him with the map and asks `spclerk off`. `coop off` fires `CreateSBZoneEvent(5, filter)` while
+EVE is in SBO Xion. The native part takes no request after `coop off`: his list keeps our four names until the game
+restarts. Only his test graph shows that list. No other SBO module edits these rows.
+
+`coop sp clerk` (or `coop sp clerk status`) gives his step and the `spclerk` line. `coop sp clerk here` moves him to
+EVE and logs the place as a `KIOSK={...}` line, to set his place after a game test. The log lines start with
+`[StellarCoop][SP] clerk:`.
+
 ## A run from the co-op save
 
 `coop sp start <tier>`, the page's tier rows and the cabinet start a run the same way:
@@ -128,6 +161,19 @@ newest save slot is not the loaded slot: SB builds the arena loadout from the ne
 `stuck` means SB refused its reload after the run's flags were written. Quit to the title without saving.
 
 The native part runs on the game thread behind its own fault latch. `held=` is read for the game test only.
+
+For the SP clerk, Lua writes `spclerk on` and `spclerk off` (`Command::sprun` 4 and 5 in `link/protocol.h`, through
+the `sprun` dispatch). `coop-status.txt` gets a second line after the `sprun` line:
+
+```
+spclerk=<unread|absent|on|off|other> asks=<n> want=<on|off> why=<none|unread|absent|other|name|alloc|busy|net|gate>
+spclerk=fault asks=<n> where=<text>
+```
+
+`off` is the list's own four rows. `absent` means SB's select cache has no entry for the list. `other` is an entry
+that holds anything else: it is never touched. The swap runs on the game thread from the `sprun` part's tick, under
+its own fault latch and the rows' gate (net mode 0, no logic task in flight), so not after `coop off` or after a
+fault of the run part.
 
 ## Online sessions
 
@@ -267,17 +313,19 @@ A later check, buy or request writes it again only when the SteamID changed.
 
 | File | Job |
 | --- | --- |
-| `wiring.lua` | Builds the economy, the run, the relay (`M.sp`), the page (`M.sp_page`) and the spots (`M.sp_spots`). `uses` Night Operation (the wallet) and the SBO lobby (its record) |
+| `wiring.lua` | Builds the economy, the run, the relay (`M.sp`), the page (`M.sp_page`), the spots (`M.sp_spots`) and the clerk. `uses` Night Operation (the wallet), the SBO lobby (its record) and raid bosses (its `raid_page`, for the clerk) |
 | `commands.lua` | `coop sp` and its words |
 | `coop.lua` | The relay of SP's lines and SBO's `spstart`. `coop sp start` picks the role here: solo, or host in a session |
 | `run/run.lua` | The run: the checks, the way out of SBO Xion, the request, `sprun start`, SP's result, `sprun back`, the request's removal |
 | `economy/` | Beta Seeds: the catalogue and result files, the ledger, the shop, the payout, the run request |
 | `ui/page.lua` | SP's page under MODES |
 | `xion/spots.lua` | The cabinet and vending spots in SBO Xion and their hint |
+| `xion/clerk.lua` | The SP clerk: his rows, `spclerk on`, his spawn and despawn, his picks. A copy of Night Operation's recruiter spawn and Roxanne's choices |
+| `native/src/online/modes/sp/xion/clerk.h` | The clerk's select cache swap with no Windows call, a copy of Night Operation's `roxanne.h`. `run_game.inc` runs it on the game thread, `run_worker.inc` takes `spclerk on` and `off` |
 | `native/src/online/modes/sp/run.h` | The native trip with no Windows call: the guards, the stage pick by its word, the trip's states, the status line. `run_game.inc` reads the game and calls SB on the game thread. `run_worker.inc` takes Lua's requests |
 
 `main/pass.lua` calls `M.sp.tick` every 250 ms, also after `coop off` (the relay then writes `link=down` once and
-does nothing more). The relay runs the run's tick after its own. The run's tick runs the economy's payout only while
+does nothing more). The clerk ticks after the relay, also after `coop off`. The relay runs the run's tick after its own. The run's tick runs the economy's payout only while
 no run is under way.
 
 The shared menu code reaches the module only through its exports. `main/ui.lua` hands `M.sp_page` to the menu.
@@ -299,6 +347,10 @@ they open the normal menu.
   module is on again.
 - SP turned off in UE4SS with its catalogue file kept: see [Without Survival Protocol](#without-survival-protocol).
 - The page's words are English in every language file until they are translated.
+- The SP clerk has not run in game. To read there: whether `CreateSBZoneEvent(0, row)` spawns him with zone
+  `Zone_SBO_Xion`, whether the Lua write of `CharacterAlias[1]` sticks, whether the select cache holds his list
+  (`spclerk=on`), his place at the kiosk, the camera on his choice box (the theater attaches `N_Barry`), the picks by
+  pad and by keyboard. SB may spawn a row once per game run: a second SBO Xion load may need a game restart.
 
 ## Tests
 
@@ -315,5 +367,10 @@ reload mid-run.
 the ledger (`ledger_test`), the shop (`shop_test`) and the payout, the console words' bodies, the request, the file
 errors and `coop-sp-player.txt` (`economy_test`).
 `tests/native/online/modes/sp/run_test.cpp` checks the native trip's guards, stage pick, states and status line.
+`tests/lua/online/modes/sp/xion/clerk_test.lua` checks the clerk over a fake game side: his rows (none of another
+module's, in `clerk.h`'s order), the labels, no spawn before `spclerk=on`, the look and the kiosk, a pick and its page,
+nothing without SP, `spclerk off` on leaving, the despawn on `coop off` and `coop sp clerk`.
+`tests/native/online/modes/sp/xion/clerk_test.cpp` checks the swap against fake memory: on, off, a moved element
+array, an entry the game rebuilt and the refusals.
 `tests/lua/main/menu_test.lua` checks the MODES row, the page and the spots with the real `main.lua`, with SP and
 without it.

@@ -337,7 +337,7 @@ with tempfile.TemporaryDirectory() as tmp:
                               'online/modes/sp/economy/contract', 'online/modes/sp/economy/economy',
                               'online/modes/sp/economy/ledger', 'online/modes/sp/economy/rules',
                               'online/modes/sp/economy/shop', 'online/modes/sp/run/run', 'online/modes/sp/ui/page',
-                              'online/modes/sp/xion/spots',
+                              'online/modes/sp/xion/clerk', 'online/modes/sp/xion/spots',
                               'fight/tiers/commands', 'fight/tiers/pay', 'fight/tiers/tiers', 'fight/tiers/ui/page',
                               'world/raids/clock', 'world/raids/commands',
                               'world/raids/kiosk', 'world/raids/raid', 'world/raids/rules', 'world/raids/spots',

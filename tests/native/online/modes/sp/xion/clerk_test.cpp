@@ -2,8 +2,8 @@
 // SPDX-License-Identifier: LicenseRef-SBO-1.0-or-later
 // SBO License 1.0 or later, in LICENSE and at github.com/MotherSphere/stellar-blade-coop; NOTICE adds a permission.
 // online.modes.sp's copy of tests/native/online/modes/nightop/roxanne_test.cpp, for the SP clerk's choice list
-// (online/modes/sp/xion/clerk.h) against fake memory laid out like the pinned build: the world global, its +0xe0 holder,
-// the TMap's elements at +0x5f0, Barry's test list among others. Its four rows are checked as a set in the cache's own
+// (online/modes/sp/xion/clerk.h) against fake memory laid out like the pinned build: the world global, its +0xe0
+// holder, the TMap's elements at +0x5f0, Barry's test list among others. Its four rows are checked as a set in the cache's own
 // order; on points the entry at our four names alone (three SP rows, then Barry's End Conversation), off puts the old
 // pointer, count and max back; a moved element array, an entry the game changed and reads that fail.
 #include "online/modes/sp/xion/clerk.h"
@@ -143,7 +143,8 @@ int main() {
     assert(disarm(g, kBase, kClerk, s));
     assert(g.get<uint64_t>(kEntry + kData) == kTheirNames && g.get<int32_t>(kEntry + kCount) == 4 &&
            g.get<int32_t>(kEntry + kMax) == 4 && shape(g, kBase, kClerk, s) == Shape::theirs);
-    assert(g.writes.size() >= 3 && g.writes[g.writes.size() - 3] == kEntry + kCount && g.writes.back() == kEntry + kData);
+    assert(g.writes.size() >= 3 && g.writes[g.writes.size() - 3] == kEntry + kCount &&
+           g.writes.back() == kEntry + kData);
     assert(!disarm(g, kBase, kClerk, s)); // Nothing left to put back.
     assert(!s.installed && arm(g, kBase, kClerk, s) == Why::none && g.mallocs == 1 && s.installed); // Reused.
   }

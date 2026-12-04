@@ -4,8 +4,8 @@
 // online.modes.sp's copy of online/modes/nightop/roxanne.h's select cache swap, for the SP clerk in SBO Xion
 // (online/modes/sp/xion/clerk.lua), free of Windows: tests/native/online/modes/sp/xion/clerk_test.cpp checks it against
 // fake memory. The clerk's graph, Xion00_NPC_Barry_Test, plays a theater whose one section is the choice list
-// TS_Xion_Barry_Choice_TEST: four test rows, Trade (Barry's shop), two SubQuest017 rows and End Conversation. SB does not
-// read a list from the table when a dialogue starts: it reads a cache built before play, a TMap from a select list's
+// TS_Xion_Barry_Choice_TEST: four test rows, Trade (Barry's shop), two SubQuest017 rows and End Conversation. SB does
+// not read a list from the table when a dialogue starts: it reads a cache built before play, a TMap from a select list's
 // name to the TArray of its row names, at the world singleton's (the global at 0x1470373d0, read by 0x141a98b54) +0xe0
 // object's +0x5f0 (FUN_141b422d0: holder at 0x141b422f4, the find FUN_1417024c0 at 0x141b4230c, the element at
 // elements + index * 0x28 at 0x141b42342, its value at element +8 at 0x141b42352, the names' data at value +8
@@ -15,8 +15,8 @@
 // Conversation row, which stays the last slot (the cancel input picks the last one). His three other rows (his shop and
 // SubQuest017's templates) never show. All four of ours read priority 1, as his do.
 // The new array is SB's GMalloc's (FMalloc at 0x1470703c0, read by 0x141a98b60), so SB may free it like its own: from
-// the moment the entry points at it, it is SB's, reused only once off took it back, and an entry the game rebuilt
-// meanwhile gets a new one. The old one is kept untouched, and off puts the old pointer, count and max back while the
+// the moment the entry points at it, it is SB's. It is reused only once off took it back. An entry the game rebuilt
+// meanwhile gets a new one. The old one is kept untouched. Off puts the old pointer, count and max back while the
 // entry still points at ours. The entry is found again by name at each step (a rehash may move the map's elements),
 // and it is changed only when it holds exactly the list's own four rows, in any order. The count does not change, so
 // the writes need no order between pointer and count. They run on the game thread under the rows' gate (net mode 0,
@@ -70,7 +70,7 @@ inline const char *shape_word(Shape s) {
   return size_t(s) < sizeof kWords / sizeof *kWords ? kWords[size_t(s)] : "?";
 }
 
-// Ours, what the entry held before it pointed at ours, and whether the entry was left pointing at ours (no off since).
+// Ours, what the entry held before it pointed at ours, whether the entry was left pointing at ours (no off since).
 struct Swap {
   uint64_t ours = 0, old_data = 0;
   int32_t old_count = 0, old_max = 0;
@@ -143,7 +143,7 @@ template <class Game> Why arm(Game &g, uint64_t base, const List &l, Swap &s) {
     return Why::none;
   if (now != Shape::theirs)
     return now == Shape::unread ? Why::unread : now == Shape::absent ? Why::absent : Why::other;
-  if (s.installed) // Theirs again with no off: the game rebuilt the entry, and its TArray freed ours or holds it.
+  if (s.installed) // Theirs again with no off: the game rebuilt the entry. Its TArray freed ours or holds it.
     s.ours = 0, s.installed = false;
   uint64_t names[kMaxNames] = {};
   for (int32_t i = 0; i < l.our_count; ++i)
