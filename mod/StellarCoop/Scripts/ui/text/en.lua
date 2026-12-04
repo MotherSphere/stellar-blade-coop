@@ -239,7 +239,7 @@ return {
     -- member in a solo area (her name, then one of places by the zone type) and back from it (her name). A member's
     -- camp rest (online/group/group.lua, %s: her name, or someone): it reset this area in our game, or did not while we
     -- were busy for a minute; then the stop after too many resets. In a Survival Protocol run: the wait and her down
-    -- with the bleed-out's seconds left (her name, then the seconds), and the end of the bleed-out.
+    -- with the bleed-out's seconds left (her name, then the seconds). Then the end of the bleed-out.
     group={rest="Enemies are back: the area reset in %s's game.",
         rest_guest="Shared area: only %s's camp rest brings its enemies back.",
         down='%s is down. Stand next to them for 3 s to revive them.',

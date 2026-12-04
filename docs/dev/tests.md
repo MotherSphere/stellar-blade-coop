@@ -480,8 +480,9 @@ fails the test. The `main/` tests load `main/fixture.lua` first, with UE4SS stub
   neither host nor pair, in a solo area with `boss=1`. Another run's member does not (`sp_run_member_revivable`);
   her down notice with the seconds left; the wait notice with 20 s and the bleed-out's end 20 s after the down
   (`bleedout_expires_at_20s`); no call and no return offer after it (`no_revive_after_bleedout`); the respawn call when
-  SP's wave seq rises while we are down, with no revived notice, and none while we are up
-  (`respawn_on_next_wave_seq`); `all_down(true)` on the host after 1 s with every player of the run down, then
+  SP's wave seq rises while we are down, with no revived notice. None comes while we are up
+  (`respawn_on_next_wave_seq`). A teammate's revive in our run calls `sp_party.revived()`, none outside a run
+  (`sp_revive_counted`); `all_down(true)` on the host after 1 s with every player of the run down, then
   `false`, never on a guest or with another run's member (`alldown_after_1s_host_only`). `online/partner/ghosts_test`
   keeps a member's ghost in a solo area while her party id is ours (`ghost_kept_in_same_sp_run`) and hides another
   run's (`other_run_still_hidden`). `online/modes/sp/coop_test` adds and drops ` fail=alldown` on the head line;
