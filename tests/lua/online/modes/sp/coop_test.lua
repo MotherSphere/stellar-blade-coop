@@ -244,10 +244,12 @@ assert(#L._sent==sent+1 and L._sent[#L._sent]=='sp g sp line 1',tostring(L._sent
 L._mode='none'; S.tick()
 assert(lines(disk[IN])[1]=='link=down role=none n=1',disk[IN])
 
--- The host words: host alone is friends, 2 players; friends_ask adds ask on public and invitation.
+-- The host words: the normal SBO host line, host alone is friends; max_players ends it (4 when missing).
 L._mode,L._linked='none',false
-assert(S.request('host public') and L._reqs[#L._reqs]=='host public 2')
-assert(S.request('host') and L._reqs[#L._reqs]=='host friends 2')
+assert(S.request('host public') and L._reqs[#L._reqs]=='host public 4')
+assert(S.request('host') and L._reqs[#L._reqs]=='host friends 4')
+local S3=C.new({link=L,files=files,folder='SBO',sp_folder='SP',run=run,settings={max_players=3},log=function() end})
+assert(S3.request('host closed') and L._reqs[#L._reqs]=='host closed 3')
 assert(S.request('find') and L._reqs[#L._reqs]=='list public')
 L._mode=nil
 ok,why=S.request('find'); assert(not ok and why:find('Steam'))

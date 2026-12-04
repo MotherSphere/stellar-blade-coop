@@ -621,7 +621,7 @@ return {
         unpaid='Survival Protocol: de Beta Seeds konden niet worden opgeslagen. UE4SS.log zegt waarom.'},
     spmenu={runs='Runs',online='Online',shop='Winkel',open='Open',locked='Vergrendeld',
         locked_why='Dit niveau is vergrendeld: voltooi eerst het vorige in Survival Protocol.',back='Run verlaten',
-        host='Hosten (2 spelers)',join='Een vriend volgen',unavailable='Nu niet beschikbaar',seeds='Beta Seeds: %d',
+        join='Een vriend volgen',unavailable='Nu niet beschikbaar',seeds='Beta Seeds: %d',
         tier='Niveau %d',price='%d Beta Seeds',owned='In bezit',no_sale='Niet te koop',
         needs='Vraagt een andere beloning',confirm='Kies binnen 3 s opnieuw om te kopen voor %d Beta Seeds.',
         bought='Gekocht. Zichtbaar na een herstart van het spel.',restart='Outfits na een herstart zichtbaar',

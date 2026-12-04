@@ -959,9 +959,9 @@ end)()
 end)()
 -- Survival Protocol: the SBO menu's Modes tab shows only while SP's SBO mode is installed (sbo-catalogue.txt with an
 -- sbo= line in SP's folder, read at most every 2 s). It lists SP's page and the world tiers' page. SP's page: off a
--- co-op save, one row says why, then the online rows; its title on the status line. Host hosts 2 players with Who can
--- join (public here) and leaves Players as set. Back comes back to the row. toggle('modes', page) opens the menu on
--- that page as Select on its row opens it.
+-- co-op save, one row says why, then the online rows; its title on the status line. Host opens the normal session with
+-- Who can join (public here) and Players (max_players) as set. Back comes back to the row. toggle('modes', page) opens
+-- the menu on that page as Select on its row opens it.
 ;(function()
     local Loader=require('main.loader')
     local run,M=Loader.run,nil
@@ -983,10 +983,10 @@ end)()
     assert(screen()=='Survival Protocol||focus\nWorld tiers||normal' and menu_view.status.s=='',screen())
     key('RETURN')
     assert(menu_view.status.s=='Survival Protocol' and screen()=='Runs||disabled\nNot available now||focus\n'
-        ..'Online||disabled\nHost (2 players)||normal\nJoin a friend||normal',screen())
+        ..'Online||disabled\nHost a session||normal\nJoin a friend||normal',screen())
     key('RETURN'); assert(menu_view.note.s:find('co-op save',1,true),menu_view.note.s)
     key('DOWN_ARROW'); key('RETURN')
-    assert(asked[#asked]=='host public 2',asked[#asked])
+    assert(asked[#asked]=='host public 4',asked[#asked])
     assert(not settings_text:find('max_players',1,true),'Players stays as set')
     key('ESCAPE')
     assert(tabs():find('Modes*',1,true) and menu_view.status.s=='' and focus()=='Survival Protocol','Back: on its row')

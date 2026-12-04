@@ -2,7 +2,8 @@
 -- SPDX-License-Identifier: LicenseRef-SBO-1.0-or-later
 -- SBO License 1.0 or later, in LICENSE and at github.com/MotherSphere/stellar-blade-coop; NOTICE adds a permission.
 -- online/modes/sp/commands.lua over coop.lua: coop sp status and host words. A bad word is the usage line.
--- A host word asks the link for 2 players. friends_ask=on adds ask on a public host.
+-- A host word asks the link for the normal SBO session: host <who>[ ask] <max_players> (4 when the setting is missing).
+-- friends_ask=on adds ask on a public host.
 package.path='mod/StellarCoop/Scripts/?.lua;'..package.path
 local reqs={}
 local link={
@@ -22,13 +23,13 @@ assert(ok and said:find('sp: none') and said:find('relay 0 out 0 in'),said)
 ok,said=Cmd.sp('status')
 assert(ok and said:find('sp: none'),said)
 ok,said=Cmd.sp('host')
-assert(ok and said:find('Survival Protocol: host %(2 players%)') and reqs[#reqs]=='host friends 2',said)
+assert(ok and said=='Survival Protocol: the online session opens (host friends 4)' and reqs[#reqs]=='host friends 4',said)
 ok,said=Cmd.sp('host','public')
-assert(ok and said:find('host public %(2 players%)') and reqs[#reqs]=='host public 2',said)
+assert(ok and said:find('(host public 4)',1,true) and reqs[#reqs]=='host public 4',said)
 ok,said=Cmd.sp('host','invitation')
-assert(ok and reqs[#reqs]=='host invitation 2',said)
+assert(ok and reqs[#reqs]=='host invitation 4',said)
 ok,said=Cmd.sp('host','closed')
-assert(ok and reqs[#reqs]=='host closed 2',said)
+assert(ok and reqs[#reqs]=='host closed 4',said)
 ok,said=Cmd.sp('join')
 assert(ok and reqs[#reqs]=='join',said)
 ok,said=Cmd.sp('stop')
@@ -44,10 +45,10 @@ local asked_link={
     mode_line=function() return true end,
     request=function(word) asked[#asked+1]=word; return true end,
 }
-local asking=require('online.modes.sp.coop').new({link=asked_link,settings={friends_ask=true},
+local asking=require('online.modes.sp.coop').new({link=asked_link,settings={friends_ask=true,max_players=3},
     log=function() end,clock=function() return 0 end})
 ok,said=require('online.modes.sp.commands').new({sp=asking}).sp('host','public')
-assert(ok and asked[#asked]=='host public ask 2',said)
+assert(ok and asked[#asked]=='host public ask 3',said)
 -- seeds, shop, buy <n|id> and pay reach the economy; buy needs a number or an id (a word with an underscore)
 local called={}
 local economy={}

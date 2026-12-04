@@ -18,7 +18,7 @@
 -- missing.
 -- SBO's own start goes on mode word spstart: the host's run sends "<tier> <run>" once SB's entry returned 1. The
 -- guest's SBO then starts its own run with role guest (run/run.lua, which leaves the tier's lock to SP).
--- Mode lines do not pass in a match lobby: two players run together in a plain coop sp host session only.
+-- Mode lines do not pass in a match lobby: the run is played in a normal SBO session we host (coop host or coop sp host).
 -- Without SP installed (o.installed() false) neither file is opened or written: the relay stays dormant.
 -- Game calls are passed in (link, files, run), so tests run with plain Lua.
 local C={}
@@ -204,8 +204,9 @@ function C.new(o)
         end
         return s
     end
-    -- 'host' alone means friends. A host line ends in 2: the session holds two players.
-    -- friends_ask=on adds ask on public and invitation, as coop host does.
+    -- 'host' alone means friends. The host line is the normal SBO host's (online/session/commands.lua): it ends in the
+    -- max_players setting (4 when missing). friends_ask=on adds ask on public and invitation, as coop host does. True and
+    -- the line sent, or false and why.
     function self.request(word)
         self.poll()
         if not link then return false,'Survival Protocol needs the Steam link' end
@@ -217,14 +218,14 @@ function C.new(o)
             word='host '..who
             local ask=o.settings and o.settings.friends_ask and (who=='public' or who=='invitation')
             if ask then word=word..' ask' end
-            word=word..' 2'
+            word=word..' '..(o.settings and o.settings.max_players or 4)
         elseif word=='find' then word='list public'
         elseif word=='loopback on' then word='loopback'
         elseif word=='loopback off' then word='leave' end
         local ok,why=link.request(word)
         if ok==false then return false,why or 'link refused' end
         log('SP request '..word)
-        return true
+        return true,word
     end
     -- coop sp start <tier>: solo with no online session, the host's run in one. A guest's run starts from the host's.
     function self.start(tier)

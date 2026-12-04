@@ -596,7 +596,7 @@ return {
         unpaid='Survival Protocol: تعذر حفظ Beta Seeds. السبب في UE4SS.log.'},
     spmenu={runs='الجولات',online='عبر الإنترنت',shop='المتجر',open='مفتوح',locked='مقفل',
         locked_why='هذا المستوى مقفل: أكمل المستوى السابق في Survival Protocol أولًا.',back='مغادرة الجولة',
-        host='استضافة (لاعبان)',join='الانضمام إلى صديق',unavailable='غير متاح الآن',seeds='Beta Seeds: %d',
+        join='الانضمام إلى صديق',unavailable='غير متاح الآن',seeds='Beta Seeds: %d',
         tier='المستوى %d',price='%d من Beta Seeds',owned='مملوك',no_sale='ليس للبيع',needs='يتطلب مكافأة أخرى',
         confirm='اختر مرة أخرى خلال 3 ث للشراء مقابل %d من Beta Seeds.',
         bought='تم الشراء. يظهر بعد إعادة تشغيل اللعبة.',restart='تظهر الأزياء بعد إعادة التشغيل',

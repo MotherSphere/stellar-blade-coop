@@ -622,7 +622,7 @@ return {
         unpaid='Survival Protocol: Beta Seeds kaydedilemedi. Nedeni UE4SS.log içinde.'},
     spmenu={runs='Koşular',online='Çevrimiçi',shop='Mağaza',open='Açık',locked='Kilitli',
         locked_why='Bu seviye kilitli: önce Survival Protocol içinde bir öncekini tamamla.',back='Koşudan ayrıl',
-        host='Ev sahibi ol (2 oyuncu)',join='Bir arkadaşa katıl',unavailable='Şu an kullanılamaz',
+        join='Bir arkadaşa katıl',unavailable='Şu an kullanılamaz',
         seeds='Beta Seeds: %d',tier='Seviye %d',price='%d Beta Seeds',owned='Sahipsin',no_sale='Satılık değil',
         needs='Başka bir ödül gerekiyor',confirm='%d Beta Seeds karşılığında almak için 3 sn içinde yeniden seç.',
         bought='Satın alındı. Oyun yeniden başlayınca görünür.',restart='Kıyafetler oyun açılınca görünür',

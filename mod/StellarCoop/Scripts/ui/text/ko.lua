@@ -548,7 +548,7 @@ return {
     spseeds={paid='Survival Protocol: +%d Beta Seeds, 합계 %d.',
         unpaid='Survival Protocol: Beta Seeds를 저장하지 못했습니다. 이유는 UE4SS.log에서 확인.'},
     spmenu={runs='런',online='온라인',shop='상점',open='열림',locked='잠김',
-        locked_why='이 티어는 잠겨 있습니다. 먼저 Survival Protocol에서 이전 티어를 클리어하세요.',back='런 나가기',host='호스트 (2인)',join='친구에게 참가',
+        locked_why='이 티어는 잠겨 있습니다. 먼저 Survival Protocol에서 이전 티어를 클리어하세요.',back='런 나가기',join='친구에게 참가',
         unavailable='지금 이용 불가',seeds='Beta Seeds: %d',tier='티어 %d',price='%d Beta Seeds',owned='보유',no_sale='판매 안 함',
         needs='다른 보상 필요',confirm='3초 안에 다시 선택하면 %d Beta Seeds로 구매합니다.',bought='구매했습니다. 게임 재시작 후 표시됩니다.',
         restart='의상은 재시작 후 표시됩니다',cabinet='Survival Protocol',vending='Beta Seeds 상점',

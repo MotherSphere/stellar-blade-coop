@@ -62,7 +62,7 @@ assert(f.page.title(W)==nil,'No SBO mode: no title, no row')
 f=fake()
 local rows=f.page.rows(W)
 assert(ids(rows)=='head:Runs\ntier1|One|Open\ntier2|Two|Locked\n'
-    ..'head:Online\nhost|Host (2 players)|\njoin|Join a friend|\n'
+    ..'head:Online\nhost|Host a session|\njoin|Join a friend|\n'
     ..'head:Beta Seeds: 40\nhead:One\nbuy a_one|Red|15 Beta Seeds\nbuy a_two|Blue|Owned\n'
     ..'head:Two\nbuy b_one|Long name Long name Long name Long|Locked\nbuy odd|Odd|Not for sale\n'
     ..'head:Outfits show after a game restart',ids(rows))
@@ -160,7 +160,7 @@ assert(ok==true and note==W.spmenu.confirm:format(15))
 f=fake()
 f.nolist='not on a co-op save'
 rows=f.page.rows(W)
-assert(ids(rows)=='head:Runs\nnone|Not available now|\nhead:Online\nhost|Host (2 players)|\njoin|Join a friend|',
+assert(ids(rows)=='head:Runs\nnone|Not available now|\nhead:Online\nhost|Host a session|\njoin|Join a friend|',
     ids(rows))
 ok,note=row(f,'none').select()
 assert(ok==false and note=='not on a co-op save')

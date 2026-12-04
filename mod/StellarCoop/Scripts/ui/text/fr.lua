@@ -631,7 +631,7 @@ return {
         unpaid="Survival Protocol : les Beta Seeds n'ont pas pu être enregistrées. UE4SS.log dit pourquoi."},
     spmenu={runs='Parties',online='En ligne',shop='Boutique',open='Ouvert',locked='Verrouillé',
         locked_why='Palier verrouillé : terminez d\'abord le précédent dans Survival Protocol.',
-        back='Quitter la partie',host='Héberger (2 joueurs)',join='Rejoindre un ami',
+        back='Quitter la partie',join='Rejoindre un ami',
         unavailable='Indisponible pour le moment',seeds='Beta Seeds : %d',tier='Palier %d',price='%d Beta Seeds',
         owned='Acquis',no_sale='Pas en vente',needs='Autre récompense requise',
         confirm='Choisissez encore dans les 3 s pour acheter à %d Beta Seeds.',

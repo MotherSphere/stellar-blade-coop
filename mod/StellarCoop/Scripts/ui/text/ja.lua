@@ -549,7 +549,7 @@ return {
     spseeds={paid='Survival Protocol：+%d Beta Seeds、合計%d。',
         unpaid='Survival Protocol：Beta Seedsを保存できなかった。理由はUE4SS.logで確認。'},
     spmenu={runs='ラン',online='オンライン',shop='ショップ',open='解放',locked='ロック',
-        locked_why='このティアはロック中：先にSurvival Protocolで前のティアをクリア。',back='ランをやめる',host='ホスト（2人）',join='フレンドに参加',
+        locked_why='このティアはロック中：先にSurvival Protocolで前のティアをクリア。',back='ランをやめる',join='フレンドに参加',
         unavailable='現在利用不可',seeds='Beta Seeds：%d',tier='ティア%d',price='%d Beta Seeds',owned='所持',no_sale='非売品',
         needs='別の報酬が必要',confirm='3秒以内に再選択で%d Beta Seedsで購入します。',bought='購入済み。ゲーム再起動後に表示。',restart='衣装は再起動後に表示',
         cabinet='Survival Protocol',vending='Beta Seedsショップ',no_tier='Survival Protocolにティアがない'},

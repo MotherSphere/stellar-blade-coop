@@ -616,7 +616,7 @@ return {
         unpaid='Survival Protocol: nie udało się zapisać Beta Seeds. Powód podaje UE4SS.log.'},
     spmenu={runs='Podejścia',online='Online',shop='Sklep',open='Otwarty',locked='Zablokowany',
         locked_why='Ten poziom jest zablokowany: najpierw ukończ poprzedni w Survival Protocol.',
-        back='Opuść podejście',host='Hostuj (2 graczy)',join='Dołącz do znajomego',unavailable='Teraz niedostępne',
+        back='Opuść podejście',join='Dołącz do znajomego',unavailable='Teraz niedostępne',
         seeds='Beta Seeds: %d',tier='Poziom %d',price='%d Beta Seeds',owned='Posiadane',no_sale='Nie na sprzedaż',
         needs='Wymaga innej nagrody',confirm='Wybierz ponownie w ciągu 3 s, aby kupić za %d Beta Seeds.',
         bought='Kupiono. Widać po ponownym uruchomieniu gry.',restart='Stroje widać po restarcie gry',

@@ -612,7 +612,7 @@ return {
         unpaid='Survival Protocol: Beta Seeds kunne ikke lagres. UE4SS.log sier hvorfor.'},
     spmenu={runs='Runder',online='Online',shop='Butikk',open='Åpen',locked='Låst',
         locked_why='Dette nivået er låst: fullfør først det forrige i Survival Protocol.',back='Forlat runden',
-        host='Vær vert (2 spillere)',join='Bli med en venn',unavailable='Ikke tilgjengelig nå',seeds='Beta Seeds: %d',
+        join='Bli med en venn',unavailable='Ikke tilgjengelig nå',seeds='Beta Seeds: %d',
         tier='Nivå %d',price='%d Beta Seeds',owned='Eid',no_sale='Ikke til salgs',needs='Krever en annen belønning',
         confirm='Velg igjen innen 3 s for å kjøpe for %d Beta Seeds.',
         bought='Kjøpt. Vises etter en omstart av spillet.',restart='Antrekk vises etter en omstart',

@@ -627,7 +627,7 @@ return {
         unpaid='Survival Protocol: não foi possível salvar as Beta Seeds. O UE4SS.log diz o motivo.'},
     spmenu={runs='Partidas',online='Online',shop='Loja',open='Aberto',locked='Bloqueado',
         locked_why='Este nível está bloqueado: conclua antes o anterior no Survival Protocol.',back='Sair da partida',
-        host='Hospedar (2 jogadores)',join='Entrar com um amigo',unavailable='Indisponível agora',
+        join='Entrar com um amigo',unavailable='Indisponível agora',
         seeds='Beta Seeds: %d',tier='Nível %d',price='%d Beta Seeds',owned='Obtido',no_sale='Não está à venda',
         needs='Requer outra recompensa',confirm='Selecione de novo em 3 s para comprar por %d Beta Seeds.',
         bought='Comprado. Aparece depois de reiniciar o jogo.',restart='Trajes aparecem ao reiniciar',

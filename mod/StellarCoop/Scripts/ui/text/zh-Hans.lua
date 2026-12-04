@@ -503,7 +503,7 @@ return {
     spseeds={paid='Survival Protocol：+%d Beta Seeds，共%d。',
         unpaid='Survival Protocol：无法保存Beta Seeds。原因见UE4SS.log。'},
     spmenu={runs='挑战',online='在线',shop='商店',open='已开放',locked='已锁定',locked_why='此层级已锁定：请先在Survival Protocol中通关上一层级。',
-        back='退出挑战',host='主持（2名玩家）',join='加入好友',unavailable='暂不可用',seeds='Beta Seeds：%d',tier='层级%d',
+        back='退出挑战',join='加入好友',unavailable='暂不可用',seeds='Beta Seeds：%d',tier='层级%d',
         price='%d Beta Seeds',owned='已拥有',no_sale='非卖品',needs='需要另一项奖励',confirm='3秒内再次选择即以%d Beta Seeds购买。',
         bought='已购买。重启游戏后显示。',restart='服装在重启游戏后显示',cabinet='Survival Protocol',vending='Beta Seeds商店',
         no_tier='Survival Protocol没有层级'},

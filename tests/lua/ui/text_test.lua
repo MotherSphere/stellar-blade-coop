@@ -704,7 +704,7 @@ for name in pairs(CULTURES) do
     end
     -- Survival Protocol's page (online/modes/sp/ui/page.lua): headings and row labels, values, notes.
     local sp=w.spmenu
-    for _,k in ipairs({'runs','online','shop','back','host','join','unavailable','seeds','tier','restart'}) do
+    for _,k in ipairs({'runs','online','shop','back','join','unavailable','seeds','tier','restart'}) do
         fits(name..'.spmenu.'..k,fill(sp[k]),LABEL)
     end
     for _,k in ipairs({'open','locked','price','owned','no_sale','needs'}) do fits(name..'.spmenu.'..k,fill(sp[k]),VALUE) end

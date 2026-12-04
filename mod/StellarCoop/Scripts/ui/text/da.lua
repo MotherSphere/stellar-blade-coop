@@ -612,7 +612,7 @@ return {
         unpaid='Survival Protocol: Beta Seeds kunne ikke gemmes. UE4SS.log forklarer hvorfor.'},
     spmenu={runs='Runs',online='Online',shop='Butik',open='Åben',locked='Låst',
         locked_why='Dette niveau er låst: gennemfør først det forrige i Survival Protocol.',back='Forlad runnet',
-        host='Vær vært (2 spillere)',join='Slut dig til en ven',unavailable='Ikke tilgængelig nu',
+        join='Slut dig til en ven',unavailable='Ikke tilgængelig nu',
         seeds='Beta Seeds: %d',tier='Niveau %d',price='%d Beta Seeds',owned='Ejet',no_sale='Ikke til salg',
         needs='Kræver en anden belønning',confirm='Vælg igen inden for 3 s for at købe for %d Beta Seeds.',
         bought='Købt. Vises efter en genstart af spillet.',restart='Outfits vises efter en genstart',

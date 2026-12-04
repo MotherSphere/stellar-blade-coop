@@ -615,7 +615,7 @@ return {
         unpaid='Survival Protocol: не удалось сохранить Beta Seeds. Причина в UE4SS.log.'},
     spmenu={runs='Забеги',online='Онлайн',shop='Магазин',open='Открыт',locked='Закрыт',
         locked_why='Этот уровень закрыт: сначала пройдите предыдущий в Survival Protocol.',back='Покинуть забег',
-        host='Создать (2 игрока)',join='Присоединиться к другу',unavailable='Сейчас недоступно',
+        join='Присоединиться к другу',unavailable='Сейчас недоступно',
         seeds='Beta Seeds: %d',tier='Уровень %d',price='%d Beta Seeds',owned='Есть',no_sale='Не продаётся',
         needs='Нужна другая награда',confirm='Выберите снова в течение 3 с, чтобы купить за %d Beta Seeds.',
         bought='Куплено. Появится после перезапуска игры.',restart='Наряды появятся после перезапуска',

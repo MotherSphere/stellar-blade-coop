@@ -22,9 +22,9 @@ function Commands.new(o)
             if extra~=nil and not WHO[extra] then return false,USE end
             local who=extra or 'friends'
             local word=who=='friends' and 'host' or 'host '..who
-            local ok,why=o.sp.request(word)
-            if not ok then return false,why end
-            return true,'Survival Protocol: '..word..' (2 players)'
+            local ok,line=o.sp.request(word)
+            if not ok then return false,line end
+            return true,'Survival Protocol: the online session opens ('..tostring(line)..')'
         end
         if sub=='join' or sub=='leave' or sub=='invite' then
             if extra~=nil then return false,USE end

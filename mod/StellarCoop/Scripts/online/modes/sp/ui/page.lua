@@ -54,7 +54,7 @@ function Page.new(o)
         local mode=o.mode()
         if mode then head(rows,'h_online',s.online) end
         if mode=='none' then
-            add(rows,'host',s.host,'',once(function()
+            add(rows,'host',w.row.host,'',once(function()
                 local who=o.who()
                 if who=='public' or who=='invitation' or who=='closed' then return o.run('sp','host',who) end
                 return o.run('sp','host')

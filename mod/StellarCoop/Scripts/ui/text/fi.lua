@@ -625,7 +625,7 @@ return {
         unpaid='Survival Protocol: Beta Seeds -siemeniä ei voitu tallentaa. UE4SS.log kertoo syyn.'},
     spmenu={runs='Juoksut',online='Verkossa',shop='Kauppa',open='Auki',locked='Lukittu',
         locked_why='Tämä taso on lukittu: läpäise ensin edellinen Survival Protocolissa.',back='Poistu juoksusta',
-        host='Isännöi (2 pelaajaa)',join='Liity ystävän peliin',unavailable='Ei saatavilla nyt',
+        join='Liity ystävän peliin',unavailable='Ei saatavilla nyt',
         seeds='Beta Seeds: %d',tier='Taso %d',price='%d Beta Seeds',owned='Omistettu',no_sale='Ei myynnissä',
         needs='Vaatii toisen palkinnon',confirm='Valitse uudelleen 3 s:n sisällä ostaaksesi hintaan %d Beta Seeds.',
         bought='Ostettu. Näkyy pelin uudelleenkäynnistyksen jälkeen.',

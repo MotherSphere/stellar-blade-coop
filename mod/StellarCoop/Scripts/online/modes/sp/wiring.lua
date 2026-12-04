@@ -13,7 +13,7 @@
 -- The world export (sp_world): SP's world tier lines and their pay through this save's ledger, for fight.tiers.
 -- The raid export (sp_raid): SP's raid lines, the one ledger, the way out of SBO Xion and the arena trip, for
 -- world.raids.
--- The waiting notice (ui/notice.lua) is a line on the screen's right edge while we host with no one linked.
+-- The waiting notice (ui/notice.lua) is a line on the screen's right edge in a solo run while we host with no one linked.
 -- The party export (sp_party): the player count (a fake one from coop sp players), the run's phase and SP's wave file.
 return {
 uses={'online.modes.nightop','online.lobby'},

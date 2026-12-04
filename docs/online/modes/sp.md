@@ -31,10 +31,10 @@ The game's own Exit or `coop sp back` bring EVE back.
 | Command | What it does |
 | --- | --- |
 | `coop sp` / `coop sp status` | `sp: <mode>[ linked][ with <friend>], n=<players>[ (fake)], relay <n> out <m> in`: the link role, the partner, the player count and the SP lines relayed each way |
-| `coop sp host` / `coop sp host friends` | Host a friends-only online session for 2 players |
-| `coop sp host public` | Host a public online session for 2 players |
-| `coop sp host invitation` | Host an invitation online session for 2 players |
-| `coop sp host closed` | Host a closed online session for 2 players |
+| `coop sp host` / `coop sp host friends` | Host the normal online session, friends only. It sends `coop host`'s line: `host friends <max_players>` |
+| `coop sp host public` | Host the normal online session, public |
+| `coop sp host invitation` | Host the normal online session, invitation only |
+| `coop sp host closed` | Host the normal online session, closed |
 | `coop sp join` | Join a friend's online session |
 | `coop sp leave` | Leave the session |
 | `coop sp invite` | Open Steam's invite dialog |
@@ -60,7 +60,7 @@ shows as the note under the rows.
 | --- | --- |
 | Runs | Leave the run, while a run is on: a second Select within 3 s runs `coop sp back`. Then one row per tier of SP's catalogue, its name and Open or Locked. Select on an open tier runs `coop sp start <tier>`. A locked tier says to clear the one before it in SP |
 | Runs | Not available now, when the catalogue cannot be read or the save is not a co-op save: Select shows why |
-| Online | With no session: Host (2 players) and Join a friend. Host uses the Who can join setting. As the host: Invite a friend (Steam) and Leave the session. As a guest: Leave the session. Leave needs a second Select within 3 s. No rows before the Steam link is up |
+| Online | With no session: Host a session and Join a friend. Host opens the normal online session with the Who can join and Players settings. As the host: Invite a friend (Steam) and Leave the session. As a guest: Leave the session. Leave needs a second Select within 3 s. No rows before the Steam link is up |
 | Beta Seeds: n | SP's rewards under a heading per tier, each with Owned, Not for sale, Locked, Needs another reward or its price. A refused buy answers at once. Otherwise the first Select asks and a second Select of the same row within 3 s buys |
 | Outfits show after a game restart | A note under the shop |
 

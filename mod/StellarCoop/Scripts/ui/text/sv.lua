@@ -607,7 +607,7 @@ return {
         unpaid='Survival Protocol: Beta Seeds kunde inte sparas. UE4SS.log säger varför.'},
     spmenu={runs='Rundor',online='Online',shop='Butik',open='Öppen',locked='Låst',
         locked_why='Den här nivån är låst: klara först den förra i Survival Protocol.',back='Lämna rundan',
-        host='Var värd (2 spelare)',join='Gå med en vän',unavailable='Inte tillgänglig nu',seeds='Beta Seeds: %d',
+        join='Gå med en vän',unavailable='Inte tillgänglig nu',seeds='Beta Seeds: %d',
         tier='Nivå %d',price='%d Beta Seeds',owned='Ägd',no_sale='Säljs inte',needs='Kräver en annan belöning',
         confirm='Välj igen inom 3 s för att köpa för %d Beta Seeds.',bought='Köpt. Syns efter en omstart av spelet.',
         restart='Utstyrslar syns efter en omstart',cabinet='Survival Protocol',vending='Beta Seeds-butik',

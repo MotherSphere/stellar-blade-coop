@@ -577,7 +577,7 @@ return {
         unpaid='Survival Protocol: บันทึก Beta Seeds ไม่ได้ ดูสาเหตุใน UE4SS.log'},
     spmenu={runs='รอบเล่น',online='ออนไลน์',shop='ร้านค้า',open='เปิด',locked='ล็อก',
         locked_why='ระดับนี้ล็อกอยู่ ผ่านระดับก่อนหน้าใน Survival Protocol ก่อน',back='ออกจากรอบ',
-        host='เป็นโฮสต์ (2 คน)',join='เข้าร่วมเพื่อน',unavailable='ใช้ไม่ได้ตอนนี้',seeds='Beta Seeds: %d',
+        join='เข้าร่วมเพื่อน',unavailable='ใช้ไม่ได้ตอนนี้',seeds='Beta Seeds: %d',
         tier='ระดับ %d',price='%d Beta Seeds',owned='มีแล้ว',no_sale='ไม่ขาย',needs='ต้องมีรางวัลอื่นก่อน',
         confirm='เลือกอีกครั้งภายใน 3 วินาทีเพื่อซื้อด้วย %d Beta Seeds',bought='ซื้อแล้ว จะแสดงหลังรีสตาร์ตเกม',
         restart='ชุดจะแสดงหลังรีสตาร์ตเกม',cabinet='Survival Protocol',vending='ร้าน Beta Seeds',
