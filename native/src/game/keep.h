@@ -16,14 +16,25 @@
 #include "game/bike.h" // object_path: the form SB's streamable manager takes.
 
 namespace coop::keep {
-constexpr int kMaxPaths = 128;   // About 75 today (sky-hold DESIGN 9.2).
+// About 190 paths are asked today (the UI kit's 74, SBO Xion's people 27, the weather 24, gun mode 20 and the rest):
+// 128 filled up on 2026-12-04 (keep=128 128 125, the rest refused), so twice that leaves room. Every array sized from
+// it grows with it (glue/tick/keep_game.inc's batches, 256 x 193 bytes of path text; kFileBytes); core/keep.lua's
+// Keep.MAX is the same number.
+constexpr int kMaxPaths = 256;
 constexpr size_t kMaxPath = 192; // As anim::kMaxPath.
 constexpr uint64_t kPollMs = 250;
 constexpr size_t kFileBytes = kMaxPaths * (kMaxPath + 2); // coop-keep.txt at its longest, "\r\n" line ends.
+// The mount roots a kept path may start with: the game's content, the engine's and SB's SkyCreator weather plugin
+// (its rain and snow system, world/weather/rain/rain.lua's Rain.SYSTEM). A new root needs its mount checked in SB's
+// paks first. core/keep.lua's Keep.ROOTS is the same list.
+constexpr std::string_view kRoots[] = {"/Game/", "/Engine/", "/SkyCreatorPlugin/"};
 
-// <dir>/<name>.<name>, or the class <dir>/<name>.<name>_C, under /Game/ or /Engine/: letters, digits, '_', '/', '.'.
+// <dir>/<name>.<name>, or the class <dir>/<name>.<name>_C, under one of kRoots: letters, digits, '_', '/', '.'.
 inline bool path_ok(std::string_view p) {
-  if (p.size() > kMaxPath || (p.rfind("/Game/", 0) != 0 && p.rfind("/Engine/", 0) != 0))
+  bool rooted = false;
+  for (const std::string_view r : kRoots)
+    rooted = rooted || p.rfind(r, 0) == 0;
+  if (p.size() > kMaxPath || !rooted)
     return false;
   for (const char c : p)
     if (!std::isalnum(static_cast<unsigned char>(c)) && c != '_' && c != '/' && c != '.')

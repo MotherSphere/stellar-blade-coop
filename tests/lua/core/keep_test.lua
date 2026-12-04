@@ -7,8 +7,9 @@
 -- it once a pass; nothing looked up before the native part settles, one lookup a pass after, none marked while the
 -- soft path is not proven; a held object that changed identity dropped and found again; a path missing on this PC
 -- logged once, never looked up again; a want after it settled waits again; off for the Lua load on keep=fault, on an
--- engine line that says off or coop off and after 40 passes with no progress, so every module loads as before; 128
--- paths at most; LoadAsset and StaticFindObject never called.
+-- engine line that says off or coop off and after 40 passes with no progress, so every module loads as before; the
+-- mount roots /Game/, /Engine/ and /SkyCreatorPlugin/ only; 200 paths all kept, 256 at most; LoadAsset and
+-- StaticFindObject never called.
 package.path='mod/StellarCoop/Scripts/?.lua;'..package.path
 LoadAsset=function() error('LoadAsset called',0) end
 StaticFindObject=function() error('StaticFindObject called',0) end
@@ -43,6 +44,10 @@ Keep.want({A,'/Game/A/A','/Other/X.X',A})
 assert(Keep.wanted(A) and Keep.wanted(B) and not Keep.wanted('/Game/A/A'))
 assert(logged('keep: /Game/A/A is no object path; not kept') and logged('keep: /Other/X.X is no object path; not kept'))
 assert(Keep.path_ok('/Engine/EngineFonts/Roboto.Roboto') and not Keep.path_ok('/Game/A/A.B'))
+-- SB's weather plugin mount (world/weather/rain/rain.lua's Rain.SYSTEM) is kept; any other root is still refused.
+assert(Keep.path_ok('/SkyCreatorPlugin/Effects/SC_WeatherFX_System.SC_WeatherFX_System'))
+assert(not Keep.path_ok('/Foo/A/B.B') and not Keep.path_ok('/SkyCreatorPluginX/A/B.B') and
+    not Keep.path_ok('SkyCreatorPlugin/A/B.B'))
 assert(not Keep.path_ok('/Game/A A/B.B') and not Keep.path_ok('/Game/'..('a'):rep(100)..'.'..('a'):rep(100)))
 Keep.slow()
 assert(#writes==1 and writes[1]==A..'\n'..B..'\n' and status_reads==1)
@@ -112,13 +117,17 @@ assert(logged('keep: off for this Lua load (the native part is off: engine off: 
 assert(not off_after('engine=off reason=not checked yet',30) and off_after('engine=off reason=not checked yet',45))
 assert(not off_after('engine=on keep=1 0 0',30) and off_after('engine=on keep=1 0 0',45) and #lines==1)
 assert(off_after('engine=on',45))
--- 10. 128 paths at most.
+-- 10. 200 paths all kept (about 190 asked today); 256 at most, the next one refused with one line.
 Keep.reset()
 lines={}
 setup()
 status='engine=on keep=0 0 0'
-for i=1,Keep.MAX do Keep.want({'/Game/N/P'..i..'.P'..i}) end
+for i=1,200 do Keep.want({'/Game/N/P'..i..'.P'..i}) end
+for i=1,200 do assert(Keep.wanted('/Game/N/P'..i..'.P'..i),i) end
+assert(#lines==0)
+for i=201,256 do Keep.want({'/Game/N/P'..i..'.P'..i}) end
+assert(Keep.wanted('/Game/N/P256.P256') and #lines==0)
 Keep.want({'/Game/N/Q.Q'})
-assert(not Keep.wanted('/Game/N/Q.Q') and logged('keep: 128 paths kept already; /Game/N/Q.Q not kept'))
+assert(not Keep.wanted('/Game/N/Q.Q') and logged('keep: 256 paths kept already; /Game/N/Q.Q not kept'))
 Keep.reset()
 print('core/keep_test ok')

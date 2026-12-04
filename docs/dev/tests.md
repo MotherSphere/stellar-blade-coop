@@ -426,7 +426,8 @@ fails the test. The `main/` tests load `main/fixture.lua` first, with UE4SS stub
   is not proven; a held object whose full name changed dropped and found again; a path missing on this PC logged once
   and never looked up again; a path asked after it settled waits again; off for the Lua load on `keep=fault`, on an
   `engine=off` line (another build, an engine fault, `coop_off`) with its reason alone in the log line and after 40
-  passes with no progress; 128 paths at most; `LoadAsset` and `StaticFindObject` never called; `main/keep_test` the
+  passes with no progress; the roots `/Game/`, `/Engine/` and `/SkyCreatorPlugin/` only; 200 paths all kept, 256 at
+  most; `LoadAsset` and `StaticFindObject` never called; `main/keep_test` the
   keep set up by `main.lua` with the link, `coop-keep.txt` written by the 250 ms pass and the pass that turns it off
   after `coop off`. It also reads `kMaxPaths` in `game/keep.h` and checks that `Keep.MAX` is the same. The paths the
   modules want while `main.lua` builds them fit in it, with no path refused. Most modules are fakes in
@@ -1866,8 +1867,8 @@ vectors, a flipped tag bit, another session and the other direction refused, the
   fake action map (each state kept and put back, an absent name back as on, a name SB changed during the ride left as SB
   set it, a name the game never made skipped, a controller gone, a fault in the middle of turning it on, a fault), the
   words packed for the worker and the status line, the ride plays' clip lookups and the log lines;
-- `game_keep_test`: the keep (`game/keep.h`): the path rule (object and class paths under `/Game/` and `/Engine/`),
-  its list of paths each asked once, at most 128, the batches and the counts, the lines of `coop-keep.txt` (70 at
+- `game_keep_test`: the keep (`game/keep.h`): the path rule (object and class paths under `/Game/`, `/Engine/` and
+  `/SkyCreatorPlugin/`, nothing else), its list of paths each asked once, 200 all kept, at most 256, the batches and the counts, the lines of `coop-keep.txt` (70 at
   once, the same text again adding nothing, a bad line counted) and the status field;
 - `game_theater_test`: SB's theater read (`game/theater.h`) over fake memory: no theater, one loading its first take,
   one playing with its sequence named, another listener or none, a finished one, another image base; the field's text;

@@ -12,7 +12,12 @@
 -- path after it), or after STALL passes with no progress. Never calls LoadAsset or StaticFindObject.
 -- tests/lua/core/keep_test.lua covers it.
 local U=require('core.unreal')
-local Keep={MAX=128,LONGEST=192,STALL=40} -- game/keep.h's kMaxPaths and kMaxPath; 40 passes are 10 s.
+-- MAX: about 190 paths are asked today; 128 filled up on 2026-12-04 (game/keep.h says why 256).
+local Keep={MAX=256,LONGEST=192,STALL=40} -- game/keep.h's kMaxPaths and kMaxPath; 40 passes are 10 s.
+-- The mount roots a kept path may start with (game/keep.h's kRoots): the game's content, the engine's and SB's
+-- SkyCreator weather plugin (world/weather/rain/rain.lua's Rain.SYSTEM). A new root needs its mount checked in SB's
+-- paks first.
+Keep.ROOTS={'/Game/','/Engine/','/SkyCreatorPlugin/'}
 -- state: 'wait' until every path asked is settled, 'ready', or 'off' for the Lua load. stall: passes with no progress
 -- while waiting; last: the settled count it last saw.
 local o,order,asked,held,missing,told,dirty,state,stall,last
@@ -21,11 +26,13 @@ function Keep.reset()
 end
 Keep.reset()
 local function log(line) if o then o.log(line) else print('[StellarCoop] '..line..'\n') end end
--- An object path the native part takes: <dir>/<name>.<name>, or the class <dir>/<name>.<name>_C, under /Game/ or
--- /Engine/, of letters, digits, '_', '/' and '.' (game/keep.h's path_ok).
+-- An object path the native part takes: <dir>/<name>.<name>, or the class <dir>/<name>.<name>_C, under one of
+-- Keep.ROOTS, of letters, digits, '_', '/' and '.' (game/keep.h's path_ok).
 function Keep.path_ok(p)
     if type(p)~='string' or #p>Keep.LONGEST or p:find('[^%w_/%.]') then return false end
-    if not (p:find('^/Game/') or p:find('^/Engine/')) then return false end
+    local rooted=false
+    for _,r in ipairs(Keep.ROOTS) do rooted=rooted or p:sub(1,#r)==r end
+    if not rooted then return false end
     local name,object=p:match('/([^/%.]+)%.([^/%.]+)$')
     return name~=nil and (object==name or object==name..'_C')
 end
