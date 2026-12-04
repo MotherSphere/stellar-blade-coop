@@ -381,9 +381,9 @@ members past the handshake, each once, with the first two spells of each. A memb
 (`online.partner`'s puppet for slot 0, `ghost_of` for the others) through `core/regions.lua`. With the partner module
 off no member has a map. The `forecast` export turns the rows into a block in the menu's words; `main/input.lua` hands
 it to the Online page, which puts it in Display after Sky. A spell that already runs shows its end only. The times
-are `os.date('%H:%M')` of the UTC seconds: the PC's local time. Whether a spell runs or comes, and the 10 minutes of
-the notices below, are measured against the line's `now=`, never against `os.time`: on a PC whose clock is wrong the
-shared clock carries the Steam correction. `coop weather forecast` prints the same rows with the
+are `os.date('%H:%M')` of the UTC seconds: the PC's local time. Whether a spell runs or comes is measured against
+the line's `now=`, never against `os.time`. The 10 minutes of the notices below use the same `now=`. On a PC whose clock
+is wrong the shared clock carries the Steam correction. `coop weather forecast` prints the same rows with the
 native kind words.
 
 The Xion notices are a part of the pass (`ui/notice.lua`). A new map of the `xion` region (`e04` or SBO Xion's
