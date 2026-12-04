@@ -508,7 +508,7 @@ return {
         bought='已购买。重启游戏后显示。',restart='服装在重启游戏后显示',cabinet='Survival Protocol',vending='Beta Seeds商店',
         no_tier='Survival Protocol没有层级'},
     -- The waiting notice (online/modes/sp/ui/notice.lua): the players and the cap are its two numbers.
-    sp={notice={waiting='SP 主机 · 等待玩家 (%d/%d)',open='SP 主机 · 可加入 (%d/%d)'}},
+    sp={notice={open='SP 主机 · 可加入 (%d/%d)'}},
     tiers={save='此存档',state='状态',pay='未结算击杀',on='开',off='关',
         active='生效中',held='暂停中',seeds='%d Beta Seeds',
         now_on='已为此存档开启世界层级。',

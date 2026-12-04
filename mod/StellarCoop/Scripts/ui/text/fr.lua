@@ -638,7 +638,7 @@ return {
         bought='Acheté. Visible après un redémarrage du jeu.',restart='Tenues visibles après redémarrage',
         cabinet='Survival Protocol',vending='Boutique Beta Seeds',no_tier='Survival Protocol ne liste aucun palier'},
     -- The waiting notice (online/modes/sp/ui/notice.lua): the players and the cap are its two numbers.
-    sp={notice={waiting='Hôte SP · en attente de joueurs (%d/%d)',open='Hôte SP · ouvert aux joueurs (%d/%d)'}},
+    sp={notice={open='Hôte SP · ouvert aux joueurs (%d/%d)'}},
     tiers={save='Cette sauvegarde',state='État',pay='Victimes à payer',on='Oui',off='Non',
         active='Actifs',held='En attente',seeds='%d Beta Seeds',
         now_on='Paliers du monde activés pour cette sauvegarde.',

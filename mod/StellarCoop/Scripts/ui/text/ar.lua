@@ -602,7 +602,7 @@ return {
         bought='تم الشراء. يظهر بعد إعادة تشغيل اللعبة.',restart='تظهر الأزياء بعد إعادة التشغيل',
         cabinet='Survival Protocol',vending='متجر Beta Seeds',no_tier='لا يذكر Survival Protocol أي مستوى'},
     -- The waiting notice (online/modes/sp/ui/notice.lua): the players and the cap are its two numbers.
-    sp={notice={waiting='مضيف SP · بانتظار اللاعبين (%d/%d)',open='مضيف SP · مفتوح للانضمام (%d/%d)'}},
+    sp={notice={open='مضيف SP · مفتوح للانضمام (%d/%d)'}},
     tiers={save='هذا الحفظ',state='الحالة',pay='قتلى غير مدفوعة',on='تشغيل',off='إيقاف',
         active='يعمل',held='معلّق',seeds='%d من Beta Seeds',
         now_on='مستويات العالم مفعّلة لهذا الحفظ.',

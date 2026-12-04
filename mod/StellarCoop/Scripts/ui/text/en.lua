@@ -770,7 +770,7 @@ return {
     -- notes, the state, the open kills' seeds; the name of the module and of its page; paid, a batch of kills paid
     -- (the seeds, the new total, SP's name of the best kill); cap, the hourly cap of respawned enemies' seeds reached.
     -- The waiting notice (online/modes/sp/ui/notice.lua): the players and the cap are its two numbers.
-    sp={notice={waiting='SP host · waiting for players (%d/%d)',open='SP host · open to join (%d/%d)'}},
+    sp={notice={open='SP host · open to join (%d/%d)'}},
     tiers={save='This save',state='State',pay='Open kills',on='On',off='Off',
         active='Active',held='Held',seeds='%d Beta Seeds',
         now_on='World tiers are on for this save.',

@@ -295,10 +295,11 @@ they open the normal menu.
 
 ### The waiting notice
 
-While you host with no one linked, one line sits on the right edge of the screen (`ui/notice.lua`, kit group
-`sp_notice`): `SP host · waiting for players (1/2)` with no run, `SP host · open to join (1/2)` in a solo run.
-It is hidden when linked, as a guest, in the run's other phases, with the game paused (menus, cutscenes) and in
-photo mode. Its words are `sp.notice.waiting` and `sp.notice.open` in every `ui/text/` file.
+During a solo run while you host with no one linked, one line sits on the right edge of the screen (`ui/notice.lua`,
+kit group `sp_notice`): `SP host · open to join (1/4)`. The second number is the `max_players` setting (4 when it is
+missing). An SBO host session with no run shows no line. It is hidden when linked, as a guest, in the run's other
+phases, with the game paused (menus, cutscenes) and in photo mode. Its words are `sp.notice.open` in every `ui/text/`
+file.
 `tests/lua/online/modes/sp/ui/notice_test.lua` checks it over a fake kit.
 
 ## Not done yet

@@ -622,7 +622,7 @@ return {
         bought='Kupiono. Widać po ponownym uruchomieniu gry.',restart='Stroje widać po restarcie gry',
         cabinet='Survival Protocol',vending='Sklep Beta Seeds',no_tier='Survival Protocol nie podaje poziomów'},
     -- The waiting notice (online/modes/sp/ui/notice.lua): the players and the cap are its two numbers.
-    sp={notice={waiting='Host SP · czeka na graczy (%d/%d)',open='Host SP · otwarta dla chętnych (%d/%d)'}},
+    sp={notice={open='Host SP · otwarta dla chętnych (%d/%d)'}},
     tiers={save='Ten zapis',state='Stan',pay='Niezapłacone zabójstwa',on='Wł.',off='Wył.',
         active='Aktywne',held='Wstrzymane',seeds='%d Beta Seeds',
         now_on='Poziomy świata włączone dla tego zapisu.',

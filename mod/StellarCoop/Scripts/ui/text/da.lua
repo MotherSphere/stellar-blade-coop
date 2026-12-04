@@ -618,7 +618,7 @@ return {
         bought='Købt. Vises efter en genstart af spillet.',restart='Outfits vises efter en genstart',
         cabinet='Survival Protocol',vending='Beta Seeds-butik',no_tier='Survival Protocol har intet niveau'},
     -- The waiting notice (online/modes/sp/ui/notice.lua): the players and the cap are its two numbers.
-    sp={notice={waiting='SP-vært · venter på spillere (%d/%d)',open='SP-vært · åben for deltagelse (%d/%d)'}},
+    sp={notice={open='SP-vært · åben for deltagelse (%d/%d)'}},
     tiers={save='Denne gemning',state='Tilstand',pay='Åbne drab',on='Til',off='Fra',
         active='Aktiv',held='Sat i bero',seeds='%d Beta Seeds',
         now_on='Verdensniveauer er slået til for denne gemning.',

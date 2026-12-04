@@ -554,7 +554,7 @@ return {
         restart='의상은 재시작 후 표시됩니다',cabinet='Survival Protocol',vending='Beta Seeds 상점',
         no_tier='Survival Protocol에 티어가 없습니다'},
     -- The waiting notice (online/modes/sp/ui/notice.lua): the players and the cap are its two numbers.
-    sp={notice={waiting='SP 호스트 · 플레이어 대기 중 (%d/%d)',open='SP 호스트 · 참가 가능 (%d/%d)'}},
+    sp={notice={open='SP 호스트 · 참가 가능 (%d/%d)'}},
     tiers={save='이 세이브',state='상태',pay='미지급 처치',on='켜기',off='끄기',
         active='작동 중',held='대기 중',seeds='%d Beta Seeds',
         now_on='이 세이브의 월드 티어를 켰습니다.',
