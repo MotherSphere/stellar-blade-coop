@@ -276,8 +276,14 @@ M.pause_tab=require('ui.kit.pause_tab').new({log=pt_log,page=page,
     word=function() return M.words().pause_tab.tab end,paused=function() return M.kit~=nil and M.kit.paused(true) end,
     open=open_menu,notice=function() M.say(M.words().pause_tab.stuck,T.en.pause_tab.stuck) end,
     -- A row of the Online page that needs the game world, once SB closed the pause menu: the co-op menu's own run of
-    -- it. The bug report's words go on the notice line, where the co-op menu shows them under its rows.
+    -- it. The bug report's words go on the notice line, where the co-op menu shows them under its rows. A block row's
+    -- function (ui/kit/online_page.lua's act) is called here, in pcall: the pause tab's own log line names a string.
     away=function(action)
+        if type(action)=='function' then
+            local ok,why=pcall(action)
+            if not ok then pt_log('online page: a block row failed after the close: '..tostring(why)) end
+            return
+        end
         local ok,note=M.menu.away(action)
         if action=='report' and note then M.say(note,ok and T.en.report or note) end
     end,

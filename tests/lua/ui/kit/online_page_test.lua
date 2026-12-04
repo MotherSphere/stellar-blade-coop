@@ -1049,6 +1049,36 @@ do
     fb.list=nil
 end
 
+-- A block row whose press answers ok with a function: SB's confirm cue, then 'away' and that function (it runs once the
+-- pause tab closed the pause menu), nothing run on the page. Refused with a function: the refuse cue and nil. Without
+-- one: nil, as before.
+do
+    ctx={mode='none',values=Model.read(''),pages={PAGE}}
+    local ran,answer=0,{true,nil}
+    local step=function() ran=ran+1 end
+    fb.list={{id='character',label='Characters',rows={
+        {id='pick',text='Character',shown='Kaya',desc='d',press=function()
+            return answer[1],answer[2],answer[3]
+        end}}}}
+    page=new()
+    page.build(master())
+    page.show(true)
+    local d=first_made('detail')
+    local function pane() return d.props.Text_ItemName.props.text end
+    for _=1,20 do if pane()==w.online_page.cat.sbo then break end page.nav('down',0) end
+    page.nav('right',0)
+    assert(pane()=='Character',tostring(pane()))
+    local a,b=page.nav('select',1)
+    assert(a==nil and b==nil and sounds[#sounds]=='confirm','No function: nil as before')
+    answer={true,nil,step}
+    a,b=page.nav('select',2)
+    assert(a=='away' and b==step and ran==0 and sounds[#sounds]=='confirm',tostring(a))
+    answer={false,'Not now.',step}
+    a,b=page.nav('select',3)
+    assert(a==nil and b==nil and ran==0 and sounds[#sounds]=='refuse' and d.props.Text_Desc.props.text=='Not now.')
+    fb.list=nil
+end
+
 -- A canvas that cannot be made: off for the Lua load with one line; nothing shows or is made later.
 page=new()
 no_canvas=true

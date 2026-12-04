@@ -601,6 +601,15 @@ end)()
     cr.o.kit.input(false); cr.open=false
     pt.o.away('report')
     assert(asked[#asked]=='report' and fed()=='The bug report goes to coop-report.txt in the mod folder.',fed())
+    -- A block row's function (its press's third value): called, nothing asked of the co-op menu; one that raises
+    -- gives one log line.
+    local n,ran=#asked,0
+    pt.o.away(function() ran=ran+1 end)
+    assert(ran==1 and #asked==n,'The function runs')
+    pt.o.away(function() error('no stage') end)
+    local line=table.concat(printed,'|'):match('%[StellarCoop%]%[PT%] online page: a block row failed after the close: '
+        ..'[^|]*')
+    assert(line and line:find('no stage',1,true),table.concat(printed,'|'))
     in_world,kit_ready=false,false
 end)()
 

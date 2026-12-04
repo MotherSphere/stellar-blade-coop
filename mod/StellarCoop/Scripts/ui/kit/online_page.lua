@@ -31,6 +31,7 @@
 -- developer pages stay in the co-op menu (F5), the menu for admins and debugging: the page has no row that opens it.
 -- The modules' blocks (o.blocks, main/input.lua: SBO's account, the staff tools) show in a category of their own, SBO,
 -- before Help: each block a section, its rows option or rolling rows with their own words and press (Page.blocks).
+-- A row's press may answer a function as its third value: it runs once the pause menu closed, as a row of AWAY.
 -- Every engine call runs in pcall on the game thread. An engine error that is not a part's own turns the page off until
 -- the mod reloads with one line; the Online tab then opens the co-op menu as before. A look a part refuses is logged
 -- once a kind. Only UI: no save, no SetInputMode, no Slate focus taken. main/input.lua builds it behind its own guard.
@@ -677,17 +678,20 @@ function Page.new(o)
     end
     -- A press (Page.press's words) on row at now, through the co-op menu's model for that row (online_model's owner:
     -- the same change, select, show rules and confirm window as the co-op menu) and its code (o.act). The ctx is read
-    -- again before and after. 'away' and the row's id for a row of AWAY (it still needs the game world), 'close' once
+    -- again before and after. 'away' and the row's id for a row of AWAY (it still needs the game world), 'away' and a
+    -- function for a block row whose press answers one (characters' Character row opens the creator), 'close' once
     -- the Online tab was written off (the pause menu closes as Back closes it), else nil. A row that opens a sub-page
     -- opens it (press then puts the cursor on its first row); a sub-page's row runs its sub-page's press.
     local function act(row,word,now)
         local how,dir=Page.press(row,word)
         if not how then return nil end
         if how=='sub' and row.block then -- A block's row: its module's press, its note in the pane.
-            local ok,n=false,nil
-            if row.press then ok,n=row.press(dir) end
+            local ok,n,run=false,nil,nil
+            if row.press then ok,n,run=row.press(dir) end
             cur.note=n
             sound(ok and 'confirm' or 'refuse')
+            -- A press that answers a function: it runs once SB closed the pause menu (it needs the game's keys).
+            if ok and type(run)=='function' then return 'away',run end
             return nil
         end
         if how=='sub' then
