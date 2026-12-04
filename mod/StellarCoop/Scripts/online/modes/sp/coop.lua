@@ -8,7 +8,8 @@
 -- Lua load takes none: they are from before it (SP sends its newest line again every 2 s). A line that comes while no
 -- one is linked is not sent.
 -- In: the members' sp lines and the link state go to coop-sp-link-in.txt in Mods\StellarCoop\: first
--- link=<up|down> role=<host|guest|none> n=<players>[ fail=alldown] (online.group's all_down() on the host), then
+-- link=<up|down> role=<host|guest|none> n=<players>[ rev=<k>][ fail=alldown] (rev: online.group's revives of us in
+-- this run, none while 0; fail: online.group's all_down() on the host), then
 -- <seq>|<line>, the newest 64. The seq only rises: a Lua load goes on after
 -- the old file's highest. The first pass, the session's end and coop off write link=down, so SP never takes an old
 -- file's link=up for a session.
@@ -86,6 +87,7 @@ function C.new(o)
     local outLast=nil -- SP's last seq taken: nil until the first pass.
     local fake=nil -- coop sp players: a test player count, used while no one is linked.
     local alldown=false -- online.group's all-down on the host (all_down()): SP fails the run on fail=alldown.
+    local rev,revParty=0,0 -- Teammates' revives of us in the run of party id revParty (revived()): the head's rev=<k>.
     local pending=nil -- The host's tier, sent to the guest once SB's entry returned 1.
     local told={} -- The run's start line: run=its id, then each guest SteamID it went to.
     local held={} -- The run's guests who joined while another guest was in it (stage 1 is pair-only): logged once.
@@ -278,6 +280,14 @@ function C.new(o)
     function self.set_fake(n) fake=n return n end
     -- on true: every player of our run is down (online.group's read on the host); the head carries fail=alldown.
     function self.all_down(on) alldown=on==true end
+    -- The revive count starts at 0 again when run.party() changes (a new run, or none).
+    local function revs()
+        local id=o.run and o.run.party and o.run.party() or 0
+        if id~=revParty then rev,revParty=0,id end
+        return rev
+    end
+    -- online.group: a teammate revived us in our SP run. SP clears its down when the head's rev=<k> rises.
+    function self.revived() rev=revs()+1 end
     -- SP's wave line, or nil without the file (its .tmp counts while the file is missing) or with a bad one.
     function self.wave()
         return wavePath and C.parse_wave(read(wavePath)) or nil
@@ -301,8 +311,9 @@ function C.new(o)
         local s=self.poll()
         local up=s.linked and s.mode~='none'
         if sp then
-            head(string.format('link=%s role=%s n=%d%s',up and 'up' or 'down',s.mode,self.n(),
-                alldown and ' fail=alldown' or ''))
+            local k=revs()
+            head(string.format('link=%s role=%s n=%d%s%s',up and 'up' or 'down',s.mode,self.n(),
+                k>0 and ' rev='..k or '',alldown and ' fail=alldown' or ''))
             for _,text in ipairs(incoming) do
                 if up and type(text)=='string' and not text:find('[\r\n]') then
                     inSeq,self.heard=inSeq+1,self.heard+1

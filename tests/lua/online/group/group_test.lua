@@ -1062,11 +1062,23 @@ g=world(function(w) xion(w); far(w); w.respawn=nil end); run(g,1)
 for _,said in ipairs(W.said) do assert(said~=BACK,'No return offer in SBO Xion') end
 assert(g.back()==nil)
 -- SP runs (online.modes.sp's sp_party): our party id (ours, 77 by default) while in a run, SP's wave line (W.wave) and
--- each all_down(on) asked (W.alldown).
+-- each all_down(on) asked (W.alldown), each revived() told (W.revs).
 local function sp_run(w,ours)
     w.sp={party=function() return ours or 77 end,wave=function() return w.wave end,
-        all_down=function(on) w.alldown[#w.alldown+1]=on end}
-    w.alldown={}
+        all_down=function(on) w.alldown[#w.alldown+1]=on end,revived=function() w.revs=w.revs+1 end}
+    w.alldown,w.revs={},0
+end
+-- sp_revive_counted: a teammate of our SP run revives us (down, then up through her revive): sp_party.revived() once.
+-- Outside an SP run (party 0) it is not told.
+for _,case in ipairs({{77,1},{0,0}}) do
+    g=world(function(w)
+        sp_run(w,case[1])
+        w.mate.party=77
+        w.respawn=function() w.life={state=1,hp=1600} end
+    end)
+    run(g,3.25)
+    run(g,2.25)
+    assert(W.said[#W.said]==REVIVED and W.revs==case[2],case[1]..': '..W.revs..' '..table.concat(W.logs,'|'))
 end
 -- sp_run_member_revivable: a member of our SP run (her vitals' party = ours) revives us with neither host nor pair,
 -- in a solo area of both sides, with boss=1 on the fight line. Another run's member does not.
@@ -1121,6 +1133,7 @@ assert(#W.calls==1 and W.calls[1]==RESPAWN and logged('(next wave'),table.concat
 W.life={state=1,hp=1600}
 run(g,2)
 assert(#W.calls==1 and W.said[#W.said]~=REVIVED,table.concat(W.said,'|'))
+assert(W.revs==0,'The next wave stand-up is no teammate revive')
 -- The rise also counts before the bleed-out ends; a rise while we are up calls nothing.
 g=world(sp_far); run(g,1); W.wave.seq=5; run(g,0.25)
 assert(#W.calls==1 and W.calls[1]==RESPAWN,table.concat(W.logs,'|'))

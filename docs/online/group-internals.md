@@ -337,6 +337,10 @@ none is near enough.
   - All down: on the host, when our EVE and every linked member of our run are down for 1 s, the group calls
     `sp_party.all_down(true)`. `online/modes/sp/coop.lua` then adds ` fail=alldown` to the head line of
     `coop-sp-link-in.txt`. SP then fails the run. `all_down(false)` drops the field once that no longer holds.
+  - Revive count: each revive of ours by a member of our run (down, then up through her revive) calls
+    `sp_party.revived()`. `online/modes/sp/coop.lua` then writes ` rev=<k>` on the head line of `coop-sp-link-in.txt`:
+    k counts this run's revives, none while 0. A new run (`sp_party.party()` changes) starts k at 0. SP clears its
+    down when k rises.
   - No [way back](#back-to-a-friend-after-a-death) is offered in a run: the run stands the player up.
   - A solo run (no member of our run linked) keeps SP's one life.
 

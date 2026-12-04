@@ -151,7 +151,8 @@ The relay's files:
 - SP writes `sbo-link-out.txt` in `Mods\RoguelikeMode\`: lines `<seq>|<line>`, the newest 64. SBO sends each line
   with a seq above the last one taken on the mode line with word `sp`, 2 a pass at most. Lines from before the Lua
   load, or that come while no one is linked, are not sent. The file is not read while no one is linked.
-- SBO writes `coop-sp-link-in.txt` in `Mods\StellarCoop\`: first `link=<up|down> role=<host|guest|none> n=<players>`, then
+- SBO writes `coop-sp-link-in.txt` in `Mods\StellarCoop\`: first `link=<up|down> role=<host|guest|none> n=<players>`
+  with ` rev=<k>` (online.group's revives of us in this run, none while 0) and ` fail=alldown` when they apply, then
   `<seq>|<line>` for each `sp` line heard, the newest 64. The seq only rises. The first pass, the session's end and
   `coop off` write `link=down`. Without SP installed the file is not written.
   `n` is 2 while the pair is linked. Otherwise it is the fake count of `coop sp players`, or 1.

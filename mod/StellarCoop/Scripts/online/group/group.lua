@@ -60,6 +60,7 @@
 -- notices give the seconds left, then no revive is taken (the held death screen) and no return is offered in a run.
 -- When SP's wave seq rises while we are down, our game makes the respawn call with coop revive test's guards. On the
 -- host, our EVE and every linked member of our run down for 1 s asks sp_party.all_down(true) (SP's fail=alldown).
+-- A teammate's revive of us in our run calls sp_party.revived() (SP's rev=<k>).
 -- coop revive test, the solo probe: refused while linked, it makes the same call at the death screen with life 3 to 5,
 -- with the same lines (online/group/commands.lua runs it on a co-op save only).
 -- During a Night Operation run (o.night()), the run owns the revive (online/modes/nightop/run.lua): the 3 s rule and
@@ -140,7 +141,7 @@ end
 -- is on; nil: never), ghost(k) (ghost slot k's puppet, 1 to 6, or nil), go(id) (online/group/travel.lua's spot warp
 -- next to member id: true, or false and why), paused() (the game paused, in photo mode or in a menu), xion_wait() (the
 -- s world/maps/sboxion's death respawn waits for a friend's revive, or nil while it is off), sp() (online.modes.sp's
--- sp_party: party(), wave(), all_down(on); nil while that module is off)}.
+-- sp_party: party(), wave(), all_down(on), revived(); nil while that module is off)}.
 function G.new(o)
     local link,puppet,settings,log=o.link,o.puppet,o.settings,o.log
     local function tell(key,name,...) -- Her name first, then the other arguments of the word.
@@ -384,6 +385,9 @@ function G.new(o)
         d.done=true
         if not d.probe and d.night~='self' and not d.back and not d.waved and (up or d.moved) then
             tell('revived',d.by)
+            -- A teammate's revive in our SP run: SP counts it (the head's rev=<k>) and stands us up from its down.
+            local p=o.sp and o.sp()
+            if p and p.revived and party()~=0 then p.revived() end
         end
         if ret and not up and not d.moved then
             ret=nil

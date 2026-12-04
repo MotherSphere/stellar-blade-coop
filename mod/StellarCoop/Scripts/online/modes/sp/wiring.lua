@@ -126,9 +126,9 @@ M.sp_raid={list=economy.raids,points=economy.points,keys=economy.ledger_keys,pay
 -- The party's view (online.group reads it): n() the players, in_run() true while the run's phase is run, wave() SP's
 -- sbo-wave.txt as {run, wave, seq, state, down} or nil, party() our party id while in a run (FNV-1a 32 of the run id
 -- its players share, as a member's vitals carry hers: core/link.lua's party), else 0, all_down(on) online.group's
--- all-down on the host (the head's fail=alldown).
+-- all-down on the host (the head's fail=alldown), revived() online.group's teammate revive of us (the head's rev=<k>).
 M.sp_party={n=M.sp.n,in_run=function() return run.state().phase=='run' end,wave=M.sp.wave,party=run.party,
-    all_down=M.sp.all_down}
+    all_down=M.sp.all_down,revived=M.sp.revived}
 return require('online.modes.sp.commands').new({sp=M.sp,economy=economy,run=run})
 end,
 }

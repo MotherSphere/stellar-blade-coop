@@ -377,6 +377,17 @@ L._mode,L._members='guest',{{id='9',slot=0,linked=true}} -- On a guest the host 
 vits.host={party=77}
 assert(P.n()==2,P.n())
 party=0; assert(P.n()==2)
+-- head_rev: each revived() (online.group: a teammate revived us) in the run adds 1 to rev=<k> on the head. None while
+-- k is 0. A new run (run.party() changes) starts it at 0 again, also when the revive comes before the next pass.
+party=77
+P.tick(); assert(lines(disk[IN])[1]=='link=up role=guest n=2',disk[IN])
+P.revived(); P.tick(); assert(lines(disk[IN])[1]=='link=up role=guest n=2 rev=1',disk[IN])
+P.revived(); P.all_down(true); P.tick()
+assert(lines(disk[IN])[1]=='link=up role=guest n=2 rev=2 fail=alldown',disk[IN])
+P.all_down(false)
+party=88; vits.host.party=88; P.tick(); assert(lines(disk[IN])[1]=='link=up role=guest n=2',disk[IN])
+party=99; vits.host.party=99; P.revived(); P.tick(); assert(lines(disk[IN])[1]=='link=up role=guest n=2 rev=1',disk[IN])
+party=0; P.tick(); assert(lines(disk[IN])[1]=='link=up role=guest n=2',disk[IN])
 run.party,L.vitals,L.mate,L._members=nil,nil,nil,nil
 L._mode,L._linked='none',false
 P.poll()
