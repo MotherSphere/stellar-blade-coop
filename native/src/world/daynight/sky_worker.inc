@@ -9,12 +9,23 @@ namespace coop::pose {
 namespace {
 int sky_logged_state = int(sky::State::off); // The DLL starts with SB's light: nothing to say until a change.
 uint32_t sky_logged_worlds = 0;
-int sky_logged_overlay = 0;
+int sky_logged_overlay = 0, sky_logged_twinned = 0;
 bool sky_fault_logged = false, sky_refusal_logged = false;
 } // namespace
 
 // Lua's sky request, for the game thread's next pass. A hold keeps the map's horizon and heading of the last ask.
 void ask_sky(const Request &r) {
+  static_assert(kSkyTwins == sky::kMaxTwins, "sky twin carries what the writer keeps");
+  if (r.sky == SkyAsk::twin) { // The pairs only: the mode stays.
+    {
+      std::lock_guard<std::mutex> lock(sky_twins_m);
+      sky_twins_world = uintptr_t(r.twin_world), sky_twins_n = r.twins;
+      for (int i = 0; i < r.twins; ++i)
+        sky_twins_ask[i] = {r.twin_volume[i], r.twin_night[i]};
+    }
+    ++sky_twins_seq;
+    return;
+  }
   sky::Want w = sky::unpack(sky_want_word);
   w.mode = r.sky == SkyAsk::off     ? sky::Mode::off
            : r.sky == SkyAsk::cycle ? sky::Mode::cycle
@@ -59,6 +70,11 @@ void sky_pass() {
   if (overlay != sky_logged_overlay) {
     sky_logged_overlay = overlay;
     say("sky: " + std::to_string(overlay) + " overlay entries");
+  }
+  const int twinned = sky_twinned;
+  if (twinned != sky_logged_twinned) {
+    sky_logged_twinned = twinned;
+    say("sky: " + std::to_string(twinned) + " volumes draw their night twin");
   }
   const int state = sky_state;
   const uint32_t worlds = sky_worlds;

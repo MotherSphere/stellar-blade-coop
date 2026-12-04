@@ -1238,6 +1238,30 @@ int main() {
                           "sky cycle 8 205 80 1", "sky cycle 8 205 80", "sky hour 600 8 205 80 1",
                           "sky cycle 8 205 80 1 4 0", "sky hour 600 8 205 80 1 4 1", "sky cycle 8 205 -1 1 4"})
     assert(parse_request(bad).command == Command::none);
+  // Xion's night twins: sky twin 0x<world> then 1 to kSkyTwins pairs 0x<day volume> 0x<night preset>, each address
+  // 1 to 16 hex digits and plausible. The longest line fits the request file.
+  k = parse_request("sky twin 0x2a0000 0x7ff612340010 0x1a2B3c40 0x30000 0x40000\r\n");
+  assert(k.command == Command::sky && k.sky == SkyAsk::twin && k.twin_world == 0x2a0000 && k.twins == 2);
+  assert(k.twin_volume[0] == 0x7ff612340010 && k.twin_night[0] == 0x1a2b3c40 && k.twin_volume[1] == 0x30000 &&
+         k.twin_night[1] == 0x40000);
+  {
+    std::string longest = "sky twin 0x7ffffffe0000"; // 12 digits each: Lua's %x of an address in user space.
+    for (int i = 0; i < kSkyTwins; ++i)
+      longest += " 0x7ff6" + std::to_string(1000000 + i) + "0 0x7ff6" + std::to_string(2000000 + i) + "0";
+    k = parse_request(longest);
+    assert(k.command == Command::sky && k.twins == kSkyTwins && k.twin_night[kSkyTwins - 1] == 0x7ff620000150);
+    assert(longest.size() + 1 <= kMaxRequestFile);
+    assert(parse_request(longest + " 0x30000 0x40000").command == Command::none);
+  }
+  k = parse_request("sky twin clear\r\n"); // The pairs dropped.
+  assert(k.command == Command::sky && k.sky == SkyAsk::twin && k.twins == 0 && k.twin_world == 0);
+  for (const char *bad : {"sky twin", "sky twin 0x2a0000", "sky twin 0x2a0000 0x30000", "sky twin clear 0x30000", "sky twin clears",
+                          "sky twin 0x2a0000 0x30000 0x40000 0x50000", "sky twin 0x2a0000 0x30000 0x40001",
+                          "sky twin 0x2a0000 0x30000 40000", "sky twin 0x2a0000 0x30000 0x",
+                          "sky twin 0x0 0x30000 0x40000",
+                          "sky twin 0x2a0000 0x30000 0x12345678901234567", "sky twin 0x2a0000 0x30000 0x4000g",
+                          "sky twin 0x2a0000  0x30000 0x40000", "sky twin  0x2a0000 0x30000 0x40000"})
+    assert(parse_request(bad).command == Command::none);
   // The weather's asks: want <state> <region> <exposed>, set <kind> <game hours>, clear, bench.
   {
     const char *states[] = {"on", "off", "held", "still", "none", "down"};
