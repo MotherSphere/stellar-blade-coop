@@ -20,7 +20,9 @@
 # rotation = the ref rotation (CH_P_EVE_08's mesh ref, else the skeleton's) turned by the pose; translation = the
 # clip's, taken equal to the skeleton's ref translation (not read from clips), scaled to the worn mesh's ref length for
 # the slots characters/size.lua sets to AnimationScaled (bonetree.py), the skeleton's for mode Animation, the mesh's for
-# mode Skeleton, shifted by mesh minus skeleton for AnimationRelative. No pose turns a twist bone or Ab-NeckSub.
+# mode Skeleton, shifted by mesh minus skeleton for AnimationRelative. The chain bones of a build (rebind.py 'chains',
+# a skirt laid on a suit's chain) have no track in EVE's clips (Walk, proto_sprint_L, proto_Add_BasePose read): they
+# keep the worn mesh's ref translation. No pose turns a twist bone or Ab-NeckSub.
 # Skin = linear blend of pose x inverse mesh ref. Measures, per pose and body region (the dominant bone's limb): edge
 # length change of the character's skin and of EVE's (max and p99, %), joint errors (a weighted bone against the place
 # its parent's skin carries it), the neck seam (change of distance between each face border vertex over the body and
@@ -116,6 +118,7 @@ build = arg('--build'); man = json.load(open(os.path.join(build, 'manifest.json'
 bpy.ops.wm.open_mainfile(filepath=os.path.join(build, 'rebind.blend'))
 C3 = np.diag([1.0, -1.0, 1.0])
 kloc = {b['name']: (b['parent'], (np.array(b['t']), tuple(b['q']), np.array(b['s']))) for b in man['bones']}
+CHAIN = {b['name'] for b in man['bones'] if b.get('chain')}   # rebind.py 'chains' (skirts): no track in EVE's clips
 def blend_mesh(part):
     ob = bpy.data.objects[man['parts'][part]['asset']]; me = ob.data; nv = len(me.vertices)
     co = np.zeros(nv * 3); me.vertices.foreach_get('co', co); co = co.reshape(-1, 3) @ C3 * 100.0
@@ -152,6 +155,7 @@ def anim_local(m, D):
         t_m = m['loc'][n][1][0]; tS = sk_local(n)[0]; q, s = base_rot(n)
         if n in SCALED and np.linalg.norm(tS) > 1e-4: t = tS * np.linalg.norm(t_m) / np.linalg.norm(tS)
         elif n in RELMODE or n in SKMODE: t = t_m   # Relative: clip + mesh - skeleton; Skeleton: the mesh's (RetargetBoneTransform)
+        elif n in CHAIN: t = t_m          # untracked: the worn mesh's ref pose (BoneContainer.cpp:64, BonePose.h:266-270)
         else: t = tS                      # Animation and zero-length slots keep the authored translation
         M = np.eye(4); M[:3, :3] = qmat(*q) @ D.get(n, np.eye(3)) @ np.diag(s); M[:3, 3] = t; return M
     return fn

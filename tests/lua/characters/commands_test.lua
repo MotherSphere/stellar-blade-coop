@@ -10,8 +10,8 @@ local Commands=require('characters.commands')
 local Roster=require('characters.roster')
 local USE='Use: coop character [<name> [mix]|off|list]'
 assert(Roster.list[1]=='tachy' and Roster.list[2]=='raven' and Roster.list[3]=='kaya' and Roster.list[4]=='scarlet'
-    and Roster.list[5]=='hazel' and Roster.list[6]=='kara' and Roster.list[7]=='enya' and #Roster.list==7,
-    'The roster: tachy, raven, kaya, scarlet, hazel, kara, enya')
+    and Roster.list[5]=='hazel' and Roster.list[6]=='kara' and Roster.list[7]=='enya' and Roster.list[8]=='mothersphere'
+    and #Roster.list==8,'The roster: tachy, raven, kaya, scarlet, hazel, kara, enya, mothersphere')
 -- Hazel: her body rebuilt in SBO's pak, her own size, no face of her own (Mesh_Face hidden), EVE's hair hidden.
 local hazel=Roster.get('hazel')
 assert(hazel.name=='Hazel' and hazel.body=='/Game/Art/Character/SBO/Hazel/SBO_Hazel_Body.SBO_Hazel_Body'
@@ -37,6 +37,17 @@ assert(enya.hair.mesh=='/Game/Art/Character/SBO/Enya/SBO_Enya_Hair.SBO_Enya_Hair
     and enya.hair.physics==nil and enya.hair.rotation.Pitch==-90 and enya.hair.rotation.Yaw==0
     and enya.hair.rotation.Roll==-90 and enya.hair.location.X==0 and enya.hair.location.Y==0
     and enya.hair.location.Z==0,'Enya hair: her mesh on the EVE_HR_Nikke_02 rig, its AnimBP, the Hair_*_Part1 frame')
+-- Mother Sphere: her body (skirt on CH_P_EVE_50's chains, named in the mesh) and her own face rebuilt in SBO's pak,
+-- her hair on EVE_HR_Nier_03's rig as Kaya's, her own size.
+local ms=Roster.get('mothersphere')
+assert(ms.name=='Mother Sphere' and ms.body=='/Game/Art/Character/SBO/MotherSphere/SBO_MotherSphere_Body.SBO_MotherSphere_Body'
+    and ms.face=='/Game/Art/Character/SBO/MotherSphere/SBO_MotherSphere_Face.SBO_MotherSphere_Face' and ms.hide_face==nil
+    and ms.resize==true and ms.hide_hair==true and ms.physics==nil and ms.materials==nil,'Mother Sphere row')
+assert(ms.hair.mesh=='/Game/Art/Character/SBO/MotherSphere/SBO_MotherSphere_Hair.SBO_MotherSphere_Hair'
+    and ms.hair.anim=='/Game/DLC_1/Art/Character/PC/00_HR/EVE_HR_Nier_03/EVE_HR_Nier_03_AnimBP.EVE_HR_Nier_03_AnimBP_C'
+    and ms.hair.physics==nil and ms.hair.rotation.Pitch==-90 and ms.hair.rotation.Yaw==0
+    and ms.hair.rotation.Roll==-90 and ms.hair.location.X==0 and ms.hair.location.Y==0
+    and ms.hair.location.Z==0,'Mother Sphere hair: her mesh on the EVE_HR_Nier_03 rig, its AnimBP, the Hair_*_Part1 frame')
 -- Kaya is rebuilt on EVE's skeleton in SBO's pak, keeps her own size and hides EVE's hair (hers is in her body).
 local kaya=Roster.get('kaya')
 assert(kaya.name=='Kaya' and kaya.resize==true and kaya.hide_hair==true and kaya.physics==nil,'Kaya row')
@@ -79,14 +90,14 @@ for _,words in ipairs({{'nobody'},{'tachy','now'},{'off','now'},{'list','now'}})
     assert(not ok and line==USE and #calls==5,tostring(line))
 end
 local ok,line=Cmd.character('list')
-assert(ok and line=='coop character: tachy (Tachy), raven (Raven), kaya (Kaya), scarlet (Scarlet), hazel (Hazel), kara (Kara), enya (Enya)' and #calls==5,line)
+assert(ok and line=='coop character: tachy (Tachy), raven (Raven), kaya (Kaya), scarlet (Scarlet), hazel (Hazel), kara (Kara), enya (Enya), mothersphere (Mother Sphere)' and #calls==5,line)
 ok,line=Cmd.character('tachy','mix')
 assert(ok and calls[6]=='put tachy mix','mix reaches the wear')
 ok,line=Cmd.character('off','mix')
 assert(not ok and line==USE and #calls==6,'mix only follows a name')
 local bare=Commands.new({})
 ok,line=bare.character('list')
-assert(ok and line=='coop character: tachy (Tachy), raven (Raven), kaya (Kaya), scarlet (Scarlet), hazel (Hazel), kara (Kara), enya (Enya)',line)
+assert(ok and line=='coop character: tachy (Tachy), raven (Raven), kaya (Kaya), scarlet (Scarlet), hazel (Hazel), kara (Kara), enya (Enya), mothersphere (Mother Sphere)',line)
 for _,word in ipairs({'tachy','off','status'}) do
     ok,line=bare.character(word)
     assert(not ok and line=='coop character needs the Steam link and the native part',line)

@@ -161,6 +161,8 @@ def main(a):
         # 7 materials
         sm = [(m.get('MaterialSlotName'), (m.get('Material') or {}).get('ObjectPath', '').rsplit('.', 1)[0]) for m in mesh['SkeletalMaterials']]
         check(sm == [tuple(x) for x in part['slots']], f'{key} 7: material slots {sm == [tuple(x) for x in part["slots"]]}' + ('' if sm == [tuple(x) for x in part['slots']] else f' {sm}'))
+        pp = (mesh['Properties'].get('PostProcessAnimBlueprint') or {}).get('ObjectPath', '').rsplit('.', 1)[0] or None
+        check(pp == part.get('post_process_anim'), f'{key} 7: post-process AnimBP {pp} (expected {part.get("post_process_anim")})')
         # 8 geometry and colours
         lod = mesh['LODModels'][0]; secs = lod['Sections']
         tris = [s.get('NumTriangles') for s in secs]; mats = [s.get('MaterialIndex') for s in secs]
@@ -248,6 +250,8 @@ def main(a):
                 if stem + '.uasset' not in files: miss.append(p)
         pk = sorted({ip(k) for k, (c, o, nm) in enumerate(imps) if o == 0 and not ip(k).startswith('/Script/')})
         print('   package imports:', pk)
+        if part.get('post_process_anim'):
+            check(part['post_process_anim'] in pk, f'11: {part["asset"]} imports its post-process AnimBP {part["post_process_anim"]}')
         check(not miss, f'11: {part["asset"]} {len(imps)} imports, missing from the game: {miss}')
     print('VERIFY', 'OK' if not FAILS else 'FAILED (%d)' % len(FAILS))
     sys.exit(1 if FAILS else 0)

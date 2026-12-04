@@ -128,6 +128,28 @@ local ROWS={
             -- RelativeRotation and RelativePosition of all 14 Hair_*_Part1 rows of
             -- SB/Content/Local/Data/EquipmentTable.uasset, as for Kaya.
             rotation={Pitch=-90,Yaw=0,Roll=-90},location={X=0,Y=0,Z=0}},
+        resize=true,hide_hair=true},
+    {id='mothersphere',name='Mother Sphere',
+        -- Mother Sphere's NPC body (CH_NPC_Motherspier_Body, worn by CH_NPC_Motherspier_Blueprint) rebuilt on EVE's
+        -- skeleton with her bone lengths along EVE's rest directions (tools/characters/maps/mothersphere.json), her hair
+        -- slot cut out. Its six skirt chains are laid on the skirt chains of SB's suit CH_P_EVE_50. The mesh names that
+        -- suit's post-process AnimBP (/Game/Art/Character/PC/CH_P_EVE_50/Blueprints/CH_P_EVE_50_AnimBP, SB's own class,
+        -- not shipped), which moves them. SBO's pak zSBO_Characters_P, not the game's paks.
+        body='/Game/Art/Character/SBO/MotherSphere/SBO_MotherSphere_Body.SBO_MotherSphere_Body',
+        -- Her own face (CH_NPC_Motherspier_Facial, 164 JALI morphs) rebuilt on EVE's skeleton. Same pak.
+        face='/Game/Art/Character/SBO/MotherSphere/SBO_MotherSphere_Face.SBO_MotherSphere_Face',
+        hair={
+            -- Her own hair (CH_NPC_Motherspier_Body's MI_CH_NPC_Motherspier_Hair01 slot) rebound on the skeleton of
+            -- SB's NieR hair EVE_HR_Nier_03 (DLC_1, EVE_HR_Nier_03_Skeleton, referenced and not shipped): her five
+            -- strands on its long chains (tools/characters/maps/mothersphere_hair.json). Same pak.
+            mesh='/Game/Art/Character/SBO/MotherSphere/SBO_MotherSphere_Hair.SBO_MotherSphere_Hair',
+            -- EVE_HR_Nier_03's AnimBP, as for Kaya (its pak data): 20 KawaiiPhysics nodes. SB's own class.
+            anim='/Game/DLC_1/Art/Character/PC/00_HR/EVE_HR_Nier_03/EVE_HR_Nier_03_AnimBP.EVE_HR_Nier_03_AnimBP_C',
+            -- No physics asset, as for Kaya: the AnimBP has no RigidBody node.
+            physics=nil,
+            -- RelativeRotation and RelativePosition of all 14 Hair_*_Part1 rows of
+            -- SB/Content/Local/Data/EquipmentTable.uasset, as for Kaya.
+            rotation={Pitch=-90,Yaw=0,Roll=-90},location={X=0,Y=0,Z=0}},
         resize=true,hide_hair=true}}
 local BY_ID={}
 Roster.list={}

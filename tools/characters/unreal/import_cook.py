@@ -20,7 +20,9 @@
 # into the skeleton's folder under the skeleton's name less "_Skeleton". DefaultGame.ini, written on every run, never
 # cooks /Game/Art/Character/PC, /Game/Art/Character/NPC or a stand-in's folder, so only the paths of the stand-ins
 # reach the cooked meshes. Each mesh is imported on its skeleton into the manifest's dest folder with its own ref pose,
-# morph targets and vertex colours. Its material slots are set from the manifest.
+# morph targets and vertex colours. Its material slots are set from the manifest. A part with post_process_anim (a suit
+# AnimBP of the game, by package path) gets a stand-in AnimBP there on its skeleton, named as the mesh's
+# PostProcessAnimBlueprint: the cooked mesh imports the game's class by that path.
 import os, sys, json, time, signal, shutil, subprocess
 
 try:
@@ -102,6 +104,17 @@ def in_editor():
             mesh.set_editor_property('materials', [unreal.SkeletalMaterial(material_interface=unreal.load_asset(p),
                                      material_slot_name=s) for s, p in part['slots']])
             mesh.set_editor_property('physics_asset', None)
+            if part.get('post_process_anim'):   # the game's suit AnimBP by path: a stand-in on the same skeleton, never cooked
+                pp = part['post_process_anim']
+                if not eal.does_asset_exist(pp):
+                    f = unreal.AnimBlueprintFactory(); f.set_editor_property('target_skeleton', skel[sp])
+                    f.set_editor_property('parent_class', unreal.AnimInstance)
+                    bp = at.create_asset(pp.rsplit('/', 1)[1], pp.rsplit('/', 1)[0], unreal.AnimBlueprint, f)
+                    eal.save_loaded_asset(bp); log('stand-in AnimBP', pp)
+                cls = eal.load_blueprint_class(pp)
+                if cls is None: raise Exception('no class for the stand-in AnimBP ' + pp)
+                mesh.set_editor_property('post_process_anim_blueprint', cls)
+                log('post-process AnimBP', dest, cls.get_path_name())
             eal.save_loaded_asset(mesh, only_if_is_dirty=False)
             morphs = mesh.get_editor_property('morph_targets')
             log('mesh', dest, 'slots', want, 'morph targets', len(morphs))
@@ -133,7 +146,8 @@ def driver():
             '[/Script/LinuxTargetPlatform.LinuxTargetSettings]\n!TargetedRHIs=ClearArray\n')
         print('made project', up)
     never = ['/Game/Art/Character/PC', '/Game/Art/Character/NPC']
-    for f in sorted({p.rsplit('/', 1)[0] for p in skeletons(man)} | {m.rsplit('/', 1)[0] for part in man['parts'].values() for _, m in part['slots']}):
+    for f in sorted({p.rsplit('/', 1)[0] for p in skeletons(man)} | {m.rsplit('/', 1)[0] for part in man['parts'].values() for _, m in part['slots']}
+                    | {part['post_process_anim'].rsplit('/', 1)[0] for part in man['parts'].values() if part.get('post_process_anim')}):
         if not any((f + '/').startswith(n + '/') for n in never): never.append(f)
     open(os.path.join(project, 'Config/DefaultGame.ini'), 'w').write(
         '[/Script/UnrealEd.ProjectPackagingSettings]\n' + ''.join('+DirectoriesToNeverCook=(Path="%s")\n' % n for n in never))

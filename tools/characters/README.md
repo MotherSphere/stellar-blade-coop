@@ -12,10 +12,10 @@ work folder you name.
 | --- | --- |
 | `blender/rebind.py` | Blender 5.x, background. Builds an armature with EVE's bone names, parents and local rotations. By default (`--rest eve`) her meshes are first posed onto EVE's rest directions with her own bone lengths; `--rest kaya` keeps her joint positions instead. Moves the weights by bone name through the map, copies EVE's breast and hip spring weights onto the body, keeps materials, shape keys and vertex colours. With `--hair`, cuts the hair slot out of the body and rebinds it on an SB hair rig (see below). Writes `<asset>.fbx` per mesh, `manifest.json` and `rebind.log`. Without `--face` it rebuilds the body alone (Hazel's head is the helmet of her body). Exits 1 when its self-check fails |
 | `maps/scavenger.json` | The bone map of SB's scavenger skeleton (`CH_NPC_ScavengerFemale_A_Skeleton`: Hazel, Olivia, Kara), by the place of the skin each bone carries along its limb segment. Its `about` field gives the measures behind each target |
-| `maps/<id>.json` | One file per character: the family map it builds on (`base`, its bones and drop under the character's own), output asset names and folder, material slots in order, bones to drop, bones EVE lacks or that must follow another EVE bone and the EVE bone (or bones, with shares) that gets their weight, the slot that goes rigid on one bone, the slots, bones and zones the joint zones leave alone (`joints`), the weight smoothing, the neck seam band, the spring weight settings |
+| `maps/<id>.json` | One file per character: the family map it builds on (`base`, its bones and drop under the character's own), output asset names and folder, material slots in order, bones to drop, bones EVE lacks or that must follow another EVE bone and the EVE bone (or bones, with shares) that gets their weight, the slot that goes rigid on one bone, the slots, bones and zones the joint zones leave alone (`joints`), the weight smoothing, the neck seam band, the spring weight settings. A body with a skirt adds `chains`, `to_nearest_chain` and the body's `post_process_anim` (see below) |
 | `maps/joint_zones.json` | The joint zones of `--joints eve`, for any character: each zone's joint, its end joints, its main bones, its sizes in cm, the EVE body its weights come from and its diffusion time; the slots of `CH_P_EVE_08` that count as skin and the EVE spring and Kawaii bones no weight may land on |
 | `maps/<id>_hair.json` | The hair mesh: its asset name, the body slot it comes from, its material slot, the SB hair rig's skeleton, the socket and relative rotation the hair rows of `EquipmentTable` use on `SBHair` (all 14 `Hair_*_Part1` rows: `Bip001-Head`, position 0, rotation -90, 0, -90; no row wears `EVE_HR_Nier_03`), the rig's AnimBP class, the rig root for her head bone and one rig chain per hair chain of hers, or `weights_from` for a hair without strand bones |
-| `unreal/import_cook.py` | Run with plain Python. Makes a content-only Unreal 4.26 project named `SB` when the folder has none, imports the FBX files on a stand-in of EVE's skeleton into the map's folder, then cooks that folder for `LinuxNoEditor` from an empty output folder. A cook whose log does not end in `Success - 0 error(s)` stops the run |
+| `unreal/import_cook.py` | Run with plain Python. Makes a content-only Unreal 4.26 project named `SB` when the folder has none, imports the FBX files on a stand-in of EVE's skeleton into the map's folder, then cooks that folder for `LinuxNoEditor` from an empty output folder. A part with `post_process_anim` gets a stand-in AnimBP at that game path, named as the mesh's `PostProcessAnimBlueprint`; the stand-in is never cooked. A cook whose log does not end in `Success - 0 error(s)` stops the run |
 | `unreal/refpatch.py` | Called by `import_cook.py` after the cook. Writes the manifest's local bone transforms into each cooked mesh's RefSkeleton. Unreal's import turns some spine and head bones by up to 1.6 degrees and drops the scale of 16 EVE helper bones |
 | `pack.py` | Packs the cooked `/Game/Art/Character/SBO/` folder into `zSBO_Characters_P` with retoc. Nothing outside that folder goes in. With `--install`, copies its three files into `SB/Content/Paks/~mods` (refused while the game runs) |
 | `bonetree.py` | Writes `mod/StellarCoop/Scripts/characters/eve_bones.lua`, the BoneTree slots `characters/size.lua` sets to AnimationScaled, from the eve-extract json of EVE's skeleton |
@@ -66,7 +66,7 @@ work folder you name.
   vertex count, the distance from her skin to EVE's and the left/right weight difference.
   `--joints kaya` keeps her own weights everywhere.
 - Smoothing (map `smooth`): each body and face vertex moves its weights toward its neighbours' mean, for the given
-  number of passes. It spreads sharp weight steps that tear the skin in deep bends. Vertices at one spot (the UV and
+  number of passes. A vertex with more than half its weight on `chains` bones keeps its weights. It spreads sharp weight steps that tear the skin in deep bends. Vertices at one spot (the UV and
   normal splits of the mesh) are smoothed as one vertex, so they keep equal weights and no hole opens between them.
 - Neck seam (map `neck_seam`): a face vertex within `full_cm` of the body takes the weights of its nearest body vertex,
   blended back to its own weights at `fade_cm`. The face border and the body's neck then move as one.
@@ -75,6 +75,15 @@ work folder you name.
   8 largest goes to the nearest of the 8 bones above it in EVE's skeleton. The log gives the weight lost by the cap,
   and the self-check fails above 5 % on a vertex. The FBX is written by the patched exporter `sbfbx_5`,
   which restores the mirror of EVE's right breast chain in the bind pose.
+
+- Skirt chains (map `chains`, `{her first bone: [EVE chain root, bone count]}`): her chain from that bone down is laid
+  on the first bones of an EVE chain the way a hair chain is laid on a rig chain (below): the EVE bones sit at equal arc
+  lengths on her posed joints, her bone's weight goes to them by the share of her span each covers. Her chain is posed
+  with the bone it hangs from. Bones of `to_nearest_chain` (ribbons) follow the chain bone nearest to their joint. The
+  body's `post_process_anim` names the suit AnimBP of the game that moves those chains: `CH_P_EVE_50` is worn that way,
+  its mesh names `CH_P_EVE_50_AnimBP`. EVE's clips have no track on those bones (Walk, proto_sprint_L and
+  proto_Add_BasePose read), so they keep the worn mesh's ref pose (UE 4.26 `BoneContainer.cpp:64`, `BonePose.h:266-270`).
+  The manifest marks them `chain`; `posetest.py` keeps the mesh's translation on them.
 
 ## How the hair is rebuilt (`--hair`)
 

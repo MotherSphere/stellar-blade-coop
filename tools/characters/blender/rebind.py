@@ -31,6 +31,8 @@
 # own mesh (--hair-mesh), moved by the map's fit, and puts the rig bones where that moved mesh's ref pose has them.
 # Without --face only the body is rebuilt (a character whose head is part of her body, as a helmet). A map's 'base' names
 # a skeleton family's map next to it (maps/<family>.json): its bones and drop apply under the map's own.
+# A map's 'chains' lays her skirt chains on the skirt chains of an EVE suit the same way (EVE's bone names), its
+# 'to_nearest_chain' bones follow the nearest of those bones, its body 'post_process_anim' goes into the manifest.
 # The script ends with a self-check and exits 1 when it fails.
 import bpy, bmesh, sys, os, json, struct, importlib.util, collections
 import numpy as np
@@ -162,6 +164,50 @@ for k, v in sorted(MAP['bones'].items()):
         KPOS[v] = KBW[k][:3, 3]; log(f'  {v} placed at {k}')
 # variant B places her Bip001 bones only; helpers follow EVE's offsets scaled by her limb ratio
 PLACED = {n: p for n, p in KPOS.items() if not VB or n == 'Root' or n.startswith('Bip001')}
+
+# ---- chains: one of her bone chains laid on another rig's chain (the hair; the body's 'chains', a skirt on a suit's) ----
+BKIDS = collections.defaultdict(list)
+for k, (pn, _) in KB.items():
+    if pn: BKIDS[pn].append(k)
+def her_chain(kr, what):
+    kp = [kr]
+    while BKIDS[kp[-1]]:
+        if len(BKIDS[kp[-1]]) > 1: FAIL.append(f'{what}: {kp[-1]} branches'); break
+        kp.append(BKIDS[kp[-1]][0])
+    return kp
+def lay(pts, kp, npth):
+    """Rig bones npth at equal arc lengths on her joints pts (of her bones kp); her bone's weight goes to the rig bones by
+    the share of her span (her joint to the next) each covers, her last bone to the last rig bone."""
+    s = np.concatenate([[0.0], np.cumsum(np.linalg.norm(np.diff(pts, axis=0), axis=1))])
+    t = s[-1] * np.arange(len(npth)) / (len(npth) - 1); target, share = {}, {}
+    for j, n in enumerate(npth): target[n] = np.array([np.interp(t[j], s, pts[:, a]) for a in range(3)])
+    for i, k in enumerate(kp):
+        if i == len(kp) - 1: share[k] = {npth[-1]: 1.0}; continue
+        a, b = s[i], s[i + 1]; sh = {}
+        for j, n in enumerate(npth):
+            lo, hi = max(a, t[j]), min(b, t[j + 1] if j + 1 < len(npth) else np.inf)
+            if hi > lo: sh[n] = (hi - lo) / (b - a)
+        share[k] = sh or {npth[int(np.searchsorted(t, a, 'right')) - 1]: 1.0}
+    return target, share, s[-1]
+# Body chains: {her first bone: [EVE chain root, bone count]}. The EVE bones go where her joints are (re-laid on her posed
+# joints after the rest pose); the suit post-process AnimBP named on the mesh (map body 'post_process_anim') moves them.
+# Bones of 'to_nearest_chain' (ribbons) follow the EVE chain bone nearest to their joint.
+CH, CHW = {}, {}
+for kr, (er, cnt) in MAP.get('chains', {}).items():
+    if kr not in KB or er not in EI: FAIL.append(f'chains: {kr} -> {er} names a missing bone'); continue
+    kp, npth = her_chain(kr, 'chains'), [er]
+    while len(npth) < cnt:
+        nx = [n for n in EN if EP[EI[n]] == EI[npth[-1]]]
+        if len(nx) != 1: FAIL.append(f'chains: {npth[-1]} has {len(nx)} children'); break
+        npth.append(nx[0])
+    if len(kp) < 2 or len(npth) < 2: FAIL.append(f'chains: {kr} or {er} is a single bone'); continue
+    tp, sh, L = lay(np.array([KBW[k][:3, 3] for k in kp]), kp, npth); CH[kr] = (kp, npth); CHW.update(tp)
+    for k, v in sh.items(): MAP['bones'][k] = v
+    log(f'chains: {kr} ({len(kp)} bones, {L:.1f} cm) on {er} ({len(npth)} bones)')
+for k in MAP.get('to_nearest_chain', []):
+    if k not in KB or not CHW: FAIL.append(f'chains: {k} has no chain to follow'); continue
+    n = min(CHW, key=lambda c: np.linalg.norm(CHW[c] - KBW[k][:3, 3])); MAP['bones'][k] = n
+    log(f'chains: {k} follows {n} ({np.linalg.norm(CHW[n] - KBW[k][:3, 3]):.1f} cm away)')
 log('rest', RESTMODE, '(variant B)' if VB else '(variant A)', '; bones placed from her rig', len(PLACED))
 
 # ---- weights read from the imported glbs ----
@@ -208,7 +254,7 @@ def remap(ob, part, g):
 BW, BVS = remap(body, 'body', KBG); FW, FVS = remap(face, 'face', KFG) if FACE else ([], None)
 
 # ---- bones of the rebuilt armature ----
-use = set(E08) | set(E01) | set(MAP['spring']['groups'])
+use = set(E08) | set(E01) | set(MAP['spring']['groups']) | {n for _, npth in CH.values() for n in npth}
 for ws in BW + FW: use |= set(ws)
 for n in list(use):
     if n not in EI: FAIL.append('target bone not in EVE skeleton: ' + n); use.discard(n); continue
@@ -391,6 +437,19 @@ if VB:
     for part, ob in (('body', body), ('face', face))[:len(PARTS)]:
         co = np.zeros(len(ob.data.vertices) * 3); ob.data.vertices.foreach_get('co', co)
         BIND[part] = os.path.join(OUT, f'{part}.bind.npy'); np.save(BIND[part], co.reshape(-1, 3) @ C3 * 100.0)
+if CH:   # the EVE chain bones go onto her posed joints; their rotations and scales stay EVE's
+    for kr, (kp, npth) in CH.items(): CHW.update(lay(np.array([pose_point(k, KBW[k][:3, 3]) for k in kp]), kp, npth)[0])
+    bpy.context.view_layer.objects.active = arm; bpy.ops.object.mode_set(mode='EDIT')
+    for b in BONES:
+        n, pn = b['name'], b['parent']
+        if n in CHW:
+            t = (np.linalg.inv(NW[pn]) @ np.append(CHW[n], 1.0))[:3]
+            b.update(t=[float(x) for x in t], rule='character position', kaya=[float(x) for x in CHW[n]], kaya_len=None, chain=True)
+        NW[n] = (NW[pn] if pn else np.eye(4)) @ trs(np.array(b['t']), b['q'], np.array(b['s']))
+        b['world'] = [float(x) for x in NW[n][:3, 3]]; arm_data.edit_bones[n].matrix = bl_matrix(NW[n])
+    bpy.ops.object.mode_set(mode='OBJECT')
+    REST = {n: arm_data.bones[n].head_local.copy() for n in ORDER}
+    log('chains: bones on her joints', len(CHW))
 
 # ---- spring weights: EVE's reference body morphed onto the new joints, then copied by proximity ----
 SP = MAP['spring']; groups = SP['groups']
@@ -669,33 +728,19 @@ if HAIR:
         ho = owners(next(iter(HAIR['root'])))
         if list(ho.values()) != [1.0]: FAIL.append(f'hair: her head bone follows {dict(ho)}')
         R, K, N = DELTA[next(iter(ho))]; D4[:3, :3] = R; D4[:3, 3] = N - R @ K
-    kkids, hkids = collections.defaultdict(list), collections.defaultdict(list)
-    for k, (pn, _) in KB.items():
-        if pn: kkids[pn].append(k)
+    hkids = collections.defaultdict(list)
     for i, p in enumerate(HPI):
         if p >= 0: hkids[HN[p]].append(HN[i])   # bone index order: the first child is the one KawaiiPhysics aims at
     target, share = {}, {k: {v: 1.0} for k, v in HAIR['root'].items()}
     for kr, nr in HAIR['chains'].items():
         if kr not in KB or nr not in HI: FAIL.append(f'hair: chain {kr} -> {nr} names a missing bone'); continue
-        kp, npth = [kr], [nr]
-        while kkids[kp[-1]]:
-            if len(kkids[kp[-1]]) > 1: FAIL.append(f'hair: {kp[-1]} branches'); break
-            kp.append(kkids[kp[-1]][0])
+        kp, npth = her_chain(kr, 'hair'), [nr]
         while hkids[npth[-1]]: npth.append(hkids[npth[-1]][0])
         if HPI[HI[nr]] < 0 or HN[HPI[HI[nr]]] not in HAIR['root'].values(): FAIL.append(f'hair: {nr} does not hang from the root bone')
         if len(npth) < 2 or len(kp) < 2: FAIL.append(f'hair: {kr} or {nr} is a single bone'); continue
         pts = np.array([(T @ np.append(pose_point(k, KBW[k][:3, 3]), 1.0))[:3] for k in kp])
-        s = np.concatenate([[0.0], np.cumsum(np.linalg.norm(np.diff(pts, axis=0), axis=1))])
-        t = s[-1] * np.arange(len(npth)) / (len(npth) - 1)
-        for j, n in enumerate(npth): target[n] = np.array([np.interp(t[j], s, pts[:, a]) for a in range(3)])
-        for i, k in enumerate(kp):
-            if i == len(kp) - 1: share[k] = {npth[-1]: 1.0}; continue
-            a, b = s[i], s[i + 1]; sh = {}
-            for j, n in enumerate(npth):
-                lo, hi = max(a, t[j]), min(b, t[j + 1] if j + 1 < len(npth) else np.inf)
-                if hi > lo: sh[n] = (hi - lo) / (b - a)
-            share[k] = sh or {npth[int(np.searchsorted(t, a, 'right')) - 1]: 1.0}
-        log(f'hair: {kr} ({len(kp)} bones, {s[-1]:.1f} cm) on {nr} ({len(npth)} bones)')
+        tp, sh, L = lay(pts, kp, npth); target.update(tp); share.update(sh)
+        log(f'hair: {kr} ({len(kp)} bones, {L:.1f} cm) on {nr} ({len(npth)} bones)')
     RW = raw_weights(KBG); HWT = []; bad = collections.Counter()
     for vi in ROWS['hair']:
         acc = collections.defaultdict(float)
@@ -785,6 +830,8 @@ def smooth(ob, ws, it, lam, part):
     ri = np.searchsorted(r, rep); ed = np.searchsorted(r, ed)
     deg = np.bincount(ed.ravel(), minlength=len(r)).astype(float)[:, None]; has = deg[:, 0] > 0
     la = np.full((len(r), 1), lam)
+    held = np.array([sum(x for b_, x in w.items() if b_ in CHW) > 0.5 for w in ws], bool)   # a skirt panel keeps its own chain
+    if held.any(): la[np.searchsorted(r, rep[held])] = 0.0; log(f'  smooth {part}: {int(held.sum())} vertices on the chains keep their weights')
     for _ in range(it):
         nb = np.zeros_like(W); np.add.at(nb, ed[:, 0], W[ed[:, 1]]); np.add.at(nb, ed[:, 1], W[ed[:, 0]])
         W[has] = (1 - la[has]) * W[has] + la[has] * nb[has] / deg[has]
@@ -838,7 +885,9 @@ def finish(ob, ws, part, g, armature):
     ca.data.foreach_set('color', ((cols + 0.5) / 255.0).ravel())
     lost = np.array(lost or [0.0])
     log(f'{part}: {MAXINF}-influence cap: {int((lost > 0.01).sum())} vertices lose over 1 % of their weight, max {lost.max() * 100:.2f} %')
-    if lost.max() > 0.05: FAIL.append(f'{part}: the {MAXINF}-influence cap drops {lost.max() * 100:.1f} % of a vertex weight')
+    if lost.max() > 0.05:
+        w = ws[int(lost.argmax())]; log(f'  {part} vertex {int(lost.argmax())}:', {b: round(x, 3) for b, x in sorted(w.items(), key=lambda x: -x[1])})
+        FAIL.append(f'{part}: the {MAXINF}-influence cap drops {lost.max() * 100:.1f} % of a vertex weight')
     while len(me.uv_layers) > SPEC[part]['uv_sets']: me.uv_layers.remove(me.uv_layers[-1])
     for m in list(me.materials):
         if m: m.name = '_glb_' + m.name
@@ -915,6 +964,8 @@ for part, (ob, am, _) in OBJ.items():
     manifest['parts'][part] = dict(stats[part], asset=SPEC[part]['asset'], fbx=path, slots=SPEC[part]['slots'], uv_sets=SPEC[part]['uv_sets'],
                                    source=arg('--face' if part == 'face' else '--body'))
     if VB and part in BIND: manifest['parts'][part]['bind_positions'] = BIND[part]
+    if MAP.get(part, {}).get('post_process_anim'):   # a suit AnimBP of the game, named on the mesh (the 'chains' move with it)
+        manifest['parts'][part]['post_process_anim'] = MAP[part]['post_process_anim']
     if am is not arm:   # its own skeleton and bones; source_to_mesh takes a source vertex (UE cm) into this mesh
         manifest['parts'][part].update(skeleton=HAIR['skeleton'], bones=HBONES, source_to_mesh=(T @ D4).tolist(), socket=HAIR['socket'],
                                        rotation=HAIR['rotation'], anim_class=HAIR.get('anim_class'))
