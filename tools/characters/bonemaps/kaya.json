@@ -29,6 +29,7 @@
     "slot_on_bone": {}
   },
   "drop": ["Base"],
+  "lengths": {"Bip001-L-Calf": 37.9, "Bip001-L-Foot": 33.4, "Bip001-R-Calf": 37.9, "Bip001-R-Foot": 33.4},
   "bones": {
     "Ab-NeckSub": "Bip001-Neck",
     "Ab-L-UpperArm-Twist": "Ab-L-UpperArm-Tw0",

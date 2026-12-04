@@ -22,7 +22,7 @@ work folder you name.
 | `pack.py` | Packs the cooked `/Game/Art/Character/SBO/` folder into `zSBO_Characters_P` with retoc. Nothing outside that folder goes in. With `--install`, copies its three files into `SB/Content/Paks/~mods` (refused while the game runs) |
 | `bonetree.py` | Writes `mod/StellarCoop/Scripts/characters/eve_bones.lua`, the BoneTree slots `characters/size.lua` sets to AnimationScaled, from the eve-extract json of EVE's skeleton |
 | `posetest.py` | Blender 5.x, background. Drives a rebuilt body and face and EVE's worn body and face with the same poses (arms overhead, arm forward with the elbow bent, wrist bent, deep crouch, running stride, sprint stride with both knees bent 120 degrees, knee raised 90 degrees with the knee at 90, walking stride, torso twist, head turn), the way Unreal 4.26 applies AnimationScaled. Prints per body region the edge stretch of both (max and p99), the stretch of the skin ring around each knee and elbow (p99 and max) and its volume loss, the joint errors, the neck seam gap and the gap between vertices that share a spot in the bind. Exits 1 when the character's p99 stretch is more than EVE's plus 10 points in a region or in a knee or elbow ring, its joint volume loss more than EVE's plus 5 points, a joint is off by 0.1 cm or more, or the seam or a split vertex opens by 0.05 cm or more. A build without a face has no seam to check. With `--face <glb>` a game face is worn as it is on such a build, master-posed as `Mesh_Face` is in game (the body's bone of the same name, else the face's own ref under its parent): its rest is where it lands on her body. The rest pose also prints how far that is from the face's bind. The max column is printed for the record |
-| `verify.py` | Reads the meshes back from the pak with eve-extract and checks them against the manifest and against the game's own skeleton each mesh is on. The pak holds every SBO character: run it once per character's manifest |
+| `verify.py` | Reads the meshes back from the pak with eve-extract and checks them against the manifest and against the game's own skeleton each mesh is on. The bones of a map's `lengths` (the manifest's `lengths`) must have that length in the pak. The pak holds every SBO character: run it once per character's manifest |
 
 ## How a mesh is rebuilt
 
@@ -32,14 +32,18 @@ work folder you name.
 - Translation of each bone, in this order: `Root` and the 8 breast bones whose retargeting mode is `Skeleton` keep EVE's
   translation. With `--rest eve`, a `Bip001` bone gets her length from its EVE parent along the direction of the
   skeleton's ref translation. EVE's moves scale that translation to the mesh's length, so each joint lands where her
-  skin was bound. With `--rest kaya`, a bone that also exists in the character's rig, or that the map names for one
+  skin was bound. A map's `lengths` (`--rest eve` only) sets another length for a `Bip001` bone, in cm or as
+  `{"ratio": x}` of hers: the segment from its parent's joint to it. Kaya's thighs are 37.9 cm and her calves 33.4 cm
+  (EVE's thigh to calf ratio, her leg length kept). The bones under it follow, the EVE offsets of her limb scaled by the
+  new length. With `--rest kaya`, a bone that also exists in the character's rig, or that the map names for one
   of her bones, sits at her world position. A bone with no offset in EVE keeps none. Any other bone keeps EVE's offset
   times the ratio of her limb length to EVE's.
 - With `--rest eve`, her body, face and hair are posed onto the new joints before the bind, with her own weights. Each
   `Bip001` bone of hers turns so its segment points along the new one: with one child, the smallest turn on top of her
   parent's; with more, the best fit over all children. Her twist bones take the share of the next joint's twist that
   matches their place along the limb. `Bip001`, the head and the feet only move: the face keeps its look, the soles
-  stay flat and the hair mesh is unchanged. Shape keys and custom normals follow the pose. The log gives each bone's
+  stay flat and the hair mesh is unchanged. A segment that the map's `lengths` changes stretches her skin along it
+  before the turn: the skin on her thigh bone and its twist bones by 37.9 / 39.4, the knee shape moving with the joint. Shape keys and custom normals follow the pose. The log gives each bone's
   turn and the edge length change of the posed meshes; `rest.json` holds each bone's turn and move.
 - Vertex positions come from the glb bytes. Blender's glb importer moves the vertices of joints with a scale (the
   elbow and knee helpers) and of mirrored joints, so the script writes the bind positions back.

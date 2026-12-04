@@ -12,7 +12,8 @@
 # back with eve-extract (json and glb) and checks: skeleton path, bone names and parents against the manifest and
 # against the game's own skeleton (read from the game's paks in the same run), each bone's local transform against
 # the manifest (rotation, mirror, breast bones, character positions; for a rest=eve build, each bone placed by her
-# length: that length, along the game skeleton's ref translation), the local transform of each bone the manifest
+# length or the length the map's 'lengths' block sets: that length, along the game skeleton's ref translation; each
+# bone of the manifest's 'lengths' at its set length), the local transform of each bone the manifest
 # took from the skeleton against the game's skeleton, morph names, material slots, vertex, triangle and colour data,
 # the container's package list (every path under SBO's folder, the pak holds every SBO character), package flags and
 # imports. A part with its own skeleton and bones (the hair) is
@@ -153,8 +154,13 @@ def main(a):
             check(worst_k[0] < 0.1, f'{key} 5: mapped bones at the character position, worst {worst_k[0]:.4f} cm on {worst_k[1]}')
         nl = sum(1 for b in bones.values() if b.get('kaya_len') is not None)
         if nl:
-            check(worst_l[0] < 0.1, f'{key} 5: the {nl} bones placed by her length keep it, worst {worst_l[0]:.4f} cm on {worst_l[1]}')
+            check(worst_l[0] < 0.1, f'{key} 5: the {nl} bones placed by her length (or the map\'s lengths) keep it, worst {worst_l[0]:.4f} cm on {worst_l[1]}')
             check(worst_d[0] < 1e-3, f'{key} 5: and point along the game skeleton, worst {worst_d[0]:.5f} on {worst_d[1]}')
+        if man.get('lengths') and 'bones' not in part:   # the map's lengths block: each bone at the length it sets
+            ls = man['lengths']; gone = [n for n in ls if n not in loc]
+            wl = max([(abs(np.linalg.norm(loc[n][1][:3, 3]) - v), n) for n, v in ls.items() if n in loc] or [(0.0, '')])
+            check(not gone and wl[0] < 0.01, f'{key} 5: the {len(ls)} bones of the map\'s lengths block at their set length, '
+                  f'worst {wl[0]:.4f} cm on {wl[1]}' + (f', missing {gone}' if gone else ''))
         # 6 morphs
         morphs = [e['Name'] for e in js if e.get('Type') == 'MorphTarget']
         check(morphs == part['shape_keys'] or sorted(morphs) == sorted(part['shape_keys']), f'{key} 6: {len(morphs)} morph targets, expected {len(part["shape_keys"])}')

@@ -33,6 +33,8 @@
 # a skeleton family's map next to it (bonemaps/<family>.json): its bones and drop apply under the map's own.
 # A map's 'chains' lays her skirt chains on the skirt chains of an EVE suit the same way (EVE's bone names), its
 # 'to_nearest_chain' bones follow the nearest of those bones, its body 'post_process_anim' goes into the manifest.
+# A map's 'lengths' gives a Bip001 bone another segment length (cm, or {"ratio": x} of hers) in variant B: the joint
+# moves, the bones under it follow, her skin is stretched along the segment before the turn (README).
 # The script ends with a self-check and exits 1 when it fails.
 import bpy, bmesh, sys, os, re, json, struct, importlib.util, collections
 import numpy as np
@@ -164,6 +166,17 @@ for k, v in sorted(MAP['bones'].items()):
         KPOS[v] = KBW[k][:3, 3]; log(f'  {v} placed at {k}')
 # variant B places her Bip001 bones only; helpers follow EVE's offsets scaled by her limb ratio
 PLACED = {n: p for n, p in KPOS.items() if not VB or n == 'Root' or n.startswith('Bip001')}
+# A map's 'lengths' (variant B only): Bip001 bone -> new length in cm of the segment from its parent joint, or
+# {"ratio": x} times her own. The joints move. Her mesh is stretched along her parent bone's segment while it is posed.
+LENGTHS = MAP.get('lengths', {})
+if LENGTHS and not VB: sys.exit('lengths needs --rest eve')
+for n, v in LENGTHS.items():
+    ok = v > 0 if isinstance(v, (int, float)) else isinstance(v, dict) and set(v) == {'ratio'} and v['ratio'] > 0
+    if n not in PLACED or not n.startswith('Bip001') or not ok: sys.exit(f'lengths: {n} -> {v} names no Bip001 bone placed from her rig or no length')
+def new_len(n, L):
+    """Her segment length L to bone n, or the map's 'lengths' value."""
+    v = LENGTHS.get(n)
+    return L if v is None else float(v['ratio']) * L if isinstance(v, dict) else float(v)
 
 # ---- chains: one of her bone chains laid on another rig's chain (the hair; the body's 'chains', a skirt on a suit's) ----
 BKIDS = collections.defaultdict(list)
@@ -276,7 +289,7 @@ def ratio(p):
         best = 0
         for c in KIDS[p]:
             le = np.linalg.norm(eve_local(c)[0][0])
-            if c in PLACED and le > 1e-3 and le > best: best, r = le, np.linalg.norm(PLACED[c] - PLACED[p]) / le
+            if c in PLACED and le > 1e-3 and le > best: best, r = le, new_len(c, np.linalg.norm(PLACED[c] - PLACED[p])) / le
     if r is None: r = ratio(EN[EP[EI[p]]]) if EP[EI[p]] >= 0 else 1.0
     _ratio[p] = r; return r
 NW, BONES = {}, []
@@ -286,7 +299,8 @@ for n in ORDER:
     elif MODE[i].endswith('::Skeleton'): t, rule = sk_local(i)[0], 'mode Skeleton: EVE translation'
     elif n in PLACED and VB:
         if pn not in PLACED: FAIL.append(f'{n}: its EVE parent {pn} is not placed from her rig')
-        tS = sk_local(i)[0]; L = float(np.linalg.norm(PLACED[n] - PLACED.get(pn, PLACED[n])))
+        tS = sk_local(i)[0]; L = new_len(n, float(np.linalg.norm(PLACED[n] - PLACED.get(pn, PLACED[n]))))
+        if n in LENGTHS: log(f'  {n}: length {np.linalg.norm(PLACED[n] - PLACED[pn]):.3f} cm -> {L:.3f} cm by the map')
         if np.linalg.norm(tS) < 1e-4:
             t, rule = np.zeros(3), 'zero offset'
             if L > 0.01: log(f'  {n}: EVE has no offset, hers ({L:.2f} cm) is dropped')
@@ -314,6 +328,9 @@ REST = {n: arm_data.bones[n].head_local.copy() for n in ORDER}
 
 # ---- variant B: pose her meshes onto the new joints with her own weights ----
 DELTA = {}                                # her Bip001 bone -> (world rotation, her joint, new joint), UE cm
+STRETCH = {}                              # her bone -> 3x3 stretch along her segment (map 'lengths'), applied before the turn
+def affine(o):
+    R, K, N = DELTA[o]; return (R @ STRETCH[o] if o in STRETCH else R), K, N
 KKIDS = collections.defaultdict(list)
 for k, (pn, _) in KB.items():
     if pn: KKIDS[pn].append(k)
@@ -344,6 +361,7 @@ def twists():
         seg = KB_ - KA; f = float(np.clip((KBW[k][:3, 3] - KA) @ seg / (seg @ seg), 0, 1))
         ax = (NB - NA) / np.linalg.norm(NB - NA); tw = twist_of(RB @ RA.T, ax)
         DELTA[k] = (axis_angle(ax, f * tw) @ RA, KA, NA)
+        if a_ in STRETCH: STRETCH[k] = STRETCH[a_]   # its skin lies on the stretched segment
         log(f'  rest {k}: {f:.2f} of the {np.degrees(tw):.2f} deg twist from {a_} to {kids[0]}')
 def solve(k, Rp):
     if k not in NW: FAIL.append(f'rest: her {k} has no bone in the new armature'); return
@@ -353,7 +371,13 @@ def solve(k, Rp):
     elif kids: R = swing(Rp @ (KBW[kids[0]][:3, 3] - K), NW[kids[0]][:3, 3] - N) @ Rp
     else: R = Rp
     DELTA[k] = (R, K, N)
-    miss = max([np.linalg.norm(R @ (KBW[c][:3, 3] - K) + N - NW[c][:3, 3]) for c in kids] or [0.0])
+    if any(c in LENGTHS for c in kids):   # the segment gets the map's length: her skin is stretched along it
+        if len(kids) != 1: FAIL.append(f'lengths: {k} has {len(kids)} next joints, a segment length needs one')
+        else:
+            v = KBW[kids[0]][:3, 3] - K; u = v / np.linalg.norm(v); s = np.linalg.norm(NW[kids[0]][:3, 3] - N) / np.linalg.norm(v)
+            STRETCH[k] = np.eye(3) + (s - 1) * np.outer(u, u)
+            log(f'  rest {k}: skin stretched x{s:.4f} along her segment to {kids[0]}')
+    miss = max([np.linalg.norm(affine(k)[0] @ (KBW[c][:3, 3] - K) + N - NW[c][:3, 3]) for c in kids] or [0.0])
     log(f'  rest {k}: turned {angle(R):.2f} deg, moved {np.linalg.norm(N - K):.2f} cm, children off by {miss:.3f} cm')
     for c in kids: solve(c, R)
 def owners(k):
@@ -378,7 +402,7 @@ def pose_matrices(ws_list):
             if k not in own: own[k] = owners(k)
             if not own[k]: FAIL.append(f'rest: her {k} has no Bip001 bone to follow'); continue
             for o, f in own[k].items():
-                R, K, N = DELTA[o]; Am[vi] += w * f * R; bm[vi] += w * f * (N - R @ K); tot += w * f; sh[o] += w * f
+                R, K, N = affine(o); Am[vi] += w * f * R; bm[vi] += w * f * (N - R @ K); tot += w * f; sh[o] += w * f
         if tot > 0: Am[vi] /= tot; bm[vi] /= tot
         else: Am[vi] = np.eye(3)
         dom.append(max(sh, key=sh.get) if sh else '')
@@ -386,7 +410,7 @@ def pose_matrices(ws_list):
 def pose_point(k, p):
     if not VB: return p
     acc = np.zeros(3)
-    for o, f in owners(k).items(): R, K, N = DELTA[o]; acc += f * (R @ (p - K) + N)
+    for o, f in owners(k).items(): R, K, N = affine(o); acc += f * (R @ (p - K) + N)
     return acc
 def pose_mesh(ob, g, part):
     me = ob.data; nv = len(me.vertices)
@@ -432,7 +456,8 @@ if VB:
         while a_ and not a_.startswith('Bip001'): a_ = KB[a_][0]
         if 'Twist' in k and k not in DELTA and len([c for c in KKIDS.get(a_, []) if c.startswith('Bip001')]) == 1:
             FAIL.append(f'rest: her {k} got no share of the twist from {a_}')
-    json.dump({k: {'R': R.tolist(), 'from': K.tolist(), 'to': N.tolist()} for k, (R, K, N) in DELTA.items()},
+    json.dump({k: {'R': R.tolist(), 'from': K.tolist(), 'to': N.tolist(), **({'S': STRETCH[k].tolist()} if k in STRETCH else {})}
+               for k, (R, K, N) in DELTA.items()},
               open(os.path.join(OUT, 'rest.json'), 'w'), indent=1)
     pose_mesh(body, KBG, 'body')
     if FACE: pose_mesh(face, KFG, 'face')
@@ -736,7 +761,7 @@ if HAIR:
     if VB:
         ho = owners(next(iter(HAIR['root'])))
         if list(ho.values()) != [1.0]: FAIL.append(f'hair: her head bone follows {dict(ho)}')
-        R, K, N = DELTA[next(iter(ho))]; D4[:3, :3] = R; D4[:3, 3] = N - R @ K
+        R, K, N = affine(next(iter(ho))); D4[:3, :3] = R; D4[:3, 3] = N - R @ K
     hkids = collections.defaultdict(list)
     for i, p in enumerate(HPI):
         if p >= 0: hkids[HN[p]].append(HN[i])   # bone index order: the first child is the one KawaiiPhysics aims at
@@ -965,6 +990,7 @@ for part, (ob, am, _) in OBJ.items():
 gm = axis_conversion(to_forward='-Z', to_up='Y').to_4x4()
 manifest = {'character': MAP['character'], 'dest': MAP['dest'], 'skeleton': '/Game/Art/Character/PC/CH_P_EVE_01/CH_P_EVE_01_Skeleton',
             'rest': RESTMODE, 'bones': BONES, 'parts': {}}
+if LENGTHS: manifest['lengths'] = {b['name']: b['kaya_len'] for b in BONES if b['name'] in LENGTHS}   # verify.py checks them
 for part, (ob, am, _) in OBJ.items():
     path = os.path.join(OUT, SPEC[part]['asset'] + '.fbx')
     for o in {a for _, a, _ in OBJ.values()} - {am}: o.name = 'Unused_' + o.data.name
