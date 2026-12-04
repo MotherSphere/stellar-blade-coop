@@ -491,6 +491,8 @@ bool realm_alive(const RealmObject &o) { return o.object && realm_still(o.object
 // One show key on b's body mesh, or on its sword for a trail or a key aimed at the weapon (DESIGN 10.10). Nothing when
 // an object it needs is gone: the key is lost.
 void realm_spawn(const mb::Spawn &sp) {
+  if (sp.kind == 4) // The place may hold a trail of a body dropped since: never ended through this one.
+    realm_trails[sp.trail] = RealmObject();
   RealmBody &b = realm_bodies[sp.slot];
   const RealmObject &asset = realm_fx_assets[sp.asset];
   if (!b.ok || b.hidden_now || !realm_alive(asset))
