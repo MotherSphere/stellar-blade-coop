@@ -6,7 +6,10 @@
 -- an asset missing refuses with nothing changed; nothing reaches characters/size.lua; the rebuild hook registers once,
 -- with one log line and no retry in the same map when it fails; the hook body does nothing with no row shown; after
 -- SB rebuilt the stage EVE it keeps SB's new values and shows the row again, so off gives back the rebuilt look. The
--- menu show: Menu_Start then Menu_Loop, each only while none of the two plays. Then the wiring: coop character stage, the hook's M.off_modules check.
+-- menu show: Menu_Start then Menu_Loop, each only while none of the two plays. The DLL's answers: each mapped to its
+-- line, missing to the notice, a leave answered wait asked again at each tick, close gives EVE back before the leave,
+-- the show played each tick while our entry is on, a first tick with the stage still entered leaves it, a missing
+-- export logged once. Then the wiring: coop character stage, the hook's M.off_modules check.
 package.path='mod/StellarCoop/Scripts/?.lua;'..package.path
 package.loaded.UEHelpers={GetPlayer=function() return nil end}
 FName=function(x) return x end
@@ -118,7 +121,7 @@ local function world()
         w.hooks[#w.hooks+1]=path
         if w.hook_fails then error(w.hook_fails) end
         w.cb=cb
-    end})
+    end,native=function(name) if w.native then return w.native(name) end return nil,'no dll' end})
     return w
 end
 -- What a component shows, read field by field (dynamic instances by parent and values).
@@ -362,6 +365,99 @@ w.studios={}
 ok,line=w.st.pose()
 assert(not ok and line=='no stage in this map',tostring(line))
 
+-- The DLL's answers. dll.answer[which] is the result count each export gives (characters/stage.h Answer: 1 on,
+-- 2 entering, 3 busy, 4 missing, 5 off, 6 leaving, 7 wait, 8 idle); dll.calls lists the calls in order.
+local function dll(w)
+    local d={answer={enter=2,leave=6,state=8},calls={}}
+    w.native=function(name)
+        local which=name:match('^coop_stage_(%a+)$')
+        if not which or d.missing then return nil,'not exported' end
+        return function(...)
+            assert(select('#',...)==8,name..': 8 arguments, the most it hands back')
+            d.calls[#d.calls+1]=which
+            return table.unpack({...},1,d.answer[which])
+        end
+    end
+    return d
+end
+w=world()
+local d=dll(w)
+for n,want in pairs({[3]='the menu stage is busy: SB is entering or leaving it, try again',
+    [4]='no menu stage in this map: it waits for the next map',
+    [5]='the native part refused the menu stage (not the pinned game build, coop off, or after its fault)'}) do
+    d.answer.enter=n
+    ok,line=w.st.enter()
+    assert(not ok and line==want,tostring(line))
+end
+assert(w.Stage.MISSING=='no menu stage in this map: it waits for the next map')
+d.answer.enter=1
+ok,line=w.st.enter()
+assert(ok and line=='The menu stage is on. coop character stage off closes it.',line)
+-- A leave answered wait: asked again at each tick until the DLL answers leaving.
+d.answer.leave,d.answer.state=7,1
+ok,line=w.st.leave()
+assert(ok and line=='The menu stage closes once its view switch is done.',line)
+d.calls={}
+w.st.tick() -- The first tick: state on, a leave (wait) from the start check, then nothing more this tick.
+assert(table.concat(d.calls,',')=='state,leave',table.concat(d.calls,','))
+d.calls={}
+w.st.tick()
+assert(table.concat(d.calls,',')=='leave','wait: asked again')
+d.answer.leave=6
+w.st.tick()
+d.calls={}
+w.st.tick()
+assert(#d.calls==0,'Left: no call while nothing is entered')
+-- Our entry on: the show at each tick while the DLL answers on; nothing while entering; it stops once idle.
+w=world()
+d=dll(w)
+s=shows(w.studio)
+w.st.tick() -- The first tick: state idle, no leave.
+assert(table.concat(d.calls,',')=='state','Idle at the first tick: no leave')
+d.answer.enter=2
+assert(w.st.enter())
+d.answer.state=2
+w.st.tick()
+assert(#s.played==0,'Entering: no show yet')
+d.answer.state=1
+w.st.tick()
+assert(#s.played==1 and s.played[1]=='Menu_Start blend=false same=true','On: Menu_Start')
+d.answer.state=8
+w.st.tick()
+d.calls={}
+w.st.tick()
+assert(#d.calls==0 and #s.played==1,'Idle: our entry is over')
+-- A Lua reload with the stage entered (entering too): the first tick leaves it.
+w=world()
+d=dll(w)
+d.answer.state=2
+w.st.tick()
+assert(table.concat(d.calls,',')=='state,leave','Entering at the first tick: leave')
+assert(w.log[#w.log]=='stage: left' and w.log[#w.log-1]=='stage: still entered from an earlier Lua load (entering): leaving it')
+-- close: EVE's look back on the stage, then the leave.
+w=world()
+d=dll(w)
+s=w.studio
+local leave_saw
+w.native=function(name)
+    if name~='coop_stage_leave' then return nil,'not exported' end
+    return function() leave_saw=path(s.MeshBody); return 1,2,3,4,5,6 end
+end
+assert(w.st.show('kaya'))
+ok,line=w.st.close()
+assert(ok and line=='EVE is on the menu stage. The menu stage closes.',line)
+assert(leave_saw==EVE_BODY,'EVE back before the leave')
+-- A missing export: logged once, the call refused.
+w=world()
+d=dll(w)
+d.missing=true
+assert(not w.st.enter())
+ok,line=w.st.enter()
+assert(not ok and line=='the native part has no coop_stage_enter',line)
+said=0
+for _,l in ipairs(w.log) do if l:find('has no coop_stage_enter',1,true) then said=said+1 end end
+assert(said==1,'One log line')
+
 -- The wiring: coop character stage <id>|eve|off reaches the stage; the hook checks M.off_modules first.
 w=world()
 s=w.studio
@@ -383,7 +479,7 @@ assert(path(s.MeshBody)==Roster.get('lily').body,'characters on: Lily shown agai
 ok,line=wired.character('stage','nobody')
 assert(not ok and line=='no character nobody',line)
 ok,line=wired.character('stage')
-assert(not ok and line=='Use: coop character stage <name>|eve|off',line)
+assert(not ok and line=='Use: coop character stage <name>|eve|on|off',line)
 ok,line=wired.character('stage','off')
 assert(ok and line=='EVE is on the menu stage.',line)
 assert(path(s.MeshBody)==EVE_BODY,'EVE back')

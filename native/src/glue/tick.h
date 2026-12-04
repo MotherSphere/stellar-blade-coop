@@ -414,6 +414,9 @@ void set_map_hash(uint32_t hash);
 void ask_sky(const coop::Request &request);
 // Every pass: logs each state the game thread reached, a refusal once an ask and its fault once.
 void sky_pass();
+// SB's menu stage (characters/stage_game.inc), worker thread. Every pass: a line for each repair after a map change.
+// Its fault is said once.
+void stage_pass();
 // The keep (glue/tick/keep_game.inc, game/keep.h), worker thread. coop-keep.txt's lines (core/keep.lua writes the whole
 // list each time it grows) into the keep's list; the game thread asks SB for the new ones at its next look. Returns a
 // line for the log the first time a line is refused (not an object path, or the list full), else empty.

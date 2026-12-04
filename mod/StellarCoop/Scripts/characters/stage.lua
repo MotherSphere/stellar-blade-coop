@@ -17,6 +17,11 @@
 -- SB rebuilds the stage EVE from her equipment in FUN_141cab890 (build 26123051), which ends with the Blueprint event
 -- NotifyBP_SetupTarget. Its post-hook (o.hook, registered by characters/wiring.lua) runs rebuilt: while a row shows,
 -- each field that SB changed is kept anew, then the row goes on again.
+-- The DLL enters and leaves the stage the way SB's menu does (native/src/characters/stage.h): coop_stage_enter,
+-- coop_stage_leave and coop_stage_state, each loaded once through o.native. on enters it, close gives EVE's look back
+-- on it then leaves it. A leave answered wait is asked again at each tick until the DLL answers otherwise. While our
+-- entry is on, each tick plays the menu show (pose). At its first tick, with the DLL still holding the stage from an
+-- earlier Lua load, it leaves: no creator is open in a new Lua load.
 local U=require('core.unreal')
 local Roster=require('characters.roster')
 local Wear=require('characters.wear')
@@ -44,6 +49,10 @@ local FIELDS={'mesh','anim','physics','mats','rotation','location','hidden'}
 -- -> bool (thunk 0x1427be2b0, native FUN_1424c0460: false when the stage's show data +0x648 has no such tag).
 -- SB passes bBlendCamera false and bSamePlayThenStop true at both call sites.
 Stage.SHOWS={'Menu_Start','Menu_Loop'}
+-- The DLL's answers (native/src/characters/stage.h Answer): how many of eight arguments it hands back.
+Stage.ANSWERS={'on','entering','busy','missing','off','leaving','wait','idle'}
+Stage.MISSING='no menu stage in this map: it waits for the next map'
+local REFUSED='the native part refused the menu stage (not the pinned game build, coop off, or after its fault)'
 local function name_of(path) return tostring(path):match('[^.]+$') end
 local function need(x,path) return assert(x,name_of(path)..' cannot be loaded') end
 local WRITE={
@@ -111,7 +120,8 @@ local function missing(t)
     end
 end
 
--- o: log (the [CH] lines), hook(path, callback) registers a post-hook on path and raises when it cannot.
+-- o: log (the [CH] lines), hook(path, callback) registers a post-hook on path and raises when it cannot, native(name)
+-- loads a DLL export (package.loadlib's answers; nil without the native part).
 function Stage.new(o)
     local log=o.log
     local self={}
@@ -250,6 +260,73 @@ function Stage.new(o)
         else
             forget()
             log('stage: '..id..' not shown again after SB rebuilt the stage: '..why)
+        end
+    end
+    local exports,said={},{}
+    local entered,retry,started=false,false,false -- Our entry is on, a leave waits, the first tick ran.
+    -- The DLL's answer word, or nil and why. A missing export is logged once.
+    local function ask(which)
+        local name='coop_stage_'..which
+        if exports[name]==nil then
+            local f,why
+            if o.native then f,why=o.native(name) end
+            exports[name]=type(f)=='function' and f or false
+            if not exports[name] and not said[name] then
+                said[name]=true
+                log('stage: the native part has no '..name..' ('..tostring(why)..')')
+            end
+        end
+        if not exports[name] then return nil,'the native part has no '..name end
+        local n=select('#',exports[name](0,0,0,0,0,0,0,0))
+        if Stage.ANSWERS[n] then return Stage.ANSWERS[n] end
+        return nil,name..' answered '..n
+    end
+    -- coop character stage on: SB's menu stage entered from the DLL.
+    function self.enter()
+        local a,why=ask('enter')
+        if a=='on' or a=='entering' then
+            entered=true
+            log('stage: entered ('..a..')')
+            return true,'The menu stage is on. coop character stage off closes it.'
+        end
+        if a=='busy' then return false,'the menu stage is busy: SB is entering or leaving it, try again' end
+        if a=='missing' then return false,Stage.MISSING end
+        return false,a=='off' and REFUSED or why or ('coop_stage_enter answered '..tostring(a))
+    end
+    -- The DLL's leave. wait: asked again at each tick.
+    function self.leave()
+        local a,why=ask('leave')
+        retry=a=='wait'
+        if a=='wait' then return true,'The menu stage closes once its view switch is done.' end
+        entered=false
+        if a=='leaving' then log('stage: left'); return true,'The menu stage closes.' end
+        if a=='idle' then return true,'The menu stage is not on.' end
+        return false,a=='off' and REFUSED or why or ('coop_stage_leave answered '..tostring(a))
+    end
+    -- coop character stage off and coop off: EVE's look back on the stage, then the leave.
+    function self.close()
+        local ok,line=self.off()
+        if not o.native then return ok,line end
+        local left,why=self.leave()
+        if not ok then return false,line end
+        return left,left and line..' '..why or why
+    end
+    -- The characters tick (characters/wiring.lua wraps wear's).
+    function self.tick()
+        if not started then
+            started=true
+            local a=ask('state')
+            if a=='on' or a=='entering' then
+                log('stage: still entered from an earlier Lua load ('..a..'): leaving it')
+                self.leave()
+                return
+            end
+        end
+        if retry then self.leave() return end
+        if entered then
+            local a=ask('state')
+            if a=='on' then self.pose()
+            elseif a~='entering' then entered=false end
         end
     end
     return self

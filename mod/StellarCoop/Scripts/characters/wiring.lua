@@ -8,7 +8,9 @@
 -- the wear puts no character on. coop character goes through characters/front.lua: a notice on screen for each
 -- answer (ui/text's characters words), and a Stellar Closet look set aside first through the closet's exports
 -- (choices, off, wear; characters/aside.lua, kept in coop-character-closet.txt) and worn again at coop character off.
--- An off module's stub reads nil: it holds nothing.
+-- An off module's stub reads nil: it holds nothing. The stage's DLL calls (coop character stage on|off) go through
+-- M.characters too: its tick runs wear's tick, then the stage's (the leave asked again, the menu show); its stop gives
+-- EVE's look back on the stage and leaves it, then runs wear's stop.
 return {
 uses={'closet','eve'},
 exports={'characters'},
@@ -26,7 +28,20 @@ local stage=require('characters.stage').new({log=function(m) M.print('[StellarCo
             if M.off_modules['characters'] then return end
             cb()
         end)
-    end})
+    end,
+    native=M.link and M.folder and function(name) return package.loadlib(M.folder..'\\StellarCoop.dll',name) end})
+if M.characters then
+    local tick,stop=M.characters.tick,M.characters.stop
+    function M.characters.tick()
+        tick()
+        stage.tick()
+    end
+    function M.characters.stop()
+        local ok,e=pcall(stage.close)
+        if not ok then M.print('[StellarCoop][CH] stage stop: '..tostring(e)..'\n') end
+        stop()
+    end
+end
 local commands=require('characters.commands').new({wear=M.characters,stage=stage})
 local aside=M.link and require('characters.aside').new({log=function(m) M.print('[StellarCoop][CH] '..tostring(m)..'\n') end,
     store=M.link.store('coop-character-closet.txt'),closet=function() return M.closet end})
