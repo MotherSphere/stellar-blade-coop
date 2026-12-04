@@ -184,6 +184,7 @@ local RegionList=require('closet.equip.region_list')
 local Comrades=require('closet.equip.comrades')
 local SbTile=require('closet.equip.sb_tile')
 local Debug=require('closet.debug')
+local Hints=require('closet.equip.hints')
 local U=require('core.unreal')
 local NONE={} -- A stand-in for o.buttons, o.region_list or o.cam when the wiring gives none.
 for _,k in ipairs({'tick','forget','stop','close','focus','word','toggle','reset','shot','show','frame'}) do
@@ -2702,6 +2703,39 @@ function EquipPage.new(o)
         if on_page then return nav('select') end
         return region_select()
     end
+    -- Game check of 28a20d00 (log 05:50:18): on the Custom list a click on SB's own Favorite hint in SB's bar acted on
+    -- nothing (our list is not SB's). pace.sb_fav_hovered: 'sb_fav' while the pointer is on the hint of SB's bar
+    -- (menu().WB_Common_Indicator's ButtonHorizontalBox, read by IsHovered) whose action (InputAction1, the
+    -- WB_Common_IndicatorBtnDefault field closet/equip/hints.lua reads) has Gamepad_RightThumbstick for its pad key in
+    -- InputSettings (Hints.pad_key): R3, one of SB's Favorite keys. Read at a click and for CLICK_HINT s after it only.
+    -- pace.hovered: our hint's id, else that one on the Custom list outside the camera mode.
+    pace.FAV_KEY='Gamepad_RightThumbstick'
+    function pace.sb_fav_hovered()
+        local m=menu()
+        local w=m and U.valid(m.WB_Common_Indicator)
+        local box=w and U.valid(w.ButtonHorizontalBox)
+        for i=0,(box and tonumber(box:GetChildrenCount()) or 0)-1 do
+            local b=U.valid(box:GetChildAt(i))
+            if b and b:IsHovered() then
+                local a=U.text(b.InputAction1)
+                local key=a and (o.pad_key or Hints.pad_key)(a)
+                if not pace.sb_hint_said then
+                    pace.sb_hint_said=true
+                    log(("equip: SB's hint %d hovered at a click on the Custom list: action %s, pad key %s")
+                        :format(i+1,tostring(a),tostring(key)))
+                end
+                return key==pace.FAV_KEY and 'sb_fav' or nil
+            end
+        end
+        return nil
+    end
+    function pace.hovered()
+        local h=hints.hovered and hints.hovered()
+        if h or not custom_only() or cam_on then return h end
+        local ok,id=pcall(pace.sb_fav_hovered)
+        if not ok then why('sb_fav_hover',"SB's Favorite hint's hover: "..tostring(id)) end
+        return ok and id or nil
+    end
     -- A click on our hint id (closet/equip/hints.lua): its word, or nil when it does nothing there. Framing: Take
     -- picture and Cancel. Camera/Lighting's hints: the mouse's way to L3/C, D-pad Right/V, Square+RT/Shift+O (a right
     -- click: Square+LT/Shift+U), R3/Backspace and B/C. The rest, left clicks only, not CLICK_SAME s after a counted one.
@@ -2728,6 +2762,11 @@ function EquipPage.new(o)
         if h=='region_sort' and region_sort() then return true end
         if h=='sort' and sort and (#stack==0 or custom_only()) then sort_step('a click on the Sort hint'); return true end
         if h=='fav' and (region_fav() or fav()) then return true end
+        if h=='sb_fav' then -- SB's Favorite hint on the Custom list: our row's favourite, as G (never SB's hidden row).
+            log("equip: SB's Favorite hint clicked on the Custom list")
+            region_fav()
+            return true
+        end
         if h=='shape' and on_shape() then return open(function() pm.open_shape() end) end
         return nil
     end
@@ -2739,7 +2778,7 @@ function EquipPage.new(o)
         if button=='left' and not counted and #stack==0 and not framing and clicks_counted and clicks_read then
             return true
         end
-        local h=hints.hovered and hints.hovered()
+        local h=pace.hovered()
         -- SB's hint takes its hover a frame after the click; a hover starting within CLICK_HINT s acts (pass).
         local px,py=pace.pointer()
         hint_wait=not h and {button=button,at=clock(),x=px,y=py} or nil
@@ -3326,7 +3365,7 @@ function EquipPage.new(o)
             -- A hint whose hover started after a click that found none acts once for that click.
             if hint_wait then
                 local hw=hint_wait
-                local id=clock()-hw.at<=EquipPage.CLICK_HINT and hints.hovered and hints.hovered()
+                local id=clock()-hw.at<=EquipPage.CLICK_HINT and pace.hovered()
                 local px,py=pace.pointer()
                 -- A pointer that moved Cam.DRAG units since the click is a drag or a move onto the hint: no act.
                 if hw.x and px and py and math.abs(px-hw.x)+math.abs(py-hw.y)>=require('closet.equip.camera').DRAG then

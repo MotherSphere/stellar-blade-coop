@@ -388,6 +388,7 @@ local function make(w, real, opts)
     end
     p = EquipPage.new({list = list, salon = S, studio = ST, model = model, rows = Rows, closet = D, presets = P,
         thumbs = TH, pause_page = function() return s.page end, pad_bits = function() return s.bits end,
+        pad_key = function(a) return s.pad_keys and s.pad_keys[a] end, -- InputSettings' Gamepad_ key of a UI action.
         dpad_held = function() return s.held end,
         held_keys = function() return s.keys end, nav_held = function() return s.nav end,
         pad_levels = function() if s.levels then return table.unpack(s.levels) end end, log = function(m) s.logs[#s.logs + 1] = m end,
@@ -4912,6 +4913,40 @@ return run('page', {
                 s.bits = 4; p.tick()
                 eq(c.resets, 1, 'camera mode: R3 resets the camera') same(s.fav_calls, {'x'}, 'camera mode: no favourite')
             end
+        end
+    end,
+    -- Game check of 28a20d00 (log 05:50:18): on the Custom list a left click on SB's own 'G Favorite' hint in SB's
+    -- bar acted on nothing. The hint of SB's bar under the pointer whose action has R3 for its pad key (SB's Favorite
+    -- keys G and R3) marks the custom outfit under the cursor a favourite, as G does: at the click or with the hover
+    -- SB's hint takes a frame later. Another hint of SB's bar leaves it to SB. SB's hidden row is never marked.
+    a_click_on_sbs_favorite_hint_marks_the_custom_row = function()
+        for _, late in ipairs({false, true}) do
+            local p, s, L, _, _, _, R = make({})
+            L.sort = 0; L.sb(); p.tick() L.sort = 1; p.tick() L.sort = 0; p.tick()
+            eq(p.sort(), 'custom')
+            local bar = labelled_bar('Equip')
+            s.master.WB_Common_Indicator = bar
+            local acts = {'Positive', 'UI_Favorite', 'UI_ViewStats'}
+            for i, b in ipairs(bar.ButtonHorizontalBox.children) do b.InputAction1 = acts[i] end
+            s.pad_keys = {Positive = 'Gamepad_FaceButton_Bottom', UI_Favorite = 'Gamepad_RightThumbstick',
+                UI_ViewStats = 'Gamepad_FaceButton_Top'}
+            R.sel = R.rows[1]; s.bits = 0; p.tick()
+            local opens = #R.opens
+            -- SB's View Stats hint: left to SB.
+            bar.ButtonHorizontalBox.children[3].hover = true
+            eq(p.click('left'), true) s.now = s.now + 0.05; p.tick()
+            bar.ButtonHorizontalBox.children[3].hover = false
+            same(s.fav_calls or {}, {}, 'View Stats: no favourite')
+            s.now = s.now + 1; p.tick()
+            local fav = bar.ButtonHorizontalBox.children[2]
+            if late then
+                eq(p.click('left'), true) fav.hover = true; s.now = s.now + 0.05; p.tick()
+            else
+                fav.hover = true; eq(p.click('left'), true)
+            end
+            fav.hover = false; s.now = s.now + 0.05; p.tick()
+            same(s.fav_calls, {'x'}, tostring(late) .. ': x marked once') eq(R.rows[1].fav, true)
+            eq(R.fav_marked, 1, 'the stars marked in place') eq(#R.opens, opens, 'no new open')
         end
     end,
     r3_is_favourite_outside_camera_mode = function()
