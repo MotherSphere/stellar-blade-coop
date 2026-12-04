@@ -50,7 +50,8 @@
 // and FPropertyParams (UE 4.26 layout: StructureSize +0x28, the property array +0x30, their count +0x38; a property's
 // offset at +0x24, a bool's byte from its set-bit function, MOV byte [RCX+off],1):
 // - GameplayStatics.SpawnSoundAttached (FFunctionParams 0x146e351d0, native pair 0x14655a9a0 to exec 0x144765020,
-//   static: the exec reads the parms off the frame and calls FUN_1441ffcc0 without its context, 0x60 bytes): Sound +0x0, AttachToComponent +0x8, AttachPointName +0x10, Location +0x18, Rotation +0x24,
+//   static: the exec reads the parms off the frame and calls FUN_1441ffcc0 without its context, 0x60 bytes): Sound
+//   +0x0, AttachToComponent +0x8, AttachPointName +0x10, Location +0x18, Rotation +0x24,
 //   LocationType +0x30, bStopWhenAttachedToDestroyed +0x31, VolumeMultiplier +0x34, PitchMultiplier +0x38, StartTime
 //   +0x3c, AttenuationSettings +0x40, ConcurrencySettings +0x48, bAutoDestroy +0x50, ReturnValue +0x58.
 // - NiagaraFunctionLibrary.SpawnSystemAttached (FFunctionParams 0x146d57f50, native pair 0x1459bf8e0 to exec
@@ -708,7 +709,7 @@ __declspec(noinline) void realm_bodies_frame() {
               mb::Replay::lead_us(s.act, s.act_arrival_us, s.act_age, s.half_rtt_ms, now, d_us);
           const uint64_t back = uint64_t(lead < 0 ? -lead : 0);
           realm_keys.start(uint8_t(i), s.act.action,
-                           lead >= 0 ? now + uint64_t(lead) : now > back ? now - back : 0);
+                           lead >= 0 ? now + uint64_t(lead) : now > back ? now - back : 0, realm_heard);
         }
       }
     }
@@ -780,8 +781,9 @@ __declspec(noinline) void realm_bodies_frame() {
     // A body gone or hidden drops its move; a simple body (either tier says so) plays none (DESIGN 10.4).
     if (b.ok && !b.hidden_now && b.tier != 2 && realm_slots[plays[k].slot].tier != 2) {
       realm_play(b, plays[k], now);
-      if (plays[k].show) // The show's first clip starts: its keys count from it.
-        realm_keys.start(plays[k].slot, plays[k].show, now - std::min<uint64_t>(now, plays[k].start_ms * 1000ull));
+      if (plays[k].show) // The show's first clip starts: its keys count from it (last frame's audible bodies only).
+        realm_keys.start(plays[k].slot, plays[k].show, now - std::min<uint64_t>(now, plays[k].start_ms * 1000ull),
+                         realm_heard);
     }
   }
   realm_gate_sets(listed.data(), n, realm_view);

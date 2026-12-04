@@ -4,7 +4,8 @@
 // online/mmo/bodies/showkeys.h on fake tables (DESIGN 10.10, 16): a show's keys at their StartTime after its first
 // clip started, a key already past dropped, the caps (16 keys a second a body, 4 spawns a frame, 8 trails at once), a
 // body leaving the audible set drops its keys and ends its trails, a key with no asset or socket in the display file
-// skipped (its asset asked of Lua), a body gone drops its keys and leaves no trail to end.
+// skipped (its asset asked of Lua), a body gone drops its keys and leaves no trail to end, a body out of the audible
+// set starts no key.
 #include "online/mmo/bodies/showkeys.h"
 
 #include <cassert>
@@ -150,6 +151,15 @@ int main() {
     k.cut(5);
     assert(k.due(T + 400'000, d, heard(5), out, 16) == 0 && k.trails() == 1);
     assert(k.ended(T + 500'000, ends, 16) == 1);
+  }
+  { // unheard_takes_no_place: shows on 30 bodies out of the audible set keep no key waiting, so the 128 places stay
+    // free for the audible body's keys
+    ShowKeys k = fresh();
+    for (uint8_t s = 10; s < 40; ++s)
+      k.start(s, kBusy, T, heard(5));
+    k.start(5, kShow, T, heard(5));
+    assert(k.capped() == 0);
+    assert(k.due(T + 100'000, d, heard(5), out, 16) == 1 && out[0].slot == 5 && out[0].kind == 2);
   }
   std::puts("online/mmo/bodies showkeys_test ok");
 }

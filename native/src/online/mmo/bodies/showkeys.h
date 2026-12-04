@@ -91,6 +91,12 @@ public:
       pending_[i] = {slot, &key, show_start + uint64_t(key.at_ms) * 1000};
     }
   }
+  // The same for a body of the audible set only: a body out of it keeps no key waiting, so up to 39 full bodies'
+  // shows never take the places of the audible ones' keys (DESIGN 10.10: keys start for audible bodies).
+  void start(uint8_t slot, uint16_t show_id, uint64_t clip_start_us, const Audible &heard) {
+    if (heard.has(slot))
+      start(slot, show_id, clip_start_us);
+  }
   // The keys due at now_us, earliest first, at most max and 4 a frame.
   size_t due(uint64_t now_us, const Display &d, const Audible &a, Spawn *out, size_t max) {
     size_t n = 0;
