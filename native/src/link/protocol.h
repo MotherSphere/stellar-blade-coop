@@ -1231,11 +1231,17 @@ enum class WeatherAsk : uint8_t { want, set, clear, bench };
 // outfit, 1 to 18 a roster body; online/mmo/bodies/feed.h), "realm mirror off" stops it (map_hash kRealmMirrorOff).
 // "realm display <gen>": Lua wrote coop-realm-display.txt with that gen (online/mmo/bodies/display.h); the native
 // part reads it on this word only. "realm view <bits>": her side of the hide rules, bit 0 photo mode, bit 1 an SB solo
-// area, bit 2 inside an interior (online/mmo/bodies/rules.h). Both carry their number in map_hash.
+// area, bit 2 inside an interior (online/mmo/bodies/rules.h). Both carry their number in map_hash. The body bench
+// (online/mmo/bodies/bench.h): "realm bench <0-64> [full|simple|mix]" (the count in map_hash, the kind in realm_state:
+// 0 full, the default, 1 simple, 2 mix), "realm bench off" (map_hash kRealmBenchOff); "realm benchset <word> <value>"
+// (the word in text, the value in map_hash): ring 1 to 300 (m), acts 0 to 8 (a second), look 0 to 18 or mix
+// (kRealmBenchLookMix), post, hair, springs, sounds and cold on (1) or off (0).
 enum class RealmAsk : uint8_t {
-  on, off, map, at, with, name, watch, name_check, character, look, probe, outfit, mirror, display, view
+  on, off, map, at, with, name, watch, name_check, character, look, probe, outfit, mirror, display, view, bench,
+  benchset
 };
 constexpr uint32_t kRealmMirrorLooks = 18, kRealmMirrorOff = 0xffffffff, kRealmViewBits = 7;
+constexpr uint32_t kRealmBenchMax = 64, kRealmBenchOff = 0xffffffff, kRealmBenchLookMix = 255;
 constexpr uint8_t kRealmLuaState = 0x04 | 0x08 | 0x20 | 0x40 | 0x80; // The state bits realm at may carry.
 enum class Spectate : uint8_t { none, on, off, status, test }; // spectate: what.
 constexpr uint64_t kMaxLoopbackMs = 1000, kMaxJitterMs = 500, kMaxFreezeS = 3600;
@@ -1916,6 +1922,35 @@ inline Request parse_request(std::string text) {
   } else if (uint64_t bits = 0; split(text, f, 3, nullptr) && f[0] == "realm" && f[1] == "view" && number(f[2], bits) &&
                                 bits <= kRealmViewBits) {
     r.command = Command::realm, r.realm = RealmAsk::view, r.map_hash = static_cast<uint32_t>(bits);
+  } else if (text.rfind("realm bench ", 0) == 0) {
+    std::string w[4];
+    const bool kind = split(text, w, 4, nullptr);
+    uint64_t n = 0;
+    if ((kind || split(text, w, 3, nullptr)) &&
+        (w[2] == "off" ? !kind
+                       : number(w[2], n) && n <= kRealmBenchMax &&
+                             (!kind || w[3] == "full" || w[3] == "simple" || w[3] == "mix"))) {
+      r.command = Command::realm, r.realm = RealmAsk::bench;
+      r.map_hash = w[2] == "off" ? kRealmBenchOff : static_cast<uint32_t>(n);
+      r.realm_state = w[3] == "simple" ? 1 : w[3] == "mix" ? 2 : 0;
+    }
+  } else if (text.rfind("realm benchset ", 0) == 0) {
+    std::string w[4];
+    uint64_t v = 0;
+    bool ok = split(text, w, 4, nullptr);
+    const std::string &word = w[2], &value = w[3];
+    if (ok && (word == "ring" || word == "acts" || word == "look"))
+      ok = word == "look" && value == "mix"
+               ? (v = kRealmBenchLookMix, true)
+               : number(value, v) && v <= (word == "ring" ? 300u : word == "acts" ? 8u : kRealmMirrorLooks) &&
+                     (word != "ring" || v >= 1);
+    else if (ok) {
+      ok = (word == "post" || word == "hair" || word == "springs" || word == "sounds" || word == "cold") &&
+           (value == "on" || value == "off");
+      v = value == "on";
+    }
+    if (ok)
+      r.command = Command::realm, r.realm = RealmAsk::benchset, r.text = word, r.map_hash = static_cast<uint32_t>(v);
   } else if (text == "realm probe on" || text == "realm probe off") {
     r.command = Command::realm, r.realm = RealmAsk::probe, r.on = text[13] == 'n';
   } else if (text.rfind("realm outfit ", 0) == 0 && text.size() == 13 + 48) {

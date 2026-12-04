@@ -5,7 +5,7 @@
 // cutscene, her photo mode and in an SB solo area. A stranger hides while she is in her own cutscene (state bit 1) and
 // while she is inside an interior (bit 7) that the viewer is not in. A stranger in photo mode or a menu (bits 2, 5)
 // stays drawn. A tag only under 30 m from her camera. The audible set: the nearest 8 full bodies within 30 m that are
-// not hidden, none while every body hides. Pure: tests/native/online/mmo/bodies/rules_test.cpp checks it.
+// not hidden, none while every body hides or the bench's sounds off mutes them (bench.h). Pure: tests/native/online/mmo/bodies/rules_test.cpp checks it.
 #pragma once
 
 #include "online/mmo/bodies/table.h" // BodySlot
@@ -30,9 +30,9 @@ struct Body {
   bool hidden = false;
 };
 // Her side: her cutscene (the theater), her photo mode, an SB solo area, whether she is inside an interior, her
-// camera's place.
+// camera's place. muted: the bench's sounds off, no body heard.
 struct View {
-  bool cutscene = false, photo = false, solo = false, inside = false;
+  bool cutscene = false, photo = false, solo = false, inside = false, muted = false;
   float cam[3] = {0, 0, 0};
 };
 
@@ -44,7 +44,7 @@ inline bool tagged(float dist_cm) { return dist_cm < kNearCm; }
 
 // The audible bodies' actors into out, nearest first; returns how many.
 inline size_t audible(const Body *bodies, size_t n, const View &v, std::array<uint64_t, kAudible> &out) {
-  if (all_hidden(v))
+  if (all_hidden(v) || v.muted)
     return 0;
   std::array<float, kAudible> d2{};
   size_t k = 0;

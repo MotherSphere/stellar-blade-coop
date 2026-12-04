@@ -70,7 +70,8 @@ using OptionGet = bool (*)(void *unused, uint8_t option, int32_t *out);
 using SpeedBody = float (*)(uint64_t character);
 // The worker's asks and what it reads back.
 std::atomic<bool> realm_want{false}, realm_probe{false}, realm_faulted{false}, realm_hooked{false};
-bool realm_on = false, realm_mirror = false; // The worker's: realm on, the mirror slot drawn. realm_want is either.
+// The worker's: realm on, the mirror slot drawn, the body bench on (online/mmo/bodies/bench.h). realm_want is any.
+bool realm_on = false, realm_mirror = false, realm_bench = false;
 bool realm_hook_refused = false; // The game thread's: the slot held another value once, no second try this run.
 std::atomic<uint64_t> realm_fault_code{0}, realm_fault_rva{0}, realm_fault_address{0};
 acts::Latest realm_latest_block;
@@ -313,9 +314,11 @@ __declspec(noinline) void realm_frame() {
       if (seen.name_index && !acts_name(seen.name_index, seen.name_number, text, sizeof text, len))
         len = 0;
       char line[400];
-      std::snprintf(line, sizeof line, "realm act: aseq=%u action=%u arg=0x%02x clip=%.*s rate=%g start=%g",
+      // t: this frame's clock in us, the one bodies_game.inc's realm play line uses (the echo delay measure).
+      std::snprintf(line, sizeof line,
+                    "realm act: aseq=%u action=%u arg=0x%02x clip=%.*s rate=%g start=%g t=%llu",
                     unsigned(seen.act.aseq), unsigned(seen.act.action), unsigned(seen.act.arg), int(len), text,
-                    double(seen.rate), double(seen.start));
+                    double(seen.rate), double(seen.start), static_cast<unsigned long long>(now));
       acts_say(line);
     }
     int32_t ui = 0, un = 0;
@@ -421,8 +424,8 @@ void realm_tick() {
   realm_hand_over();
 }
 
-// online/mmo/bodies/bodies_game.inc's worker side, defined there: realm display and realm view, the realm_bodies
-// line, its log lines.
+// online/mmo/bodies/bodies_game.inc's worker side, defined there: realm display, realm view and the bench's words,
+// the realm_bodies line, its log lines (the bench line among them).
 std::string realm_bodies_ask(const coop::Request &r);
 std::string realm_bodies_status();
 void realm_bodies_lines(std::vector<std::string> &out);
@@ -436,12 +439,19 @@ std::string ask_realm_game(const coop::Request &r) {
   case coop::RealmAsk::on:
   case coop::RealmAsk::off:
     realm_on = r.realm == coop::RealmAsk::on;
-    realm_want = realm_on || realm_mirror;
+    realm_want = realm_on || realm_mirror || realm_bench;
     return std::string();
   case coop::RealmAsk::mirror: // online/mmo/bodies/feed.h's mirror slot reads realm_latest: the sender runs for it.
     realm_mirror = r.map_hash != coop::kRealmMirrorOff;
-    realm_want = realm_on || realm_mirror;
+    realm_want = realm_on || realm_mirror || realm_bench;
     return blocked && realm_mirror ? "realm mirror refused: coop off" : std::string();
+  case coop::RealmAsk::bench: // The bench's slots read realm_latest too: the sender runs for them.
+    if (blocked && r.map_hash != coop::kRealmBenchOff)
+      return "realm bench refused: coop off";
+    realm_bench = r.map_hash != coop::kRealmBenchOff;
+    realm_want = realm_on || realm_mirror || realm_bench;
+    return realm_bodies_ask(r);
+  case coop::RealmAsk::benchset:
   case coop::RealmAsk::display:
   case coop::RealmAsk::view:
     return realm_bodies_ask(r);

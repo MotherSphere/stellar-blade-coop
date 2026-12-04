@@ -49,6 +49,7 @@
 #include "online/auth/keys.h"
 #include "online/auth/login.h"
 #include "online/auth/ticket.h"
+#include "online/mmo/bodies/bench.h" // The body bench's slots 192 to 255.
 #include "online/mmo/bodies/feed.h" // The realm's bodies feed: who per slot, coop-realm-bodies.txt, the mirror slot.
 #include "online/saves/watch.h"
 
@@ -634,6 +635,7 @@ std::string auth_status = coop::auth::status_line(coop::auth::State::off, 0, 0, 
 coop::net::RealmLink realm_link;
 // The realm's bodies feed (online/mmo/bodies/feed.h) and her sender's last whole latest state, for the mirror slot.
 coop::mmo::bodies::Feed bodies_feed;
+coop::mmo::bodies::Bench bodies_bench; // The body bench's records (online/mmo/bodies/bench.h).
 coop::mmo::acts::LatestValue bodies_latest;
 bool bodies_has_latest = false;
 // The mirror's presence as her own presence makes it (online/mmo/session.h's Mine): realm at's state bits, gun stance
@@ -952,8 +954,9 @@ int64_t utc_now_ms() {
 }
 
 // The realm's 256 body slots at each realm pass, with or without a session: the session's mid and far slots (none after
-// coop off), the mirror slot from her own sender while realm mirror holds a look (none after coop off),
-// coop-realm-bodies.txt when the feed says so, the table to the game thread.
+// coop off), the mirror slot from her own sender while realm mirror holds a look and the bench's slots 192 to 255
+// around her while realm bench runs (online/mmo/bodies/bench.h; none of either after coop off), coop-realm-bodies.txt
+// when the feed says so, the table to the game thread.
 void realm_bodies() {
   static coop::mmo::bodies::Slots slots; // 20 KB each: off the worker's stack.
   static coop::mmo::bodies::Ids ids;
@@ -964,11 +967,16 @@ void realm_bodies() {
     realm_link.bodies(slots, ids, names);
   const uint64_t now_us = coop::pose::realm_clock_us();
   const uint32_t look = switched_off ? coop::kRealmMirrorOff : realm_link.mirror();
-  if (look == coop::kRealmMirrorOff) // A later mirror waits for a fresh read, never an old map's place.
-    bodies_has_latest = false, bodies_has_mirror_presence = false;
+  const bool bench = !switched_off && realm_link.bench().on;
+  if (look == coop::kRealmMirrorOff)
+    bodies_has_mirror_presence = false;
+  if (look == coop::kRealmMirrorOff && !bench) // A later mirror or bench waits for a fresh read, never an old map's
+    bodies_has_latest = false;                 // place.
   else if (coop::mmo::acts::LatestValue v; coop::pose::realm_latest(v)) // Refused while the game thread writes:
     bodies_latest = v, bodies_has_latest = true;                         // the last whole one stands in.
-  if (bodies_has_latest) {
+  if (bench && bodies_has_latest)
+    bodies_bench.fill(realm_link.bench(), bodies_latest, realm_link.outfit().bytes, now_us, slots, ids);
+  if (look != coop::kRealmMirrorOff && bodies_has_latest) {
     coop::mmo::bodies::BodySlot &mirror = slots[coop::mmo::bodies::kMirrorSlot];
     coop::mmo::bodies::fill_mirror(mirror, bodies_latest, look, realm_link.outfit().bytes, now_us);
     if (bodies_mirror_mine.make(&bodies_latest, nullptr, realm_link.at_extra(), 0, now_us, bodies_mirror_presence))

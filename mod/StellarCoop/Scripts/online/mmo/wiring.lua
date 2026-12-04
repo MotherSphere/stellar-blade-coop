@@ -82,7 +82,7 @@ local bodies=require('online.mmo.bodies.bodies').new({
         identity=function() return U.find('/Script/Engine.Default__KismetMathLibrary'):MakeTransform({X=0,Y=0,Z=0},
             {Pitch=0,Yaw=0,Roll=0},{X=1,Y=1,Z=1}) end})})
 M.realm=require('online.mmo.mmo').new({
-    bodies=bodies.pass,
+    bodies=bodies.pass,bench=bodies.bench,
     ask=function(line)
         if not M.link then return false,'the shared world needs the native part' end
         return M.ask(line)()

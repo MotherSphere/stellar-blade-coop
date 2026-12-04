@@ -9,7 +9,8 @@ dofile('tests/lua/main/isolation.lua')('online.mmo')
 -- and with no realm mirror ask and no realm session none is. The realm bodies' pass (online/mmo/bodies/bodies.lua):
 -- on, its first pass sends realm view; off, no realm view, no realm display and no coop-realm-display.txt written,
 -- even with a body in coop-realm-bodies.txt and a realm_bodies line that trusts it; off, no show asset (rb_fx) and
--- no spawn UFunction or default object (DESIGN 10.10) looked up either. The frame export realm_frame
+-- no spawn UFunction or default object (DESIGN 10.10) looked up either. coop realm bench 32 mix and coop realm benchset
+-- ring 40 (the body bench, online/mmo/bodies/bench.h): on, both asked; off, neither. The frame export realm_frame
 -- (the bodies' name tags): on, the bodies' frame work, a function; off, the loader's stub (main/frame.lua's call
 -- does nothing).
 local Loader=require('main.loader')
@@ -40,27 +41,31 @@ local function run(off)
     for _=1,4 do quarter() end
     coop('realm','probe','on')
     coop('realm','mirror','0')
-    local outfit,extra,probe,mirror,view,display=0,0,0,0,0,0
+    coop('realm','bench','32','mix')
+    coop('realm','benchset','ring','40')
+    local outfit,extra,probe,mirror,view,display,bench=0,0,0,0,0,0,0
     for _,line in ipairs(asked) do
         if line:find('^realm view ') then view=view+1 end
         if line:find('^realm display ') then display=display+1 end
         if line:find('^realm outfit ') then outfit=outfit+1 end
         if line:find('^realm probe ') then probe=probe+1 end
         if line:find('^realm mirror ') then mirror=mirror+1 end
+        if line:find('^realm bench') then bench=bench+1 end
         if line:find('^realm at ') and select(2,line:gsub(' ',''))>5 then extra=extra+1 end
     end
     StaticFindObject=find
     package.preload[wiring],package.loaded[wiring]=nil,real
-    return outfit,extra,probe,mirror,view,display,link_files['coop-realm-display.txt'],fx
+    return outfit,extra,probe,mirror,view,display,link_files['coop-realm-display.txt'],fx,bench
 end
-local outfit,extra,probe,mirror,view=run(false)
-assert(outfit==1 and probe==1 and mirror==1 and view==1,
-    'online.mmo on: '..outfit..' '..extra..' '..probe..' '..mirror..' '..view)
+local outfit,extra,probe,mirror,view,_,_,_,bench=run(false)
+assert(outfit==1 and probe==1 and mirror==1 and view==1 and bench==2,
+    'online.mmo on: '..outfit..' '..extra..' '..probe..' '..mirror..' '..view..' '..bench)
 assert(type(M.realm_frame)=='function','online.mmo on: realm_frame exported')
 M.realm_frame()
 local display,file,fx
-outfit,extra,probe,mirror,view,display,file,fx=run(true)
-assert(outfit==0 and extra==0 and probe==0 and mirror==0 and view==0 and display==0 and file==nil and fx==0,
-    'online.mmo off: '..outfit..' '..extra..' '..probe..' '..mirror..' '..view..' '..display..' '..tostring(file)..' '..fx)
+outfit,extra,probe,mirror,view,display,file,fx,bench=run(true)
+assert(outfit==0 and extra==0 and probe==0 and mirror==0 and view==0 and display==0 and file==nil and fx==0 and
+    bench==0,'online.mmo off: '..outfit..' '..extra..' '..probe..' '..mirror..' '..view..' '..display..' '
+    ..tostring(file)..' '..fx..' '..bench)
 assert(M.realm_frame==Loader.STUB,'online.mmo off: realm_frame is not exported')
 print('online.mmo_off_test ok')

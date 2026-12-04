@@ -20,7 +20,10 @@
 -- on the body mesh 200 cm over her feet, as the partner's (online/partner/puppet.lua). Gear (DESIGN 10.2): by the gear
 -- bits of coop-realm-bodies.txt (online/mmo/bodies/feed.h), EVE's sword or gun mode's rifle at the hand socket on the
 -- full tier, the bike under her on both tiers; each made once on the body, shown and hidden after, never ticking (its
--- reference pose: no wheel motion). o: find(path) -> a class;
+-- reference pose: no wheel motion). The body bench's switches (DESIGN 13, coop realm benchset) on the full tier: post
+-- off sets the post-process AnimBP off as on the simple tier, hair off clears the hair AnimBPs, springs off sets the
+-- Alpha of each SB spring bone node of the realm AnimBP (a struct property AnimGraphNode_SpringBone* of its class,
+-- UE4SS reflection) to 0, springs on back to the Alpha read first. o: find(path) -> a class;
 -- identity() -> an identity transform; valid(object) -> it or nil; value(v) -> v unwrapped; label(actor, size) -> a
 -- text component (core/unreal.lua's U.label).
 local Build={}
@@ -139,21 +142,44 @@ function Build.new(o)
         end
         return got
     end
-    -- A body of spawn()'s on tier 'f' (full) or 's' (simple), on the same actor; h.anim and h.abp follow. Raises on a
-    -- failed call (h.tier then stays the last one set).
-    function self.tier(h,tier)
+    -- The realm AnimBP's spring bone nodes on h.anim on or off; h.springs keeps each node's first Alpha. Returns how
+    -- many nodes it found.
+    local function springs(h,on)
+        local names={}
+        h.anim_class:ForEachProperty(function(p)
+            local name=p:GetFName():ToString()
+            if name:find('^AnimGraphNode_SpringBone') then names[#names+1]=name end
+        end)
+        h.springs=h.springs or {}
+        for _,name in ipairs(names) do
+            local node=h.anim[name]
+            if h.springs[name]==nil then h.springs[name]=node.Alpha end
+            node.Alpha=on and h.springs[name] or 0
+        end
+        return #names
+    end
+    -- A body of spawn()'s on tier 'f' (full) or 's' (simple), on the same actor; h.anim and h.abp follow. bench: the
+    -- bench's switches {post=, hair=, springs=}, false for off (nil: all on). Raises on a failed call (h.tier then
+    -- stays the last one set).
+    function self.tier(h,tier,bench)
         if h.tier==tier then return end
+        bench=bench or {}
         local simple=tier=='s'
         for _,m in ipairs(h.meshes) do
             m.c:SetCastShadow(not simple)
             m.c:SetForcedLOD(simple and Build.LOWEST_LOD or 0)
-            if m.anim then m.c:SetAnimClass(not simple and m.anim or nil) end
+            if m.anim then m.c:SetAnimClass(not simple and bench.hair~=false and m.anim or nil) end
             if m.acc then m.c:SetVisibility(not simple,false) end -- Not the hidden flag: the native part's.
         end
         -- A UE4SS that cannot call it leaves the post-process on (DESIGN 10.4): post_why says why.
-        local ok,why=pcall(function() h.body:SetDisablePostProcessBlueprint(simple) end)
+        local ok,why=pcall(function() h.body:SetDisablePostProcessBlueprint(simple or bench.post==false) end)
         h.post_why=not ok and tostring(why) or nil
         h.anim,h.abp=animate(h.body,not simple and h.anim_class or nil,h.pony,h.loco)
+        h.springs_why=nil
+        if h.abp and (bench.springs==false or h.springs) then -- Back on only where the bench set them off.
+            local done,n=pcall(springs,h,bench.springs~=false)
+            h.springs_why=not done and tostring(n) or n==0 and 'the realm AnimBP has no spring bone node' or nil
+        end
         h.tier=tier
     end
     -- The gear of h for the bits (Build.SWORD, RIFLE, BIKE): meshes {sword=, rifle=, bike=} (nil: not loaded, never

@@ -11,6 +11,7 @@
 -- back and forth on the same actor, the realm view word on each change. Name tags (10.7): on full bodies with a name,
 -- drawn and under 30 m from her camera only, the text kept up with the name. Gear (10.2): by the file's gear bits, the
 -- sword or the rifle at the hand socket on the full tier, the bike on both tiers, shown and hidden with no rebuild.
+-- The bench (DESIGN 13): post, hair and springs off on a full body, cold's core set skipped, all back on.
 package.path='mod/StellarCoop/Scripts/?.lua;'..package.path
 local U=require('core.unreal')
 local calls={}
@@ -608,5 +609,46 @@ do
     passes(B9,2)
     assert(not files['coop-realm-display.txt']:find('\nweapon '))
     StaticFindObject=real_load
+end
+-- The body bench's switches (DESIGN 13): with post, hair and springs off a full body's post-process goes off, its hair
+-- AnimBP is cleared and each spring bone node of the realm AnimBP gets Alpha 0; cold on loads no core clip; all on
+-- again (bench off) rebuilds each body on its tier with the Alphas read first and loads the core set.
+do
+    local function prop(name,offset,bool)
+        return {GetFName=function() return {ToString=function() return name end} end,
+            GetOffset_Internal=function() return offset end,GetByteMask=bool and function() return 1 end or nil}
+    end
+    local props={prop('Speed',0x2e8),prop('Direction',0x2ec),prop('Mode',0x2f0),prop('Sprint',0x2f1,true),
+        prop('Battle',0x2f2,true),prop('LockOn',0x2f3,true),prop('Rifle',0x2f4,true),prop('JumpKind',0x2f5),
+        prop('AnimGraphNode_SpringBone',0x400),prop('AnimGraphNode_SpringBone_1',0x500)}
+    memory[Bodies.ANIMBP]=new('SBO_Realm_AnimBP_C',{ForEachProperty=function(_,f) for _,p in ipairs(props) do f(p) end end,
+        GetSuperStruct=function() return nil end})
+    BASE.AnimGraphNode_SpringBone,BASE.AnimGraphNode_SpringBone_1={Alpha=1},{Alpha=0.3} -- On every anim instance.
+    for k in pairs(calls) do calls[k]=nil end
+    eve=her('EVE10')
+    local B10=fresh()
+    B10.bench({post=false,hair=false,springs=false,cold=true})
+    status='realm_bodies slots=1 rb_need=-'
+    files['coop-realm-bodies.txt']=bodies_file({b(200,2,3)})
+    passes(B10)
+    local hair=Looks[3].hair_anim:match('[^.]+$')
+    assert(called('SetDisablePostProcessBlueprint true') and not called('SetDisablePostProcessBlueprint false'))
+    local hair_c=called('SetAnimClass '..hair):match('^(%S+)') -- Its spawn sets it, the full tier clears it.
+    local function last_class()
+        local l
+        for _,c in ipairs(calls) do if c:find(hair_c..' SetAnimClass ',1,true)==1 then l=c end end
+        return l
+    end
+    assert(last_class()==hair_c..' SetAnimClass nil','no hair AnimBP')
+    assert(called('SetAnimClass SBO_Realm_AnimBP_C'))
+    assert(BASE.AnimGraphNode_SpringBone.Alpha==0 and BASE.AnimGraphNode_SpringBone_1.Alpha==0)
+    assert(not called('SetAnimation Proto_Jump_Start'),'cold: no core clip')
+    B10.bench({})
+    passes(B10,2)
+    assert(called('SetDisablePostProcessBlueprint false') and last_class()==hair_c..' SetAnimClass '..hair)
+    assert(BASE.AnimGraphNode_SpringBone.Alpha==1 and BASE.AnimGraphNode_SpringBone_1.Alpha==0.3)
+    assert(called('SetAnimation Proto_Jump_Start'),'the core set once cold is off')
+    assert(count(logs,'the spring bones stay')==0)
+    BASE.AnimGraphNode_SpringBone,BASE.AnimGraphNode_SpringBone_1=nil,nil
 end
 print('online/mmo/bodies bodies_test ok')

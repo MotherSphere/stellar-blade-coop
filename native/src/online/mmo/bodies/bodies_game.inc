@@ -71,6 +71,12 @@
 //   EPSCPoolMethod 0x146d4fb20 None 0; ETrailWidthMode 0x146d4ada0 FromCentre 0, FromFirst 1, FromSecond 2 (the
 //   table's width_mode).
 // The footstep set and play calls: online/mmo/bodies/footstep.h.
+// The body bench (DESIGN 13, online/mmo/bodies/bench.h): while realm bench runs, one line a second through the
+// worker's log: the frame times of that second (game/frametime.h, from the spacing of these ticks), bodies_tick's own
+// mean and worst time, the bodies drawn, full, simple and heard, the plays started and skipped and the notifies the gate
+// looked at in that second. Its sounds off mutes every body (rules.h's View.muted). No held sound is counted: the realm
+// hooks no state notify, so nothing sees them. While realm probe runs each play that starts logs its slot, the slot's
+// aseq and this clock (the echo delay measure, DESIGN 9).
 namespace coop::pose {
 namespace {
 namespace mb = coop::mmo::bodies;
@@ -232,6 +238,14 @@ std::atomic<uint32_t> realm_count_fx{0}, realm_count_fx_capped{0}, realm_count_f
 std::array<std::atomic<uint16_t>, mb::ShowKeys::kNeed> realm_fx_need{};
 std::atomic<uint32_t> realm_fx_need_count{0};
 uint32_t realm_steps = 0;
+// The bench line, the game thread's own except realm_bench_on and realm_bench_sounds (the worker sets them): the
+// window's start, the last tick's start, the frame spacings, bodies_tick's time and the cumulative counters as the
+// window began. The line waits under realm_bodies_m for the worker.
+std::atomic<bool> realm_bench_on{false}, realm_bench_sounds{true};
+FrameTimes realm_bench_frames;
+uint64_t realm_bench_window_us = 0, realm_bench_last_us = 0, realm_bench_took_us = 0, realm_bench_worst_us = 0;
+uint32_t realm_bench_ticks = 0, realm_bench_plays = 0, realm_bench_skipped = 0, realm_bench_gate = 0;
+std::string realm_bench_text; // Under realm_bodies_m.
 
 
 // The object still the one first seen: alive at its index with its serial.
@@ -717,6 +731,7 @@ __declspec(noinline) void realm_bodies_frame() {
   }
   const uint32_t bits = realm_view_bits.load(std::memory_order_relaxed);
   realm_view.photo = bits & 1, realm_view.solo = bits & 2, realm_view.inside = bits & 4;
+  realm_view.muted = !realm_bench_sounds.load(std::memory_order_relaxed);
   realm_view.cutscene = theater_was.plays;
   if (coop::mmo::acts::LatestValue her; coop::mmo::acts::read(realm_latest_block, her)) // Her place as the listener.
     realm_view.cam[0] = float(her.x), realm_view.cam[1] = float(her.y), realm_view.cam[2] = float(her.z);
@@ -781,6 +796,13 @@ __declspec(noinline) void realm_bodies_frame() {
     // A body gone or hidden drops its move; a simple body (either tier says so) plays none (DESIGN 10.4).
     if (b.ok && !b.hidden_now && b.tier != 2 && realm_slots[plays[k].slot].tier != 2) {
       realm_play(b, plays[k], now);
+      if (realm_probe.load(std::memory_order_relaxed)) {
+        char line[160];
+        std::snprintf(line, sizeof line, "realm play: slot=%u aseq=%u action=%u start=%u t=%llu",
+                      unsigned(plays[k].slot), unsigned(realm_slots[plays[k].slot].act.aseq),
+                      unsigned(plays[k].action), unsigned(plays[k].start_ms), static_cast<unsigned long long>(now));
+        acts_say(line);
+      }
       if (plays[k].show) // The show's first clip starts: its keys count from it (last frame's audible bodies only).
         realm_keys.start(plays[k].slot, plays[k].show, now - std::min<uint64_t>(now, plays[k].start_ms * 1000ull),
                          realm_heard);
@@ -809,6 +831,43 @@ void realm_hide_all() {
     }
   }
 }
+// The bench's second (start and end: this tick's clock before and after its body work): the frame spacing kept, the
+// tick's time summed; once a second the line handed to the worker, the window started again. The first tick of a run
+// only starts the window.
+void realm_bench_tick(uint64_t start, uint64_t end) {
+  const uint64_t gap = realm_bench_last_us && start > realm_bench_last_us ? start - realm_bench_last_us : 0;
+  realm_bench_last_us = start;
+  const uint32_t plays = realm_replay.plays(), skipped = realm_replay.skipped(),
+                 gate = realm_gate_calls.load(std::memory_order_relaxed);
+  if (realm_bench_window_us && gap >= 1000) { // Under 1 ms: a second Lua loop's call in the same frame.
+    realm_bench_frames.add(gap > 0xffffffffull ? 0xffffffffu : uint32_t(gap));
+    const uint64_t took = end > start ? end - start : 0;
+    realm_bench_took_us += took, realm_bench_worst_us = std::max(realm_bench_worst_us, took), ++realm_bench_ticks;
+  }
+  if (realm_bench_window_us && start - realm_bench_window_us < 1'000'000)
+    return;
+  if (realm_bench_window_us && realm_bench_ticks) {
+    char line[320];
+    std::snprintf(line, sizeof line,
+                  "realm bench: frames=%u p50=%u p95=%u p99=%u us tick mean=%llu max=%llu us drawn=%u full=%u "
+                  "simple=%u audible=%u plays=%u skipped=%u gate=%u",
+                  unsigned(realm_bench_ticks), unsigned(realm_bench_frames.pct(50)),
+                  unsigned(realm_bench_frames.pct(95)), unsigned(realm_bench_frames.pct(99)),
+                  static_cast<unsigned long long>(realm_bench_took_us / realm_bench_ticks),
+                  static_cast<unsigned long long>(realm_bench_worst_us), unsigned(realm_count_drawn),
+                  unsigned(realm_count_full), unsigned(realm_count_simple), unsigned(realm_count_audible),
+                  unsigned(plays - realm_bench_plays), unsigned(skipped - realm_bench_skipped),
+                  unsigned(gate - realm_bench_gate));
+    if (!realm_bodies_m.try_lock())
+      return; // The worker holds it: the line goes out next frame, the window one frame longer.
+    realm_bench_text = line; // An unread line gives way to the newer one.
+    realm_bodies_m.unlock();
+  }
+  realm_bench_window_us = start ? start : 1;
+  realm_bench_frames.clear();
+  realm_bench_took_us = realm_bench_worst_us = 0, realm_bench_ticks = 0;
+  realm_bench_plays = plays, realm_bench_skipped = skipped, realm_bench_gate = gate;
+}
 // Each frame on the pinned build until coop off or the latch; then once more to hide every body and give the hook
 // slots back.
 void bodies_tick() {
@@ -822,12 +881,17 @@ void bodies_tick() {
     realm_bodies_done = true;
     return;
   }
+  const uint64_t start = clock_us();
   __try {
     realm_bodies_frame();
   } __except (fault_filter(GetExceptionInformation(), realm_bodies_fault_code, realm_bodies_fault_rva,
                            realm_bodies_fault_address)) {
     realm_bodies_faulted = true;
   }
+  if (realm_bench_on.load(std::memory_order_relaxed))
+    realm_bench_tick(start, clock_us());
+  else
+    realm_bench_window_us = 0; // The next run starts a new window.
   if (realm_bodies_faulted) {
     realm_gate_clear();
     realm_hide_all();
@@ -841,6 +905,17 @@ void bodies_tick() {
 std::string realm_bodies_ask(const coop::Request &r) {
   if (r.realm == coop::RealmAsk::view) {
     realm_view_bits = r.map_hash;
+    return std::string();
+  }
+  if (r.realm == coop::RealmAsk::bench) { // Off: the sounds back on with every other setting.
+    if (r.map_hash == coop::kRealmBenchOff)
+      realm_bench_sounds = true;
+    realm_bench_on = r.map_hash != coop::kRealmBenchOff;
+    return std::string();
+  }
+  if (r.realm == coop::RealmAsk::benchset) {
+    if (r.text == "sounds")
+      realm_bench_sounds = r.map_hash == 1;
     return std::string();
   }
   if (r.realm != coop::RealmAsk::display)
@@ -892,8 +967,13 @@ std::string realm_bodies_status() {
     out += "-";
   return out;
 }
-// The bodies' log lines, each once: the fault, a hook slot that held another value.
+// The bodies' log lines, each once: the fault, a hook slot that held another value; the bench's line of each second.
 void realm_bodies_lines(std::vector<std::string> &out) {
+  {
+    std::lock_guard<std::mutex> lock(realm_bodies_m);
+    if (!realm_bench_text.empty())
+      out.push_back(std::move(realm_bench_text)), realm_bench_text.clear();
+  }
   char line[200];
   if (realm_bodies_faulted && !realm_bodies_said) {
     realm_bodies_said = true;

@@ -40,12 +40,14 @@ coop::mmo::bodies::FootRing realm_feet;
 std::atomic<bool> realm_gate_on{false}, realm_bodies_faulted{false}, realm_bodies_hooked{false};
 std::atomic<uint64_t> realm_bodies_fault_code{0}, realm_bodies_fault_rva{0}, realm_bodies_fault_address{0};
 std::atomic<uint32_t> realm_gate_swallowed{0}, realm_count_audible{0};
+std::atomic<uint32_t> realm_gate_calls{0}; // Each notify the gate looked at (the bench line's gate=).
 std::atomic<uint32_t> realm_hooks_held{0}; // Bit 0, 1 the HandleNotify slots, bit 2 the vibration slot.
 std::atomic<uint64_t> realm_notify_refused{0}; // The value a refused slot held (the first refusal), for the log.
 
 bool realm_handle_notify(uint64_t instance, uint64_t event) {
   if (!realm_gate_on.load(std::memory_order_relaxed))
     return false; // The stub's answer.
+  realm_gate_calls.fetch_add(1, std::memory_order_relaxed);
   bool swallow = false;
   __try {
     const uint64_t mesh = at<uint64_t>(instance + kRealmNotifyMesh);

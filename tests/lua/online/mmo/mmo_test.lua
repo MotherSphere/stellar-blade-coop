@@ -203,6 +203,33 @@ for _,bad in ipairs({'19','-1','x','on','1.5',''}) do
     assert(not ok and why_mirror==Mmo.USE,bad)
 end
 assert(not m.command('mirror') and #asks==4)
+-- coop realm bench and benchset (DESIGN 13): through commands.lua's third word (main/input.lua passes coop and 7
+-- words) to the native part; post, hair, springs and cold to the bodies' pass (o.bench), sounds the native part's
+-- alone; bench off sets every switch back on.
+do
+    local benched={}
+    local mb=Mmo.new({ask=function(l) asks[#asks+1]=l return true end,status=function() return '' end,
+        her=function() return nil end,map_of=function() end,bench=function(s) benched[#benched+1]=s end})
+    local c=require('online.mmo.commands').new({realm=mb})
+    asks={}
+    assert(select(2,c.realm('bench','32','mix'))=='realm bench 32 mix' and asks[1]=='realm bench 32 mix')
+    assert(select(2,c.realm('benchset','ring','40'))=='realm benchset ring 40' and asks[2]=='realm benchset ring 40')
+    assert(#benched==0,'ring is the native part\'s')
+    assert(c.realm('bench','0') and asks[3]=='realm bench 0' and c.realm('bench','64','simple'))
+    assert(c.realm('benchset','look','mix') and c.realm('benchset','acts','8') and c.realm('benchset','sounds','off'))
+    assert(#benched==0 and asks[7]=='realm benchset sounds off')
+    assert(c.realm('benchset','post','off') and benched[1].post==false and benched[1].hair==nil)
+    assert(c.realm('benchset','springs','off') and benched[2].post==false and benched[2].springs==false)
+    assert(c.realm('benchset','cold','on') and benched[3].cold==true)
+    assert(c.realm('bench','off') and asks[#asks]=='realm bench off' and next(benched[4])==nil)
+    local n=#asks
+    for _,bad in ipairs({{'bench'},{'bench','65'},{'bench','-1'},{'bench','3','far'},{'bench','off','mix'},
+        {'benchset'},{'benchset','ring'},{'benchset','ring','0'},{'benchset','ring','301'},{'benchset','acts','9'},
+        {'benchset','look','19'},{'benchset','post','1'},{'benchset','speed','3'},{'mirror','3','4'}}) do
+        assert(not c.realm(bad[1],bad[2],bad[3]),table.concat(bad,' '))
+    end
+    assert(#asks==n and #benched==4)
+end
 local fl=Rule.read_outfit('realm=off signin=1\nrealm_outfit gen=3 suit=A hair=B ear=- face=- colours=0,3,-1,300 '
     ..'pony=1 player=1\n')
 assert(fl.gen==3 and fl.suit=='A' and fl.hair=='B' and fl.ear=='-' and fl.colours[3]==-1 and fl.colours[4]==300 and

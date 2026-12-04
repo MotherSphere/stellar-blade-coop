@@ -25,6 +25,7 @@
 #include "glue/realm_crypt.h" // RealmCipher
 #include "glue/tick.h"        // ask_realm_game, realm_game_status, realm_game_lines (online/mmo/acts/)
 #include "online/mmo/acts/outfit.h" // OutfitRecord
+#include "online/mmo/bodies/bench.h" // BenchSettings, set
 #include "online/mmo/character.h"
 #include "online/mmo/join.h"
 #include "online/mmo/name.h"
@@ -186,6 +187,8 @@ public:
   const coop::mmo::acts::OutfitRecord &outfit() const { return outfit_; }
   // The mirror slot's look as realm mirror last sent it (online/mmo/bodies/feed.h), kRealmMirrorOff for none.
   uint32_t mirror() const { return mirror_; }
+  // The body bench's settings as realm bench and realm benchset last set them (online/mmo/bodies/bench.h).
+  const coop::mmo::bodies::BenchSettings &bench() const { return bench_; }
 
   // Lua's realm request; the log line, "" for none.
   std::string request(const coop::Request &r, uint64_t now_ms) {
@@ -239,6 +242,22 @@ public:
       if (const std::string refused = coop::pose::ask_realm_game(r); !refused.empty())
         return refused; // After coop off nothing draws.
       return mirror_ == coop::kRealmMirrorOff ? "realm mirror off" : "realm mirror " + std::to_string(mirror_);
+    case coop::RealmAsk::bench: // The body bench (online/mmo/bodies/bench.h): fake bodies in slots 192 to 255, drawn
+    case coop::RealmAsk::benchset: { // with or without a session; the game thread keeps its line and sounds off.
+      if (const std::string refused = coop::pose::ask_realm_game(r); !refused.empty())
+        return refused; // After coop off nothing draws.
+      if (r.realm == coop::RealmAsk::benchset) {
+        coop::mmo::bodies::set(bench_, r.text, r.map_hash); // The parse checked each word's range.
+        return "realm benchset " + r.text + " " + std::to_string(r.map_hash);
+      }
+      if (r.map_hash == coop::kRealmBenchOff) {
+        bench_ = coop::mmo::bodies::BenchSettings(); // Every setting back to its default.
+        return "realm bench off";
+      }
+      bench_.on = true, bench_.n = uint8_t(r.map_hash), bench_.kind = coop::mmo::bodies::BenchKind(r.realm_state);
+      static const char *const kinds[] = {"full", "simple", "mix"};
+      return "realm bench " + std::to_string(r.map_hash) + " " + kinds[r.realm_state % 3];
+    }
     case coop::RealmAsk::display: // Lua's coop-realm-display.txt, read on this word (online/mmo/bodies/bodies_game.inc).
     case coop::RealmAsk::view:    // Her side of the bodies' hide rules.
       return coop::pose::ask_realm_game(r);
@@ -626,6 +645,7 @@ private:
   RealmSocket socket_;
   uint32_t sid_ = 0, look_ = 0; // look_: the worn character's, 0 for EVE, kept across sessions.
   uint32_t mirror_ = coop::kRealmMirrorOff;
+  coop::mmo::bodies::BenchSettings bench_;
   uint64_t seq_ = 0, place_ms_ = 0, dropped_ = 0, note_ = 0;
   uint64_t with_ = 0;       // realm with's SteamID, 0 for none.
   coop::mmo::Group group_; // The group her joins name.

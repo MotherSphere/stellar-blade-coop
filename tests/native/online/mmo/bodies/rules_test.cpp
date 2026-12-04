@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: LicenseRef-SBO-1.0-or-later
 // SBO License 1.0 or later, in LICENSE and at github.com/MotherSphere/stellar-blade-coop; NOTICE adds a permission.
 // online/mmo/bodies/rules.h: what hides a realm body, the 30 m tag and the audible set (nearest 8 within 30 m, none
-// while every body hides).
+// while every body hides or the bench mutes them).
 #include "online/mmo/bodies/rules.h"
 
 #include <cassert>
@@ -81,6 +81,14 @@ int main() {
     v.photo = true;
     std::array<uint64_t, kAudible> out{};
     assert(audible(b, 1, v, out) == 0);
+  }
+  { // muted_hears_none: the bench's sounds off (bench.h), the body still drawn.
+    Body b[1];
+    b[0].actor = 1, b[0].tier = 1;
+    View v;
+    v.muted = true;
+    std::array<uint64_t, kAudible> out{};
+    assert(audible(b, 1, v, out) == 0 && !hidden(slot(), v));
   }
   std::puts("online/mmo/bodies rules_test ok");
 }

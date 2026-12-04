@@ -24,6 +24,9 @@
 -- the display file gets the five UFunctions the native part spawns with, the two default objects the static ones run
 -- on and every socket name of shows.lua as an FName; each show asset the native part asks (rb_fx) loads, one a pass,
 -- and gets an asset line; a body's sword, while shown, a weapon line (trails and keys aimed at the weapon go on it).
+-- The body bench (DESIGN 13): bench(switches) takes coop realm benchset's post, hair, springs and cold
+-- ({post=false, ...}, {} for all on); each body takes the switches again at the next pass (build.lua's tier); cold on
+-- skips the core clips at the first slot, so the clips load the first time an id arrives (the cold run).
 -- o: read(name) -> text or nil; write(name, text) -> ok; ask(line) -> ok, why; her() -> EVE or nil; address(object)
 -- -> number; status() -> the native status text; skel (core.skeleton_size); log(line); view() -> bits (1 photo, 2 SB
 -- solo area, 4 inside); camera() -> her camera's place {X,Y,Z} or nil; valid(object) -> it or nil; outfit
@@ -84,6 +87,8 @@ function Bodies.new(o)
     local clips={} -- [id]=object; clip 0 the locomotion blend space.
     local queue,queued,failed={},{},{}
     local her_addr,swept,gen,view_sent,claimed,cored,last_file=nil,false,0,nil,false,false,nil
+    local ALL_ON={}
+    local switches=ALL_ON -- The bench's (bench()); a body built with others takes its tier again.
     local written=Display.text(0,{},{}) -- Nothing drawn: no file, no ask.
     local said={} -- Looks said once.
     local gear={} -- [key]=mesh, or false when it does not load (the gear meshes of paths.lua).
@@ -245,8 +250,10 @@ function Bodies.new(o)
     end
     -- The body of b on b's tier; a switch that raises leaves it as it is (stuck, one log line a Lua load).
     local function retier(slot,b)
-        if b.stuck or b.handle.tier==b.tier then return end
-        local ok,why=pcall(o.build.tier,b.handle,b.tier)
+        if b.stuck then return end
+        if (b.handle.switched or ALL_ON)~=switches then b.handle.switched,b.handle.tier=switches,nil end
+        if b.handle.tier==b.tier then return end
+        local ok,why=pcall(o.build.tier,b.handle,b.tier,switches)
         if not ok then
             b.stuck=true
             if not said.tier then
@@ -256,6 +263,10 @@ function Bodies.new(o)
         elseif b.handle.post_why and not said.post then
             said.post=true
             log('slot '..slot..': the post-process AnimBP stays on ('..b.handle.post_why..')')
+        end
+        if ok and b.handle.springs_why and not said.springs then
+            said.springs=true
+            log('slot '..slot..': the spring bones stay as they are ('..b.handle.springs_why..')')
         end
     end
     -- One step of a building body; the spawn after its last.
@@ -318,6 +329,7 @@ function Bodies.new(o)
         end
         if h.tag then tags[#tags+1]=h.tag end
     end
+    function self.bench(s) switches=s and next(s)~=nil and s or ALL_ON end
     function self.tagged()
         local out={}
         for _,t in ipairs(tags) do if o.valid(t) then out[#out+1]=t end end
@@ -368,7 +380,7 @@ function Bodies.new(o)
                 plan(b,false)
             end
         end
-        if next(want)~=nil and not cored then
+        if next(want)~=nil and not cored and not switches.cold then
             cored=true
             local _,names=clip_rows()
             for _,n in ipairs(Bodies.CORE) do if names[n] then want_clip(names[n]) end end
