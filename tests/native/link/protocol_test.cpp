@@ -1308,6 +1308,35 @@ int main() {
                             "realm with 1", "realm with 00000000000000000", "realm with 765611981000000011",
                             "realm with on", "realm with 76561198100000001 x"})
       assert(parse_request(bad).command == Command::none);
+    // The realm sender: realm probe on|off, realm outfit <48 hex>, realm at's three extra words.
+    r = parse_request("realm probe on");
+    assert(r.command == Command::realm && r.realm == RealmAsk::probe && r.on);
+    r = parse_request("realm probe off");
+    assert(r.command == Command::realm && r.realm == RealmAsk::probe && !r.on);
+    r = parse_request("realm outfit 010100000003ffff65000000ca0000000000000000000000");
+    assert(r.command == Command::realm && r.realm == RealmAsk::outfit && r.text.size() == 24 && r.text[0] == 1 &&
+           r.text[1] == 1 && uint8_t(r.text[6]) == 0xff && r.text[8] == 0x65 && uint8_t(r.text[12]) == 0xca);
+    assert(parse_request("realm outfit 010200000000000000000000000000000000000000000000").realm == RealmAsk::outfit);
+    r = parse_request("realm at -1200 350 100 359 36 1 512,700");
+    assert(r.command == Command::realm && r.realm == RealmAsk::at && r.at == (Spot{-1200, 350, 100, 359}) &&
+           r.realm_state == 36 && r.realm_stance && r.shot_id == 512 && r.shot_ms == 700);
+    r = parse_request("realm at 1 2 3 4 0 0 -");
+    assert(r.command == Command::realm && r.realm_state == 0 && !r.realm_stance && r.shot_id == 0);
+    r = parse_request("realm at 1 2 3 4");
+    assert(r.command == Command::realm && r.realm_state == 0 && !r.realm_stance && r.shot_id == 0 && r.shot_ms == 0);
+    for (const char *bad :
+         {"realm probe", "realm probe yes", "realm outfit", "realm outfit 0201000000000000000000000000000000000000000000",
+          "realm outfit 020100000000000000000000000000000000000000000000", // ver 2
+          "realm outfit 010300000000000000000000000000000000000000000000", // ponytail length 3
+          "realm outfit 010400000000000000000000000000000000000000000000", // flags bit 2
+          "realm outfit 010001000000000000000000000000000000000000000000", // pad
+          "realm outfit 010100000003FFFF65000000CA0000000000000000000000", // upper case
+          "realm at 1 2 3 4 1 0 -",     // state bit 0
+          "realm at 1 2 3 4 16 0 -",    // state bit 4
+          "realm at 1 2 3 4 256 0 -", "realm at 1 2 3 4 0 2 -", "realm at 1 2 3 4 0 0 15,0",
+          "realm at 1 2 3 4 0 0 4096,0", "realm at 1 2 3 4 0 0 16,65536", "realm at 1 2 3 4 0 0 16", "realm at 1 2 3 4 0 0",
+          "realm at 1 2 3 4 0", "realm at 1 2 3 4 0 0 - x"})
+      assert(parse_request(bad).command == Command::none);
     // realm name: her SBO name asked (no word) or set (its UTF-8 bytes as 2 to 96 lowercase hex digits); realm watch
     // on|off: a staff member's hidden watch at her next joins (wire 3).
     r = parse_request("realm name");

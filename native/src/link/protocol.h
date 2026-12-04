@@ -1222,8 +1222,14 @@ enum class WeatherAsk : uint8_t { want, set, clear, bench };
 // character <id>" sets it (1 to 32 bytes of a-z, 0-9 and _, in text; online/mmo/character.h). "realm look <n>" keeps
 // the worn character's look for the realm wire (a u32 in map_hash; online/mmo/session.h). "realm watch on|off": a
 // staff member's hidden watch at her next joins (realm wire 3). "gm <words>" is the staff module's
-// (online/staff/staff.h reads text): printable ASCII.
-enum class RealmAsk : uint8_t { on, off, map, at, with, name, watch, name_check, character, look };
+// (online/staff/staff.h reads text): printable ASCII. The realm sender (online/mmo/acts/): "realm probe on|off" logs
+// her moves and outfit as the game thread reads them (on); "realm outfit <48 hex>" is her outfit record (DESIGN 8.1:
+// its 24 bytes in text, refused unless ver is 1, the ponytail length at most 2, flags bits 2 to 7 and the pad zero);
+// "realm at" may carry three more words, "<state> <stance> <shot>": state 0 to 255 with only Lua's bits 2, 3, 5, 6
+// and 7 (photo, bike, menu, passage, interior), stance 0 or 1 (gun mode), shot "-" or "<clip id>,<ms since>" (id 16
+// to 4095, ms 0 to 65535).
+enum class RealmAsk : uint8_t { on, off, map, at, with, name, watch, name_check, character, look, probe, outfit };
+constexpr uint8_t kRealmLuaState = 0x04 | 0x08 | 0x20 | 0x40 | 0x80; // The state bits realm at may carry.
 enum class Spectate : uint8_t { none, on, off, status, test }; // spectate: what.
 constexpr uint64_t kMaxLoopbackMs = 1000, kMaxJitterMs = 500, kMaxFreezeS = 3600;
 constexpr size_t kMaxFightChars = 16;
@@ -1292,6 +1298,9 @@ struct Request {
   RealmAsk realm = RealmAsk::off; // realm: what.
   uint32_t map_hash = 0;          // realm map: the hash. realm look: the look. realm at uses at.
   uint64_t realm_with = 0;        // realm with: the SteamID, 0 for off.
+  uint8_t realm_state = 0;        // realm at's extra words: Lua's state bits, the gun stance, the newest shot (id 0
+  bool realm_stance = false;      // for none) and its ms since.
+  uint16_t shot_id = 0, shot_ms = 0;
   std::array<uint64_t, 3> names{}; // photohunt: the rows' FNames (number << 32 | index), name_count of them.
   uint8_t name_count = 0;
   std::string text;             // mark: its text, or empty. gift: the payload. guardtext: what follows the word.
@@ -1890,16 +1899,43 @@ inline Request parse_request(std::string text) {
       r.command = Command::realm, r.realm = RealmAsk::character, r.text = id;
   } else if (text == "realm watch on" || text == "realm watch off") {
     r.command = Command::realm, r.realm = RealmAsk::watch, r.on = text[13] == 'n';
+  } else if (text == "realm probe on" || text == "realm probe off") {
+    r.command = Command::realm, r.realm = RealmAsk::probe, r.on = text[13] == 'n';
+  } else if (text.rfind("realm outfit ", 0) == 0 && text.size() == 13 + 48) {
+    std::string bytes;
+    bool ok = true;
+    for (size_t i = 13; ok && i < text.size(); i += 2) {
+      const auto digit = [](char c) {
+        return c >= '0' && c <= '9' ? c - '0' : c >= 'a' && c <= 'f' ? c - 'a' + 10 : -1;
+      };
+      const int hi = digit(text[i]), lo = digit(text[i + 1]);
+      if ((ok = hi >= 0 && lo >= 0))
+        bytes += char(hi << 4 | lo);
+    }
+    // ver 1; flags: the ponytail length (bits 0-1) at most 2, bits 2 to 7 zero; the u16 pad zero.
+    if (ok && bytes[0] == 1 && (uint8_t(bytes[1]) & 0xfc) == 0 && (bytes[1] & 3) <= 2 && !bytes[2] && !bytes[3])
+      r.command = Command::realm, r.realm = RealmAsk::outfit, r.text = std::move(bytes);
   } else if (text == "gm" || text.rfind("gm ", 0) == 0) {
     if (std::all_of(text.begin(), text.end(), [](char c) { return c >= 0x20 && c < 0x7f; }))
       r.command = Command::gm, r.text = text.size() > 3 ? text.substr(3) : std::string();
   } else if (text.rfind("realm at ", 0) == 0) {
-    std::string w[6];
-    bool ok = split(text, w, 6, nullptr);
+    std::string w[9];
+    const bool extra = split(text, w, 9, nullptr);
+    bool ok = extra || split(text, w, 6, nullptr);
     for (size_t i = 0; ok && i < r.at.size(); ++i)
       ok = signed_number(w[2 + i], i < 3 ? kMaxSpotAt : kMaxSpotYaw, r.at[i]);
+    uint64_t state = 0, stance = 0, id = 0, ms = 0;
+    if (ok && extra) {
+      const size_t comma = w[8].find(',');
+      ok = number(w[6], state) && state <= 255 && !(state & ~uint64_t(kRealmLuaState)) && number(w[7], stance) &&
+           stance <= 1 &&
+           (w[8] == "-" || (comma != std::string::npos && number(std::string_view(w[8]).substr(0, comma), id) &&
+                            id >= 16 && id <= 4095 && number(std::string_view(w[8]).substr(comma + 1), ms) &&
+                            ms <= 65535));
+    }
     if (ok)
-      r.command = Command::realm, r.realm = RealmAsk::at;
+      r.command = Command::realm, r.realm = RealmAsk::at, r.realm_state = uint8_t(state), r.realm_stance = stance,
+      r.shot_id = uint16_t(id), r.shot_ms = uint16_t(ms);
   } else if (text == "loading lift") {
     r.command = Command::loading;
   } else if (text == "world on" || text == "world off" || text == "world status") {

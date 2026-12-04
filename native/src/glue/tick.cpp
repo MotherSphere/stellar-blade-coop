@@ -341,6 +341,9 @@
 #include "world/daynight/sky.h"
 #include "world/weather/weather.h"
 #include "online/mmo/world.h" // The SBO relay's weather lines (glue/tick/weather_worker_shared.inc).
+#include "online/mmo/acts/acts.h"   // The realm sender's Watch (online/mmo/acts/acts_game.inc).
+#include "online/mmo/acts/outfit.h" // Her outfit's walk and watch.
+#include "online/mmo/bodies/clips_table.h" // clip_id, show_id, show_row.
 #include "game/travel.h"
 #include "glue/tick.h"
 #include "link/protocol.h"
@@ -438,6 +441,9 @@ void set_map_hash(uint32_t hash) { map_hash_now.store(hash, std::memory_order_re
 // After anim_game_shared.inc, eve/anim_game.inc, freeze_game_shared.inc and theater_game.inc: its controller reach and
 // the theater's last read.
 #include "online/modes/race/hold_game.inc"
+// After theater_game.inc, freeze_game_shared.inc and anim_game_shared.inc: the theater's last read, the controller
+// reach and anim_live's way.
+#include "online/mmo/acts/acts_game.inc"
 #include "glue/tick/camp_text_game_shared.inc"
 // After anim_game_shared.inc and freeze_game_shared.inc: their FStringArg and MakeName.
 #include "world/maps/matrix13/camp_text_game.inc"
@@ -822,6 +828,10 @@ extern "C" __declspec(dllexport) int coop_tick(void *) noexcept {
   // selfie photo; none after coop off or its first fault.
   if (game_pinned && !photohunt_faulted && !blocked)
     photohunt_tick();
+  // The realm sender, its own latch: a pass each frame while the realm is on or its probe runs; after coop off and
+  // after its fault only to give the show slot back.
+  if (game_pinned && (realm_hooked || (!realm_faulted && !blocked && (realm_want || realm_probe))))
+    realm_tick();
   LARGE_INTEGER left;
   QueryPerformanceCounter(&left);
   coop_tick_us = micros_between(entry, left); // The next gap line's "that tick took".
