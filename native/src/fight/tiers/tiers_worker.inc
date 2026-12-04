@@ -49,6 +49,9 @@ std::string ask_tiers(const coop::Request &request) {
 
 // Each worker pass: the fault, said once.
 void tiers_pass() {
+  static bool map_logged = false;
+  if (tiers_beat.latched() && tiers_map_said[0] && !std::exchange(map_logged, true))
+    say(tiers_map_said);
   if (!tiers_faulted || std::exchange(tiers_fault_logged, true))
     return;
   char text[300];

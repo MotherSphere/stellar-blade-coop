@@ -18,6 +18,7 @@ namespace {
 // client's zone 0x141d01910 (game/sbo.h's kCurrentZoneRow), as SBO Xion's guard does, once the tables are made.
 fight::tiers::Tiers tiers_core; // The logic thread's.
 fight::tiers::Beat tiers_beat;
+char tiers_map_said[200] = {}; // The refused actor map's values, written once before the latch; tiers_pass says them.
 std::atomic<bool> tiers_faulted{false}, tiers_on{false};
 std::atomic<uint64_t> tiers_fault_code{0}, tiers_fault_rva{0}, tiers_fault_address{0};
 std::atomic<uint8_t> tiers_hold{uint8_t(fight::tiers::Hold::load)}; // The game thread's last read.
@@ -63,13 +64,18 @@ bool tiers_read(uint64_t la, uint32_t guid, fight::tiers::Actor &a, uint64_t &fs
 // The census: the logic actor map walked as fight's Engine::walk walks it (at most fight::kMaxCensus slots), each
 // actor read, its spawn row read when census() needs it, then SB's calls for each raise census() makes.
 void tiers_census(uint64_t logic, bool rolling) {
-  using namespace fight;
+  using namespace fight; // kMaxSlots is named fight:: below: game/table.h's coop::pose::kMaxSlots (64) would hide it.
   const uint64_t data = at<uint64_t>(logic + kMapData), heap = at<uint64_t>(logic + kMapBitsHeap);
   const int32_t num = at<int32_t>(logic + kMapNum), bits = at<int32_t>(logic + kMapNumBits);
   const int32_t slots = std::min(num, bits);
-  if (num < 0 || bits < 0 || num > kMaxSlots || bits > kMaxSlots || (slots && !game::plausible(data)) ||
-      (heap ? !game::plausible(heap) : bits > kInlineBits))
+  if (num < 0 || bits < 0 || num > fight::kMaxSlots || bits > fight::kMaxSlots || (slots && !game::plausible(data)) ||
+      (heap ? !game::plausible(heap) : bits > kInlineBits)) {
+    std::snprintf(tiers_map_said, sizeof tiers_map_said,
+                  "tiers: actor map refused: logic 0x%llx data 0x%llx num %d bits %d heap 0x%llx",
+                  static_cast<unsigned long long>(logic),
+                  static_cast<unsigned long long>(data), num, bits, static_cast<unsigned long long>(heap));
     return tiers_beat.latch("map");
+  }
   const uint64_t words = heap ? heap : logic + kMapBits;
   const uint64_t holder = at<uint64_t>(base + (kTables - game::kImageBase));
   const uint64_t tables = game::plausible(holder) ? at<uint64_t>(holder + kTablesAt) : 0;
