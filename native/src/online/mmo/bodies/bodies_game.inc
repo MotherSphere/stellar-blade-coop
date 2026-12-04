@@ -168,6 +168,10 @@ bool realm_fname_is(const mb::DisplaySlot &n, const char *want) {
   size_t len = 0;
   return n.has && acts_name(n.index, n.number, text, sizeof text, len) && std::string_view(text, len) == want;
 }
+void realm_show(RealmBody &b, bool hidden) {
+  game_function<RealmSetHidden>(kRealmSetHidden)(at<uint64_t>(b.actor + kRealmRoot), hidden, kRealmPropagate);
+  b.hidden_now = hidden;
+}
 __declspec(noinline) void realm_take(const mb::Display &d) {
   RealmAnimBP a;
   a.vars = d.vars, a.play = d.fn_play, a.stop = d.fn_stop, a.slots[0] = d.slots[0], a.slots[1] = d.slots[1];
@@ -212,18 +216,17 @@ __declspec(noinline) void realm_take(const mb::Display &d) {
             at<uint64_t>(b.mesh + kRealmOwner) == b.actor &&
             at<uint64_t>(b.anim + kRealmOuter) == b.mesh && at<uint64_t>(b.mesh + kRealmInstance) == b.anim &&
             game::plausible(at<uint64_t>(b.actor + kRealmRoot));
-    if (!rb.ok)
+    if (!rb.ok) {
       ++realm_count_refused;
+      if (same && kept.ok && !kept.hidden_now && realm_still(kept.actor, kept.actor_index, kept.actor_serial))
+        realm_show(rb, true); // A body drawn before, refused after its switch: out of sight, never frozen in place.
+    }
   }
   for (size_t s = 0; s < mb::kSlots; ++s)
     if (!listed[s])
       realm_bodies[s] = RealmBody(); // Freed by Lua: never written again.
 }
 
-void realm_show(RealmBody &b, bool hidden) {
-  game_function<RealmSetHidden>(kRealmSetHidden)(at<uint64_t>(b.actor + kRealmRoot), hidden, kRealmPropagate);
-  b.hidden_now = hidden;
-}
 void realm_locomotion(RealmBody &b) {
   const uint64_t loco = realm_clip_object[0];
   if (loco && realm_still(loco, realm_clip_index[0], realm_clip_serial[0])) {
