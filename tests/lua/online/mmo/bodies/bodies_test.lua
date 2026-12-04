@@ -538,4 +538,75 @@ do
     passes(B6)
     assert(count(logs,'bike: '..Paths.BIKE..' does not load')==1 and not comp(mark,'Adam_Vehicle_02'))
 end
+
+-- Sounds and effects (DESIGN 10.10). asset and sock lines: the five UFunctions and two default objects named by their
+-- paths, every socket of shows.lua as an FName split as the engine splits it, a body's sword while shown. show assets
+-- loaded once at 0.25 s pace: each index of rb_fx loads once, one a pass, then gets its asset line; a collected one
+-- loads again when asked; one that does not load is said once.
+do
+    local Shows=require('online.mmo.bodies.shows')
+    assert(select(2,Bodies.split_name('FX_Trail_1'))==2 and Bodies.split_name('FX_Trail_1')=='FX_Trail')
+    assert(Bodies.split_name('FX_Mark_01')=='FX_Mark_01' and select(2,Bodies.split_name('FX_Mark_01'))==0)
+    assert(Bodies.split_name('Bip001-R-Hand')=='Bip001-R-Hand' and Bodies.split_name('0')=='0')
+    assert(select(2,Bodies.split_name('FX_Trail_0'))==1)
+    for k,path in pairs(Bodies.FX) do memory[path]=new(k) end
+    for k,path in pairs(Bodies.CDO) do memory[path]=new(k) end
+    local index={} -- The FName table: one index a base name.
+    FName=function(s)
+        index[s]=index[s] or 1000+#Shows.sockets+(function() local n=0; for _ in pairs(index) do n=n+1 end; return n end)()
+        return {ToString=function() return s end,GetComparisonIndex=function() return index[s] end}
+    end
+    local loads={}
+    asset(Shows.assets[1]); asset(Shows.assets[2])
+    local real_load=StaticFindObject
+    StaticFindObject=function(p)
+        for i=1,3 do if p==Shows.assets[i] then loads[i]=(loads[i] or 0)+1 end end
+        return real_load(p)
+    end
+    eve=her('EVE9')
+    local B9=fresh()
+    status='realm_bodies slots=1 rb_need=- rb_fx=-'
+    files['coop-realm-bodies.txt']=bodies_file({('b 40 f 40 0 %s - 1'):format(ZERO)}) -- EVE with her sword.
+    passes(B9)
+    local text=files['coop-realm-display.txt']
+    for _,k in ipairs({'sound','system','emitter','begin','end'}) do
+        assert(text:find(('\nfn %s 0x%x\n'):format(k,memory[Bodies.FX[k]].addr),1,true),k)
+    end
+    assert(text:find(('\ncdo gameplay 0x%x\n'):format(memory[Bodies.CDO.gameplay].addr),1,true))
+    assert(text:find(('\ncdo niagara 0x%x\n'):format(memory[Bodies.CDO.niagara].addr),1,true))
+    local trail1
+    for i,name in ipairs(Shows.sockets) do
+        local base,number=Bodies.split_name(name)
+        assert(text:find(('\nsock %d %d %d\n'):format(i,index[base],number),1,true),name)
+        if name=='FX_Trail_1' then trail1=i end
+    end
+    assert(text:find(('\nsock %d %d 2\n'):format(trail1,index['FX_Trail']),1,true),'FX_Trail_1: FX_Trail, number 2')
+    assert(text:find('\nweapon 40 0x%x+\n'),'the sword while shown')
+    assert(not text:find('\nasset '),'no asset before rb_fx')
+    -- rb_fx: one path a pass, each once.
+    status='realm_bodies slots=1 rb_need=- rb_fx=1,2,3'
+    B9.pass()
+    text=files['coop-realm-display.txt']
+    assert(text:find(('\nasset 1 0x%x\n'):format(memory[Shows.assets[1]].addr),1,true) and not text:find('\nasset 2 '))
+    B9.pass()
+    text=files['coop-realm-display.txt']
+    assert(text:find(('\nasset 2 0x%x\n'):format(memory[Shows.assets[2]].addr),1,true))
+    passes(B9,5)
+    assert(loads[1]==1 and loads[2]==1,'each asset loaded once: '..tostring(loads[1])..' '..tostring(loads[2]))
+    assert(count(logs,'show asset '..Shows.assets[3]..' does not load')==1)
+    -- A collected asset: its line goes, loaded again when asked.
+    memory[Shows.assets[1]].alive=false
+    status='realm_bodies slots=1 rb_need=- rb_fx=-'
+    B9.pass()
+    assert(not files['coop-realm-display.txt']:find('\nasset 1 '))
+    asset(Shows.assets[1])
+    status='realm_bodies slots=1 rb_need=- rb_fx=1'
+    B9.pass()
+    assert(files['coop-realm-display.txt']:find(('\nasset 1 0x%x\n'):format(memory[Shows.assets[1]].addr),1,true))
+    -- The sword hidden (gear 0): no weapon line.
+    files['coop-realm-bodies.txt']=bodies_file({('b 40 f 40 0 %s - 0'):format(ZERO)})
+    passes(B9,2)
+    assert(not files['coop-realm-display.txt']:find('\nweapon '))
+    StaticFindObject=real_load
+end
 print('online/mmo/bodies bodies_test ok')

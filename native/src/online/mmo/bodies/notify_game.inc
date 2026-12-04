@@ -132,9 +132,6 @@ void realm_gate_sets(const coop::mmo::bodies::Body *bodies, size_t n, const coop
     realm_gate.audible[i].store(heard[i], std::memory_order_relaxed);
   realm_gate.n_audible.store(uint8_t(k), std::memory_order_release);
   realm_count_audible = uint32_t(k);
-  coop::mmo::bodies::FootRing::Step step;
-  while (realm_feet.pop(step)) { // Played in S8c; the ring never fills meanwhile.
-  }
 }
 void realm_gate_clear() {
   realm_gate.n_audible = 0;

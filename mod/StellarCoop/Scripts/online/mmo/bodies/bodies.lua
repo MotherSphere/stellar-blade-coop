@@ -20,7 +20,10 @@
 -- 30 m from her camera (frame.lua's Frame.near) gets its tag at the pass, loses it when that no longer holds;
 -- tagged() lists them for frame.lua's turn each frame. Gear (DESIGN 10.2): the file's gear bits per body give the
 -- sword, the rifle or the bike (build.lua's gear); each mesh loads the first time a body wants it, one a pass. A mesh
--- that does not load is said once and never drawn.
+-- that does not load is said once and never drawn. Sounds and effects (DESIGN 10.10): at the first body of a Lua load
+-- the display file gets the five UFunctions the native part spawns with, the two default objects the static ones run
+-- on and every socket name of shows.lua as an FName; each show asset the native part asks (rb_fx) loads, one a pass,
+-- and gets an asset line; a body's sword, while shown, a weapon line (trails and keys aimed at the weapon go on it).
 -- o: read(name) -> text or nil; write(name, text) -> ok; ask(line) -> ok, why; her() -> EVE or nil; address(object)
 -- -> number; status() -> the native status text; skel (core.skeleton_size); log(line); view() -> bits (1 photo, 2 SB
 -- solo area, 4 inside); camera() -> her camera's place {X,Y,Z} or nil; valid(object) -> it or nil; outfit
@@ -45,6 +48,27 @@ Bodies.ANIMBP='/Game/Mods/SBORealm/SBO_Realm_AnimBP.SBO_Realm_AnimBP_C'
 Bodies.PLAY='/Script/Engine.AnimInstance:PlaySlotAnimationAsDynamicMontage'
 Bodies.STOP='/Script/Engine.AnimInstance:Montage_Stop'
 Bodies.SLOTS={[0]='DefaultSlot',[1]='UpperSlot'}
+-- The spawns of the shows' sound, Niagara and trail keys (DESIGN 10.10) and the default objects the static ones run on.
+Bodies.FX={sound='/Script/Engine.GameplayStatics:SpawnSoundAttached',
+    system='/Script/Niagara.NiagaraFunctionLibrary:SpawnSystemAttached',
+    emitter='/Script/Engine.GameplayStatics:SpawnEmitterAttached',
+    begin='/Script/Engine.ParticleSystemComponent:BeginTrails',['end']='/Script/Engine.ParticleSystemComponent:EndTrails'}
+Bodies.CDO={gameplay='/Script/Engine.Default__GameplayStatics',niagara='/Script/Niagara.Default__NiagaraFunctionLibrary'}
+Bodies.FX_A_PASS=1 -- Show assets loaded a pass (each 0.25 s).
+-- An FName's text as the engine splits it: a trailing _<digits> (no leading 0 unless the digit is alone, at most 9
+-- digits) leaves the base name with number digits + 1; else the whole text with number 0.
+function Bodies.split_name(text)
+    local base,digits=text:match('^(.+)_(%d+)$')
+    if digits and #digits<=9 and (#digits==1 or digits:sub(1,1)~='0') then
+        return base,math.tointeger(tonumber(digits))+1
+    end
+    return text,0
+end
+local shows
+local function show_rows()
+    shows=shows or require('online.mmo.bodies.shows')
+    return shows
+end
 local by_id,by_name
 local function clip_rows()
     if not by_id then
@@ -66,6 +90,8 @@ function Bodies.new(o)
     local GEAR_PATHS={sword=Paths.SWORD,rifle=Paths.RIFLE,bike=Paths.BIKE}
     local GEAR_BITS={sword=1,rifle=2,bike=4} -- build.lua's Build.SWORD, RIFLE, BIKE.
     local realm -- nil: not looked up yet; false: missing; else {class=, lines=} (Display.text's realm).
+    local fx -- nil: not looked up yet; else {fn=, cdo=, socks=} (Display.text's fx, without its assets).
+    local fx_assets,fx_queue,fx_queued,fx_failed={},{},{},{} -- [index]=object; the asks waiting; the ones that failed.
     local function log(line) if o.log then o.log('realm bodies: '..line) end end
     local function want_clip(id)
         if clips[id] or queued[id] or failed[id] then return end
@@ -114,6 +140,29 @@ function Bodies.new(o)
             return {class=class,lines={vars=vars,play=o.address(play),stop=o.address(stop),slots=slots}}
         end
         return nil,why or 'no AnimInstance montage function'
+    end
+    -- The sounds and effects' UFunctions, default objects and socket FNames, once a Lua load (DESIGN 10.10). A part
+    -- that does not resolve is left out: the native part skips the keys that need it.
+    local function fx_of()
+        if fx then return fx end
+        fx={fn={},cdo={},socks={}}
+        for k,path in pairs(Bodies.FX) do
+            local f=o.valid(StaticFindObject(path))
+            fx.fn[k]=f and o.address(f) or nil
+        end
+        for k,path in pairs(Bodies.CDO) do
+            local c=o.valid(StaticFindObject(path))
+            fx.cdo[k]=c and o.address(c) or nil
+        end
+        local ok,why=pcall(function()
+            for i,name in ipairs(show_rows().sockets) do
+                local base,number=Bodies.split_name(name)
+                local index=tonumber(FName(base):GetComparisonIndex()) or 0
+                if index>0 then fx.socks[i]={index,number} end -- 0 is None: the native part would refuse the file.
+            end
+        end)
+        if not ok then log('show socket names: '..tostring(why)) end
+        return fx
     end
     local function realm_of()
         if realm~=nil then return realm or nil end
@@ -325,6 +374,12 @@ function Bodies.new(o)
             for _,n in ipairs(Bodies.CORE) do if names[n] then want_clip(names[n]) end end
         end
         for _,id in ipairs(st and st.need or {}) do want_clip(id) end
+        for _,i in ipairs(st and st.fx or {}) do
+            if not (fx_assets[i] or fx_queued[i] or fx_failed[i]) then
+                fx_queued[i]=true
+                fx_queue[#fx_queue+1]=i
+            end
+        end
         for slot,b in pairs(bodies) do
             if eve and not b.handle and not b.failed then build(slot,b,eve) end
         end
@@ -344,6 +399,18 @@ function Bodies.new(o)
             else
                 failed[id]=true
                 log('clip '..tostring(id)..' does not load')
+            end
+        end
+        for _=1,Bodies.FX_A_PASS do -- The show assets the native part asked: one path a pass.
+            if not (eve and #fx_queue>0) then break end
+            local i=table.remove(fx_queue,1)
+            fx_queued[i]=nil
+            local path=show_rows().assets[i]
+            local got=path and o.load.asset(path)
+            if got then fx_assets[i]=got
+            else
+                fx_failed[i]=true
+                log('show asset '..tostring(path or i)..' does not load')
             end
         end
         for _,key in ipairs({'sword','rifle','bike'}) do -- The gear a body wants: one mesh loaded a pass.
@@ -368,8 +435,10 @@ function Bodies.new(o)
                     said.gear=true
                     log('slot '..slot..': gear: '..tostring(why))
                 end
+                local sword=b.handle.gear and b.handle.gear.sword
                 listed[#listed+1]={slot=slot,who=b.who,actor=o.address(b.handle.actor),mesh=o.address(b.handle.body),
-                    anim=o.address(b.handle.anim),tier=b.handle.tier,abp=b.handle.abp}
+                    anim=o.address(b.handle.anim),tier=b.handle.tier,abp=b.handle.abp,
+                    weapon=sword and sword.on and o.address(sword.c) or nil}
             end
         end
         table.sort(listed,function(a,b) return a.slot<b.slot end)
@@ -377,11 +446,20 @@ function Bodies.new(o)
         for id,c in pairs(clips) do
             if o.valid(c) then addresses[id]=o.address(c) else clips[id]=nil end -- Collected: loaded again if asked.
         end
+        local fx_lines
+        if #listed>0 or fx then
+            local f=fx_of()
+            local loaded={}
+            for i,a in pairs(fx_assets) do
+                if o.valid(a) then loaded[i]=o.address(a) else fx_assets[i]=nil end -- Collected: loaded again if asked.
+            end
+            fx_lines={fn=f.fn,cdo=f.cdo,socks=f.socks,assets=loaded}
+        end
         local lines=realm and realm.lines or nil
-        local body=Display.text(0,listed,addresses,lines)
+        local body=Display.text(0,listed,addresses,lines,fx_lines)
         if body~=written then
             gen=gen+1
-            local text=Display.text(gen,listed,addresses,lines)
+            local text=Display.text(gen,listed,addresses,lines,fx_lines)
             if o.write(Display.FILE,text) and o.ask('realm display '..gen) then written=body end
         end
         local bits=st and o.view() -- Only while the native part draws or asks: no ask on a load with no realm.

@@ -54,8 +54,27 @@ while she is not inside. On an AnimBP body it writes
 dynamic montage (`PlaySlotAnimationAsDynamicMontage` through `ProcessEvent`, blend in 100 ms, out 150 ms); a stop is
 `Montage_Stop` with 150 ms, a jump sets `JumpKind` for 250 ms. A single-node body replays the moves with SB's
 single-node calls. Its status line `realm_bodies` gives `slots`, `drawn`, `full`, `simple`, `audible`, `plays`, `skipped`, `gate`
-(notifies swallowed), `refused` (objects that failed the check), `hooks`, `rb_late`, `rb_gap` and `rb_need` (clip
-ids Lua loads next). Lua sweeps the actors listed in `coop-realm-actors.txt` after a Lua reload.
+(notifies swallowed), `refused` (objects that failed the check), `hooks`, `fx` (show keys started), `fx_capped`,
+`fx_missing` (keys whose asset or socket was not loaded yet), `steps` (footsteps played), `steps_capped`, `rb_late`,
+`rb_gap`, `rb_need` (clip ids Lua loads next) and `rb_fx` (show asset indexes Lua loads next). Lua sweeps the actors
+listed in `coop-realm-actors.txt` after a Lua reload.
+
+Sounds and effects play for the audible set only: the nearest 8 full bodies within 30 m of her, none while the bodies
+hide. When a show's first clip starts on such a body, the native part starts the show's sound, Niagara and trail keys
+of `shows_table.h` at their times (`online/mmo/bodies/showkeys.h`): `SpawnSoundAttached` and `SpawnSystemAttached` on
+the body mesh at the key's socket, a trail through `SpawnEmitterAttached` on the body's sword, then `BeginTrails`
+between its two sockets and `EndTrails` at the key's end. Keys aimed at the weapon also go on the sword; with no sword
+shown they are skipped. A key more than 100 ms late is dropped. Caps: 16 keys a second a body, 4 spawns a frame, 8
+trails at once. A body that leaves the set drops its waiting keys and ends its trails. For this Lua adds to
+`coop-realm-display.txt` the five UFunctions (`fn sound|system|emitter|begin|end`), the two default objects the static
+ones run on (`cdo gameplay|niagara`), each socket name of `shows.lua` as an FName (`sock <index> <FName index>
+<number>`), each body's sword while shown (`weapon <slot> <component>`) and each show asset the native part asked in
+`rb_fx` (`asset <index> <object>`, one loaded a pass). The first show that needs an asset plays without that key.
+SB's own footstep notify needs an SBCharacter owner, so the notify gate passes each footstep of an audible body to the
+native part, which plays the sounds of her own EVE's footstep set for that key and her last surface (surface 0 when
+hers has no record), 32 a second for all bodies (`online/mmo/bodies/footstep.h`). Known limits: a sound key that does
+not follow its socket still follows it; a Niagara key's scale stays 1; the 31 clips with SB's held sound notify state
+(ladder slide, wall run) play those sounds on any full body.
 
 - `coop name` asks her SBO name from the server. `coop name <pseudo>` checks the name first (`PUT /v1/me/name` with
   `"check":true`, nothing stored), then sets it. The answer comes as a notice in the player's language. A name over 48

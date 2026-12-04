@@ -88,11 +88,11 @@ int main() {
   }
   { // older_aseq_ignored
     Replay r = fresh();
-    r.on_record(1, act(10, kLong, 120), T, 0, 0, T, D);
+    assert(r.on_record(1, act(10, kLong, 120), T, 0, 0, T, D));
     assert(r.due(T, out, 32) == 1);
-    r.on_record(1, act(10, kLong, 120), T, 0, 0, T, D); // The same one again (each frame's table copy).
-    r.on_record(1, act(9, kLong, 120), T, 0, 0, T, D);
-    r.on_record(1, act(140, kLong, 120), T, 0, 0, T, D); // 130 ahead: behind.
+    assert(!r.on_record(1, act(10, kLong, 120), T, 0, 0, T, D)); // The same one again (each frame's table copy).
+    assert(!r.on_record(1, act(9, kLong, 120), T, 0, 0, T, D));
+    assert(!r.on_record(1, act(140, kLong, 120), T, 0, 0, T, D)); // 130 ahead: behind.
     assert(r.due(T, out, 32) == 0);
   }
   { // wrap_newer: aseq 250 then 3 is newer, the jump of 9 counted as a gap of 8
@@ -136,8 +136,15 @@ int main() {
     Replay r = fresh();
     r.on_record(1, act(1, kShow, 120, coop::mmo::acts::kArgShow), T, 0, 0, T, D);
     assert(r.due(T, out, 32) == 1 && out[0].action == kClip && out[0].start_ms == 0);
+    assert(out[0].show == kShow); // The first anim key's play carries the show: its keys start with it.
     assert(r.due(T + 299'000, out, 32) == 0);
-    assert(r.due(T + 300'000, out, 32) == 1 && out[0].action == kLong && out[0].start_ms == 0);
+    assert(r.due(T + 300'000, out, 32) == 1 && out[0].action == kLong && out[0].start_ms == 0 && out[0].show == 0);
+    r.on_record(2, act(1, kClip, 120), T, 0, 0, T, D); // A clip record carries no show.
+    assert(r.due(T, out, 32) == 1 && out[0].show == 0);
+  }
+  { // lead_us: D - e, below 0 when the move started before now
+    assert(Replay::lead_us(act(1, kClip, 40), T, 0, 0, T, D) == 80'000);
+    assert(Replay::lead_us(act(1, kClip, 200), T, 0, 0, T, D) == -80'000);
   }
   { // a newer record drops the slot's waiting keys
     Replay r = fresh();

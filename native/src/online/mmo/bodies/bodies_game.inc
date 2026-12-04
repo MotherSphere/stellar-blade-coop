@@ -10,7 +10,7 @@
 // each root placed D late (smooth.h), the moves replayed (replay.h) with SB's single-node calls or, on a body that runs
 // the realm AnimBP (DESIGN 10.3), as dynamic montages through the montage UFunctions with the AnimBP's variables
 // written each frame, each body hidden or shown on change (rules.h), the audible set and the realm body set handed to
-// the notify gate (notify_game.inc).
+// the notify gate (notify_game.inc), then the audible bodies' show keys and footsteps (showkeys.h, footstep.h).
 // Under its own SEH latch: the first fault hides every body it can, gives the hook slots back and stops the part for
 // the run (one log line); the realm session keeps running. coop off does the same without the log line: Lua's pass
 // stops with coop off, so the bodies stay hidden until a map change or the sweep of the next Lua load.
@@ -45,6 +45,31 @@
 //   BlendOutTriggerTime +0x20, InTimeToStartMontageAt +0x24, ReturnValue (UAnimMontage *) +0x28. Montage_Stop's
 //   (exec 0x1446d0840; FPropertyParams 0x1464dafc8, 0x1464daf98): InBlendOutTime +0x0, Montage +0x8 (null: every
 //   montage).
+// Read twice for S8c (DESIGN 10.10). The sound, Niagara and trail keys of shows (showkeys.h) start through
+// ProcessEvent on the UFunctions Lua names in the display file, their parms read from each function's FFunctionParams
+// and FPropertyParams (UE 4.26 layout: StructureSize +0x28, the property array +0x30, their count +0x38; a property's
+// offset at +0x24, a bool's byte from its set-bit function, MOV byte [RCX+off],1):
+// - GameplayStatics.SpawnSoundAttached (FFunctionParams 0x146e351d0, native pair 0x14655a9a0 to exec 0x144765020,
+//   static: the exec reads the parms off the frame and calls FUN_1441ffcc0 without its context, 0x60 bytes): Sound +0x0, AttachToComponent +0x8, AttachPointName +0x10, Location +0x18, Rotation +0x24,
+//   LocationType +0x30, bStopWhenAttachedToDestroyed +0x31, VolumeMultiplier +0x34, PitchMultiplier +0x38, StartTime
+//   +0x3c, AttenuationSettings +0x40, ConcurrencySettings +0x48, bAutoDestroy +0x50, ReturnValue +0x58.
+// - NiagaraFunctionLibrary.SpawnSystemAttached (FFunctionParams 0x146d57f50, native pair 0x1459bf8e0 to exec
+//   0x14115d960, static, 0x40 bytes): SystemTemplate +0x0,
+//   AttachToComponent +0x8, AttachPointName +0x10, Location +0x18, Rotation +0x24, LocationType +0x30, bAutoDestroy
+//   +0x31, bAutoActivate +0x32, PoolingMethod +0x33, bPreCullCheck +0x34, ReturnValue +0x38.
+// - GameplayStatics.SpawnEmitterAttached (FFunctionParams 0x146e34ff0, native pair 0x14655a940 to exec 0x14476b5d0,
+//   static, 0x48 bytes):
+//   EmitterTemplate +0x0, AttachToComponent +0x8, AttachPointName +0x10, Location +0x18, Rotation +0x24, Scale +0x30,
+//   LocationType +0x3c, bAutoDestroy +0x3d, PoolingMethod +0x3e, bAutoActivate +0x3f, ReturnValue +0x40.
+// - ParticleSystemComponent.BeginTrails (FFunctionParams 0x146e5aca0, native pair 0x146604640 to exec 0x1448bbb30,
+//   0x18 bytes): InFirstSocketName +0x0, InSecondSocketName +0x8, InWidthMode +0x10, InWidth +0x14.
+//   ParticleSystemComponent.EndTrails (FFunctionParams 0x146e5ad40, native pair 0x146604660 to exec 0x1448bbb10,
+//   no parms: it steps the frame's code past its end and jumps to the body with the component). The design's
+//   lead 0x146604650 names CreateNamedDynamicMaterialInstance (exec 0x1448bb6d0), not EndTrails.
+// - Enums (FEnumParams): EAttachLocation 0x146d4a8a0 KeepRelativeOffset 0; ENCPoolMethod 0x146d2cbb0 None 0;
+//   EPSCPoolMethod 0x146d4fb20 None 0; ETrailWidthMode 0x146d4ada0 FromCentre 0, FromFirst 1, FromSecond 2 (the
+//   table's width_mode).
+// The footstep set and play calls: online/mmo/bodies/footstep.h.
 namespace coop::pose {
 namespace {
 namespace mb = coop::mmo::bodies;
@@ -79,6 +104,54 @@ struct RealmStopParms {
   uint64_t montage = 0;
 };
 static_assert(offsetof(RealmStopParms, montage) == 0x8 && sizeof(RealmStopParms) == 0x10);
+// The sounds and effects' parms (offsets above). Each spawn attaches to its parent with KeepRelativeOffset (0), auto
+// destroyed, never pooled; a sound stops when its parent goes.
+struct RealmSoundParms {
+  uint64_t sound = 0, parent = 0;
+  int32_t socket_index = 0, socket_number = 0;
+  float location[3] = {0, 0, 0}, rotation[3] = {0, 0, 0};
+  uint8_t location_type = 0, stop_with_parent = 1;
+  float volume = 1, pitch = 1, start = 0;
+  uint64_t attenuation = 0, concurrency = 0;
+  uint8_t auto_destroy = 1;
+  uint64_t component = 0;
+};
+static_assert(offsetof(RealmSoundParms, socket_index) == 0x10 && offsetof(RealmSoundParms, location) == 0x18 &&
+              offsetof(RealmSoundParms, rotation) == 0x24 && offsetof(RealmSoundParms, location_type) == 0x30 &&
+              offsetof(RealmSoundParms, stop_with_parent) == 0x31 && offsetof(RealmSoundParms, volume) == 0x34 &&
+              offsetof(RealmSoundParms, start) == 0x3c && offsetof(RealmSoundParms, attenuation) == 0x40 &&
+              offsetof(RealmSoundParms, auto_destroy) == 0x50 && offsetof(RealmSoundParms, component) == 0x58 &&
+              sizeof(RealmSoundParms) == 0x60);
+struct RealmSystemParms {
+  uint64_t system = 0, parent = 0;
+  int32_t socket_index = 0, socket_number = 0;
+  float location[3] = {0, 0, 0}, rotation[3] = {0, 0, 0};
+  uint8_t location_type = 0, auto_destroy = 1, auto_activate = 1, pooling = 0, pre_cull = 1;
+  uint64_t component = 0;
+};
+static_assert(offsetof(RealmSystemParms, location) == 0x18 && offsetof(RealmSystemParms, rotation) == 0x24 &&
+              offsetof(RealmSystemParms, location_type) == 0x30 && offsetof(RealmSystemParms, pooling) == 0x33 &&
+              offsetof(RealmSystemParms, pre_cull) == 0x34 && offsetof(RealmSystemParms, component) == 0x38 &&
+              sizeof(RealmSystemParms) == 0x40);
+struct RealmEmitterParms {
+  uint64_t emitter = 0, parent = 0;
+  int32_t socket_index = 0, socket_number = 0;
+  float location[3] = {0, 0, 0}, rotation[3] = {0, 0, 0}, scale[3] = {1, 1, 1};
+  uint8_t location_type = 0, auto_destroy = 1, pooling = 0, auto_activate = 1;
+  uint64_t component = 0;
+};
+static_assert(offsetof(RealmEmitterParms, scale) == 0x30 && offsetof(RealmEmitterParms, location_type) == 0x3c &&
+              offsetof(RealmEmitterParms, pooling) == 0x3e && offsetof(RealmEmitterParms, auto_activate) == 0x3f &&
+              offsetof(RealmEmitterParms, component) == 0x40 && sizeof(RealmEmitterParms) == 0x48);
+struct RealmBeginTrailsParms {
+  int32_t first_index = 0, first_number = 0, second_index = 0, second_number = 0;
+  uint8_t width_mode = 0;
+  float width = 1;
+};
+static_assert(offsetof(RealmBeginTrailsParms, second_index) == 0x8 &&
+              offsetof(RealmBeginTrailsParms, width_mode) == 0x10 && offsetof(RealmBeginTrailsParms, width) == 0x14 &&
+              sizeof(RealmBeginTrailsParms) == 0x18);
+constexpr uint8_t kRealmTargetWeapon = 0x04; // shows_table.h flags bit 2: the key goes on the weapon.
 constexpr float kRealmTopSpeed = 800;         // IdleRun_BS_Peaceful's Speed axis (its pak data).
 constexpr uint32_t kRealmDisplayMax = 1 << 20; // coop-realm-display.txt: 256 bodies and every clip line fit.
 
@@ -137,6 +210,27 @@ std::array<int32_t, 4096> realm_clip_index{}, realm_clip_serial{};
 mb::Replay realm_replay;
 mb::View realm_view;
 uint16_t realm_jump_clip = 0, realm_double_clip = 0; // Ids 1 and 2 on a single-node body.
+// Sounds and effects (DESIGN 10.10): the keys of shows, the display's assets and sockets as checked (realm_fx), the
+// UFunctions and default objects, each body's sword, the trails' components, last frame's audible slots, the footsteps.
+struct RealmObject {
+  uint64_t object = 0;
+  int32_t index = 0, serial = 0;
+};
+mb::ShowKeys realm_keys;
+mb::Display realm_fx; // Only its assets (alive, named as their path) and socks.
+std::array<RealmObject, 4096> realm_fx_assets{};
+struct RealmFxCalls {
+  RealmObject sound, system, emitter, begin, end, gameplay, niagara;
+} realm_fx_calls;
+std::array<RealmObject, mb::kSlots> realm_weapons{};
+std::array<RealmObject, mb::ShowKeys::kTrails> realm_trails{};
+mb::Audible realm_heard;
+mb::FootCap realm_foot_cap;
+std::atomic<uint32_t> realm_count_fx{0}, realm_count_fx_capped{0}, realm_count_fx_missing{0}, realm_count_steps{0},
+    realm_count_steps_capped{0};
+std::array<std::atomic<uint16_t>, mb::ShowKeys::kNeed> realm_fx_need{};
+std::atomic<uint32_t> realm_fx_need_count{0};
+uint32_t realm_steps = 0;
 
 
 // The object still the one first seen: alive at its index with its serial.
@@ -171,6 +265,59 @@ bool realm_fname_is(const mb::DisplaySlot &n, const char *want) {
 void realm_show(RealmBody &b, bool hidden) {
   game_function<RealmSetHidden>(kRealmSetHidden)(at<uint64_t>(b.actor + kRealmRoot), hidden, kRealmPropagate);
   b.hidden_now = hidden;
+}
+// An object of the display alive and named want, kept with its index and serial; else none.
+RealmObject realm_object(uint64_t object, const char *want) {
+  RealmObject o;
+  if (object && pilot::live(acts_read, objects, object, &o.index, &o.serial) && realm_named(object, want))
+    o.object = object;
+  else if (object)
+    ++realm_count_refused;
+  return o;
+}
+// The sounds and effects' lines (DESIGN 10.10): each asset alive and named as its path's object, each socket FName
+// naming its kShowSockets row, the UFunctions and default objects named, each sword alive on its body's actor.
+void realm_take_fx(const mb::Display &d) {
+  constexpr size_t kAssets = sizeof(mb::kShowAssets) / sizeof(mb::kShowAssets[0]);
+  constexpr size_t kSockets = sizeof(mb::kShowSockets) / sizeof(mb::kShowSockets[0]);
+  realm_fx_assets.fill(RealmObject());
+  realm_fx.assets.assign(std::min(d.assets.size(), kAssets), 0);
+  for (size_t i = 1; i < realm_fx.assets.size(); ++i) {
+    const std::string_view path = mb::kShowAssets[i];
+    const size_t dot = path.rfind('.');
+    if (!d.assets[i] || dot == std::string_view::npos)
+      continue;
+    const std::string name(path.substr(dot + 1));
+    realm_fx_assets[i] = realm_object(d.assets[i], name.c_str());
+    realm_fx.assets[i] = realm_fx_assets[i].object;
+  }
+  realm_fx.socks.assign(std::min(d.socks.size(), kSockets), mb::DisplaySlot());
+  for (size_t i = 1; i < realm_fx.socks.size(); ++i)
+    if (d.socks[i].has) {
+      if (realm_fname_is(d.socks[i], mb::kShowSockets[i]))
+        realm_fx.socks[i] = d.socks[i];
+      else
+        ++realm_count_refused;
+    }
+  RealmFxCalls &c = realm_fx_calls;
+  c.sound = realm_object(d.fx.sound, "SpawnSoundAttached");
+  c.system = realm_object(d.fx.system, "SpawnSystemAttached");
+  c.emitter = realm_object(d.fx.emitter, "SpawnEmitterAttached");
+  c.begin = realm_object(d.fx.begin, "BeginTrails");
+  c.end = realm_object(d.fx.end, "EndTrails");
+  c.gameplay = realm_object(d.fx.gameplay, "Default__GameplayStatics");
+  c.niagara = realm_object(d.fx.niagara, "Default__NiagaraFunctionLibrary");
+  realm_weapons.fill(RealmObject());
+  for (const mb::DisplayWeapon &w : d.weapons) {
+    const RealmBody &b = realm_bodies[w.slot];
+    RealmObject o;
+    if (b.ok && pilot::live(acts_read, objects, w.component, &o.index, &o.serial) &&
+        at<uint64_t>(w.component + kRealmOwner) == b.actor)
+      o.object = w.component, realm_weapons[w.slot] = o;
+    else
+      ++realm_count_refused;
+  }
+  realm_keys.resolve(realm_fx);
 }
 __declspec(noinline) void realm_take(const mb::Display &d) {
   RealmAnimBP a;
@@ -223,8 +370,11 @@ __declspec(noinline) void realm_take(const mb::Display &d) {
     }
   }
   for (size_t s = 0; s < mb::kSlots; ++s)
-    if (!listed[s])
+    if (!listed[s]) {
       realm_bodies[s] = RealmBody(); // Freed by Lua: never written again.
+      realm_keys.drop(uint8_t(s));
+    }
+  realm_take_fx(d);
 }
 
 void realm_locomotion(RealmBody &b) {
@@ -337,6 +487,182 @@ void realm_play(RealmBody &b, const mb::Play &p, uint64_t now) {
   b.clip_end_us = loop || hold || !len ? 0 : now + uint64_t(len > p.start_ms ? len - p.start_ms : 0) * 1000;
 }
 
+bool realm_alive(const RealmObject &o) { return o.object && realm_still(o.object, o.index, o.serial); }
+// One show key on b's body mesh, or on its sword for a trail or a key aimed at the weapon (DESIGN 10.10). Nothing when
+// an object it needs is gone: the key is lost.
+void realm_spawn(const mb::Spawn &sp) {
+  RealmBody &b = realm_bodies[sp.slot];
+  const RealmObject &asset = realm_fx_assets[sp.asset];
+  if (!b.ok || b.hidden_now || !realm_alive(asset))
+    return;
+  uint64_t parent = b.mesh;
+  if (sp.kind == 4 || (sp.key->flags & kRealmTargetWeapon)) {
+    if (!realm_alive(realm_weapons[sp.slot]))
+      return;
+    parent = realm_weapons[sp.slot].object;
+  }
+  const mb::DisplaySlot sock = sp.sock && sp.kind != 4 ? realm_fx.socks[sp.sock] : mb::DisplaySlot();
+  const auto event = game_function<RealmProcessEvent>(kRealmProcessEvent);
+  const RealmFxCalls &c = realm_fx_calls;
+  const mb::ShowKey &key = *sp.key;
+  if (sp.kind == 2 && realm_alive(c.sound) && realm_alive(c.gameplay)) {
+    RealmSoundParms p;
+    p.sound = asset.object, p.parent = parent, p.socket_index = sock.index, p.socket_number = sock.number;
+    p.volume = key.volume, p.pitch = key.pitch;
+    event(c.gameplay.object, c.sound.object, &p);
+    ++realm_count_fx;
+  } else if (sp.kind == 3 && realm_alive(c.system) && realm_alive(c.niagara)) {
+    RealmSystemParms p;
+    p.system = asset.object, p.parent = parent, p.socket_index = sock.index, p.socket_number = sock.number;
+    std::memcpy(p.location, key.loc, sizeof p.location);
+    std::memcpy(p.rotation, key.rot, sizeof p.rotation); // Pitch, yaw, roll.
+    event(c.niagara.object, c.system.object, &p);
+    ++realm_count_fx;
+  } else if (sp.kind == 4 && realm_alive(c.emitter) && realm_alive(c.gameplay) && realm_alive(c.begin)) {
+    RealmEmitterParms p;
+    p.emitter = asset.object, p.parent = parent;
+    event(c.gameplay.object, c.emitter.object, &p);
+    RealmObject trail;
+    if (p.component && pilot::live(acts_read, objects, p.component, &trail.index, &trail.serial)) {
+      trail.object = p.component;
+      realm_trails[sp.trail] = trail;
+      RealmBeginTrailsParms t;
+      const mb::DisplaySlot &first = realm_fx.socks[sp.sock], &second = realm_fx.socks[sp.sock2];
+      t.first_index = first.index, t.first_number = first.number;
+      t.second_index = second.index, t.second_number = second.number;
+      t.width_mode = key.width_mode;
+      event(trail.object, c.begin.object, &t);
+      ++realm_count_fx;
+    }
+  }
+}
+// A trail's EndTrails, only while its component is the one it began on.
+void realm_end_trail(const mb::EndTrail &e) {
+  RealmObject &t = realm_trails[e.trail];
+  if (realm_alive(t) && realm_alive(realm_fx_calls.end)) {
+    uint64_t none = 0; // EndTrails has no parms.
+    game_function<RealmProcessEvent>(kRealmProcessEvent)(t.object, realm_fx_calls.end.object, &none);
+  }
+  t = RealmObject();
+}
+// One footstep of an audible body with her own EVE's footstep set (online/mmo/bodies/footstep.h).
+void realm_footstep(const mb::FootRing::Step &step, uint64_t now) {
+  const RealmBody *body = nullptr;
+  for (uint8_t i = 0; i < realm_heard.n; ++i) {
+    const RealmBody &b = realm_bodies[realm_heard.slots[i]];
+    if (b.ok && !b.hidden_now && b.actor == step.owner)
+      body = &b;
+  }
+  if (!body)
+    return; // Not audible any more.
+  if (!realm_foot_cap.admit(now)) {
+    ++realm_count_steps_capped;
+    return;
+  }
+  const uint64_t her = realm_her.load(std::memory_order_relaxed);
+  if (!her || !pilot::live(acts_read, objects, her) || !pilot::live(acts_read, objects, step.notify))
+    return;
+  const uint64_t key = at<uint64_t>(step.notify + mb::kFootNotifyKey);
+  if (!key)
+    return;
+  const int32_t which = game_function<mb::FootFindSet>(mb::kFootFindSet)(
+      static_cast<uintptr_t>(her + mb::kFootSets), 0, at<int32_t>(her + mb::kFootSetCount));
+  const uint64_t set =
+      which < 0 ? at<uint64_t>(her + mb::kFootDefaultSet)
+                : game_function<mb::FootSetOf>(mb::kFootSetOf)(at<uintptr_t>(at<uint64_t>(her + mb::kFootSets) +
+                                                                             uint64_t(which) * 16));
+  if (!game::plausible(set))
+    return;
+  int32_t found = -1;
+  game_function<mb::FootFindKey>(mb::kFootFindKey)(static_cast<uintptr_t>(set + mb::kFootMap), &found, key);
+  if (found < 0)
+    return;
+  const uint64_t value = at<uint64_t>(set + mb::kFootMap) + uint64_t(found) * mb::kFootEntry + mb::kFootValue;
+  const uint64_t table = at<uint64_t>(value + mb::kFootValueTable);
+  if (!game::plausible(table))
+    return;
+  const auto record_of = game_function<mb::FootSurfaceRecord>(mb::kFootSurfaceRecord);
+  const uint64_t record = mb::surface_record([&](uint8_t s) { return uint64_t(record_of(table, s)); },
+                                             at<uint32_t>(her + mb::kFootSurface));
+  if (!record)
+    return;
+  const uint64_t sounds = at<uint64_t>(record + mb::kFootRecordSounds);
+  const int32_t count = std::min(at<int32_t>(record + mb::kFootRecordCount), mb::kFootSoundsMax);
+  const float volume = at<float>(step.notify + mb::kFootNotifyVolume) * at<float>(value + mb::kFootValueVolume);
+  const float pitch = at<float>(step.notify + mb::kFootNotifyPitch) * at<float>(value + mb::kFootValuePitch);
+  const float location[3] = {float(body->drawn.x) + at<float>(value + mb::kFootValuePlace),
+                             float(body->drawn.y) + at<float>(value + mb::kFootValuePlace + 4),
+                             float(body->drawn.z) + at<float>(value + mb::kFootValuePlace + 8)};
+  const float rotator[3] = {0, 0, 0};
+  const uint32_t none = at<uint32_t>(base + (mb::kFootNoneName - game::kImageBase));
+  const uintptr_t actor = static_cast<uintptr_t>(body->actor);
+  for (int32_t k = 0; game::plausible(sounds) && k < count; ++k) {
+    const uintptr_t sound = at<uintptr_t>(sounds + uint64_t(k) * 8);
+    if (!game::plausible(sound))
+      continue;
+    const uintptr_t comp =
+        game_function<mb::FootMakeSound>(mb::kFootMakeSound)(actor, sound, 1.f, 1.f, 0, false, 1, actor, false);
+    if (!comp)
+      continue;
+    game_function<mb::FootPlaceSound>(mb::kFootPlaceSound)(comp, location, rotator, false, 0, 0);
+    *reinterpret_cast<uint64_t *>(comp + mb::kFootClassOverride) = at<uint64_t>(record + mb::kFootRecordClass);
+    *reinterpret_cast<uint64_t *>(comp + mb::kFootAttenuation) = at<uint64_t>(record + mb::kFootRecordAttenuation);
+    game_function<mb::FootSetFloat>(mb::kFootSetVolume)(comp, volume);
+    game_function<mb::FootSetFloat>(mb::kFootSetPitch)(comp, pitch);
+    if (at<uint8_t>(value + mb::kFootValueAttach))
+      game_function<mb::FootAttachSound>(mb::kFootAttachSound)(
+          comp, static_cast<uintptr_t>(body->mesh),
+          reinterpret_cast<const uint8_t *>(base + (mb::kFootAttachRules - game::kImageBase)),
+          at<uint64_t>(value + mb::kFootValueSocket));
+    const uint64_t params = at<uint64_t>(step.notify + mb::kFootNotifyParams);
+    const int32_t n_params = std::min(at<int32_t>(step.notify + mb::kFootNotifyParamCount), 8);
+    for (int32_t j = 0; game::plausible(params) && j < n_params; ++j) {
+      const uint64_t at_j = params + uint64_t(j) * mb::kFootParamBytes;
+      if (at<uint32_t>(at_j) != none || at<uint32_t>(at_j + 4))
+        game_function<mb::FootSetIntParam>(mb::kFootSetIntParam)(comp, at<uint64_t>(at_j), at<int32_t>(at_j + 8));
+    }
+    reinterpret_cast<mb::FootPlay>(at<uintptr_t>(at<uintptr_t>(comp) + mb::kFootPlaySlot))(comp, 0.f);
+  }
+  ++realm_steps;
+}
+// After the gate's sets: the audible slots this frame. A body that left them drops its keys and ends its trails; the
+// trails whose time ran out end; the keys due start (4 a frame); the footsteps of audible bodies play (32 a second).
+void realm_fx_frame(const mb::Body *listed, size_t n, uint64_t now) {
+  mb::Audible heard;
+  const uint8_t k = realm_gate.n_audible.load(std::memory_order_acquire);
+  for (uint8_t i = 0; i < k && i < mb::kAudible; ++i) {
+    const uint64_t actor = realm_gate.audible[i].load(std::memory_order_relaxed);
+    for (size_t j = 0; j < n; ++j)
+      if (listed[j].actor == actor && heard.n < heard.slots.size())
+        heard.slots[heard.n++] = listed[j].slot;
+  }
+  mb::EndTrail ends[mb::ShowKeys::kTrails];
+  for (uint8_t i = 0; i < realm_heard.n; ++i)
+    if (!heard.has(realm_heard.slots[i])) {
+      const size_t e = realm_keys.leave(realm_heard.slots[i], ends);
+      for (size_t t = 0; t < e; ++t)
+        realm_end_trail(ends[t]);
+    }
+  realm_heard = heard;
+  const size_t over = realm_keys.ended(now, ends, mb::ShowKeys::kTrails);
+  for (size_t t = 0; t < over; ++t)
+    realm_end_trail(ends[t]);
+  mb::Spawn spawns[mb::ShowKeys::kPerFrame];
+  const size_t due = realm_keys.due(now, realm_fx, heard, spawns, mb::ShowKeys::kPerFrame);
+  for (size_t i = 0; i < due; ++i)
+    realm_spawn(spawns[i]);
+  mb::FootRing::Step step;
+  while (realm_feet.pop(step))
+    realm_footstep(step, now);
+  realm_count_fx_capped = realm_keys.capped(), realm_count_fx_missing = realm_keys.missing();
+  realm_count_steps = realm_steps;
+  uint16_t need[mb::ShowKeys::kNeed];
+  const size_t needs = realm_keys.need(need, mb::ShowKeys::kNeed);
+  for (size_t i = 0; i < needs; ++i)
+    realm_fx_need[i].store(need[i], std::memory_order_relaxed);
+  realm_fx_need_count.store(uint32_t(needs), std::memory_order_release);
+}
+
 __declspec(noinline) void realm_bodies_frame() {
   const uint64_t now = clock_us();
   if (realm_bodies_m.try_lock()) {
@@ -358,9 +684,11 @@ __declspec(noinline) void realm_bodies_frame() {
       if (s.who != realm_slot_who[i]) { // Another player has the slot: no old move or place carries over.
         realm_slot_who[i] = s.who;
         realm_replay.drop(uint8_t(i));
+        realm_keys.drop(uint8_t(i));
         realm_samples[i].clear();
       } else if (s.act_epoch != realm_slot_epoch[i]) { // The session forgot the slot's aseq (a mid re-entry).
         realm_replay.drop(uint8_t(i));
+        realm_keys.cut(uint8_t(i));
       }
       realm_slot_epoch[i] = s.act_epoch;
       if (!s.tier)
@@ -370,7 +698,17 @@ __declspec(noinline) void realm_bodies_frame() {
       sample.stamp_us = s.stamp_us, sample.x = s.x, sample.y = s.y, sample.z = s.z, sample.yaw = s.yaw;
       sample.vx = s.vx, sample.vy = s.vy, sample.vz = s.vz;
       realm_samples[i].push(sample);
-      realm_replay.on_record(uint8_t(i), s.act, s.act_arrival_us, s.act_age, s.half_rtt_ms, now, d_us);
+      if (realm_replay.on_record(uint8_t(i), s.act, s.act_arrival_us, s.act_age, s.half_rtt_ms, now, d_us)) {
+        realm_keys.cut(uint8_t(i)); // A newer move: the last show's waiting keys go.
+        const mb::ShowRow *row = s.act.arg & coop::mmo::acts::kArgShow ? mb::show_row(s.act.action) : nullptr;
+        if (row && !row->first_clip) { // A show with no clip: its keys from when its record says it started.
+          const int64_t lead =
+              mb::Replay::lead_us(s.act, s.act_arrival_us, s.act_age, s.half_rtt_ms, now, d_us);
+          const uint64_t back = uint64_t(lead < 0 ? -lead : 0);
+          realm_keys.start(uint8_t(i), s.act.action,
+                           lead >= 0 ? now + uint64_t(lead) : now > back ? now - back : 0);
+        }
+      }
     }
     realm_count_slots = slots;
   }
@@ -389,6 +727,7 @@ __declspec(noinline) void realm_bodies_frame() {
       continue;
     if (!realm_still(b.actor, b.actor_index, b.actor_serial) || !realm_still(b.mesh, b.mesh_index, b.mesh_serial)) {
       b = RealmBody(); // Gone under us (a map change): never written again.
+      realm_keys.drop(uint8_t(i));
       continue;
     }
     const mb::BodySlot &s = realm_slots[i];
@@ -437,10 +776,14 @@ __declspec(noinline) void realm_bodies_frame() {
   for (size_t k = 0; k < due; ++k) {
     RealmBody &b = realm_bodies[plays[k].slot];
     // A body gone or hidden drops its move; a simple body (either tier says so) plays none (DESIGN 10.4).
-    if (b.ok && !b.hidden_now && b.tier != 2 && realm_slots[plays[k].slot].tier != 2)
+    if (b.ok && !b.hidden_now && b.tier != 2 && realm_slots[plays[k].slot].tier != 2) {
       realm_play(b, plays[k], now);
+      if (plays[k].show) // The show's first clip starts: its keys count from it.
+        realm_keys.start(plays[k].slot, plays[k].show, now - std::min<uint64_t>(now, plays[k].start_ms * 1000ull));
+    }
   }
   realm_gate_sets(listed.data(), n, realm_view);
+  realm_fx_frame(listed.data(), n, now);
   realm_count_drawn = full + simple, realm_count_full = full, realm_count_simple = simple;
   realm_count_plays = realm_replay.plays(), realm_count_skipped = realm_replay.skipped();
   realm_count_late = realm_replay.late_ms(), realm_count_gaps = realm_replay.gaps();
@@ -518,21 +861,30 @@ std::string realm_bodies_ask(const coop::Request &r) {
 }
 // The realm_bodies line, with its fault once.
 std::string realm_bodies_status() {
-  if (!realm_count_slots && !realm_count_drawn && !realm_hooks_held && !realm_need_count)
+  if (!realm_count_slots && !realm_count_drawn && !realm_hooks_held && !realm_need_count && !realm_fx_need_count)
     return std::string(); // Nothing drawn, nothing asked: no line.
-  char line[400];
+  char line[512];
   int len = std::snprintf(line, sizeof line,
                           "realm_bodies slots=%u drawn=%u full=%u simple=%u audible=%u plays=%u skipped=%u gate=%u "
-                          "refused=%u hooks=%u rb_late=%u rb_gap=%u rb_need=",
+                          "refused=%u hooks=%u fx=%u fx_capped=%u fx_missing=%u steps=%u steps_capped=%u "
+                          "rb_late=%u rb_gap=%u rb_need=",
                           unsigned(realm_count_slots), unsigned(realm_count_drawn), unsigned(realm_count_full),
                           unsigned(realm_count_simple), unsigned(realm_count_audible), unsigned(realm_count_plays),
                           unsigned(realm_count_skipped), unsigned(realm_gate_swallowed), unsigned(realm_count_refused),
-                          unsigned(realm_hooks_held), unsigned(realm_count_late), unsigned(realm_count_gaps));
+                          unsigned(realm_hooks_held), unsigned(realm_count_fx), unsigned(realm_count_fx_capped),
+                          unsigned(realm_count_fx_missing), unsigned(realm_count_steps),
+                          unsigned(realm_count_steps_capped), unsigned(realm_count_late), unsigned(realm_count_gaps));
   std::string out(line, size_t(std::max(len, 0)));
   const uint32_t needs = std::min<uint32_t>(realm_need_count.load(std::memory_order_acquire), mb::Replay::kNeed);
   for (uint32_t k = 0; k < needs; ++k)
     out += (k ? "," : "") + std::to_string(realm_need_ids[k].load(std::memory_order_relaxed));
   if (!needs)
+    out += "-";
+  out += " rb_fx="; // Show key assets to load (an index into shows.lua's assets each).
+  const uint32_t fx = std::min<uint32_t>(realm_fx_need_count.load(std::memory_order_acquire), mb::ShowKeys::kNeed);
+  for (uint32_t k = 0; k < fx; ++k)
+    out += (k ? "," : "") + std::to_string(realm_fx_need[k].load(std::memory_order_relaxed));
+  if (!fx)
     out += "-";
   return out;
 }

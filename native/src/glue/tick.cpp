@@ -345,9 +345,11 @@
 #include "online/mmo/acts/outfit.h" // Her outfit's walk and watch.
 #include "online/mmo/bodies/clips_table.h" // clip_id, show_id, show_row.
 #include "online/mmo/bodies/display.h"     // The realm bodies' game part (online/mmo/bodies/bodies_game.inc).
+#include "online/mmo/bodies/footstep.h"    // Her footstep set's sounds on audible bodies.
 #include "online/mmo/bodies/notify.h"
 #include "online/mmo/bodies/replay.h"
 #include "online/mmo/bodies/rules.h"
+#include "online/mmo/bodies/showkeys.h"    // The shows' sound, Niagara and trail keys.
 #include "online/mmo/bodies/smooth.h"
 #include "game/travel.h"
 #include "glue/tick.h"

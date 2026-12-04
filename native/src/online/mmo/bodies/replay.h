@@ -5,9 +5,10 @@
 // modulo 256; a jump of more than 1 is counted as a gap). A newer record's elapsed time is e = ago + 4 x age + half rtt
 // plus the wait since its arrival. Moves follow the draw delay D of the positions: e < D waits D - e and starts at 0;
 // e >= D starts now at e - D (the skipped part counts in late_ms). A show id (arg bit 7) gives one play per anim key of
-// the show, each at its own time after the show's start. A newer record drops the slot's waiting plays. At most 16
-// plays leave a frame; the rest wait a frame and start later in the clip. A clip that starts past its length less
-// 150 ms is skipped unless arg says loop or hold. A clip id with no object yet is asked of Lua (need) and leaves no
+// the show, each at its own time after the show's start; the first one carries the show id (its sound, effect and
+// trail keys start with it, showkeys.h). A newer record drops the slot's waiting plays. At most 16 plays leave a
+// frame; the rest wait a frame and start later in the clip. A clip that starts past its length less 150 ms is skipped
+// unless arg says loop or hold. A clip id with no object yet is asked of Lua (need) and leaves no
 // play: the body stays on locomotion. Ids 0 (locomotion), 1 and 2 (jumps) need no object here: the game part maps
 // them. Fixed arrays, no allocation. Pure: tests/native/online/mmo/bodies/replay_test.cpp checks it.
 // A body on the realm AnimBP (DESIGN 10.3) takes each play as a montage call (montage_for): a clip goes to DefaultSlot
@@ -35,6 +36,7 @@ struct Play {
   uint32_t start_ms = 0;
   uint64_t at_us = 0;
   uint8_t arg = 0;
+  uint16_t show = 0; // The show id on the play of a show's first anim key: its keys start with it (showkeys.h).
 };
 // The tables a Replay reads: the real ones by default, fakes in the tests.
 struct ReplayTables {
@@ -85,33 +87,43 @@ public:
     return n;
   }
 
-  void on_record(uint8_t slot, const acts::Act &act, uint64_t arrival_us, uint8_t act_age, uint16_t half_rtt_ms,
+  // When a record's move starts, from now_us (below 0: it started that long ago).
+  static int64_t lead_us(const acts::Act &act, uint64_t arrival_us, uint8_t act_age, uint16_t half_rtt_ms,
+                         uint64_t now_us, uint32_t d_us) {
+    const uint64_t waited = now_us > arrival_us ? now_us - arrival_us : 0; // A clock step: never negative.
+    const int64_t e_us = int64_t((uint64_t(act.ago_ms) + 4u * act_age + half_rtt_ms) * 1000u + waited);
+    return int64_t(d_us) - e_us;
+  }
+  // A newer record of slot: its plays scheduled. False for an older or a repeated one (nothing changes).
+  bool on_record(uint8_t slot, const acts::Act &act, uint64_t arrival_us, uint8_t act_age, uint16_t half_rtt_ms,
                  uint64_t now_us, uint32_t d_us) {
     if (act.action >= resolved_.size()) // Bits 12 to 15 are zero on the wire.
-      return;
+      return false;
     if (has_[slot]) {
       const uint8_t ahead = uint8_t(act.aseq - aseq_[slot]);
       if (ahead == 0 || ahead > 127)
-        return;
+        return false;
       gaps_ += ahead - 1u;
     }
     has_[slot] = true, aseq_[slot] = act.aseq;
     forget(slot);
-    const uint64_t waited = now_us > arrival_us ? now_us - arrival_us : 0; // A clock step: never negative.
-    const int64_t e_us = int64_t((uint64_t(act.ago_ms) + 4u * act_age + half_rtt_ms) * 1000u + waited);
-    const int64_t lead_us = int64_t(d_us) - e_us; // When the move starts, from now.
+    const int64_t lead = lead_us(act, arrival_us, act_age, half_rtt_ms, now_us, d_us);
     if (!(act.arg & acts::kArgShow)) {
-      schedule(slot, act.action, act.arg, lead_us, now_us);
-      return;
+      schedule(slot, act.action, act.arg, lead, now_us, 0);
+      return true;
     }
     const ShowRow *row = t_.show(act.action);
     if (!row)
-      return;
+      return true;
+    uint16_t show = act.action; // On the first anim key's play only.
     for (uint16_t k = 0; k < row->key_count; ++k) {
       const ShowKey &key = t_.keys[row->first_key + k];
-      if (key.kind == 1 && key.clip)
-        schedule(slot, key.clip, act.arg, lead_us + int64_t(key.at_ms) * 1000, now_us);
+      if (key.kind == 1 && key.clip) {
+        schedule(slot, key.clip, act.arg, lead + int64_t(key.at_ms) * 1000, now_us, show);
+        show = 0;
+      }
     }
+    return true;
   }
 
   // The plays due at now_us, earliest first, at most max and 16 a frame.
@@ -164,9 +176,9 @@ private:
       if (used_[i] && pending_[i].slot == slot)
         used_[i] = false;
   }
-  void schedule(uint8_t slot, uint16_t action, uint8_t arg, int64_t lead_us, uint64_t now_us) {
+  void schedule(uint8_t slot, uint16_t action, uint8_t arg, int64_t lead_us, uint64_t now_us, uint16_t show) {
     Play p;
-    p.slot = slot, p.action = action, p.arg = arg;
+    p.slot = slot, p.action = action, p.arg = arg, p.show = show;
     if (lead_us >= 0)
       p.at_us = now_us + uint64_t(lead_us);
     else

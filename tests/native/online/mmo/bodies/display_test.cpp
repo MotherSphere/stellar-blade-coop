@@ -85,5 +85,47 @@ int main() {
       assert(d.gen == 9);
     }
   }
+  { // Sounds and effects' lines (DESIGN 10.10): the five UFunctions, the two default objects, assets, sockets, weapons.
+    Display d;
+    assert(parse_display("gen 4\n"
+                         "fn sound 0x8000\n"
+                         "fn system 0x8100\n"
+                         "fn emitter 0x8200\n"
+                         "fn begin 0x8300\n"
+                         "fn end 0x8400\n"
+                         "cdo gameplay 0x9000\n"
+                         "cdo niagara 0x9100\n"
+                         "asset 3 0xa000\n"
+                         "asset 689 0xa100\n"
+                         "sock 16 5120 0\n"
+                         "sock 26 7001 2\n"
+                         "weapon 7 0xb000\n"
+                         "body 7 1 0x10 0x20 0x30 f\n",
+                         d));
+    assert(d.fx.sound == 0x8000 && d.fx.system == 0x8100 && d.fx.emitter == 0x8200 && d.fx.begin == 0x8300 &&
+           d.fx.end == 0x8400 && d.fx.gameplay == 0x9000 && d.fx.niagara == 0x9100);
+    assert(d.asset(3) == 0xa000 && d.asset(689) == 0xa100 && d.asset(4) == 0 && d.asset(0) == 0 && d.asset(4000) == 0);
+    assert(d.sock(16) && d.socks[16].index == 5120 && d.socks[16].number == 0 && d.sock(26) &&
+           d.socks[26].number == 2 && !d.sock(17) && !d.sock(0) && !d.sock(200));
+    assert(d.weapons.size() == 1 && d.weapons[0].slot == 7 && d.weapons[0].component == 0xb000);
+    Display none;
+    assert(parse_display("gen 1\n", none) && !none.fx.sound && !none.asset(3) && !none.sock(16) && none.weapons.empty());
+    const char *bad[] = {
+        "gen 5\nfn shout 0x8000\n",           // An unknown function.
+        "gen 5\ncdo engine 0x9000\n",         // Only gameplay and niagara.
+        "gen 5\nasset 0 0xa000\n",            // Index 0 is none.
+        "gen 5\nasset 4096 0xa000\n",
+        "gen 5\nasset 3 0x0\n",
+        "gen 5\nsock 0 5120 0\n",
+        "gen 5\nsock 16 0 0\n",               // FName index 0 is None.
+        "gen 5\nsock 16 5120\n",              // A word short.
+        "gen 5\nweapon 7 0xb000\nweapon 7 0xb100\n", // A slot twice.
+        "gen 5\nweapon 256 0xb000\n",
+    };
+    for (const char *t : bad) {
+      assert(!parse_display(t, d));
+      assert(d.gen == 4 && d.fx.sound == 0x8000);
+    }
+  }
   std::puts("online/mmo/bodies display_test ok");
 }
