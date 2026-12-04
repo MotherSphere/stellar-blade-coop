@@ -1,5 +1,5 @@
 {
-  "about": "Mother Sphere's hair (CH_NPC_Motherspier_Body slot MI_CH_NPC_Motherspier_Hair01): five strands on Bip001-Head, rebound on SB's EVE_HR_Nier_03 rig (Kaya's). Chains by place in SBHair's frame (+X back, +Y left, Z up; night-ms/place.py): back Bc (10 bones, 85 cm, middle) -> Ab-Long-Bk-B-01 (middle back, 61 cm); L and R (76.5 cm, y +-6.4) -> Ab-Long-L-A-01, Ab-Long-R-A-01 (y +-6.1); front locks HairFr L/R (6 bones, 40 cm, x -3.8, y +-6.8) -> Ab-Long-L-B-01, Ab-Long-R-B-01 (CHARS.md; the rig has no long front chain, its Side and Front chains are 10-23 cm).",
+  "about": "Mother Sphere's hair (CH_NPC_Motherspier_Body slot MI_CH_NPC_Motherspier_Hair01): five strands on Bip001-Head, rebound on SB's EVE_HR_Nier_03 rig (Kaya's). Chains by place in SBHair's frame (+X back, +Y left, Z up; night-ms/place.py): back Bc (10 bones, 85 cm, middle) -> Ab-Long-Bk-B-01 (middle back, 61 cm); L and R (76.5 cm, y +-6.4) -> Ab-Long-L-A-01, Ab-Long-R-A-01 (y +-6.1), with 0.4 of the weight of their top 22 cm on Ab-Side-L-D-01 and Ab-Side-R-C-01 (Kaya's side chains); front locks HairFr L/R (6 bones, 40 cm, x -3.8, y +-6.8) -> Ab-Side-L-A-01, Ab-Side-R-A-01 at their own 17.8 and 17.1 cm, the lower 22 to 23 cm rigid on their last bone. The Side chains take half of a head turn as lag, the Long chains a fifth (motion audit). On Ab-Long-L-B/R-B the front locks rested 12-13 cm inside the rig's head capsules; on the Side chains they rest 0.3 cm (left) and 0.6 cm (right) outside.",
   "asset": "SBO_MotherSphere_Hair",
   "from": "MI_CH_NPC_Motherspier_Hair01",
   "slots": [
@@ -22,9 +22,27 @@
   },
   "chains": {
     "Ab-Bc-Hair01": "Ab-Long-Bk-B-01",
-    "Ab-L-Hair01": "Ab-Long-L-A-01",
-    "Ab-R-Hair01": "Ab-Long-R-A-01",
-    "Ab-L-HairFr01": "Ab-Long-L-B-01",
-    "Ab-R-HairFr01": "Ab-Long-R-B-01"
+    "Ab-L-Hair01": {
+      "to": "Ab-Long-L-A-01",
+      "also": {
+        "to": "Ab-Side-L-D-01",
+        "share": 0.4
+      }
+    },
+    "Ab-R-Hair01": {
+      "to": "Ab-Long-R-A-01",
+      "also": {
+        "to": "Ab-Side-R-C-01",
+        "share": 0.4
+      }
+    },
+    "Ab-L-HairFr01": {
+      "to": "Ab-Side-L-A-01",
+      "own_length": true
+    },
+    "Ab-R-HairFr01": {
+      "to": "Ab-Side-R-A-01",
+      "own_length": true
+    }
   }
 }

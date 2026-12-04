@@ -33,6 +33,8 @@
 # a skeleton family's map next to it (bonemaps/<family>.json): its bones and drop apply under the map's own.
 # A map's 'chains' lays her skirt chains on the skirt chains of an EVE suit the same way (EVE's bone names), its
 # 'to_nearest_chain' bones follow the nearest of those bones, its body 'post_process_anim' goes into the manifest.
+# Opt-in chain options (README): a body chain may share its weight with a rest bone or move its bones at rest by an
+# offset; a hair chain may keep the rig chain's own length or give the top of her strand to a second rig chain.
 # A map's 'lengths' gives a Bip001 bone another segment length (cm, or {"ratio": x} of hers) in variant B: the joint
 # moves, the bones under it follow, her skin is stretched along the segment before the turn (README).
 # The script ends with a self-check and exits 1 when it fails.
@@ -189,25 +191,33 @@ def her_chain(kr, what):
         if len(kids) > 1: FAIL.append(f'{what}: {kp[-1]} branches'); break
         kp.append(kids[0])
     return kp
-def lay(pts, kp, npth):
-    """Rig bones npth at equal arc lengths on her joints pts (of her bones kp); her bone's weight goes to the rig bones by
-    the share of her span (her joint to the next) each covers, her last bone to the last rig bone."""
-    s = np.concatenate([[0.0], np.cumsum(np.linalg.norm(np.diff(pts, axis=0), axis=1))])
-    t = s[-1] * np.arange(len(npth)) / (len(npth) - 1); target, share = {}, {}
+def arc(pts): return np.concatenate([[0.0], np.cumsum(np.linalg.norm(np.diff(pts, axis=0), axis=1))])
+def lay(pts, kp, npth, t=None, top=False):
+    """Rig bones npth at equal arc lengths on her joints pts (of her bones kp), or at the arc lengths t (the rig's own
+    bone lengths); her bone's weight goes to the rig bones by the share of her span (her joint to the next) each covers,
+    the rest of her strand to the last rig bone. top: only the part of her strand the rig chain spans gets a share
+    (a share below 1, none past the chain's end)."""
+    s = arc(pts)
+    if t is None: t = s[-1] * np.arange(len(npth)) / (len(npth) - 1)
+    target, share = {}, {}
     for j, n in enumerate(npth): target[n] = np.array([np.interp(t[j], s, pts[:, a]) for a in range(3)])
     for i, k in enumerate(kp):
-        if i == len(kp) - 1: share[k] = {npth[-1]: 1.0}; continue
-        a, b = s[i], s[i + 1]; sh = {}
+        if i == len(kp) - 1 and not top: share[k] = {npth[-1]: 1.0}; continue
+        a, b = s[i], s[i + 1] if i + 1 < len(kp) else s[i]; sh = {}
         for j, n in enumerate(npth):
-            lo, hi = max(a, t[j]), min(b, t[j + 1] if j + 1 < len(npth) else np.inf)
+            lo, hi = max(a, t[j]), min(b, t[j + 1] if j + 1 < len(npth) else t[j] if top else np.inf)
             if hi > lo: sh[n] = (hi - lo) / (b - a)
-        share[k] = sh or {npth[int(np.searchsorted(t, a, 'right')) - 1]: 1.0}
+        share[k] = sh if sh or top else {npth[int(np.searchsorted(t, a, 'right')) - 1]: 1.0}
     return target, share, s[-1]
 # Body chains: {her first bone: [EVE chain root, bone count]}. The EVE bones go where her joints are (re-laid on her posed
 # joints after the rest pose); the suit post-process AnimBP named on the mesh (map body 'post_process_anim') moves them.
 # Bones of 'to_nearest_chain' (ribbons) follow the EVE chain bone nearest to their joint.
-CH, CHW = {}, {}
-for kr, (er, cnt) in MAP.get('chains', {}).items():
+# Or {her first bone: {"to": EVE chain root, "bones": count, "share": s, "rest": bone, "offset_cm": [x, y, z]}}, each key
+# but "to" and "bones" optional: share s (a number, or [top, bottom] from her chain's first joint to its end) of her chain's
+# weight goes to the chain, the rest to the EVE bone "rest"; the chain bones after the first move by offset_cm at rest.
+CH, CHW, CHW0, BLEND = {}, {}, {}, set()   # CHW0: before offset_cm; BLEND: her bones whose weight the chain shares with a rest bone
+for kr, spec in MAP.get('chains', {}).items():
+    c = dict(to=spec[0], bones=spec[1]) if isinstance(spec, list) else spec; er, cnt = c['to'], c['bones']
     if kr not in KB or er not in EI: FAIL.append(f'chains: {kr} -> {er} names a missing bone'); continue
     kp, npth = her_chain(kr, 'chains'), [er]
     while len(npth) < cnt:
@@ -217,13 +227,23 @@ for kr, (er, cnt) in MAP.get('chains', {}).items():
         if len(nx) != 1: FAIL.append(f'chains: {npth[-1]} has {len(nx)} children'); break
         npth.append(nx[0])
     if len(kp) < 2 or len(npth) < 2: FAIL.append(f'chains: {kr} or {er} is a single bone'); continue
-    tp, sh, L = lay(np.array([KBW[k][:3, 3] for k in kp]), kp, npth); CH[kr] = (kp, npth); CHW.update(tp)
+    pts = np.array([KBW[k][:3, 3] for k in kp]); off = np.array(c.get('offset_cm', [0.0, 0.0, 0.0]), float)
+    tp, sh, L = lay(pts, kp, npth); CH[kr] = (kp, npth, off); CHW0.update(tp); tp = dict(tp)
+    for n in npth[1:]: tp[n] = tp[n] + off
+    CHW.update(tp)
+    if 'share' in c:
+        if c.get('rest') not in EI: FAIL.append(f'chains: {kr} shares its weight with {c.get("rest")}, not an EVE bone'); continue
+        a, b = (c['share'], c['share']) if isinstance(c['share'], (int, float)) else c['share']; s = arc(pts)
+        for i, k in enumerate(kp):   # by the middle of her bone's span along the chain; her last bone at the end
+            f = a + (b - a) * ((s[i] + s[i + 1]) / 2 / L if i + 1 < len(kp) else 1.0)
+            sh[k] = {n: x * f for n, x in sh[k].items()}; sh[k][c['rest']] = sh[k].get(c['rest'], 0.0) + 1.0 - f; BLEND.add(k)
     for k, v in sh.items(): MAP['bones'][k] = v
-    log(f'chains: {kr} ({len(kp)} bones, {L:.1f} cm) on {er} ({len(npth)} bones)')
+    log(f'chains: {kr} ({len(kp)} bones, {L:.1f} cm) on {er} ({len(npth)} bones)'
+        + (f', share {c["share"]} (rest on {c["rest"]})' if 'share' in c else '') + (f', offset {off.tolist()} cm' if off.any() else ''))
 for k in MAP.get('to_nearest_chain', []):
     if k not in KB or not CHW: FAIL.append(f'chains: {k} has no chain to follow'); continue
-    n = min(CHW, key=lambda c: np.linalg.norm(CHW[c] - KBW[k][:3, 3])); MAP['bones'][k] = n
-    log(f'chains: {k} follows {n} ({np.linalg.norm(CHW[n] - KBW[k][:3, 3]):.1f} cm away)')
+    n = min(CHW0, key=lambda c: np.linalg.norm(CHW0[c] - KBW[k][:3, 3])); MAP['bones'][k] = n
+    log(f'chains: {k} follows {n} ({np.linalg.norm(CHW0[n] - KBW[k][:3, 3]):.1f} cm away)')
 log('rest', RESTMODE, '(variant B)' if VB else '(variant A)', '; bones placed from her rig', len(PLACED))
 
 # ---- weights read from the imported glbs ----
@@ -268,9 +288,10 @@ def remap(ob, part, g):
     for k, c in bad.items(): FAIL.append(f'{part}: {c} weights on {k}, which the map drops or does not map')
     return out, vs
 BW, BVS = remap(body, 'body', KBG); FW, FVS = remap(face, 'face', KFG) if FACE else ([], None)
+BLENDV = np.array([sum(w for k, w in ws if k in BLEND) / (sum(w for _, w in ws) or 1.0) for ws in raw_weights(KBG)])   # skirt share
 
 # ---- bones of the rebuilt armature ----
-use = set(E08) | set(E01) | set(MAP['spring']['groups']) | {n for _, npth in CH.values() for n in npth}
+use = set(E08) | set(E01) | set(MAP['spring']['groups']) | {n for _, npth, _ in CH.values() for n in npth}
 for ws in BW + FW: use |= set(ws)
 for n in list(use):
     if n not in EI: FAIL.append('target bone not in EVE skeleton: ' + n); use.discard(n); continue
@@ -466,7 +487,9 @@ if VB:
         co = np.zeros(len(ob.data.vertices) * 3); ob.data.vertices.foreach_get('co', co)
         BIND[part] = os.path.join(OUT, f'{part}.bind.npy'); np.save(BIND[part], co.reshape(-1, 3) @ C3 * 100.0)
 if CH:   # the EVE chain bones go onto her posed joints; their rotations and scales stay EVE's
-    for kr, (kp, npth) in CH.items(): CHW.update(lay(np.array([pose_point(k, KBW[k][:3, 3]) for k in kp]), kp, npth)[0])
+    for kr, (kp, npth, off) in CH.items():
+        tp = lay(np.array([pose_point(k, KBW[k][:3, 3]) for k in kp]), kp, npth)[0]
+        CHW.update({n: p + off if n != npth[0] else p for n, p in tp.items()})
     bpy.context.view_layer.objects.active = arm; bpy.ops.object.mode_set(mode='EDIT')
     for b in BONES:
         n, pn = b['name'], b['parent']
@@ -746,7 +769,7 @@ if HAIR:
     ROWS['body'], ROWS['hair'] = np.nonzero(~hm)[0], np.nonzero(hm)[0]
     before = np.zeros(len(body.data.vertices) * 3); body.data.vertices.foreach_get('co', before); before = before.reshape(-1, 3)
     keep_only(body, ~hm, ROWS['body'], 'body', before); keep_only(hair, hm, ROWS['hair'], 'hair', before)
-    BW = [BW[i] for i in ROWS['body']]
+    BW = [BW[i] for i in ROWS['body']]; BLENDV = BLENDV[ROWS['body']]
     for i in reversed(hs): body.data.materials.pop(index=i)   # faces of later slots move down one slot
     for i in reversed(range(len(bslot))):
         if i not in hs: hair.data.materials.pop(index=i)
@@ -766,15 +789,35 @@ if HAIR:
     for i, p in enumerate(HPI):
         if p >= 0: hkids[HN[p]].append(HN[i])   # bone index order: the first child is the one KawaiiPhysics aims at
     target, share = {}, {k: {v: 1.0} for k, v in HAIR['root'].items()}
-    for kr, nr in HAIR['chains'].items():
-        if kr not in KB or nr not in HI: FAIL.append(f'hair: chain {kr} -> {nr} names a missing bone'); continue
-        kp, npth = her_chain(kr, 'hair'), [nr]
+    def rig_chain(nr):
+        npth = [nr]
         while hkids[npth[-1]]: npth.append(hkids[npth[-1]][0])
         if HPI[HI[nr]] < 0 or HN[HPI[HI[nr]]] not in HAIR['root'].values(): FAIL.append(f'hair: {nr} does not hang from the root bone')
+        return npth
+    def own(npth):   # the rig chain's own bone lengths, as arc lengths from its first bone
+        return np.concatenate([[0.0], np.cumsum([np.linalg.norm(ref_local(hj, HI[n])[0]) for n in npth[1:]])])
+    # A chain is "her bone": "rig chain root", or {"to": root, "own_length": true, "also": {"to": root, "share": s}}.
+    # own_length: the rig chain keeps its bone lengths from her first joint; her strand past its end goes to its last bone.
+    # also: a second rig chain at its own lengths on the top of her strand takes share s of the weight it spans.
+    for kr, spec in HAIR['chains'].items():
+        c = {'to': spec} if isinstance(spec, str) else spec; nr = c['to']; al = c.get('also')
+        if kr not in KB or nr not in HI or (al and al['to'] not in HI): FAIL.append(f'hair: chain {kr} -> {spec} names a missing bone'); continue
+        kp, npth = her_chain(kr, 'hair'), rig_chain(nr)
         if len(npth) < 2 or len(kp) < 2: FAIL.append(f'hair: {kr} or {nr} is a single bone'); continue
-        pts = np.array([(T @ np.append(pose_point(k, KBW[k][:3, 3]), 1.0))[:3] for k in kp])
-        tp, sh, L = lay(pts, kp, npth); target.update(tp); share.update(sh)
-        log(f'hair: {kr} ({len(kp)} bones, {L:.1f} cm) on {nr} ({len(npth)} bones)')
+        pts = np.array([(T @ np.append(pose_point(k, KBW[k][:3, 3]), 1.0))[:3] for k in kp]); L = arc(pts)[-1]
+        t = own(npth) if c.get('own_length') else None
+        if t is not None and t[-1] > L: FAIL.append(f'hair: {nr} ({t[-1]:.1f} cm) is longer than her strand {kr} ({L:.1f} cm)'); continue
+        tp, sh, L = lay(pts, kp, npth, t); target.update(tp)
+        if al:
+            ap = rig_chain(al['to']); ta = own(ap)
+            if ta[-1] > L: FAIL.append(f'hair: {al["to"]} ({ta[-1]:.1f} cm) is longer than her strand {kr} ({L:.1f} cm)'); continue
+            tq, sq, _ = lay(pts, kp, ap, ta, top=True); target.update(tq); f = float(al['share'])
+            for k in kp:
+                inside = sum(sq[k].values())
+                sh[k] = {**{n: x * (1 - f * inside) for n, x in sh[k].items()}, **{n: x * f for n, x in sq[k].items()}}
+        share.update(sh)
+        log(f'hair: {kr} ({len(kp)} bones, {L:.1f} cm) on {nr} ({len(npth)} bones' + (f', its own {t[-1]:.1f} cm' if t is not None else '') + ')'
+            + (f', {al["share"]} of its top {ta[-1]:.1f} cm on {al["to"]}' if al else ''))
     RW = raw_weights(KBG); HWT = []; bad = collections.Counter()
     for vi in ROWS['hair']:
         acc = collections.defaultdict(float)
@@ -866,6 +909,7 @@ keep: a mask of vertices that keep their own weights.
     deg = np.bincount(ed.ravel(), minlength=len(r)).astype(float)[:, None]; has = deg[:, 0] > 0
     la = np.full((len(r), 1), lam)
     held = np.array([sum(x for b_, x in w.items() if b_ in CHW) > 0.5 for w in ws], bool)   # a skirt panel keeps its own chain
+    if part == 'body' and BLEND: held |= BLENDV > 0.5   # a panel that shares its weight with a rest bone too
     if held.any(): la[np.searchsorted(r, rep[held])] = 0.0; log(f'  smooth {part}: {int(held.sum())} vertices on the chains keep their weights')
     if keep is not None and keep.any(): la[np.searchsorted(r, rep[keep])] = 0.0; log(f'  smooth {part}: {int(keep.sum())} vertices near the face keep their weights')
     for _ in range(it):

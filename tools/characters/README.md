@@ -98,6 +98,13 @@ work folder you name.
   its mesh names `CH_P_EVE_50_AnimBP`. EVE's clips have no track on those bones (Walk, proto_sprint_L and
   proto_Add_BasePose read), so they keep the worn mesh's ref pose (UE 4.26 `BoneContainer.cpp:64`, `BonePose.h:266-270`).
   The manifest marks them `chain`; `posetest.py` keeps the mesh's translation on them.
+- A chain may be written as `{"to": EVE chain root, "bones": count}` with options. `share` (a number, or `[top, bottom]`
+  from her chain's first joint to its end, read at the middle of each of her bones) sends that part of her chain's
+  weight to the chain and the rest to the EVE bone `rest`. Smoothing keeps those vertices as it keeps a chain's.
+  Mother Sphere's front panel: `[0, 0.35]` on the thigh-hung `Ab-X-SkirtD-01`, the rest on `Bip001-Pelvis`.
+  `offset_cm` moves the chain bones after the first by that vector (UE cm, body space) at rest. The skin keeps its place.
+  The simulated bones then start where the map wants them against the suit AnimBP's leg capsules (`motion.py`). Ribbons
+  of `to_nearest_chain` still follow the chain bone nearest to their joint before the offset.
 
 ## How the hair is rebuilt (`--hair`)
 
@@ -112,6 +119,12 @@ work folder you name.
 - Weights: her root bone's weight goes to the rig root. A weight on her chain bone goes to the rig bones by the share
   of her bone's span (from its joint to the next one) that each rig bone covers. Her last bone goes to the last rig
   bone.
+- A chain may be written as `{"to": rig chain root}` with options. `own_length: true` keeps the rig chain's bone lengths
+  from her first joint: the part of her strand past the rig chain's end goes to its last bone and moves rigid with it
+  (Mother Sphere's 40 cm front locks on the 17-18 cm `Ab-Side-L-A` and `Ab-Side-R-A`). `also: {"to": rig chain root,
+  "share": s}` lays a second rig chain at its own lengths on the top of her strand: share `s` of the weight in its span
+  goes to it, the rest to the first chain (Mother Sphere's long side strands: 0.4 of their top 22 cm on the Side chains,
+  which take a larger share of a head turn than the Long chains).
 - A hair with no strand bones of its own (Kara's: every vertex on her head bone) names the rig's own mesh in the hair
   map's `weights_from` and is run with `--hair-mesh <the rig mesh glb>`. A vertex held by her root bone alone then
   takes the weights of the nearest vertices of that mesh (inverse distance over `neighbours`, 8). The map's `fit`
