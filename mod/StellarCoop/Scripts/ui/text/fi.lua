@@ -137,7 +137,12 @@ return {
         cache='UE4SS-settings.ini: bUseUObjectArrayCache on päällä. Se voi aiheuttaa nykimistä ja kaatumisia '
             ..'käynnistyksessä. Aseta arvoksi false (Stellar Blade UE4SS 1.3:n arvo).'},
     weather={lock='Sää ja vuorokausirytmi pysyvät päällä verkkoistunnossa.',
-        toxic='Myrkkymyrsky. Mene katon alle.'},
+        toxic='Myrkkymyrsky. Mene katon alle.',
+        forecast='Sääennuste',
+        kinds={rain='Sade',storm='Ukkosmyrsky',snow='Lumisade',sand='Hiekkamyrsky',toxic='Myrkkymyrsky',wind='Tuuli'},
+        regions={wasteland='Joutomaa',desert='Suuri aavikko',eidos7='Eidos 7',eidos9='Eidos 9',xion='Xion',matrix11='Matrix 11',spire4='Spire 4',nikke='NIKKE',matrix13='Matrix XIII',halls='SBO-aula'},
+        spell='%s klo %s–%s',now='%s klo %s asti',calm='Selkeää seuraavat 2 tuntia',
+        arrive='Sää Xionissa: %s.',soon='%s Xionissa klo %s.'},
     module_off='%s: lataus epäonnistui, pois päältä, kunnes modi latautuu uudelleen. UE4SS.log kertoo syyn.',
     modules={['online.partner']='Haamu',['online.modes.nightop']='Yöoperaatio',['fight.bosses']='Poistetut viholliset',
         ['online.group']='Ryhmäpeli',['online.modes.race']='Doro-kilvat',['eve']='EVEn poistetut liikkeet',

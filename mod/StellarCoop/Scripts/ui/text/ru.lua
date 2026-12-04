@@ -137,7 +137,12 @@ return {
         cache='В UE4SS-settings.ini включен bUseUObjectArrayCache: возможны фризы и вылеты при запуске. Поставьте '
             ..'false, как в Stellar Blade UE4SS 1.3.'},
     weather={lock='В онлайн-сессии погода и смена дня и ночи остаются включены.',
-        toxic='Ядовитая буря. Укройтесь под крышей.'},
+        toxic='Ядовитая буря. Укройтесь под крышей.',
+        forecast='Прогноз погоды',
+        kinds={rain='Дождь',storm='Гроза',snow='Снег',sand='Песчаная буря',toxic='Ядовитая буря',wind='Ветер'},
+        regions={wasteland='Пустошь',desert='Великая пустыня',eidos7='Eidos 7',eidos9='Eidos 9',xion='Ксион',matrix11='Matrix 11',spire4='Spire 4',nikke='NIKKE',matrix13='Matrix XIII',halls='Лобби SBO'},
+        spell='%s с %s до %s',now='%s до %s',calm='Ясно ближайшие 2 часа',
+        arrive='Погода в Ксионе: %s.',soon='%s в Ксионе в %s.'},
     module_off='%s: ошибка загрузки, отключено до перезагрузки мода. Причина в UE4SS.log.',
     modules={['online.partner']='Призрак',['online.modes.nightop']='Ночная операция',
         ['fight.bosses']='Вырезанные враги',['online.group']='Групповая игра',['online.modes.race']='Гонки Доро',

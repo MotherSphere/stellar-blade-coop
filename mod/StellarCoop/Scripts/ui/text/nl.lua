@@ -138,7 +138,12 @@ return {
         cache='In UE4SS-settings.ini staat bUseUObjectArrayCache aan: dat kan haperingen en crashes bij het starten '
             ..'geven. Zet het op false (de waarde van Stellar Blade UE4SS 1.3).'},
     weather={lock='Weer en dag/nacht blijven aan in een onlinesessie.',
-        toxic='Giftige storm. Ga onder een dak staan.'},
+        toxic='Giftige storm. Ga onder een dak staan.',
+        forecast='Weerbericht',
+        kinds={rain='Regen',storm='Onweer',snow='Sneeuw',sand='Zandstorm',toxic='Giftige storm',wind='Wind'},
+        regions={wasteland='Woestenij',desert='Grote Woestijn',eidos7='Eidos 7',eidos9='Eidos 9',xion='Xion',matrix11='Matrix 11',spire4='Spire 4',nikke='NIKKE',matrix13='Matrix XIII',halls='SBO-lobby'},
+        spell='%s %s tot %s',now='%s tot %s',calm='Helder voor 2 uur',
+        arrive='Weer in Xion: %s.',soon='%s in Xion om %s.'},
     module_off='%s: laden mislukt, uit tot de mod opnieuw wordt geladen. UE4SS.log zegt waarom.',
     modules={['online.partner']='De geest',['online.modes.nightop']='Nachtelijke missie',
         ['fight.bosses']='Geschrapte vijanden',['online.group']='Groepsspel',['online.modes.race']='Dororaces',

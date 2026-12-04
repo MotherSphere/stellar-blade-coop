@@ -35,11 +35,14 @@ function Rule.bench(text)
     return p50 and {p50=tonumber(p50),p95=tonumber(p95),p99=tonumber(p99),n=tonumber(n)} or nil
 end
 
--- The wxf= line as a list of {r, k, from, to} (UTC seconds), empty when no spell comes; nil when the text has none.
+-- The wxf= line as a list of {r, k, from, to} (UTC seconds on the shared clock), empty when no spell comes, with now:
+-- the shared clock when the native part wrote the line. Compare the spells with now, never with os.time (the PC's own
+-- clock, off by the Steam correction on a PC whose clock is wrong). nil when the text has no such line.
 function Rule.forecast(text)
     local line=text and ('\n'..text):match('\nwxf=([^\r\n]*)')
-    if not line then return nil end
-    local list={}
+    local now=line and line:match('^now=(%d+)')
+    if not now then return nil end
+    local list={now=tonumber(now)}
     for entry in line:gmatch('[^;]+') do
         local r,k,from,to=entry:match('^(%w+):(%a+):(%d+):(%d+)$')
         if r then list[#list+1]={r=r,k=k,from=tonumber(from),to=tonumber(to)} end

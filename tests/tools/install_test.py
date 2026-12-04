@@ -279,6 +279,7 @@ with tempfile.TemporaryDirectory() as tmp:
                               'world/weather/weather', 'world/weather/rule', 'world/weather/rain/rain', 'world/weather/air/engine_fog',
                               'world/weather/storm/storm', 'world/weather/rain/wet', 'world/weather/air/wind',
                               'world/weather/air/clouds', 'world/weather/air/sand', 'world/weather/air/toxic_look', 'world/weather/toxic/toxic', 'world/weather/ui/notice',
+                              'world/weather/ui/forecast',
                               'world/weather/aurora/aurora',
                               'story/together/snapshot',
                               'world/maps/matrix13/quest/subtitles', 'online/session/ui/create',

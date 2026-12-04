@@ -136,7 +136,12 @@ return {
         cache='I UE4SS-settings.ini er bUseUObjectArrayCache slået til: det kan give hak og nedbrud ved start. Sæt den '
             ..'til false (værdien i Stellar Blade UE4SS 1.3).'},
     weather={lock='Vejr og dag/nat forbliver slået til i en onlinesession.',
-        toxic='Giftig storm. Søg ly under et tag.'},
+        toxic='Giftig storm. Søg ly under et tag.',
+        forecast='Vejrudsigt',
+        kinds={rain='Regn',storm='Tordenvejr',snow='Sne',sand='Sandstorm',toxic='Giftig storm',wind='Blæst'},
+        regions={wasteland='Ødemarken',desert='Den Store Ørken',eidos7='Eidos 7',eidos9='Eidos 9',xion='Xion',matrix11='Matrix 11',spire4='Spire 4',nikke='NIKKE',matrix13='Matrix XIII',halls='SBO-lobbyen'},
+        spell='%s %s til %s',now='%s indtil %s',calm='Klart vejr de næste 2 timer',
+        arrive='Vejret i Xion: %s.',soon='%s i Xion kl. %s.'},
     module_off='%s: indlæsningen fejlede, slået fra, indtil modden genindlæses. UE4SS.log forklarer hvorfor.',
     modules={['online.partner']='Spøgelset',['online.modes.nightop']='Natmission',['fight.bosses']='Fjernede fjender',
         ['online.group']='Gruppespil',['online.modes.race']='Doro-løb',['eve']='EVEs fjernede bevægelser',
