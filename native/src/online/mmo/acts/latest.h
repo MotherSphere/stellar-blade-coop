@@ -36,6 +36,7 @@ struct LatestValue {
   uint8_t anim = 0;            // acts.h's anim_byte.
   Act act;                     // The newest record; ago_ms is 0 here, the worker counts it from act_seen_us.
   uint64_t act_seen_us = 0;    // 0 while no record was made.
+  uint64_t at_us = 0;          // When the game thread published it (the worker's freshness check).
 };
 static_assert(std::is_trivially_copyable_v<LatestValue>);
 

@@ -291,6 +291,7 @@ __declspec(noinline) void realm_frame() {
   v.anim = acts::anim_byte(f);
   v.act = realm_watch.newest(realm_watch.newest_us());
   v.act_seen_us = realm_watch.counters().records ? realm_watch.newest_us() : 0;
+  v.at_us = now;
   acts::publish(realm_latest_block, v);
   const acts::Counters c = realm_watch.counters();
   const uint32_t counts[6] = {c.records, c.superseded, c.unknown, c.tears, c.same_frame_pairs, c.shows};

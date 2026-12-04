@@ -1,27 +1,37 @@
 // Copyright (C) 2026 MotherSphere and the Stellar Blade Online contributors
 // SPDX-License-Identifier: LicenseRef-SBO-1.0-or-later
 // SBO License 1.0 or later, in LICENSE and at github.com/MotherSphere/stellar-blade-coop; NOTICE adds a permission.
-// The SBO realm wire, revision 2, the game's side: the datagram header and the AES-GCM nonce, the messages the game
-// sends, the strict reader of what the relay sends and the 64-datagram replay window. Written from SBO-Server's
-// docs/relay.md ("Realm wire, revision 2"), never from the server's code. No Windows types and no cipher here: the
-// glue seals and opens (glue/realm.h). tests/native/online/mmo/wire_test.cpp checks it.
+// The SBO realm wire, revision 4, the game's side: the datagram header and the AES-GCM nonce, the messages the game
+// sends, the strict reader of what the relay sends (mid and far entries included) and the 64-datagram replay window.
+// Written from SBO-Server's docs/relay.md ("Realm wire, revision 4"), never from the server's code. No Windows types
+// and no cipher here: the glue seals and opens (glue/realm.h). tests/native/online/mmo/wire_test.cpp checks it.
 #pragma once
+
+#include "online/mmo/acts/latest.h" // Act, the 6-byte action record
 
 #include <array>
 #include <cstddef>
 #include <cstdint>
+#include <cstring>
 #include <string>
 #include <vector>
 
 namespace coop::mmo {
 
 // relay.md's kRealmWire: the join's wire, the hello's and the welcome's. 2: world. 3: SBO names (the hello's name is
-// ignored, the game sends none), the staff lines and the close reason kicked.
-constexpr uint16_t kRealmWire = 3;
+// ignored, the game sends none), the staff lines and the close reason kicked. 4: the action record in presence and mid
+// entries, the outfit record in hello, profile and roster_add, far entries with state and anim.
+constexpr uint16_t kRealmWire = 4;
 constexpr size_t kHeader = 12, kTag = 16, kMaxPlain = 1200;
 constexpr size_t kMinDatagram = kHeader + 1 + kTag, kMaxDatagram = kHeader + kMaxPlain + kTag; // 29 and 1228.
 constexpr size_t kMaxName = 48, kMaxChat = 200;
 constexpr uint8_t kGameDir = 0, kRelayDir = 1; // The nonce's dir: game to relay, relay to game.
+constexpr size_t kMidEntry = 31, kFarEntry = 10, kMaxMid = 38, kMaxFar = 119; // Entry sizes and batch caps.
+// The outfit record (relay.md "Records"): ver 1, flags (bits 0-1 ponytail length 0 to 2), pad u16, four colours, the
+// suit, hair, ear and face item ids. A look other than EVE sends ver 1 and zeros (kNoOutfit).
+using Outfit = std::array<uint8_t, 24>;
+constexpr Outfit kNoOutfit{1};
+inline bool outfit_ok(const Outfit &o) { return o[0] == 1 && (o[1] & 0xfc) == 0 && (o[1] & 3) != 3 && !o[2] && !o[3]; }
 
 // Kind bytes. Top level both ways, then the inner kinds a rel carries.
 enum Kind : uint8_t {
@@ -84,7 +94,7 @@ inline std::array<uint8_t, 12> nonce(uint8_t dir, uint64_t seq) {
   return n;
 }
 
-// The presence record, 34 bytes on the wire.
+// The presence record, 40 bytes on the wire.
 struct Presence {
   uint32_t map = 0;
   int32_t x = 0, y = 0, z = 0; // Whole centimetres in the map's frame.
@@ -93,14 +103,17 @@ struct Presence {
   uint16_t state = 0;          // relay.md's state flags; bits 8 to 15 are 0.
   uint8_t anim = 0;
   uint32_t look = 0;
+  acts::Act act;               // The newest action record, at offset 34.
 };
 
 // Messages from the game. Each is one message; the session packs one or more into a datagram's plaintext.
-inline std::string hello_msg(uint8_t caps, uint32_t look, const std::string &name) {
+inline std::string hello_msg(uint8_t caps, uint32_t look, const Outfit &outfit, const std::string &name) {
   using wire_detail::put;
   const std::string n = wire_detail::cut(name, kMaxName);
   std::string m(1, char(kHello));
-  put(m, kRealmWire, 2), put(m, caps, 1), put(m, look, 4), put(m, n.size(), 1);
+  put(m, kRealmWire, 2), put(m, caps, 1), put(m, look, 4);
+  m.append(reinterpret_cast<const char *>(outfit.data()), outfit.size());
+  put(m, n.size(), 1);
   return m + n;
 }
 inline std::string presence_msg(uint16_t pseq, const Presence &p) {
@@ -109,6 +122,7 @@ inline std::string presence_msg(uint16_t pseq, const Presence &p) {
   put(m, pseq, 2), put(m, p.map, 4), put(m, uint32_t(p.x), 4), put(m, uint32_t(p.y), 4), put(m, uint32_t(p.z), 4);
   put(m, p.yaw, 2), put(m, uint16_t(p.vx), 2), put(m, uint16_t(p.vy), 2), put(m, uint16_t(p.vz), 2);
   put(m, p.state & 0xff, 2), put(m, p.anim, 1), put(m, p.look, 4);
+  put(m, p.act.aseq, 1), put(m, p.act.action & 0x0fff, 2), put(m, p.act.ago_ms, 2), put(m, p.act.arg, 1);
   return m;
 }
 inline std::string ping_msg(uint32_t ms) {
@@ -128,15 +142,29 @@ inline std::string rel_msg(uint16_t n, const std::string &inner) {
   wire_detail::put(m, n, 2);
   return m + inner;
 }
-// profile (0x43), inside a rel: a new look while seated. Its name counts as hello's does (never for a session sbo-api
-// named).
-inline std::string profile_msg(uint32_t look, const std::string &name) {
+// profile (0x43), inside a rel: a new look or outfit while seated. Its name counts as hello's does (never for a session
+// sbo-api named).
+inline std::string profile_msg(uint32_t look, const Outfit &outfit, const std::string &name) {
   using wire_detail::put;
   const std::string n = wire_detail::cut(name, kMaxName);
   std::string m(1, char(kProfile));
-  put(m, look, 4), put(m, n.size(), 1);
+  put(m, look, 4);
+  m.append(reinterpret_cast<const char *>(outfit.data()), outfit.size());
+  put(m, n.size(), 1);
   return m + n;
 }
+
+// One mid or far entry, in the mid entry's units: a far entry's 50 cm steps become cm, its yaw byte the high byte of
+// the u16 yaw; far entries carry no velocity, age or action record.
+struct Entry {
+  uint8_t slot = 0;
+  int32_t x = 0, y = 0, z = 0;
+  uint16_t yaw = 0;
+  int16_t vx = 0, vy = 0, vz = 0;
+  uint16_t state = 0;
+  uint8_t anim = 0, age = 0; // age: 4 ms steps since the relay got that presence.
+  acts::Act act;
+};
 
 // One message the relay sent: a top-level kind, or an inner kind a rel carried (rel then holds its number).
 struct In {
@@ -147,7 +175,13 @@ struct In {
   uint32_t region = 0, echo = 0, arg = 0, look = 0;
   uint64_t server_ms = 0, id = 0; // welcome, pong: the relay's clock. roster_add, chat, pull_ask: a SteamID.
   uint8_t slot = 0, flags = 0, scope = 0, count = 0; // count: mid and far entries, near ids.
+  // Viewer-side range rules (DESIGN 3: a viewer never trusts the relay): mid and far entries with state bits 8 to 15,
+  // anim bits 6 and 7 or action bits 12 to 15 set are left out of entries; a roster_add's malformed outfit becomes
+  // kNoOutfit. Each counts one here.
+  uint8_t bad = 0;
   Bye bye = Bye::leave;
+  Outfit outfit = kNoOutfit; // roster_add.
+  std::vector<Entry> entries; // mid, far: the entries that passed the range rules.
   std::string text;        // roster_add: the name. chat: the line. world: the world line.
 };
 
@@ -191,10 +225,31 @@ inline bool read(const uint8_t *p, size_t n, std::vector<In> &out) {
         if (!has(4))
           return false;
         m.rel = uint16_t(get(q + 1, 2)), m.count = q[3];
-        const size_t entry = m.kind == kMid ? 25 : 8, cap = m.kind == kMid ? 47 : 149;
+        const bool mid = m.kind == kMid;
+        const size_t entry = mid ? kMidEntry : kFarEntry;
         size = 4 + entry * m.count;
-        if (m.count > cap || !has(size))
+        if (m.count > (mid ? kMaxMid : kMaxFar) || !has(size))
           return false;
+        for (size_t i = 0; i < m.count; ++i) {
+          const uint8_t *e = q + 4 + entry * i;
+          Entry o;
+          o.slot = e[0];
+          if (mid) {
+            o.x = int32_t(get(e + 1, 4)), o.y = int32_t(get(e + 5, 4)), o.z = int32_t(get(e + 9, 4));
+            o.yaw = uint16_t(get(e + 13, 2)), o.vx = int16_t(get(e + 15, 2)), o.vy = int16_t(get(e + 17, 2));
+            o.vz = int16_t(get(e + 19, 2)), o.state = uint16_t(get(e + 21, 2)), o.anim = e[23], o.age = e[24];
+            o.act.aseq = e[25], o.act.action = uint16_t(get(e + 26, 2)), o.act.ago_ms = uint16_t(get(e + 28, 2));
+            o.act.arg = e[30];
+          } else {
+            o.x = int16_t(get(e + 1, 2)) * 50, o.y = int16_t(get(e + 3, 2)) * 50, o.z = int16_t(get(e + 5, 2)) * 50;
+            o.yaw = uint16_t(e[7] << 8), o.state = e[8], o.anim = e[9];
+          }
+          if ((o.state & 0xff00) || (o.anim & 0xc0) || (o.act.action & 0xf000)) {
+            ++m.bad;
+            continue;
+          }
+          m.entries.push_back(o);
+        }
         break;
       }
       case kAck:
@@ -213,10 +268,13 @@ inline bool read(const uint8_t *p, size_t n, std::vector<In> &out) {
     } else {
       switch (m.kind) {
       case kRosterAdd:
-        if (!has(16) || q[14] > 1 || q[15] > kMaxName || !has(size_t(16) + q[15]))
+        if (!has(40) || q[14] > 1 || q[39] > kMaxName || !has(size_t(40) + q[39]))
           return false;
-        size = 16 + q[15], m.slot = q[1], m.id = get(q + 2, 8), m.look = uint32_t(get(q + 10, 4)), m.flags = q[14];
-        m.text.assign(reinterpret_cast<const char *>(q + 16), q[15]);
+        size = 40 + q[39], m.slot = q[1], m.id = get(q + 2, 8), m.look = uint32_t(get(q + 10, 4)), m.flags = q[14];
+        std::memcpy(m.outfit.data(), q + 15, m.outfit.size());
+        if (!outfit_ok(m.outfit))
+          m.outfit = kNoOutfit, ++m.bad;
+        m.text.assign(reinterpret_cast<const char *>(q + 40), q[39]);
         break;
       case kRosterRemove:
         if (!has(2))

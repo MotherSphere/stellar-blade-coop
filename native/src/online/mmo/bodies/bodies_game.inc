@@ -129,6 +129,7 @@ std::array<RealmBody, mb::kSlots> realm_bodies;
 mb::Slots realm_slots;
 uint32_t realm_slots_seq = 0;
 std::array<uint32_t, mb::kSlots> realm_slot_who{};
+std::array<uint8_t, mb::kSlots> realm_slot_epoch{}; // The table's act_epoch per slot, as last copied.
 std::array<mb::Samples, mb::kSlots> realm_samples;
 std::array<uint64_t, 4096> realm_clip_object{};
 std::array<int32_t, 4096> realm_clip_index{}, realm_clip_serial{};
@@ -346,7 +347,10 @@ __declspec(noinline) void realm_bodies_frame() {
         realm_slot_who[i] = s.who;
         realm_replay.drop(uint8_t(i));
         realm_samples[i].clear();
+      } else if (s.act_epoch != realm_slot_epoch[i]) { // The session forgot the slot's aseq (a mid re-entry).
+        realm_replay.drop(uint8_t(i));
       }
+      realm_slot_epoch[i] = s.act_epoch;
       if (!s.tier)
         continue;
       ++slots;

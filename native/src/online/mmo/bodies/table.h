@@ -35,6 +35,7 @@ struct BodySlot {
   acts::Act act;
   uint64_t act_arrival_us = 0; // When the record arrived, on the game thread's clock.
   uint8_t act_age = 0;         // The mid entry's age ticks.
+  uint8_t act_epoch = 0;       // Counted up when the session forgot the slot's aseq (a mid re-entry, another player).
   uint16_t half_rtt_ms = 0;
 };
 static_assert(std::is_trivially_copyable_v<BodySlot>);

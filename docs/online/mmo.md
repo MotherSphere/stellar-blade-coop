@@ -2,9 +2,9 @@
 
 The shared world puts players of one map in channels on the SBO server's relay, `sbo-world`. In this build it runs in
 the owner's local test build only (`tools/install.py --auth-local`, see [SBO sign-in](auth.md)). It talks to her own
-`sbo-api` on 127.0.0.1:8787. Other players are counted, not drawn: drawing strangers comes later.
+`sbo-api` on 127.0.0.1:8787. Other players of her channel fill the realm's body slots (see Realm bodies).
 
-The server side is SBO-Server's `docs/relay.md` (realm wire revision 3) with `docs/api.md` for SBO names. The mod's
+The server side is SBO-Server's `docs/relay.md` (realm wire revision 4) with `docs/api.md` for SBO names. The mod's
 code is written from those pages.
 
 ## Commands
@@ -114,19 +114,34 @@ it at Confirm.
   lists none. A match lobby is no group. When the group changes while realm is on, the game leaves the session and
   joins again with the new group. A member whose host has no seat yet gets 409 and tries again every 7 s.
 - Over UDP, sealed with AES-128-GCM and the join's key: `hello` with an empty name, then `presence` 10 times a second,
-  `ping` every 2 s and `ack` for each reliable message. `presence` carries the map's hash, EVE's place in centimetres,
-  her yaw and a velocity from two places. The state flags and the animation class stay 0 until a read of the game in
-  Ghidra backs each one.
-- The look: `hello` and `presence` carry the worn character's look number (`characters/roster.lua`'s `look`, 0 for
-  EVE). Lua gives it with `realm look <n>` at each change of the worn character. A change after the first `hello`
-  sends one `profile` (0x43) with the new look and an empty name, inside `rel`. It goes out after the `welcome`. The
-  same value sends nothing. Other players' looks are received and not read: nothing draws them yet.
+  `ping` every 2 s and `ack` for each reliable message. `presence` (40 bytes) carries the map's hash, EVE's place in
+  centimetres, her yaw, her velocity, the state flags, the animation class and her newest action record (wire 4).
+  While the realm sender runs on the game thread, the place, the velocity, the native state bits, the animation class
+  and the records come from its latest state. A latest state older than 500 ms (a load, a fault) gives way to
+  `realm at`'s place. Lua's state bits of `realm at` (photo, bike, menu, passage, interior) are added to it. Its gun
+  stance sets the rifle bit and the aim mode (air, swim, glide, climb and interaction keep theirs). Its newest gun shot
+  is a record too: one `aseq` counts over the game thread's records and the shots, a newer one of either gets the next
+  `aseq` and an older one is dropped.
+- The look and the outfit: `hello` and `presence` carry the worn character's look number (`characters/roster.lua`'s
+  `look`, 0 for EVE). Lua gives it with `realm look <n>` at each change of the worn character. `hello` and `profile`
+  carry her 24-byte outfit record (`realm outfit`) while she plays EVE, else version 1 and zeros. A change of either
+  after the first `hello` sends one `profile` (0x43) with an empty name, inside `rel`, after the `welcome`. At most one
+  goes out a second: a later change waits and the one sent then holds the newest values. The same value sends nothing.
+- Other players: `roster_add` gives each slot's SteamID, look, outfit record and name. `mid` entries (31 bytes, 10 a
+  second, at most 38 a batch) and `far` entries (10 bytes, 2 a second, at most 119 a batch) give each slot's place and
+  state. A slot is a full body while it is in one of the last three mid sets, a simple body while it is in the far set
+  only. Each slot keeps its newest action record: a record is newer when its `aseq` is ahead by 1 to 127 modulo 256.
+  The `aseq` is forgotten when another SteamID takes the slot, at `roster_remove` and when the slot comes back into the
+  mid set. A `roster_add` for the same SteamID keeps it, so her last move does not play again. The viewer checks the
+  relay's bytes again: a mid or far entry with state bits 8 to 15, animation bits 6 and 7 or action bits 12 to 15 set
+  is left out, a malformed outfit record counts as version 1 and zeros. Both count in `bad=`. `gap=` counts the moves
+  a jump of `aseq` skipped.
 - The game's reliable messages (`rel`) are numbered from 0, with at most 64 in flight. Each one is sent again after
   500 ms, with the wait doubled at each resend. An ack that frees one sets the wait back to 500 ms. With no ack 8 s
   after the fifth send, the game sends `bye lost` three times and joins again after the backoff.
 
-EVE's place comes from Lua every 250 ms (`K2_GetActorLocation` and `K2_GetActorRotation`). The native part reads no game
-memory for the shared world.
+EVE's place also comes from Lua every 250 ms (`K2_GetActorLocation` and `K2_GetActorRotation`): `presence` uses it while
+the realm sender's latest state is missing or stale.
 
 ## The map hash
 
@@ -202,10 +217,10 @@ the reason shown. `coop weather set` is refused. The flag holds 60 s past a lost
 | `mod/StellarCoop/Scripts/online/mmo/hash.lua` | FNV-1a 32 of a map path |
 | `mod/StellarCoop/Scripts/online/mmo/rule.lua` | The `realm=`, `name=` and `chr=` lines read, a map's hash, its weather region, the words of a name answer |
 | `mod/StellarCoop/Scripts/online/mmo/mmo.lua` | The 250 ms tick: `realm map`, `realm at`, the notices; `state()`, the name check, the character calls and the look for other modules; `coop name`; the Online page's name block |
-| `native/src/online/mmo/wire.h` | Realm wire 3: header, nonce, the game's messages (`profile` and `rel` among them), the strict reader, the replay window |
+| `native/src/online/mmo/wire.h` | Realm wire 4: header, nonce, the game's messages (`profile` and `rel` among them), the outfit record, the strict reader with the mid and far entries, the replay window |
 | `native/src/online/mmo/name.h` | `GET` and `PUT /v1/me/name`: the check then the change, or the check alone, every answer as one word, one fresh sign-in after a 401 |
 | `native/src/online/mmo/character.h` | `GET` and `PUT /v1/me/character`: every answer as one word, one fresh sign-in after a 401 |
-| `native/src/online/mmo/session.h` | One session's timers, the look, the reliable send and receive, the roster, the mid and far counts, the clock sample |
+| `native/src/online/mmo/session.h` | One session's timers, the look and outfit, the reliable send and receive, the roster, the mid and far sets per slot for the bodies' table, the clock sample; `Mine`, her presence from the latest state |
 | `native/src/online/mmo/join.h` | The group, the join body, every answer, the backoff, the 60 s grace, the status line |
 | `native/src/online/mmo/world.h` | The `wx` lines into the weather's override table |
 | `native/src/online/mmo/json.h` | online.mmo's copy of `online/auth/json.h` |
@@ -216,7 +231,7 @@ The status line, written at each change:
 
 ```
 realm=<off|signing|joining|hello|on|lost|closed> joined=<0|1> map=<hex8> r=<hex8> ch=<n> n=<roster> rtt=<ms>
-      mid=<n> far=<n> err=<word or -> note=<count>:<notice> until=<unix s> signin=<0|1> watch=<0|1>
+      mid=<n> far=<n> err=<word or -> note=<count>:<notice> until=<unix s> signin=<0|1> watch=<0|1> gap=<n> bad=<n>
 name=<none|set|reset|sanctioned|-> shown=<hex of her name or -> next=<unix s> note=<count>:<word> why=<word or ->
      until=<unix s> busy=<0|1>
 chr=<none|set|-> id=<id or -> note=<count>:<word> busy=<0|1>

@@ -946,15 +946,17 @@ int64_t utc_now_ms() {
   return int64_t((t - 116444736000000000ULL) / 10000);
 }
 
-// The realm's 256 body slots at each realm pass, with or without a session: the mirror slot from her own sender while
-// realm mirror holds a look (none after coop off), coop-realm-bodies.txt when the feed says so, the table to the game
-// thread. S4 adds the session's mid and far slots.
+// The realm's 256 body slots at each realm pass, with or without a session: the session's mid and far slots (none after
+// coop off), the mirror slot from her own sender while realm mirror holds a look (none after coop off),
+// coop-realm-bodies.txt when the feed says so, the table to the game thread.
 void realm_bodies() {
   static coop::mmo::bodies::Slots slots; // 20 KB each: off the worker's stack.
   static coop::mmo::bodies::Ids ids;
   static coop::mmo::bodies::Names names;
   static bool drawn = false; // A slot was drawn at the last pass: the table gets the empty set once.
-  slots = {}, ids = {};
+  slots = {}, ids = {}, names = {};
+  if (!switched_off)
+    realm_link.bodies(slots, ids, names);
   const uint64_t now_us = coop::pose::realm_clock_us();
   const uint32_t look = switched_off ? coop::kRealmMirrorOff : realm_link.mirror();
   if (look == coop::kRealmMirrorOff)
