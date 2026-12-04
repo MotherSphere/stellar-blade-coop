@@ -30,7 +30,7 @@ class Fake:
         if not draft:  # A published release has its zip.
             self.release['assets'] = [{'name': ZIP, 'size': len(DATA), 'state': 'uploaded',
                                        'digest': f'sha256:{hashlib.sha256(DATA).hexdigest()}'}]
-        self.calls, self.install_cwd = [], None
+        self.calls, self.install_cwd, self.install_args = [], None, None
 
     def run(self, args, cwd=None, **_):
         args = [str(arg) for arg in args]
@@ -40,8 +40,8 @@ class Fake:
             code = 0 if self.tag else 1
         elif args[:3] == ['git', 'worktree', 'add']:
             Path(args[4]).mkdir()
-        elif args[1:] == ['tools/install.py', '--zip']:
-            self.install_cwd = Path(cwd)
+        elif args[1:3] == ['tools/install.py', '--zip']:
+            self.install_cwd, self.install_args = Path(cwd), args[3:]
             if self.install_fails:
                 code = 1
             else:
@@ -163,5 +163,20 @@ with tempfile.TemporaryDirectory() as tmp:
     missing = tmp / 'nowhere' / ZIP
     assert run(release.main, [TAG, '--only', 'upload', '--zip', str(missing)])[0] == (
         f'No {missing}: build it first (--only build) or pass --zip')
+
+    # 9. test_release_build_passes_realm_pak: --realm-pak DIR goes to install.py --zip as an absolute path, so the
+    # zip carries the realm pak; the dry run names it. A missing folder stops before any command.
+    pak_dir = tmp / 'realm-pak'
+    pak_dir.mkdir()
+    commands = fake()
+    code, out = run(release.main, [TAG, '--dry-run', '--only', 'build', '--realm-pak', str(pak_dir)])
+    assert code is None and f'tools/install.py --zip --realm-pak {pak_dir} there' in out, out
+    code, out = run(release.main, [TAG, '--only', 'build', '--realm-pak', str(pak_dir)])
+    assert code is None and commands.install_args == ['--realm-pak', str(pak_dir)], (code, commands.install_args)
+    code, out = run(release.main, [TAG, '--only', 'build'])
+    assert code is None and commands.install_args == []
+    commands = fake()
+    assert run(release.main, [TAG, '--realm-pak', str(tmp / 'none')])[0] == f'No folder {tmp / "none"}'
+    assert commands.calls == []
 
 print('release_test: ok')

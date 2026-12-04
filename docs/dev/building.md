@@ -38,7 +38,7 @@ python3 tools/install.py --auth-local [--game <Stellar Blade folder>] [--dry-run
 | `--zip [PATH]` | Runs the tests and the build, then writes a release zip (by default `build/StellarCoop-<version>.zip`) instead of installing. Needs a clean tree; no game folder needed |
 | `--uninstall` | Backs up the hall lobby pak files in `~mods`, the realm pak files in `~mods/SBORealm` and the installed folder, then removes them. No tests and no build; with `--dry-run` it changes nothing |
 | `--pak <folder>` | Installs the mod, then copies the hall lobby pak `zSBO_Lobby.pak`, `.ucas` and `.utoc` from the folder into `<game>/SB/Content/Paks/~mods`. With `--dry-run` it changes nothing |
-| `--realm-pak <folder>` | Installs the mod, then copies the realm pak `zSBO_Realm_P.pak`, `.ucas` and `.utoc` (built by `tools/realm/realm_pak_build.py`) from the folder into `<game>/SB/Content/Paks/~mods/SBORealm`. A folder without one of the three files is refused before the tests. Not with `--zip` or `--uninstall`. With `--dry-run` it changes nothing |
+| `--realm-pak <folder>` | Installs the mod, then copies the realm pak `zSBO_Realm_P.pak`, `.ucas` and `.utoc` (built by `tools/realm/realm_pak_build.py`) from the folder into `<game>/SB/Content/Paks/~mods/SBORealm`. A folder without one of the three files is refused before the tests. With `--zip` the three files go into the zip at `SB/Content/Paks/~mods/SBORealm/` instead (`SHA256SUMS.txt` lists the mod folder's files only). Not with `--uninstall`. With `--dry-run` it changes nothing |
 | `--auth-local` | Builds the owner's test DLL, whose SBO sign-in goes to `http://127.0.0.1:8787` (see [Local sign-in test build](#local-sign-in-test-build)). Not with `--zip` |
 | `--ue4ss` | Installs the mod, then SBO's UE4SS package for the game's build into `<game>/SB/Binaries/Win64` (see [UE4SS](#ue4ss)). Not with `--zip` or `--uninstall`. With `--dry-run` it changes nothing |
 
@@ -269,7 +269,8 @@ A release goes through these steps, in order:
 4. On the build machine, fetch the tag (`git fetch --tags`) and run `python3 tools/release.py v0.8.0`. It builds the
    zip at that tag in a temporary worktree, uploads it to the draft release, checks the uploaded file and publishes
    the release. `--help` lists the options that run one step alone or reuse a zip, and `--dry-run` prints what each
-   step would do and calls nothing. The script never contacts Nexus Mods. Notes written by hand can also go on the
+   step would do and calls nothing. `--realm-pak <folder>` passes the realm pak's folder to the build, so the one zip
+   (and Nexus) carries `zSBO_Realm_P` too. The script never contacts Nexus Mods. Notes written by hand can also go on the
    draft at this point, before the script publishes it: `gh release edit v0.8.0 --notes-file notes.md`.
 5. Publishing the release starts `.github/workflows/nexus-upload.yml`. It downloads `StellarCoop-<tag>.zip` from the
    release and sends it to Nexus Mods as a new version of the mod's main file: the release title becomes the file's

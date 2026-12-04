@@ -8,6 +8,7 @@ What an install replaces or removes is backed up first; --uninstall backs up the
 after the last GPL-3.0 commit. --pak also copies the hall lobby pak, kept on this PC and never in the zip, into
 SB/Content/Paks/~mods; --uninstall backs up and removes its three files there, and nothing else in ~mods. --realm-pak
 copies the realm bodies' pak zSBO_Realm_P (tools/realm/) into ~mods/SBORealm the same way; --uninstall removes it too.
+With --zip, --realm-pak puts the realm pak's three files into the zip at SB/Content/Paks/~mods/SBORealm/.
 --ue4ss
 also installs SBO's UE4SS package (tools/ue4ss.py) into SB/Binaries/Win64: the official UE4SS v4.0.0 with SBO's build
 of UE4SS.dll (tools/ue4ss_build.py), SBO's settings and the files of the game's build. A UE4SS.dll that is not the
@@ -320,11 +321,13 @@ def changelog(ver, when, subjects):
 
 DOCS = ('INSTALL.md', 'LICENSE', 'NOTICE', 'EXCLUDED-PARTIES.md')  # Repository files every release zip ships.
 ZIP_DIR = 'SB/Binaries/Win64/ue4ss/Mods/StellarCoop'  # The zip holds the game's own path: it unzips into the game folder.
+ZIP_REALM_DIR = f'SB/Content/Paks/~mods/{REALM_DIR}'  # --realm-pak's three files in the zip, at the game's own path.
 
 
-def write_zip(path, files, changelog_text, when):
+def write_zip(path, files, changelog_text, when, realm_paks=()):
     """The same files, text and commit time give the same bytes: every entry gets the commit's time and one mode, in
-    sorted names (writestr with a bare name would stamp the current time)."""
+    sorted names (writestr with a bare name would stamp the current time). realm_paks (--realm-pak's three files) go
+    after the mod's entries under ZIP_REALM_DIR; SHA256SUMS.txt lists the mod's files only."""
     files = {**{rel: data for rel, data in files.items() if rel != ART},
              **{name: (ROOT / name).read_bytes() for name in DOCS}, 'CHANGELOG.md': changelog_text.encode()}
     files['SHA256SUMS.txt'] = ''.join(f'{hashlib.sha256(data).hexdigest()}  {rel}\n'
@@ -335,6 +338,10 @@ def write_zip(path, files, changelog_text, when):
             entry = zipfile.ZipInfo(f'{ZIP_DIR}/{rel}', time.gmtime(when)[:6])
             entry.compress_type, entry.external_attr = zipfile.ZIP_DEFLATED, 0o100644 << 16
             archive.writestr(entry, data)
+        for pak in sorted(realm_paks, key=lambda p: p.name):
+            entry = zipfile.ZipInfo(f'{ZIP_REALM_DIR}/{pak.name}', time.gmtime(when)[:6])
+            entry.compress_type, entry.external_attr = zipfile.ZIP_DEFLATED, 0o100644 << 16
+            archive.writestr(entry, pak.read_bytes())
 
 
 def main(argv=None):
@@ -356,8 +363,8 @@ def main(argv=None):
                            'backing up the ones they replace')
     parser.add_argument('--realm-pak', type=Path, metavar='DIR',
                         help=f'After the install, also copy {", ".join(REALM_PAK)} from DIR into '
-                             f'SB/Content/Paks/~mods/{REALM_DIR}, backing up the ones they replace. Not with --zip or '
-                             '--uninstall')
+                             f'SB/Content/Paks/~mods/{REALM_DIR}, backing up the ones they replace; with --zip, puts '
+                             'them into the zip at that path. Not with --uninstall')
     parser.add_argument('--auth-local', action='store_true',
                         help="The owner's test build: the DLL's SBO sign-in goes to http://127.0.0.1:8787, her own "
                              'sbo-api, never to the SBO server. Built in build/windows-auth-local. Never with --zip')
@@ -368,8 +375,8 @@ def main(argv=None):
     args = parser.parse_args(argv)
     if args.ue4ss and (args.zip or args.uninstall):
         parser.error('argument --ue4ss: not allowed with --zip or --uninstall')
-    if args.realm_pak and (args.zip or args.uninstall):
-        parser.error('argument --realm-pak: not allowed with --zip or --uninstall')
+    if args.realm_pak and args.uninstall:
+        parser.error('argument --realm-pak: not allowed with --uninstall')
     if args.auth_local and args.zip:
         parser.error('argument --auth-local: not allowed with --zip: a release never carries the local sign-in')
     # Only a committed tree: the zip, its version and its changelog all name one commit.
@@ -386,8 +393,9 @@ def main(argv=None):
     if args.pak:  # Before the tests and the build: a wrong folder fails in a second, not after six minutes.
         if not paks.parent.is_dir(): sys.exit(f'No Paks folder at {paks.parent}')
         sources = pak_sources(args.pak)
+    realm_sources = []
     if args.realm_pak:
-        if not paks.parent.is_dir(): sys.exit(f'No Paks folder at {paks.parent}')
+        if not args.zip and not paks.parent.is_dir(): sys.exit(f'No Paks folder at {paks.parent}')
         realm_sources = pak_sources(args.realm_pak, REALM_PAK)
     if args.ue4ss:  # Also before: an unknown build or a refused zip stops it in a second.
         ue4ss_files = ue4ss.package(win64 / 'SB-Win64-Shipping.exe')
@@ -416,7 +424,7 @@ def main(argv=None):
     if args.zip:
         path = ROOT / f'build/StellarCoop-{ver}.zip' if args.zip is True else Path(args.zip)
         when = int(git('log', '-1', '--format=%ct'))
-        write_zip(path, files, changelog(ver, when, subjects()), when)
+        write_zip(path, files, changelog(ver, when, subjects()), when, realm_sources)
         return print(f'Wrote {path}')
     target = mods / 'StellarCoop'
     if args.dry_run:

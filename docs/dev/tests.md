@@ -2102,7 +2102,8 @@ vectors, a flipped tag bit, another session and the other direction refused, the
   uninstall without and with the mod folder (the pak first, each into its own backup folder), all of them leaving the
   rest of `~mods` and `LogicMods` alone. Its `--realm-pak` part: the three `zSBO_Realm_P` files into
   `~mods/SBORealm` alone or beside `--pak`, the backup of the ones they replace, a folder without one of them refused
-  before the tests, `--pak` that leaves the realm set alone, `--zip` and `--uninstall` refused with it.
+  before the tests, `--pak` that leaves the realm set alone, `--uninstall` refused with it, the zip that holds the
+  three files at `SB/Content/Paks/~mods/SBORealm/` with the mod's entries unchanged.
   `--uninstall` backs up and removes the realm set too. Its `--ue4ss` part: SBO's UE4SS package over a 1.3 install (the backup, the
   signature scripts the package lacks and `Changelog.md` removed, the player's ConsoleEnablerMod replaced after its
   backup, the player's `mods.txt` and other mods kept), into
