@@ -30,7 +30,8 @@
 -- always-loaded: it opens the fifteen rooms and G18 once Under_P1_Streets reads loaded and visible. The eleventh (178
 -- levels, 140 always loaded) adds the underground's districts 2 to 5, Under_P2 to Under_P5, counted always-loaded. The
 -- fourteenth, with the same levels and the shell's copy in Under_P2, also opens the gate E2 once Under_P2 and its
--- rows' sublevels read loaded and visible.
+-- rows' sublevels read loaded and visible. The sixteenth (180 levels, 142 always loaded) adds Xion's two night lamp
+-- levels, counted always-loaded and named as missing while they are hidden by day.
 package.path='mod/StellarCoop/Scripts/?.lua;'..package.path
 local clock=100
 os.clock=function() return clock end
@@ -872,6 +873,20 @@ assert(select(2,x.status()):find('nearest waypoint E2 1.0 m; ',1,true),select(2,
 x.stop()
 assert(logs[#logs]=='sboxion: rooms: closed (coop off): 70 rows put back, 1 copies of ours hidden',logs[#logs])
 assert(hidden_rows()==1 and rows_hidden['Under_P2.P2S00001_A_SM_E2.StaticMeshComponent0'],'Only the copy is hidden')
+-- paks_19: the sixteenth build lists the fourteenth build's levels and Xion's two night lamp levels, always loaded. At
+-- night both show; by day world/daynight/lamps.lua hides them, so the level line names them as missing.
+build({'D087','D111','D109','D029','Under_P1_Streets','Under_P1_Shops','Under_P1_Blocks','Under_P2','Under_P3',
+    'Under_P4','Under_P5'},180)
+assert(logged('sboxion: levels: 180 listed, 142 of 142 always-loaded ones loaded and visible, missing: none; by '
+    ..'volume: 38 listed, 20 loaded, 8 visible'),logs[#logs])
+assert(select(2,x.status()):find('; rooms 17 of 17 open',1,true),select(2,x.status()))
+x.stop()
+levels[#levels-#D.VOLUMED-1]={name='E04_Area02_Light_Night',loaded=true,visible=false}
+levels[#levels-#D.VOLUMED]={name='E04_Area04_Light_Night',loaded=true,visible=false}
+x=new(); pass(x,0.25)
+assert(logged('sboxion: levels: 180 listed, 140 of 142 always-loaded ones loaded and visible, missing: '
+    ..'E04_Area02_Light_Night, E04_Area04_Light_Night; by volume: 38 listed, 20 loaded, 8 visible'),logs[#logs])
+x.stop()
 
 -- The NPCs are wired: a body when EVE is near its spot in a room whose level is there, its line when she is close,
 -- coop xion npc, the body gone at a map change and at coop off.

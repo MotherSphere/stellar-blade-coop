@@ -72,8 +72,10 @@ Rule.MAPS={
     ['/game/sbo_world/xion_p']={cycle='on',hz=8,heading=205,sky='painted',stars='night_dome',
         day_dome=BG..'E04/E04_SkySphere_01.E04_SkySphere_01:PersistentLevel.SM_SkySphere2',
         night_dome=BG..'E04/E04_SkySphere_01.E04_SkySphere_01:PersistentLevel.SM_SkySphere_NIGHT',
-        -- Its pak streams the two night levels (Task 10.3), not SB's power story.
-        lamps={night=XION_LAMPS.night},twins=true},
+        -- Its pak streams the two night levels (Task 10.3), not SB's power story. alone: no SB light sequence plays
+        -- in this world, so the levels keep the shown state they start with (env.md: the AlwaysLoaded constructor
+        -- 0x144842F80 calls SetShouldBeVisible(1)) until we write the day side, even while the sky is not ours.
+        lamps={night=XION_LAMPS.night,alone=true},twins=true},
     ['/game/lobby/lobby']={cycle='fixed'}, -- The title world.
 }
 -- SB's star sky of the Nest's night ending, the material of SBO's star layer.
