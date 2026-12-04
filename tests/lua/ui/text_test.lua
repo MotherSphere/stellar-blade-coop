@@ -123,7 +123,7 @@ end
 local function notices(w)
     local lines={}
     for _,group in ipairs({'fight','spawns','group','ghost','refused','quests','world','story','travel','ue4ss',
-        'join_refused','bike','gun','gift','spseeds','tiers'}) do
+        'join_refused','bike','gun','gift','spseeds','tiers','raids'}) do
         for _,text in pairs(w[group]) do if text~=w.group.places then lines[#lines+1]=fill(text) end end
     end
     -- A member in a solo area (online/group/group.lua): each place with a 32-byte name.
@@ -625,6 +625,10 @@ for name in pairs(CULTURES) do
     -- The world tiers' and the raid bosses' module rows under MODES; the raid page (world/raids/ui/page.lua): its
     -- headings and row labels, its values, its notes; the raid kiosk's hint in SBO Xion (world/raids/kiosk.lua).
     fits(name..'.tiers.title',w.tiers.title,LABEL)
+    -- The world tiers' page (fight/tiers/ui/page.lua): row labels, values, notes.
+    for _,k in ipairs({'save','state','pay'}) do fits(name..'.tiers.'..k,w.tiers[k],LABEL) end
+    for _,k in ipairs({'on','off','active','held','seeds'}) do fits(name..'.tiers.'..k,fill(w.tiers[k]),VALUE) end
+    for _,k in ipairs({'now_on','now_off'}) do fits(name..'.tiers.'..k,w.tiers[k],78) end
     local r=w.raids
     for _,k in ipairs({'title','seeds','wasteland','desert','under_way','leave','menu','missing','no_raid'}) do
         fits(name..'.raids.'..k,fill(r[k]),LABEL)

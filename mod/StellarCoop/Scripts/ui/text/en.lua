@@ -762,13 +762,23 @@ return {
         confirm='Select again within 3 s to buy for %d Beta Seeds.',bought='Bought. It shows after a game restart.',
         restart='Outfits show after a game restart',cabinet='Survival Protocol',vending='Beta Seeds shop',
         no_tier='Survival Protocol lists no tier'},
-    -- World tiers (fight/tiers/tiers.lua): the name of the module and of its page; paid, a batch of kills paid (the
-    -- seeds, the new total, SP's name of the best kill); cap, the hourly cap of respawned enemies' seeds reached.
-    tiers={title='World tiers',paid='World tiers: +%d Beta Seeds, %d in all (%s).',
+    -- World tiers (fight/tiers/tiers.lua): the page's rows (fight/tiers/ui/page.lua): this save's setting and its
+    -- notes, the state, the open kills' seeds; the name of the module and of its page; paid, a batch of kills paid
+    -- (the seeds, the new total, SP's name of the best kill); cap, the hourly cap of respawned enemies' seeds reached.
+    tiers={save='This save',state='State',pay='Open kills',on='On',off='Off',
+        active='Active',held='Held',seeds='%d Beta Seeds',
+        now_on='World tiers are on for this save.',
+        now_off='World tiers are off for this save.',
+        title='World tiers',paid='World tiers: +%d Beta Seeds, %d in all (%s).',
         cap='World tiers: the Beta Seeds cap of this hour is reached. Respawned enemies pay again next hour.'},
-    -- Raid bosses (world/raids/ui/page.lua): the page's title (also the kiosk's hint in SBO Xion), its headings, a
-    -- raid's row and state, the Leave the raid and Co-op menu rows, the confirm notes and why a row refuses.
-    raids={title='Raid bosses',seeds='Beta Seeds: %d',wasteland='Wasteland',desert='Great Desert',tier='Tier %d  %s',
+    -- Raid bosses (world/raids/raid.lua): near, the boss is up; paid, its kill paid; refund, the warp's price paid
+    -- back (the seeds, the new total). The page (world/raids/ui/page.lua): its title (also the kiosk's hint in SBO
+    -- Xion), its headings, a raid's row and state, the Leave the raid and Co-op menu rows, the confirm notes and why a
+    -- row refuses.
+    raids={near='Raid: the boss is here.',
+        paid='Raid boss down: +%d Beta Seeds, %d in all.',
+        refund='Raid: the warp price is paid back: +%d Beta Seeds, %d in all.',
+        title='Raid bosses',seeds='Beta Seeds: %d',wasteland='Wasteland',desert='Great Desert',tier='Tier %d  %s',
         price='%d Beta Seeds',back='Back in %d:%02d',locked='Locked',arena='Arena',unavailable='Not available now',
         missing='Survival Protocol is not installed',no_raid='No raid boss in Survival Protocol',
         under_way='Raid under way',leave='Leave the raid',menu='Co-op menu',
