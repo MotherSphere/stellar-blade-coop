@@ -5,8 +5,8 @@
 -- face, hair and hidden parts on the stage EVE's components; EVE's entry and off give back exactly what the stage had;
 -- an asset missing refuses with nothing changed; nothing reaches characters/size.lua; the rebuild hook registers once,
 -- with one log line and no retry in the same map when it fails; the hook body does nothing with no row shown; after
--- SB rebuilt the stage EVE it keeps SB's new values and shows the row again, so off gives back the rebuilt look. Then
--- the wiring: coop character stage, the hook's M.off_modules check.
+-- SB rebuilt the stage EVE it keeps SB's new values and shows the row again, so off gives back the rebuilt look. The
+-- menu show: Menu_Start then Menu_Loop, each only while none of the two plays. Then the wiring: coop character stage, the hook's M.off_modules check.
 package.path='mod/StellarCoop/Scripts/?.lua;'..package.path
 package.loaded.UEHelpers={GetPlayer=function() return nil end}
 FName=function(x) return x end
@@ -308,6 +308,59 @@ assert(w.st.show('kaya'))
 assert(#w.hooks==2,'Another map: one more try')
 
 assert(size_reads==0,'Nothing reached characters/size.lua')
+
+-- The menu show: Menu_Start, then Menu_Loop once Start is over, each only while IsPlayingShow answers false for both.
+-- s.playing is what the studio plays; s.played the PlayShow calls with their arguments.
+local function shows(s)
+    s.playing,s.played={},{}
+    function s:IsPlayingShow(tag) return self.playing[tag]==true end
+    function s:PlayShow(tag,param,same)
+        self.played[#self.played+1]=tag..' blend='..tostring(param.bBlendCamera)..' same='..tostring(same)
+        if self.refuse then return false end
+        self.playing[tag]=true
+        return true
+    end
+    return s
+end
+w=world()
+s=shows(w.studio)
+assert(w.st.pose())
+assert(#s.played==1 and s.played[1]=='Menu_Start blend=false same=true',tostring(s.played[1]))
+assert(w.st.pose())
+assert(#s.played==1,'Menu_Start plays: no call')
+s.playing={}
+assert(w.st.pose())
+assert(#s.played==2 and s.played[2]=='Menu_Loop blend=false same=true',tostring(s.played[2]))
+assert(w.st.pose())
+assert(#s.played==2,'Menu_Loop plays: no call')
+s.playing={}
+assert(w.st.pose())
+assert(#s.played==3 and s.played[3]=='Menu_Loop blend=false same=true','Loop over: Loop again, not Start')
+-- A show already playing on the stage (SB's menu played it): no call at all.
+w=world()
+s=shows(w.studio)
+s.playing.Menu_Loop=true
+assert(w.st.pose())
+assert(#s.played==0,'Menu_Loop already plays: no call')
+-- PlayShow refused (no such show in the stage's data): one log line, no new try on that stage.
+w=world()
+s=shows(w.studio)
+s.refuse=true
+ok,line=w.st.pose()
+assert(not ok and line=='the menu stage did not play Menu_Start',tostring(line))
+assert(not w.st.pose())
+assert(#s.played==1,'No new try on the same stage')
+said=0
+for _,l in ipairs(w.log) do if l:find('did not play',1,true) then said=said+1 end end
+assert(said==1,'One log line')
+-- A new stage (another map) starts again with Menu_Start; no stage, no call.
+local other=shows(w.make('/Game/Maps/B/B_P.B_P'))
+w.studios={other}
+assert(w.st.pose())
+assert(#other.played==1 and other.played[1]=='Menu_Start blend=false same=true','A new stage: Menu_Start')
+w.studios={}
+ok,line=w.st.pose()
+assert(not ok and line=='no stage in this map',tostring(line))
 
 -- The wiring: coop character stage <id>|eve|off reaches the stage; the hook checks M.off_modules first.
 w=world()

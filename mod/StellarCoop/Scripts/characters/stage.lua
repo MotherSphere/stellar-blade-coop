@@ -35,6 +35,15 @@ Stage.PARTS={body='MeshBody',face='Mesh_Face_Jali',fringe='Mesh_Frindge',ponytai
 -- +0xa08), SetPhysicsAsset (pair 0x14665f1a0, thunk 0x14492aea0, +0x908). SetAnimClass(nil) clears the class,
 -- SetPhysicsAsset(nil) the override. The mesh goes first: the rest applies to it.
 local FIELDS={'mesh','anim','physics','mats','rotation','location','hidden'}
+-- The shows SB's equip page plays on this stage, in this order: the values of the tuning keys GameMenu_EquipStart
+-- (key 0x145c28c98, value "Menu_Start" 0x145c46050) and GameMenu_EquipLoop (key 0x145c28c70, value "Menu_Loop"
+-- 0x145d39908), set in FUN_1425d9510 and played in FUN_141dbdec0 and FUN_141db4c30. Build 26123051.
+-- SBStudioActor's UFunctions (table 0x145f00f30; parameters in FFunctionParams 0x146dc7b90 and 0x146dc7e10):
+-- IsPlayingShow(FName inShowTag) -> bool (thunk 0x1427be0c0, native FUN_1424c0d10: the tag in the playing map +0x650).
+-- PlayShow(FName inShowTag, SBStudioSequenceParameter inLevelSeqParam {bool bBlendCamera}, bool bSamePlayThenStop)
+-- -> bool (thunk 0x1427be2b0, native FUN_1424c0460: false when the stage's show data +0x648 has no such tag).
+-- SB passes bBlendCamera false and bSamePlayThenStop true at both call sites.
+Stage.SHOWS={'Menu_Start','Menu_Loop'}
 local function name_of(path) return tostring(path):match('[^.]+$') end
 local function need(x,path) return assert(x,name_of(path)..' cannot be loaded') end
 local WRITE={
@@ -109,6 +118,7 @@ function Stage.new(o)
     local studio,at -- The stage actor the kept values belong to, its address.
     local kept,put,shown -- EVE's values before the first row, the values the last swap left, the id shown.
     local hooked,tried=false,nil
+    local posed,started,refused -- The stage pose works on (its address), Menu_Start played on it, PlayShow refused.
     local function find()
         local s
         U.each(FindAllOf and FindAllOf(Stage.CLASS) or {},function(_,a) s=s or valid(a) end)
@@ -200,6 +210,27 @@ function Stage.new(o)
         shown=id
         log('stage: '..id..' shown')
         return true,row.name..' is on the menu stage. coop character stage off gives EVE back.'
+    end
+    -- After our entry, which runs no SB menu page: Menu_Start, then Menu_Loop each time no show of the two plays.
+    -- Called again while the stage is entered. A refused PlayShow is logged once and not tried again on that stage.
+    function self.pose()
+        local s=find()
+        if not s then return false,'no stage in this map' end
+        local addr=U.address(s)
+        if posed~=addr then posed,started,refused=addr,false,nil end
+        if refused then return false,refused end
+        for _,tag in ipairs(Stage.SHOWS) do
+            if s:IsPlayingShow(FName(tag)) then return true end
+        end
+        local tag=Stage.SHOWS[started and 2 or 1]
+        if not s:PlayShow(FName(tag),{bBlendCamera=false},true) then
+            refused='the menu stage did not play '..tag
+            log('stage: '..refused)
+            return false,refused
+        end
+        started=true
+        log('stage: '..tag..' played')
+        return true
     end
     -- NotifyBP_SetupTarget's post-hook: SB has just rebuilt the stage EVE. A field that no longer holds what the swap
     -- put is SB's new value: it is kept in place of the old one, so a later off writes the rebuilt look back.
