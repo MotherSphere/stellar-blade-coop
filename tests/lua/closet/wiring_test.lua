@@ -204,6 +204,7 @@ local tests = {
         eq(given.presets.options, M.closet_options) eq(given.presets.dress, M.closet)
         ok(given.presets.colour ~= nil and given.presets.shape ~= nil, 'built before the presets')
         eq(given.presets.ponytail(), 'SB.Ponytail_Long', "the head part's ponytail read")
+        eq(type(given.presets.preload), 'function', 'the async route for its meshes')
     end,
     coop_off_stops_every_part = function()
         local M, stopped, logged = wire({})

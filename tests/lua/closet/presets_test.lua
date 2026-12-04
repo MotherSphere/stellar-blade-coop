@@ -608,6 +608,44 @@ run('presets', {
         Fits.CHOSEN = {}
         ok(good, why)
     end,
+    -- Game check of 4 Dec 2026 05:48 (the Presets page's first open by a click: one 847 ms closet pass, two
+    -- 'Asset loaded' before 'presets page: worn mark on no preset'): list() asked dress.installed of each preset
+    -- fit, a synchronous LoadAsset of each mesh not asked before. list() reads dress.known (no load); warm asks the
+    -- unknown meshes async, then dress.installed of each a pass after they are in.
+    list_never_loads_and_warm_asks_the_meshes_async = function()
+        with_suit(function()
+            Fits.use({s = suit('s'), h = hair('h')})
+            local r = rig()
+            r.choices = {{fit = 's'}, {fit = 'h', slots = {'Hair'}}}
+            eq(r.p.save(), 1)
+            local cache, installs = {}, {}
+            r.dress.known = function(fit) return cache[fit] end
+            r.dress.installed = function(fit)
+                installs[#installs + 1] = fit; cache[fit] = fit ~= 'h'; return cache[fit]
+            end
+            local asked, steps = nil, 0
+            local p = Presets.new({store = r.pstore, options = r.options, dress = r.dress, colour = r.colour,
+                shape = r.shape, log = function(m) r.log[#r.log + 1] = m end,
+                preload = function(paths, what)
+                    asked = {paths = paths, what = what}
+                    return function() steps = steps + 1; return steps >= 2 end
+                end})
+            eq(p.list()[1].gone, false, 'not known yet: not marked') same(installs, {}, 'no installed: no load')
+            eq(p.warm(), true, 'work to do')
+            same(asked.paths, {Fits.get('s').Mesh, Fits.get('h').Mesh}, 'the unknown meshes asked async')
+            eq(asked.what, 'closet presets') same(installs, {}, 'nothing checked before they are in')
+            eq(p.warm(), true, 'the async load still runs') eq(p.warm(), true, 'its last step')
+            same(installs, {}, 'checked a pass after the last step')
+            eq(p.warm(), false, 'checked: done') same(installs, {'s', 'h'}, 'each fit checked once')
+            eq(p.list()[1].gone, true, 'the missing hair marks it') eq(p.warm(), false, 'nothing left to ask')
+            eq(#installs, 2, 'no check again')
+            local q = Presets.new({store = r.pstore, options = r.options, dress = r.dress, colour = r.colour,
+                shape = r.shape, log = function(m) r.log[#r.log + 1] = m end})
+            cache = {}
+            eq(q.warm(), false, 'no async route: nothing asked') eq(#installs, 2, 'and never loaded on the game thread')
+            ok(has(r.log, 'presets: no async load of their meshes'), 'said')
+        end)
+    end,
     favourites_toggle_and_stay = function()
         with_suit(function()
             local r = rig()

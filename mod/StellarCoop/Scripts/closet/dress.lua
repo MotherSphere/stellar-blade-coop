@@ -1001,6 +1001,16 @@ function Dress.new(o)
         local fit=fits.get(fit_id)
         return fit~=nil and fit.Mesh~=nil and broken[fit.Mesh]==true
     end
+    -- installed's cached answer, nil while the fit's mesh was never asked: no find, no load (closet/presets.lua's
+    -- list: the Presets page's missing marks). A mesh broken, not in this game or not in after its async load: false.
+    function self.known(fit_id)
+        local fit=fits.get(fit_id)
+        if not fit then return false end
+        local path=fit.Mesh
+        if path=='' then return true end
+        if broken[path] or gone[path] or late[path] then return false end
+        return installed_cache[path]
+    end
     function self.installed(fit_id)
         local fit=fits.get(fit_id)
         if not fit then return false end

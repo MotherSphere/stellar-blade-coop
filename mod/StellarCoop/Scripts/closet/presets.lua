@@ -42,9 +42,11 @@
 -- h:<fit> <key>=<value>') is copied whole to coop-closet-presets-v1.txt (o.backup) first, then converted and written
 -- as v2. A copy that is not written leaves the file as it is (the presets read in memory, logged once).
 -- o: {store=link.store(Presets.FILE), backup=link.store(Presets.BACKUP), options=closet/options.lua's (variant,
---     set_variant, words, take), dress=closet/dress.lua's (choices, installed, wear, off), colour=closet/colour.lua's
---     (words, take), shape=closet/shape.lua's (words, take), sb=fn -> text|nil, why (closet/native.lua's M.closet_sb),
---     ponytail=fn -> fit id|nil, why (closet/head/wear.lua's ponytail), log=}.
+--     set_variant, words, take), dress=closet/dress.lua's (choices, installed, known, wear, off),
+--     colour=closet/colour.lua's (words, take), shape=closet/shape.lua's (words, take), sb=fn -> text|nil, why
+--     (closet/native.lua's M.closet_sb), ponytail=fn -> fit id|nil, why (closet/head/wear.lua's ponytail),
+--     preload=fn(paths, what) -> step|nil (closet/wiring.lua's look_preload: warm's async load), log=}.
+--     dress.known (no load) marks list()'s gone; dress.installed is asked by warm, choices and wear.
 local Fits=require('closet.fits')
 local Slots=require('closet.slots')
 local Dress=require('closet.dress')
@@ -368,6 +370,17 @@ function Presets.new(o)
             sb=rest}
     end
     local function installed(fit) return Fits.get(fit)~=nil and dress.installed(fit) end
+    -- Game check of 4 Dec 2026 05:48 (the Presets page's first open: one 847 ms closet pass, two 'Asset loaded'
+    -- before its 'worn mark' line): list() asked installed of each preset fit, a synchronous LoadAsset of each mesh not
+    -- asked before. list() reads dress.known instead (the cached answer, no load; nil: not asked yet, not marked).
+    local stale=true -- A preset fit not known yet: warm has work.
+    local function known(fit)
+        if Fits.get(fit)==nil then return false end
+        if not dress.known then return installed(fit) end
+        local k=dress.known(fit)
+        if k==nil then stale=true end
+        return k
+    end
     -- A choice of a head piece (its slots, or its fit's own, of group head).
     local function is_head(c)
         local fit=Fits.get(c.fit)
@@ -561,12 +574,56 @@ function Presets.new(o)
             for _,c in ipairs(p.look) do
                 local f=Fits.get(c.fit)
                 if not c.slots and f and (f.Slot or 'FullOutfit')=='FullOutfit' then fit=fit or c.fit end
-                gone=gone or not installed(c.fit)
+                gone=known(c.fit)==false or gone
             end
             out[#out+1]={n=n,name=p.name,fit=fit or (p.look[1] and p.look[1].fit),gone=gone}
         end
         table.sort(out,function(a,b) return a.n<b.n end)
         return out
+    end
+    -- One step a closet pass while it answers true (closet/wiring.lua, in a world): the preset fits that
+    -- dress.known does not know (their looks and SB words) asked async through o.preload (closet/wiring.lua's
+    -- look_preload), then installed of each a pass after the last poll, so list() and the hover's choices find every
+    -- answer cached. No route: nothing asked, never a load on the game thread here.
+    local warming=nil -- {fits, step} while a warm runs.
+    function self.warm()
+        if not warming then
+            if not (stale and loaded) then return false end
+            stale=false
+            local fits,paths,seen={},{},{}
+            local function add(fit)
+                local f=Fits.get(fit)
+                if seen[fit] or not f or not dress.known or dress.known(fit)~=nil then return end
+                seen[fit]=true
+                fits[#fits+1]=fit
+                paths[#paths+1]=f.Mesh
+                paths[#paths+1]=Dress.SKELETONS[f.Mesh] -- nil adds nothing.
+            end
+            for _,p in pairs(presets) do
+                for _,c in ipairs(p.look) do add(c.fit) end
+                sb_words(p.look,table.concat(p.sb or {},' '),function(_,_,c) if c then add(c.fit) end end)
+            end
+            if #fits==0 then return false end
+            local fine,step=pcall(o.preload or function() return nil,'no route' end,paths,'closet presets')
+            if not (fine and type(step)=='function') then
+                log('presets: no async load of their meshes ('..tostring(fine and 'no route' or step)
+                    ..'): a mesh not known stays unmarked until a wear asks it')
+                return false
+            end
+            warming={fits=fits,step=step}
+            return true
+        end
+        if warming.step then
+            local fine,done=pcall(warming.step)
+            if fine and not done then return true end
+            if not fine then log('presets: the async load of their meshes stopped ('..tostring(done)..')') end
+            warming.step=nil
+            return true -- Checked at the next pass: the last poll and the checks in a pass each.
+        end
+        for _,fit in ipairs(warming.fits) do installed(fit) end -- In memory now (or Dress.LATE): a find, no load.
+        log(('presets: %d mesh(es) asked async, then checked'):format(#warming.fits))
+        warming=nil
+        return false
     end
     function self.fav(fit)
         if type(fit)~='string' or fit=='' then return false,Presets.USE end

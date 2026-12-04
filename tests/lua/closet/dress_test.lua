@@ -757,6 +757,21 @@ local tests = {
         w.assets[KS] = mesh(KS, 44)
         ok(not w.d.installed('AiK_CH46_xSH_14462'), 'cached')
     end,
+    -- known: installed's cached answer, nil while its mesh was never asked, never a find or a load
+    -- (closet/presets.lua's list, the Presets page).
+    known_reads_the_cache_only = function()
+        local w = world()
+        local finds, real = 0, StaticFindObject
+        StaticFindObject = function(path) finds = finds + 1; return real(path) end
+        eq(w.d.known('AiK_CH27_14595'), nil, 'never asked') eq(finds, 0, 'no find')
+        ok(w.d.installed('AiK_CH27_14595'))
+        eq(w.d.known('AiK_CH27_14595'), true, 'asked: its answer') eq(finds, 1, 'found once, by installed')
+        eq(w.d.known('nope'), false, 'unknown fit')
+        w.assets[KS] = nil
+        ok(not w.d.installed('AiK_CH46_xSH_14462'))
+        eq(w.d.known('AiK_CH46_xSH_14462'), false, 'a missing mesh')
+        StaticFindObject = real
+    end,
     a_skeleton_that_reads_later_unlocks_the_row = function()
         -- In game the Succubus Horns read "Skeleton not valid" and stayed locked for the whole Lua load.
         local w = world()

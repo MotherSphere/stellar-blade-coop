@@ -145,13 +145,15 @@ M.closet_shape=shape
 -- coop-closet-presets-v1.txt before it is converted): the Equipment page's Presets button and page, G or R3 on an
 -- outfit's row, coop closet preset and coop closet favourite. A preset takes the dress's choices (SB's equipped
 -- items in the slots the closet leaves to SB among them) and the options,
--- colour and shape layers, so it is made after them. It has no tick.
+-- colour and shape layers, so it is made after them. Its one step a pass is warm (packs_tick below).
 local Presets=require('closet.presets')
 M.closet_presets=Presets.new({store=M.link and M.link.store(Presets.FILE),
     backup=M.link and M.link.store(Presets.BACKUP),options=options,dress=M.closet,colour=colour,shape=shape,
     -- SB's equipped suit, hair, earring and face accessory (closet/native.lua's M.closet_sb, read only).
     sb=function() if M.closet_sb then return M.closet_sb() end return nil,'no native part' end,
     ponytail=head.ponytail, -- Her ponytail as shown: SB's goes into a preset whose look has no ponytail of its own.
+    -- Its meshes asked async (Presets warm, stepped by packs_tick below), never loaded at the Presets page's open.
+    preload=function(paths,what) if look_preload then return look_preload(paths,what) end end,
     log=log})
 -- The Equipment page's studio EVE (closet/equip/studio.lua): its own dress, head and painters over the three layers'
 -- values, no file. Added meshes on (the PARTS pick: yes). The page (closet/equip/page.lua) ticks and stops it. Each
@@ -754,6 +756,11 @@ local function packs_tick()
     -- in a world (about 55 ms, a frame over 16 ms while the player is in control): the async load has none.
     elseif keys_left and hud and not phase then
         keys_left=keys_tick()
+    -- Then the presets' meshes not known yet (closet/presets.lua's warm: async, then checked; the game check of 4 Dec
+    -- 2026 05:48 had an 847 ms pass of two synchronous loads at the Presets page's first open). A list() that meets an
+    -- unknown fit starts it again.
+    elseif hud and not phase and M.closet_presets.warm and M.closet_presets.warm() then
+        return
     -- Measured in game (icons 15-16 ms a frame on a menu): then the framed squares of the catalogue, one a frame, on
     -- the title screen only (an import in a world is a frame over 16 ms while the player is in control).
     elseif icons_left and not hud and M.at_title==true then
