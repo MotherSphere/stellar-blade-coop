@@ -527,7 +527,9 @@ nothing pointed at closes it. A tap of D-pad Right is still gun mode. The slots,
 2. Bike: the same as F3 or `coop bike`.
 3. Warp to Xion: `coop xion`.
 4. Warp to last camp.
-5. Chat: the chat box on its on-screen keyboard (see [Chat on a controller](#chat-on-a-controller)).
+5. Chat: the chat box. Opened with D-pad Right, it shows its on-screen keyboard (see
+   [Chat on a controller](#chat-on-a-controller)). Opened with the closet key, it opens for typing as Enter does,
+   without the on-screen keyboard.
 6. Blank.
 
 Warp to Xion needs the optional `zSBO_Xion` test pak. Without it the entry says so and travels nowhere.

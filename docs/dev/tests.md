@@ -692,7 +692,8 @@ fails the test. The `main/` tests load `main/fixture.lua` first, with UE4SS stub
   question keeping their focus; at most 8 a frame; an older DLL without it; event 14 (D-pad Left tapped) opening
   nothing and saying nothing, only a log line, the chat box's left while it is open; event 15 (LB held, then D-pad
   Left) opening the chat box on its pad keyboard through `M.chat_wheel`, refused with one log line while the game is
-  paused, one of our screens is open, our HUD is hidden or in a fight, the box's refusal said, coop off reported; View
+  paused, one of our screens is open, our HUD is hidden or in a fight, the box's refusal said, a quiet refusal logged
+  only, the pad keyboard while SB's device still reads a keyboard, the chat module off logged, coop off reported; View
   held opening nothing with nothing open), the Online tab's
   close from a fake
   `coop_pause_close` (its three answers, an older DLL without it), the mouse in the menu and on the host's question (a
@@ -722,7 +723,8 @@ fails the test. The `main/` tests load `main/fixture.lua` first, with UE4SS stub
   menu open takes them first), the Left and Right arrows the same way (never A, Q or D, nothing while it does not watch)
   and the camera's frame call right after the ghost's place;
 - `main/functions_test` covers the function wheel's page (an off, absent or raising entry blank, Chat in slot 5), the
-  open on a pad and a key, its refusals, the run at the release and an entry off since the open;
+  open on a pad and a key, its refusals, the run at the release with the opener's device, a quiet refusal not said and
+  an entry off since the open;
 - `main/match_test` covers `coop match` (search, create, cancel, end, join with a code, leave), search and create with
   the SBO lobby's room and hall words, `coop mute` and `coop unmute` with their usage line, `coop block`,
   `coop unblock` (a SteamID or `all`) with their usage lines and `coop blocked` (the count from the status for one
@@ -964,7 +966,8 @@ fails the test. The `main/` tests load `main/fixture.lua` first, with UE4SS stub
   controller; a disarm (a refused warp, coop off); the 60 s arm cap; a black that does not show; and a lift the native
   part cannot take, which still removes the veil;
 - `online/session/chat_test` covers the Thai leading vowels at a row's end and the function wheel's Chat entry (its
-  title, the box opened on its keyboard, a refusal's words, no box);
+  title, the box opened on its pad keyboard for a pad or no device and for typing for a key, a refusal's words, a
+  quiet refusal that says nothing, no box);
 - `online/session/join_test` covers the code box, then the join popups on a fake SB popup and on the kit panel that
   stands in for it. For the host's question: the popup filled before its Construct, SB's Accept and Decline, the cursor
   as its hover look, the seconds and a late name written on change only, the alert then SB's popup cues, the 1 s with no
