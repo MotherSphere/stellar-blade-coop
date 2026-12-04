@@ -3,10 +3,10 @@
 -- SBO License 1.0 or later, in LICENSE and at github.com/MotherSphere/stellar-blade-coop; NOTICE adds a permission.
 -- The wiring of Enemy scaling (fight/scaling/): every enemy raised by the player count, n from online.modes.sp's
 -- sp_party export (SP runs, its fake count) or the online session's linked pair. main/pass.lua ticks M.scaling every
--- 250 ms; it asks nothing after coop off. coop scaling is commands.lua's.
+-- 250 ms; it asks nothing after coop off. coop scaling is commands.lua's. scaling_on: true while enemies are raised.
 return {
 uses={'online.modes.sp'},
-exports={'scaling'},
+exports={'scaling','scaling_on'},
 new=function(M)
 local print=M.print
 M.scaling=require('fight.scaling.scaling').new({
@@ -26,6 +26,7 @@ M.scaling=require('fight.scaling.scaling').new({
     status=function() return M.link and M.link.status() end,
     log=function(m) print('[StellarCoop][SCALE] '..tostring(m)..'\n') end,
 })
+M.scaling_on=function() return M.scaling.on() end
 return require('fight.scaling.commands').new({scaling=M.scaling})
 end,
 }

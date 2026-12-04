@@ -67,16 +67,20 @@ end
 -- change: no ask.
 do
     local f=world()
+    assert(f.s.on()==false,'on before a tick')
     f.s.tick()
     assert(#f.asked==0,tostring(last(f)))
+    assert(f.s.on()==false,'on at 1 player')
     f.n=2
     f.s.tick()
     assert(#f.asked==1 and last(f)=='scaling set 2 1.35 1.15 1.1 2',tostring(last(f)))
+    assert(f.s.on()==true,'not on after scaling set')
     f.s.tick()
     assert(#f.asked==1,'asked again with no change')
     f.n=1
     f.s.tick()
     assert(#f.asked==2 and last(f)=='scaling off',tostring(last(f)))
+    assert(f.s.on()==false,'on after scaling off')
 end
 
 -- A Lua load while the native part is still on from the load before: at 1 player it asks off once.

@@ -57,6 +57,8 @@ function Scaling.new(o)
             num(Scaling.scale(s.boss_hp_scale or 1,n)))
     end
     function self.want() return line(self.n()) end
+    -- Enemies are raised: the native part took a scaling set line.
+    function self.on() return sent~=nil and sent~='scaling off' end
 
     function self.tick()
         if o.off() then return end
