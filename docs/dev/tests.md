@@ -62,7 +62,7 @@ The Lua tests (`vehicles/bike/`: `drive`, `drive_model`, `fetch`, `model`, `off`
 `wheel`; `ui/text/`: `culture`;
 `world/objects/`: `off`, `wiring`; `world/teamshop/`: `off`, `shop`; `world/xionlift/`: `lift`, `off`, `spot`, `wiring`,
 `xionlift`;
-`fight/gunmode/`: `aimrot`, `cost`, `dpad`, `engine`, `g1_gates`, `helpers`, `ik_pin`, `input_memo`, `laser`, `morph`,
+`fight/gunmode/`: `aimrot`, `cost`, `dpad`, `engine`, `g1_gates`, `gunshot`, `helpers`, `ik_pin`, `input_memo`, `laser`, `morph`,
 `nikke`, `off`, `release`, `rifle_frame`, `state`, `stock`, `stop`, `texts`, `v4_rules`)
 run the scripts, with fake UE4SS objects for those that call the engine. In the capture test, any write to the fake EVE
 fails the test. The `main/` tests load `main/fixture.lua` first, with UE4SS stubbed for `main.lua`. Each module's
@@ -157,6 +157,8 @@ fails the test. The `main/` tests load `main/fixture.lua` first, with UE4SS stub
   clip by rifle pitch, the recoil, the hip-fire turn, the comeback after an interaction, the chest turn's ease back (a
   zero turn given back as the same table) and gun mode's own shots, one round each. The player's reload keeps the
   magazine's rounds and tops it up from the spares;
+- `fight/gunmode/gunshot_test` covers the `gunshot` export online.mmo reads: a round of the game's own aim, a shot of
+  gun mode's own fire and a reload each raise the count by 1 and name their clip. The count stays across rifle outs;
 - `fight/gunmode/aimrot_test`, `ik_pin_test`, `morph_test`, `rifle_frame_test`, `laser_test`, `input_memo_test` and
   `g1_gates_test` cover the chest-turn loop, the v4 left-hand pin, the rifle's arrival and departure timing, the
   rifle's frame and its morph scale, the laser's start (0.12 s on target, 0.6 s off it, the rifle not turned on the

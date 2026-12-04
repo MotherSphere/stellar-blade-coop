@@ -29,6 +29,9 @@ local Overlay=require('fight.gunmode.overlay')
 local Morph=require('fight.gunmode.morph')
 local Keep=require('core.keep')
 
+-- The clips the realm replays for her shots and reloads (online.mmo reads them through the gunshot export): SB's
+-- NIKKE shot (the anim key of Data.SHOT_SHOW) and its reload (fight/gunmode/overlay.lua's CLIPS.nikke_reload).
+local SHOT_CLIP,RELOAD_CLIP='P_Eve_GunNikke_Shoot','P_Eve_GunNikke_Reload'
 local GunMode={}
 -- The aim camera's modifier class (BP_NGM_CamMod in the layer pak), kept for the game run with the other assets
 -- (GunMode.new, 17a166fa).
@@ -242,7 +245,9 @@ function GunMode.new(env)
     local keys=Input.state()
     local self={}
     local s={hidden={},followed={},on=false,pause=0,next_shot=0,shots=0,zoom=0,zoom_held=false,target=nil,cam=nil,mask=nil,
-        toggle_at=-1,hooked=false,errors=0}
+        toggle_at=-1,hooked=false,errors=0,shot_n=0,shot_clip=nil}
+    -- The gunshot export's counter: +1 at each shot or reload, never reset (s.shots resets at each rifle out).
+    local function counted(clip) s.shot_n,s.shot_clip=s.shot_n+1,clip end
 
     -- The reload: the NIKKE squad's reload animation on the rifle stance, with its sounds at their times.
     local function sound(path)
@@ -262,6 +267,7 @@ function GunMode.new(env)
             ok=true
         end
         if on then
+            counted(RELOAD_CLIP)
             s.sounds={}
             local now=os.clock()
             for _,e in ipairs(cfg.reload_sounds) do s.sounds[#s.sounds+1]={at=now+e[2]*duration,path=e[1]} end
@@ -997,6 +1003,7 @@ function GunMode.new(env)
         aim.write(p,tgt)
         if fire_row(Data.row('Fire')) then
             s.shots=s.shots+1
+            counted(SHOT_CLIP)
             pcall(ammo.spend,now)
             if s.shots<=3 or s.shots%50==0 then
                 local l,r,t,e=s.cam_loc,s.cam_rot,s.target,g.try(function() return p:K2_GetActorLocation() end)
@@ -1216,11 +1223,13 @@ function GunMode.new(env)
             -- in hip fire the shot waits until the rifle points at the target (she turns first): bore error under
             -- cfg.hip_aligned degrees, measured this frame or the last (gunmode's chest loop); the flip shoots along the bore
             local aligned=s.flip or ((s.bore_err or 180)<(cfg.hip_aligned or 10) and now-(s.bore_at or 0)<0.1)
-            local before=ammo.left
+            local before,own_n=ammo.left,s.shot_n
             if not tps and inp.fire and aligned and not s.morph and ammo.left>0 and not ammo.reload_until then pcall(shoot,p,now) end
             if s.prof then s.prof('native') end
             -- the timer counts the game's own rounds (its aim); gun mode's own shots count themselves (shoot -> ammo.spend)
             local ok_a,err_a=pcall(ammo.tick,s.zoom_held or inp.fire,inp.fire and tps,now)
+            -- The game's own aim fired this frame (no shot of gun mode's own): SB's NIKKE shot, one count a frame.
+            if ok_a and ammo.left<before and s.shot_n==own_n then counted(SHOT_CLIP) end
             -- The muzzle flash on Luke's rifle, once a frame that rounds went out: the NIKKE shot's own flash is on
             -- the NIKKE rifle of her hidden real body (the fire round her waist), which the pak's show drops.
             -- recoil, once a frame that rounds went out: the rifle kicks in her hands (fight/gunmode/ik.lua kick) and the camera
@@ -1733,6 +1742,8 @@ function GunMode.new(env)
         return ('gun mode %s%s, key %s, %d shots'):format(s.on and 'on' or 'off',
             s.on and (s.zoom_held and ' (firing mode)' or ' (moving)') or '',set.key,s.shots)
     end
+    -- The gunshot export's read: the count of shots and reloads, the last one's clip name (nil before any).
+    function self.shots() return s.shot_n,s.shot_clip end
     self.toggle_now=function() self.toggle('command') end
     self.state=s
     return self

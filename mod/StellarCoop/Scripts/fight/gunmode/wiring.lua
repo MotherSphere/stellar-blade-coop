@@ -4,10 +4,11 @@
 -- Gun mode's wiring (fight/gunmode/): the NIKKE rifle in EVE's hands, logging [GM] lines; coop gun [status].
 -- Gun mode reads its own gun_ lines of coop-settings.txt. main/frame.lua ticks it each frame. coop off stops it
 -- (main/commands.lua). Its notices and its reticle words come in the menu's words (ui/text.lua's gun). The bike asks
--- out() before it starts.
+-- out() before it starts. gunshot() -> the count of her shots and reloads, the last one's clip name: online.mmo replays
+-- them on her realm body.
 return {
 uses={'closet'},
-exports={'gun','gunrounds'},
+exports={'gun','gunrounds','gunshot'},
 new=function(M)
 local function log(m) M.print('[StellarCoop][GM] '..tostring(m)..'\n') end
 -- No round store: the magazines are 6b095696's free ones (fight/gunmode/ammo.lua). fight/gunmode/nikke.lua and
@@ -28,6 +29,7 @@ M.gun=require('fight.gunmode.mode').new({log=log,folder=M.folder,words=M.words,
         end)
     end})
 M.gun.start()
+M.gunshot=function() return M.gun.shots() end
 -- A new controller (map load, death, camp warp) resets gun mode. The hook stays registered while the module is off.
 local hooked,why=pcall(NotifyOnNewObject,'/Script/SB.SBPlayerController',function(pc)
     if M.off_modules['fight.gunmode'] then return end

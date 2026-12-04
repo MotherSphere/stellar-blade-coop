@@ -723,7 +723,7 @@ package.loaded['vehicles.bike.ride']={new=function(o)
 end}
 -- Gun mode (fight/gunmode/mode.lua; fight/gunmode/helpers_test and hosted_test test it): what new got (o), its
 -- starts, its ticks, its restores, the why of each stop, the controllers its hook passed on, its toggles, whether the
--- rifle is out (out), what its hud build step got (hud).
+-- rifle is out (out), what its hud build step got (hud), its gunshot count and clip (shot_n, shot_clip).
 gm={}
 package.loaded['fight.gunmode.mode']={new=function(o)
     gm.o=o
@@ -732,7 +732,7 @@ package.loaded['fight.gunmode.mode']={new=function(o)
         stop=function(why) gm.stops[#gm.stops+1]=why end,
         new_controller=function(pc) gm.controllers[#gm.controllers+1]=pc end,
         toggle_now=function() gm.toggles=gm.toggles+1 end,status=function() return 'gun mode off' end,
-        hud=function(h) gm.hud=h end}
+        hud=function(h) gm.hud=h end,shots=function() return gm.shot_n or 0,gm.shot_clip end}
 end}
 -- Other players' parked bikes (vehicles/bike/others.lua; vehicles/bike/others_test tests it): what new got (o), its
 -- slows and restores, the why of its clear (cleared).
