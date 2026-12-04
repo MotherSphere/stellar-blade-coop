@@ -84,6 +84,7 @@ function Daynight.new(o)
     local unsaved=false -- kept has values coop-sky.txt lacks.
     local store=o.store or {save=function() return true end,load=function() end}
     local star_now=0 -- The star fade of the last pass (Rule.star_fade), 0 while the sky is not ours.
+    local lone=nil -- An alone row's lamps (lamps.lua) made before this world's first live pass, or nil.
 
     -- The story-night flag of a row that has one: looked up once per world, read every 2 s. A miss or a read that
     -- raises is logged once and leaves the cycle running in that world.
@@ -414,7 +415,8 @@ function Daynight.new(o)
             w.ppv=v and ok and {c=v,what=e.ppv,original=original(e.ppv,{bias})[1],bias=bias} or nil
         end
         if row.terrace then w.terrace=terrace() end
-        if row.lamps then w.lamps=Lamps.new({level=o.level,log=o.log},row.lamps) end
+        if row.lamps then w.lamps=lone or Lamps.new({level=o.level,log=o.log},row.lamps) end
+        lone=nil
         if unsaved and where then save_kept() end
         local lights=e and string.format(', %s %s, %s %s%s',e.sun,w.sun and 'found' or 'missing',e.sky,
             w.sky and 'found' or 'missing',e.ppv and ', '..e.ppv..' '..(w.ppv and 'found' or 'missing') or '') or ''
@@ -525,7 +527,14 @@ function Daynight.new(o)
     -- during its story night).
     local function dress(row,live,n,story_held)
         if not w then
-            if not (live or leftover) then return end
+            if not (live or leftover) then
+                -- An alone row's lamp levels start shown and nothing of SB's hides them: their day side all the same.
+                if row.lamps and row.lamps.alone then
+                    lone=lone or Lamps.new({level=o.level,log=o.log},row.lamps)
+                    lone.pass(false,false,story_held)
+                end
+                return
+            end
             leftover=false
             enter(row)
         end
@@ -674,7 +683,7 @@ function Daynight.new(o)
             eve_at,map=at,her and o.map_of(her) or nil
             local found,place=pcall(function() return her and o.world(her) end)
             where=map and found and place and map..' '..tostring(place) or nil
-            flag,flag_wait,story,w=nil,0,false,nil -- Looked up again: the old world's parts died with it.
+            flag,flag_wait,story,w,lone=nil,0,false,nil,nil -- Looked up again: the old world's parts died with it.
             world_at,twins_wait,twins_told,twins_looks=found and math.tointeger(place) or nil,0,false,0
             twins_clear=twins_sent
         end

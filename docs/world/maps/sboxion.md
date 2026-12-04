@@ -30,7 +30,7 @@ mod does not ship it and the repository cannot build it: the map tools stay outs
 The module looks for the pak once a Lua load, in `SB/Content/Paks/~mods`, then in `SB/Content/Paks/LogicMods`. The
 `.utoc` must name `SBO_World` and `Xion_P.umap`, with its `.pak` and `.ucas` beside it.
 
-There are seventeen builds of the pak, under the same three file names. Only one of them is installed at a time.
+There are nineteen builds of the pak, under the same three file names. Only one of them is installed at a time.
 
 | Pak | Packages | Levels listed | `.utoc` | `.ucas` | Version in `coop xion status` |
 | --- | --- | --- | --- | --- | --- |
@@ -51,8 +51,10 @@ There are seventeen builds of the pak, under the same three file names. Only one
 | 1 December 2026, full test, twelfth build | The eleventh build's levels with the plate joined to districts 2 and 3 | 178 | 3915 bytes | 7,543,095 bytes | `3915_7543095` |
 | 2 December 2026, full test, thirteenth build | The twelfth build's levels with the underground's floors, rails and loose pieces tidied | 178 | 4131 bytes | 8,546,324 bytes | `4131_8546324` |
 | 2 December 2026, full test, fourteenth build | The thirteenth build's levels with E2 through SB's ENTRANCE door, `Under_P2`'s built lighting and the shell's copy | 178 | 4621 bytes | 9,347,889 bytes | `4621_9347889` |
+| 3 December 2026, full test, fifteenth build | The fourteenth build's levels with the underground's ceilings, curbs and loose pieces fixed | 178 | 4585 bytes | 9,275,653 bytes | `4585_9275653` |
+| 4 December 2026, full test, sixteenth build | The fifteenth build's levels and Xion's two night lamp levels | 180 | 4585 bytes | 9,275,661 bytes | `4585_9275661` |
 
-All seventeen pass the check above. The module looks for package paths, never for a version: `self.gate()` in
+All nineteen pass the check above. The module looks for package paths, never for a version: `self.gate()` in
 `sboxion.lua` hands the version to `coop xion status`, which prints it. Nothing else reads it. Two rebuilds of the
 third full test build, made on 25 November 2026 with pieces turned inside the rooms, read the same version: it is
 made of two sizes. At the first arrival
@@ -112,6 +114,21 @@ SB's own door in the yard of the `MainStreet_00` underpass ([Districts 2 to 5](#
 new beside it: `/Game/SBO_World/Rooms/Under_P2_BuiltData`, the level's built lighting, and
 `/Game/SBO_World/E2Bake/001_A_SM_E2`, the copy of SB's wall shell with the door opening cut. The module opens E2 only
 when it finds that copy, so the eleventh to thirteenth builds keep E2 shut.
+
+The fifteenth build holds the same 22 levels on the same slots. Its `Xion_P` is the fourteenth build's. The seven
+underground levels changed: ceilings over the lane by E2, curbs on district 3's slab edges, loose pieces seated or
+left out. It was built twice on 3 December 2026. The second build changes three roof pieces that stood in SB's sunken
+walk by the east stair. Both read `4585_9275653`, so only their sha256 tells them apart.
+
+The sixteenth build holds the second fifteenth build's 22 levels with the same bytes. Its `Xion_P` lists 180 levels:
+SB's two night lamp levels of Xion, `E04_Area02_Light_Night` (236 lights) and `E04_Area04_Light_Night` (23 lights),
+are back on their own slots, `LevelStreamingAlwaysLoaded_30` and `_33`, as E04 has them. The pak does not hold them:
+they are SB's packages in `pakchunk0`. The day light levels stay as before. To free those two slots the rooms `D049`
+and `D092` move to the last two dropped slots, those of `E04_DistantView_A_02` and `E04_Theater_Stuido_00`. Only
+`Xion_P` and the container header differ from the fifteenth build. An always-loaded level starts shown and no SB
+light sequence plays in SBO Xion, so the day/night module hides the lamp levels by day and shows them at night
+(`world/daynight/lamps.lua`). At night the level line reads `180 listed, 142 of 142`. By day it reads `140 of 142`
+and names the two lamp levels as missing.
 
 ## Commands
 
@@ -1099,7 +1116,8 @@ Each district is one level on the streaming list of `Xion_P`, in the folder of t
 
 As with the plate's three, the four slots name volumes in E04 as SB ships them and the build makes them always
 loaded. The module counts the four levels among the always-loaded ones. Two dropped slots of that kind are left
-free: `E04_DistantView_A_02` and `E04_Theater_Stuido_00`. No slot of these four has been seen loading in game.
+free: `E04_DistantView_A_02` and `E04_Theater_Stuido_00`. No slot of these four has been seen loading in game. From
+the sixteenth build the rooms `D049` and `D092` take those two slots (their old slots go back to Xion's night lamps).
 
 The way in from the upper city is the gate E2, the last entry of `rooms/list.lua`. Its level is `Under_P2`, so only
 a pak that holds that level opens it.
@@ -1510,7 +1528,8 @@ underground and 47 of the 50 level-design sublevels.
   fifteen open with G18 shut. With the eighth build's 174 levels the level line reads `174 listed, 140 of 140`, the
   sixteen open with 68 rows, G18 is a waypoint and `coop off` puts the 68 rows back. With the fourteenth build's 178
   levels the level line reads `178 listed, 140 of 140`, the seventeen open with 70 rows, E2's shell copy is found,
-  E2 is a waypoint and `coop off` puts the 70 rows back and hides the copy.
+  E2 is a waypoint and `coop off` puts the 70 rows back and hides the copy. With the sixteenth build's 180 levels the
+  level line reads `180 listed, 142 of 142` and names the two night lamp levels as missing while they are hidden.
 - `recover_test.lua`: the ground point, the fall with its black and the move two passes later, a black that is not
   shown, the move dropped or held back like a check, each guard, the check on the world's time, the two failures
   that stop the recovery, then the death with score attack's respawn cases and this module's own (no death screen

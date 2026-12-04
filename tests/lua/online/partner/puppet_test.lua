@@ -2258,6 +2258,18 @@ do
     assert(ok and spawned[#spawned].parts[1].mesh==meshes[BASE_BODY],message)
     assert(message:find(plain(GAME_NO_SKELETON)..' has no skeleton'),message)
 end
+-- A body of SBO's own pak (coop character): a game folder path the cooked registry does not list, no CNS pack
+-- declaring it. LoadAsset misses it, GetAsset loads it: drawn on its own mesh, not on the base body.
+do
+    local KAYA='/Game/Art/Character/SBO/Kaya/SBO_Kaya_Body.SBO_Kaya_Body'
+    mesh(KAYA,{'Root','Bip001','Bip001-Pelvis'})
+    unregistered[KAYA]=true
+    finds,loads,gets={},{},{}
+    send(9023,{{name='CharacterMesh0',path=KAYA,names={'Root','Bip001','Bip001-Pelvis'},materials={}}},'peer')
+    ok,message=build()
+    assert(ok and spawned[#spawned].parts[1].mesh==meshes[KAYA],message)
+    assert(seen(loads,KAYA) and seen(gets,KAYA),'LoadAsset, then GetAsset')
+end
 said_before=#said
 -- No CNS pack declares her suit: on the base body, said; never looked up.
 cns={}

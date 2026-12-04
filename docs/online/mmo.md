@@ -20,6 +20,9 @@ code is written from those pages.
   AnimBP of the pak `zSBO_Realm_P` (`tools/realm/README.md`), which plays SB's `IdleRun_BS_Peaceful2D` at `speed`
   cm/s (0 to 800, 0 when not given). A second `spike` frees the first body. `off` frees it alone. Without the pak it
   answers `SBO_Realm_AnimBP not loaded`. It is a test of the pak and needs no sign-in.
+- `coop realm probe on` logs what the realm sender reads of her EVE into `coop-link.log`: each action record, each
+  clip or show name missing from the tables and one counter line a second (`realm act:` and `realm probe:` lines).
+  The status gets a `realm_acts` counter line. `coop realm probe off` stops the log. It is refused after `coop off`.
 
 - `coop name` asks her SBO name from the server. `coop name <pseudo>` checks the name first (`PUT /v1/me/name` with
   `"check":true`, nothing stored), then sets it. The answer comes as a notice in the player's language. A name over 48

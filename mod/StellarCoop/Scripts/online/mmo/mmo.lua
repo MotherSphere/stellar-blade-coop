@@ -9,12 +9,18 @@
 -- name_state() reads the answer; character() reads or sets her stored character and character_state() reads its chr=
 -- line (online/mmo/character.h): the character creator's calls. look(n) gives the native part the worn character's
 -- look for the realm wire (0 for EVE; online/mmo/session.h). The join, the UDP session and the clock are
--- native (online/mmo/, glue/realm.h). coop realm spike goes to online/mmo/bodies/spike.lua. o: ask(line) -> ok, why;
--- status() -> the native status text; her() -> EVE or nil; map_of(eve); place(eve) -> x, y, z (cm), yaw (degrees);
--- tell(fn(words) -> text); log(line); spike(arg) -> ok, text.
+-- native (online/mmo/, glue/realm.h). The realm sender (online/mmo/acts/): each new realm_outfit line of the native
+-- part goes back as realm outfit <hex> (acts/items.lua's record), realm at carries Lua's state bits, the gun stance and
+-- the newest shot when o.at_state gives them, and coop realm probe on|off asks the sender's probe log. coop realm
+-- spike goes to online/mmo/bodies/spike.lua.
+-- o: ask(line) -> ok, why; status() -> the native status text; her() -> EVE or nil; map_of(eve); place(eve) -> x, y,
+-- z (cm), yaw (degrees); tell(fn(words) -> text); log(line); item_rows() -> {ItemTable row name = Id} (raises when
+-- unread); at_state() -> state bits, stance (0|1), shot ('-' or '<id>,<ms>'), or nil for the four-word realm at;
+-- spike(arg) -> ok, text.
 local Rule=require('online.mmo.rule')
+local Items=require('online.mmo.acts.items')
 local Mmo={}
-Mmo.USE='Use: coop realm [on|off|status|with <steamid>|with off|spike [speed|off]]'
+Mmo.USE='Use: coop realm [on|off|status|with <steamid>|with off|probe on|probe off|spike [speed|off]]'
 Mmo.REFUSED='realm on: the shared world needs the SBO sign-in of the local test build'
 Mmo.NAME_REFUSED='coop name: SBO names need the SBO sign-in of the local test build'
 Mmo.NAME_BYTES=48 -- api.md: at most 48 bytes of UTF-8.
@@ -25,6 +31,8 @@ function Mmo.new(o)
     local self={}
     local sent_map,seen_note,seen_name=nil,nil,nil
     local last,named=nil,nil -- The last realm= and name= lines read.
+    local sent_outfit=nil -- The gen of the last realm_outfit line sent back.
+    local items=Items.new({rows=function() return o.item_rows() end,log=o.log})
     -- The realm's state for other modules: {joined, region (the map hash), wx (weather region index or nil), channel,
     -- roster}. joined holds 60 s past a lost session (online/mmo/join.h).
     function self.state()
@@ -51,9 +59,17 @@ function Mmo.new(o)
         if hash==held then sent_map=nil elseif hash~=sent_map and o.ask('realm map '..hash) then sent_map=hash end
         if last and last.phase~='off' and eve and hash~=0 then -- realm on, as the native part holds it.
             local x,y,z,yaw=o.place(eve)
-            if x then o.ask(string.format('realm at %d %d %d %d',math.floor(x+0.5),math.floor(y+0.5),math.floor(z+0.5),
-                Rule.yaw(yaw))) end
+            if x then
+                local at=string.format('realm at %d %d %d %d',math.floor(x+0.5),math.floor(y+0.5),math.floor(z+0.5),
+                    Rule.yaw(yaw))
+                local st,stance,shot
+                if o.at_state then st,stance,shot=o.at_state() end
+                if st then at=string.format('%s %d %d %s',at,st,stance,shot) end
+                o.ask(at)
+            end
         end
+        local fit=Rule.read_outfit(text) -- Her outfit, as the sender read it: its record to the worker once a gen.
+        if fit and fit.gen~=sent_outfit and o.ask('realm outfit '..items.outfit_hex(fit)) then sent_outfit=fit.gen end
         if last and last.note~=seen_note then
             local first=seen_note==nil
             seen_note=last.note
@@ -139,6 +155,11 @@ function Mmo.new(o)
             if arg~='off' and not (arg and arg:match('^%d+$') and #arg==17) then return false,Mmo.USE end
             local ok,why=o.ask('realm with '..arg)
             return ok,ok and ('realm with '..arg) or why
+        end
+        if sub=='probe' then -- The sender's probe log (test A).
+            if arg~='on' and arg~='off' then return false,Mmo.USE end
+            local ok,why=o.ask('realm probe '..arg)
+            return ok,ok and ('realm probe '..arg) or why
         end
         if arg~=nil then return false,Mmo.USE end
         if sub=='on' or sub=='off' then

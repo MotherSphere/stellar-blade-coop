@@ -12,7 +12,8 @@
 -- every 2 s puts back a sequence that played meanwhile. XionLight_Half and XionLight_Full stay SB's: they hold Xion's
 -- power story, not the hour.
 -- o: level(package) -> the streaming level of a sublevel in EVE's world or nil, log. t: a row's lamps (rule.lua):
--- night, day (lists of packages), power (the level SB shows while Xion's power is off in the story, or nil).
+-- night, day (lists of packages), power (the level SB shows while Xion's power is off in the story, or nil), alone
+-- (true where no SB sequence plays: the levels start shown, so the day side is ours to write while the sky is not).
 local U=require('core.unreal')
 local Lamps={}
 local LOOK_EVERY=8 -- Every 8 passes of 250 ms (2 s) while the side stays the same; at once when it changes.
@@ -58,8 +59,9 @@ function Lamps.new(o,t)
     -- owns the levels). Live: the night or day side, each level written only when its flag differs.
     -- A written level counts as ours.
     -- Not live: the day side given back on the levels still as we left them (one SB changed is its), then nothing.
+    -- On an alone row, not live: the day side written on every level, then nothing.
     function self.pass(live,night,held)
-        local want=live and (night and 'night' or 'day') or held and 'story' or 'back'
+        local want=live and (night and 'night' or 'day') or held and 'story' or t.alone and 'day' or 'back'
         if want==side then
             if not live then return end
             look=look-1

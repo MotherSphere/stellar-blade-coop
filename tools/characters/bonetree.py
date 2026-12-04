@@ -1,7 +1,7 @@
 # Copyright (C) 2026 MotherSphere and the Stellar Blade Online contributors
 # SPDX-License-Identifier: LicenseRef-SBO-1.0-or-later
 # SBO License 1.0 or later, in LICENSE and at github.com/MotherSphere/stellar-blade-coop; NOTICE adds a permission.
-# bonetree.py - writes mod/StellarCoop/Scripts/characters/eve_bones.lua, the BoneTree slots characters/size.lua sets,
+# bonetree.py - writes mod/StellarCoop/Scripts/core/eve_bones.lua, the BoneTree slots core/skeleton_size.lua sets,
 # from the eve-extract json of /Game/Art/Character/PC/CH_P_EVE_01/CH_P_EVE_01_Skeleton.
 #
 #   python3 -I bonetree.py --skeleton <json> --out <eve_bones.lua>
@@ -9,7 +9,8 @@
 # A cooked BoneTree holds no bone names, and EVE's worn body has another bone order than her skeleton. So the slots
 # come from the skeleton's own ReferenceSkeleton: Bip001 and every bone under it whose BoneTree byte is Animation,
 # minus names with Hair, Skirt, Cape or Tail. The file also lists the slots of the other bytes (Skeleton and
-# AnimationRelative); size.lua checks them on the live skeleton before it writes anything. Slots are 1-based.
+# AnimationRelative); core/skeleton_size.lua checks them on the live skeleton before it writes anything. Slots are
+# 1-based.
 import json, sys
 
 PHYSICS = ('Hair', 'Skirt', 'Cape', 'Tail')
@@ -44,7 +45,7 @@ def lua(count, scaled, other):
              '-- SPDX-License-Identifier: LicenseRef-SBO-1.0-or-later',
              '-- SBO License 1.0 or later, in LICENSE and at github.com/MotherSphere/stellar-blade-coop; NOTICE adds a permission.',
              '-- Written by tools/characters/bonetree.py from CH_P_EVE_01_Skeleton of build 26123051. Do not edit by hand.',
-             '-- count: BoneTree slots. scaled: {first,last} runs of 1-based slots size.lua sets to AnimationScaled.',
+             '-- count: BoneTree slots. scaled: {first,last} runs of 1-based slots skeleton_size.lua sets to AnimationScaled.',
              '-- modes: the slots whose byte is not Animation, by byte.',
              'return {count=%d,' % count,
              'modes={%s},' % ','.join('[%d]={%s}' % (m, ','.join(map(str, v))) for m, v in sorted(other.items())),

@@ -181,4 +181,36 @@ local ms=Mmo.new({ask=function(l) asks[#asks+1]=l return true end,status=functio
 asks={}
 assert(select(2,ms.command('spike'))=='spiked' and ms.command('spike','300') and ms.command('spike','off'))
 assert(spiked[1]=='-' and spiked[2]=='300' and spiked[3]=='off' and #asks==0)
+
+-- The realm sender: coop realm probe on|off; each new realm_outfit gen sends one realm outfit <hex> (acts/items.lua's
+-- record, the ItemTable read through o.item_rows), the same gen none; realm at's three extra words from o.at_state.
+asks={}
+assert(select(2,m.command('probe','on'))=='realm probe on' and asks[1]=='realm probe on')
+assert(m.command('probe','off') and asks[2]=='realm probe off')
+assert(not m.command('probe') and not m.command('probe','maybe') and #asks==2)
+local fl=Rule.read_outfit('realm=off signin=1\nrealm_outfit gen=3 suit=A hair=B ear=- face=- colours=0,3,-1,300 '
+    ..'pony=1 player=1\n')
+assert(fl.gen==3 and fl.suit=='A' and fl.hair=='B' and fl.ear=='-' and fl.colours[3]==-1 and fl.colours[4]==300 and
+    fl.pony==1 and fl.player)
+assert(Rule.read_outfit('realm=off')==nil and Rule.read_outfit('realm_outfit gen=x colours=1,2,3,4')==nil)
+local rows=0
+local f=Mmo.new({ask=function(l) asks[#asks+1]=l return true end,status=function() return status end,
+    her=function() return map and eve or nil end,map_of=function() return map end,
+    place=function() return 100.4,-200.6,3000,-90 end,tell=function() end,log=function() end,
+    item_rows=function() rows=rows+1 return {A=101,B=202} end,at_state=function() return 36,1,'512,700' end})
+asks={}
+map=nil
+status='realm=off signin=1\nrealm_outfit gen=1 suit=A hair=B ear=- face=- colours=0,3,255,300 pony=1 player=1'
+f.tick()
+assert(#asks==1 and asks[1]=='realm outfit 010100000003ffff65000000ca0000000000000000000000' and rows==1)
+f.tick()
+assert(#asks==1) -- The same gen: nothing.
+status=status:gsub('gen=1 suit=A','gen=2 suit=B')
+f.tick()
+assert(#asks==2 and asks[2]=='realm outfit 010100000003ffffca000000ca0000000000000000000000' and rows==1)
+map='/game/sbo_world/xion_p'
+status='realm=on joined=1 map=77c240fe r=77c240fe ch=2 n=0 rtt=0 mid=0 far=0 err=- note=0:- until=0'
+asks={}
+f.tick()
+assert(#asks==1 and asks[1]=='realm at 100 -201 3000 270 36 1 512,700') -- The native part holds this map.
 print('online.mmo mmo_test ok')

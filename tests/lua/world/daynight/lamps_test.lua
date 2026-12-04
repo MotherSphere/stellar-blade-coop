@@ -4,7 +4,8 @@
 -- world/daynight/lamps.lua over fake streaming levels: nothing written by day while SB's look is the day side; the
 -- night side written once at dusk and the day side at dawn; SB's own write put back within 2 s; the day side given back
 -- at an off (a level SB changed meanwhile left to it); nothing written during Xion's story night or while its power
--- is off in the story; a level that raises left alone; the rows of rule.lua.
+-- is off in the story; a level that raises left alone; the rows of rule.lua; SBO Xion's levels, which start shown with
+-- no SB sequence to hide them, put on the day side while the sky is not ours.
 package.path='mod/StellarCoop/Scripts/?.lua;'..package.path
 local Rule=require('world.daynight.rule')
 local Lamps=require('world.daynight.lamps')
@@ -61,7 +62,7 @@ assert(#row.lamps.night==2 and #row.lamps.day==2 and row.lamps.power:find('E04_A
 assert(night1:find('E04_Area02_Light_Night$') and night2:find('E04_Area04_Light_Night$'))
 assert(day1:find('E04_Area02_Light_A_01$') and day2:find('E04_Area04_Light_A_01$'))
 local sbo=Rule.MAPS['/game/sbo_world/xion_p'].lamps
-assert(#sbo.night==2 and sbo.day==nil and sbo.power==nil)
+assert(#sbo.night==2 and sbo.day==nil and sbo.power==nil and sbo.alone==true)
 
 -- 2. By day on SB's day side: the levels found, one line; nothing written.
 phase3()
@@ -139,4 +140,17 @@ L.pass(false,false,false); assert(levels[sbo.night[1]].shown==false and levels[s
 levels={}
 L=Lamps.new(o,sbo); L.pass(true,true,false); L.pass(false,false,false)
 assert(count_logged('daynight: lamp levels: 0 of 2 found')==1)
+
+-- 11. SBO Xion: its always-loaded lamp levels start shown and no SB sequence plays there. With the sky never ours
+--     (daynight=off in solo) the day side is written in the first pass, one line, then nothing; the sky ours at night
+--     lights them; not ours again, the day side.
+levels={[sbo.night[1]]=new_level(true),[sbo.night[2]]=new_level(true)}
+local out=count_logged('daynight: lamps out, 2 levels written')
+L=Lamps.new(o,sbo)
+L.pass(false,false,false)
+assert(levels[sbo.night[1]].shown==false and levels[sbo.night[2]].shown==false and writes()==2)
+assert(count_logged('daynight: lamps out, 2 levels written')==out+1)
+for _=1,20 do L.pass(false,false,false) end; assert(writes()==2)
+L.pass(true,true,false); assert(levels[sbo.night[1]].shown==true and levels[sbo.night[2]].shown==true and writes()==4)
+L.pass(false,false,false); assert(levels[sbo.night[1]].shown==false and levels[sbo.night[2]].shown==false and writes()==6)
 print('lamps_test ok')

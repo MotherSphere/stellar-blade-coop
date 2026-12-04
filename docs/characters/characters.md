@@ -183,7 +183,7 @@ The pick reaches other players in two ways:
 | --- | --- |
 | `mod/StellarCoop/Scripts/characters/roster.lua` | The 18 rows: meshes, face, hair, size, look number, Lily's group |
 | `mod/StellarCoop/Scripts/characters/wear.lua` | A row on EVE's own components, kept in `coop-character.txt` |
-| `mod/StellarCoop/Scripts/characters/size.lua` | The character's own size while a row with it is worn |
+| `mod/StellarCoop/Scripts/characters/size.lua` | The character's own size while a row with it is worn: a claim on the shared `core/skeleton_size.lua` |
 | `mod/StellarCoop/Scripts/characters/front.lua` | `coop character`'s notices, the Stellar Closet look set aside first |
 | `mod/StellarCoop/Scripts/characters/aside.lua` | The Stellar Closet look set aside, kept in `coop-character-closet.txt` |
 | `mod/StellarCoop/Scripts/characters/commands.lua` | The console words |
