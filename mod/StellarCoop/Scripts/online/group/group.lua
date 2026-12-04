@@ -794,8 +794,9 @@ function G.new(o)
         seq=w.seq
         return was~=nil and w.seq>was
     end
-    -- On the host in our SP run: we and every member of it (one at least) down for 1 s asks all_down(true), so SP
-    -- fails the run (fail=alldown); all_down(false) once that no longer holds. Each change asked once.
+    -- On the host in our SP run: we and every member of it down for 1 s asks all_down(true), so SP fails the run
+    -- (fail=alldown); all_down(false) once that no longer holds. Each change asked once. No member of the run linked
+    -- counts only for a death that started shared (d.sp): she left the run or her link dropped while we are down.
     local function all_down()
         local p=o.sp and o.sp()
         if not p then return end
@@ -806,7 +807,7 @@ function G.new(o)
                 if sp(m) then any=true; if not down(m.vit) then on=false end end
             end
         end
-        if on and any then alld.since=alld.since or now else alld.since=nil end
+        if on and (any or (d~=nil and d.sp)) then alld.since=alld.since or now else alld.since=nil end
         local fail=alld.since~=nil and now-alld.since>=ALLDOWN
         if fail~=alld.sent then
             alld.sent=fail

@@ -1141,4 +1141,12 @@ for _,change in ipairs({function(w) w.mode='guest' end,function(w) w.mode='host'
     run(g,3)
     for _,on in ipairs(W.alldown) do assert(not on,'Host only, one run only') end
 end
+-- alldown_when_run_members_leave: on the host, down with a member of our run up (the bleed-out holds). She leaves
+-- the run (her party 0) while she stays linked: no alive member of our run is left, so all_down(true) after 1 s.
+g=world(function(w) sp_far(w); w.mode='host' end)
+run(g,2)
+for _,on in ipairs(W.alldown) do assert(not on,'She is up in our run') end
+W.mate.party=0
+run(g,1.25)
+assert(W.alldown[#W.alldown]==true,table.concat(W.logs,'|'))
 print('group_test ok')
