@@ -630,6 +630,11 @@ for name in pairs(CULTURES) do
     for _,k in ipairs({'on','off','active','held','seeds'}) do fits(name..'.tiers.'..k,fill(w.tiers[k]),VALUE) end
     for _,k in ipairs({'now_on','now_off'}) do fits(name..'.tiers.'..k,w.tiers[k],78) end
     local r=w.raids
+    -- The raid's feed notices (world/raids/raid.lua) by name: notices() only walks the keys a file has.
+    for _,k in ipairs({'near','paid','refund'}) do
+        assert(type(r[k])=='string',name..'.raids.'..k..': missing')
+        assert(Chat.clean(fill(r[k]))==fill(r[k]),name..'.raids.'..k..': over 200 bytes or a control')
+    end
     for _,k in ipairs({'title','seeds','wasteland','desert','under_way','leave','menu','missing','no_raid'}) do
         fits(name..'.raids.'..k,fill(r[k]),LABEL)
     end
