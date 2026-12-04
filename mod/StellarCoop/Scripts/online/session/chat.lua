@@ -351,12 +351,15 @@ function Chat.view(o)
     return self
 end
 -- The function wheel's Chat (main/functions.lua gathers it as M.chat_wheel): the box opened on its pad keyboard, the
--- pad's way to type now that D-pad Left tapped opens nothing. box: function() -> Chat.view's or nil.
-function Chat.entry(box)
+-- pad's way to type now that D-pad Left tapped opens nothing. box: function() -> Chat.view's or nil. keyboard:
+-- function() -> whether SB's input device is a keyboard; then (the wheel opened by the closet key) the box opens for
+-- typing, as by Enter, without the pad keyboard. A pad or a device not known yet: the pad keyboard.
+function Chat.entry(box,keyboard)
     return {title=function(w) return w.row.chat end,run=function()
         local b=box()
         if not b then return false,'chat: no chat box' end
-        local ok,why,en=b.open_pad('keys')
+        local ok,why,en
+        if keyboard and keyboard() then ok,why,en=b.open() else ok,why,en=b.open_pad('keys') end
         if ok then return true,'chat: opened' end
         return false,'chat: '..tostring(en or 'not opened'),why
     end}

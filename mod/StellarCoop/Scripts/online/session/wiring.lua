@@ -17,8 +17,11 @@ local print,log=M.print,M.log
 M.chat=require('online.session.chat').new(nil,M.settings and M.settings.chat)
 -- The camp phone booths near EVE (online/session/booth.lua): the menu key opens the co-op line at one.
 M.booth=require('online.session.booth').new(log)
--- The function wheel's Chat (main/functions.lua gathers it): the box read at the release, built after this.
-M.chat_wheel=require('online.session.chat').entry(function() return M.box end)
+-- The function wheel's Chat (main/functions.lua gathers it): the box read at the release, built after this. SB's input
+-- device: 1 or 2 a keyboard, 3 to 6 a pad, 0 or nil not known yet [R ui/kit/kit.lua device()]; the pad keyboard only
+-- when it is not a keyboard.
+M.chat_wheel=require('online.session.chat').entry(function() return M.box end,
+    function() local d=M.link and M.link.uidev and M.link.uidev(); return d==1 or d==2 end)
 if M.link then
     local T=require('ui.text')
     -- A notice naming mods (a list of core/link.lua's mods()): the file names (no folders) of the first two that fit,

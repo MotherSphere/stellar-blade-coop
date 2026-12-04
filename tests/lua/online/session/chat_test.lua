@@ -539,4 +539,22 @@ do
     ok,message=e.run()
     assert(ok==false and message=='chat: no chat box','no box: refused')
 end
+-- SB's device a keyboard (the wheel opened by the closet key): the box opened for typing (open(), the Enter path),
+-- no pad keyboard; a pad or a device not known yet: open_pad('keys') as before.
+do
+    local keyboard,how=true
+    local box={open=function(m) how='open:'..tostring(m); return true end,
+        open_pad=function(m) how='pad:'..m; return true end}
+    local e=Chat.entry(function() return box end,function() return keyboard end)
+    local ok,message=e.run()
+    assert(ok==true and message=='chat: opened' and how=='open:nil','a keyboard: the box for typing, no pad keyboard')
+    keyboard=false
+    ok=e.run()
+    assert(ok==true and how=='pad:keys','a pad: the pad keyboard')
+    box.open=function() return false,'Pas de session','No session' end
+    keyboard=true
+    local shown
+    ok,message,shown=e.run()
+    assert(ok==false and message=='chat: No session' and shown=='Pas de session','a keyboard refusal: its words shown')
+end
 stdout:write('chat_test ok\n')
