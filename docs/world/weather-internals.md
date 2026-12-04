@@ -215,10 +215,10 @@ The rate fades over 1 s (4 passes) when the state stops drawing or starts again.
 current amount. Photo mode hides the screen drops. `coop off` destroys both systems.
 
 The asset keep (`core/keep.lua`, `game/keep.h`) takes paths under `/Game/`, `/Engine/` and `/SkyCreatorPlugin/`
-(`Keep.ROOTS`, `kRoots`), so it asks for the SkyCreator system like any other kept path. Two reads in Ghidra are still
-open for that mount. The first is whether SB's async loader (`FStreamableManager::RequestAsyncLoad`, called by
-`glue/tick/keep_game.inc`) resolves a `/SkyCreatorPlugin/` package. The second is whether the keep's soft path find
-finds the loaded object. The `not kept: no falling rain` line stays as the fallback when `o.asset` returns nothing.
+(`Keep.ROOTS`, `kRoots`), so it asks for the SkyCreator system like any other kept path. SB loads that system itself by
+the same path when it builds its SkyCreator class (build 26123051: the constructor statics `0x1414EB550` load
+`NiagaraSystem'/SkyCreatorPlugin/Effects/SC_WeatherFX_System'` by name), so the mount resolves at run time. The
+`not kept: no falling rain` line stays as the fallback when `o.asset` returns nothing.
 
 ## Lightning and thunder
 

@@ -25,7 +25,7 @@ after the rain stops. If the volume does not set her rain flag within 2 s, `UE4S
 splash effect on her instead.
 
 The falling rain comes from SB's SkyCreator weather plugin. The asset keep now takes its `/SkyCreatorPlugin/` paths.
-That SB's loader finds and holds an asset under that mount has not been checked in the game code yet. If it does not,
+SB loads the same asset by that path itself. If it is still missing on a PC,
 `UE4SS.log` says `weather: /SkyCreatorPlugin/Effects/SC_WeatherFX_System.SC_WeatherFX_System not kept: no falling rain`
 once. Then only the light, the fog and the drops on the screen show.
 
