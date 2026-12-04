@@ -338,9 +338,103 @@ __declspec(noinline) bool sprun_frame(bool fresh, sprun::Why &why) {
   }
   return answered;
 }
+// ---- The SP clerk's choice list (online/modes/sp/xion/clerk.h), the game thread's calls ----
+// online.modes.sp's copy of online/modes/nightop/nightop_game.inc's swap_tick for Roxanne's list. The worker hands over
+// on or off with its number; the game thread takes it with try_lock only and, once the rows' gate holds (refused after
+// lion::kGateTicks shut frames), points the list's entry in SB's select cache at our names or puts the list's own back,
+// out of line under the clerk's own latch; reads go through safe_read, the find and the allocation are SB's. Every
+// spclerk::kReadMs after the first ask it looks at the entry again (a game rebuild of the cache shows as off). It runs
+// from sprun_tick, so not after coop off nor after SP's run's fault: the entry then stays as it is (only Barry's test
+// graph, which the clerk alone plays in SBO Xion, shows that list). The first fault ends the clerk's choices for the
+// run, as they stand.
+struct WinClerkGame : WinShockGame {
+  int32_t find(uint64_t map, uint64_t name) {
+    int32_t index = -1;
+    game_function<MapFind>(spclerk::kMapFind)(reinterpret_cast<const void *>(map), &index, name);
+    return index;
+  }
+};
+std::atomic<bool> spclerk_faulted{false};
+std::atomic<uint64_t> spclerk_fault_code{0}, spclerk_fault_rva{0}, spclerk_fault_address{0};
+std::mutex spclerk_m; // The worker's ask: its number and on or off.
+uint32_t spclerk_asked = 0;
+bool spclerk_want = false;
+// The game thread's word for the worker: asks 32-63, want 24, why 16-23, shape 8-15, waiting 0.
+std::atomic<uint64_t> spclerk_word{0};
+spclerk::Swap spclerk_swap; // The game thread's own, with the rest below.
+uint32_t spclerk_taken = 0, spclerk_waited = 0, spclerk_done = 0;
+bool spclerk_pending = false, spclerk_wanted = false;
+spclerk::Why spclerk_why = spclerk::Why::none;
+uint64_t spclerk_next_read = 0;
+void spclerk_publish(spclerk::Shape shape) {
+  spclerk_word = uint64_t(spclerk_done) << 32 | uint64_t(spclerk_wanted) << 24 | uint64_t(spclerk_why) << 16 |
+                 uint64_t(shape) << 8 | uint64_t(spclerk_pending);
+}
+// One try at the ask: the gate, then on or off. Out of line for the __try below.
+__declspec(noinline) spclerk::Why spclerk_body(bool on, bool &gated, spclerk::Shape &shape) {
+  uint32_t mode = 0;
+  const lion::Why gate = lion_gate(mode);
+  gated = gate == lion::Why::none;
+  WinClerkGame g;
+  if (!gated) {
+    shape = spclerk::shape(g, base, spclerk::kClerk, spclerk_swap);
+    return gate == lion::Why::busy ? spclerk::Why::busy : gate == lion::Why::net ? spclerk::Why::net
+                                                                                 : spclerk::Why::gate;
+  }
+  const spclerk::Why why = on ? spclerk::arm(g, base, spclerk::kClerk, spclerk_swap)
+                              : (spclerk::disarm(g, base, spclerk::kClerk, spclerk_swap), spclerk::Why::none);
+  shape = spclerk::shape(g, base, spclerk::kClerk, spclerk_swap);
+  return why;
+}
+__declspec(noinline) spclerk::Shape spclerk_look() {
+  WinClerkGame g;
+  return spclerk::shape(g, base, spclerk::kClerk, spclerk_swap);
+}
+void spclerk_tick() {
+  if (spclerk_faulted)
+    return;
+  bool got = false, want = false;
+  uint32_t asked = 0;
+  if (spclerk_m.try_lock()) {
+    asked = spclerk_asked, want = spclerk_want;
+    spclerk_m.unlock();
+    got = asked != spclerk_taken;
+  }
+  if (got)
+    spclerk_taken = asked, spclerk_wanted = want, spclerk_pending = true, spclerk_waited = 0;
+  spclerk::Shape shape = spclerk::Shape::unread;
+  bool looked = false;
+  if (spclerk_pending) {
+    bool gated = false;
+    __try {
+      spclerk_why = spclerk_body(spclerk_wanted, gated, shape);
+    } __except (fault_filter(GetExceptionInformation(), spclerk_fault_code, spclerk_fault_rva,
+                             spclerk_fault_address)) {
+      spclerk_faulted = true;
+      return;
+    }
+    looked = true;
+    if (gated || ++spclerk_waited >= lion::kGateTicks)
+      spclerk_pending = false, spclerk_done = spclerk_taken;
+  } else if (const uint64_t now = GetTickCount64(); spclerk_taken && now >= spclerk_next_read) {
+    spclerk_next_read = now + spclerk::kReadMs;
+    __try {
+      shape = spclerk_look();
+    } __except (fault_filter(GetExceptionInformation(), spclerk_fault_code, spclerk_fault_rva,
+                             spclerk_fault_address)) {
+      spclerk_faulted = true;
+      return;
+    }
+    looked = true;
+  }
+  if (looked)
+    spclerk_publish(shape);
+}
+
 // Each frame on the pinned build before coop off until the latch, once any request came. A request not taken yet is
-// taken only while no start waits for its save.
+// taken only while no start waits for its save. The SP clerk's list first, under its own latch.
 void sprun_tick() {
+  spclerk_tick();
   bool fresh = false;
   if (sprun_trip != sprun::Trip::saving && sprun_m.try_lock()) {
     if (sprun_ask.asks != sprun_work.asks) {

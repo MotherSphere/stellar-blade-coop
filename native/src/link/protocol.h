@@ -1152,10 +1152,11 @@ inline std::string masked(std::string_view text) {
 // and so are each word's quest ID and group. For SP's run (online/modes/sp/run.h) "sprun list" (the stages SB knows,
 // in the log), "sprun start <tier 1-6> <stage word>" (SB's save, then SB's stage entry for the stage whose key text is
 // that word: 1 to kMaxStage letters, digits or underscores, read by Lua from SP's catalogue) and "sprun back" (SB's
-// reload of the co-op slot from a run or from a type-5 zone, SBO Xion). For world tiers (fight/tiers/tiers.h) "tiers
-// on", "tiers off", "tiers set <1-6> <hp> <atk> <e1> <e2> <e3>" (rates 0 to 10 as millionths() reads them, EffectTable
-// ids 0 to 2^31-1) and the test word "tiers force <0-4>". For raid bosses (world/raids/raid.h) "raid spawn" with its
-// ten fields and "raid drop".
+// reload of the co-op slot from a run or from a type-5 zone, SBO Xion), and for the SP clerk's choice list
+// (online/modes/sp/xion/clerk.h) "spclerk on" and "spclerk off" (Command::sprun 4 and 5). For world tiers
+// (fight/tiers/tiers.h) "tiers on", "tiers off", "tiers set <1-6> <hp> <atk> <e1> <e2> <e3>" (rates 0 to 10 as
+// millionths() reads them, EffectTable ids 0 to 2^31-1) and the test word "tiers force <0-4>". For raid bosses
+// (world/raids/raid.h) "raid spawn" with its ten fields and "raid drop".
 enum class Command {
   none, host, invite, join, leave, report, off, loopback, record, replay, nightop, fight, freeze, saves, allow, deny,
   remove, copy, quests, camps, travel, mark, rows, gate, anim, shortcut, devinfo, gift, items, nightshop, roxanne,
@@ -1308,7 +1309,7 @@ struct Request {
   bool spot = false;            // travel spot: SB's position warp to at, no camp.
   Spot at{};                    // travel spot, sboxion enter: the place in whole centimetres and the yaw in whole
                                 // degrees.
-  uint8_t sprun = 0;            // sprun: 1 list, 2 start (number: the tier), 3 back.
+  uint8_t sprun = 0;            // sprun: 1 list, 2 start (number: the tier), 3 back, 4 spclerk on, 5 spclerk off.
   std::string stage;            // sprun start: the stage word.
   uint8_t tiers = 0;            // tiers: 1 on, 2 off, 3 set (number: the line), 4 force (number: 0-4).
   std::array<uint32_t, 2> rate{}; // tiers set: hp and atk in millionths.
@@ -1784,6 +1785,8 @@ inline Request parse_request(std::string text) {
       r.command = Command::sboxion, r.on = enter, r.index = static_cast<uint32_t>(index);
   } else if (text == "sprun list" || text == "sprun back") {
     r.command = Command::sprun, r.sprun = text[6] == 'l' ? 1 : 3;
+  } else if (text == "spclerk on" || text == "spclerk off") {
+    r.command = Command::sprun, r.sprun = text.size() == 10 ? 4 : 5;
   } else if (text.rfind("sprun start ", 0) == 0) {
     std::string w[4];
     uint64_t tier = 0;

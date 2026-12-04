@@ -1941,6 +1941,12 @@ int main() {
         std::string("sprun start 1 ") + stage40 + "a", std::string("sprun list 1"), std::string("sprun back 1"),
         std::string("sprun go"), std::string("sprun stop"), std::string("sprun  list"), std::string("sprunlist")})
     assert(parse_request(bad).command != Command::sprun);
+  // The SP clerk's choice list (online/modes/sp/xion/clerk.h): on and off, through SP's run's dispatch as 4 and 5.
+  const Request pc = parse_request("spclerk on\r\n");
+  assert(pc.command == Command::sprun && pc.sprun == 4 && pc.stage.empty());
+  assert(parse_request("spclerk off").command == Command::sprun && parse_request("spclerk off").sprun == 5);
+  for (const char *bad : {"spclerk", "spclerk  on", "spclerk on 1", "spclerk status", "spclerkon", "sprun clerk on"})
+    assert(parse_request(bad).command != Command::sprun);
   // World tiers (fight/tiers/tiers.h): on, off, the test word force <0-4> and a line of rates in decimal digits (0 to
   // 10, in millionths) with three EffectTable ids. Rates take no sign, exponent, comma or seventh decimal.
   assert(parse_request("tiers on").command == Command::tiers && parse_request("tiers on").tiers == 1);
