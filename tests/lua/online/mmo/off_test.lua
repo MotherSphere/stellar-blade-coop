@@ -8,7 +8,8 @@ dofile('tests/lua/main/isolation.lua')('online.mmo')
 -- native worker's (online/mmo/bodies/feed.h): it writes none while no slot is drawn (feed_test's empty_never_writes),
 -- and with no realm mirror ask and no realm session none is. The realm bodies' pass (online/mmo/bodies/bodies.lua):
 -- on, its first pass sends realm view; off, no realm view, no realm display and no coop-realm-display.txt written,
--- even with a body in coop-realm-bodies.txt and a realm_bodies line that trusts it. The frame export realm_frame
+-- even with a body in coop-realm-bodies.txt and a realm_bodies line that trusts it; off, no show asset (rb_fx) and
+-- no spawn UFunction or default object (DESIGN 10.10) looked up either. The frame export realm_frame
 -- (the bodies' name tags): on, the bodies' frame work, a function; off, the loader's stub (main/frame.lua's call
 -- does nothing).
 local Loader=require('main.loader')
@@ -24,10 +25,16 @@ local function run(off)
     end
     status_text='mod=v proto=3 steam=ready\nlink=none lobby=0\nlast=#1 ready\nrealm=on joined=1 map=77c240fe '
         ..'r=77c240fe ch=2 n=0 rtt=0 mid=0 far=0 err=- note=0:- until=0 signin=1\nrealm_outfit gen=1 suit=A hair=B '
-        ..'ear=- face=- colours=0,3,255,300 pony=1 player=1\nrealm_bodies slots=1 rb_need=-\n'
+        ..'ear=- face=- colours=0,3,255,300 pony=1 player=1\nrealm_bodies slots=1 rb_need=- rb_fx=1\n'
     link_files['coop-realm-bodies.txt']='gen 1\nb 191 f 1 0 01'..string.rep('00',23)..' - 0\n'
     link_files['coop-realm-display.txt']=nil
     bt.me={at={X=0,Y=0,Z=0},map='/game/e04'}
+    local find,fx=StaticFindObject,0 -- The show assets and the spawns' UFunctions and default objects looked up.
+    StaticFindObject=function(path)
+        if path:find('^/Game/Sound/') or path:find('Spawn%a+Attached') or path:find('Trails$')
+            or path:find('Default__GameplayStatics') or path:find('Default__NiagaraFunctionLibrary') then fx=fx+1 end
+        return find(path)
+    end
     load_main(true)
     for k in pairs(asked) do asked[k]=nil end
     for _=1,4 do quarter() end
@@ -42,17 +49,18 @@ local function run(off)
         if line:find('^realm mirror ') then mirror=mirror+1 end
         if line:find('^realm at ') and select(2,line:gsub(' ',''))>5 then extra=extra+1 end
     end
+    StaticFindObject=find
     package.preload[wiring],package.loaded[wiring]=nil,real
-    return outfit,extra,probe,mirror,view,display,link_files['coop-realm-display.txt']
+    return outfit,extra,probe,mirror,view,display,link_files['coop-realm-display.txt'],fx
 end
 local outfit,extra,probe,mirror,view=run(false)
 assert(outfit==1 and probe==1 and mirror==1 and view==1,
     'online.mmo on: '..outfit..' '..extra..' '..probe..' '..mirror..' '..view)
 assert(type(M.realm_frame)=='function','online.mmo on: realm_frame exported')
 M.realm_frame()
-local display,file
-outfit,extra,probe,mirror,view,display,file=run(true)
-assert(outfit==0 and extra==0 and probe==0 and mirror==0 and view==0 and display==0 and file==nil,
-    'online.mmo off: '..outfit..' '..extra..' '..probe..' '..mirror..' '..view..' '..display..' '..tostring(file))
+local display,file,fx
+outfit,extra,probe,mirror,view,display,file,fx=run(true)
+assert(outfit==0 and extra==0 and probe==0 and mirror==0 and view==0 and display==0 and file==nil and fx==0,
+    'online.mmo off: '..outfit..' '..extra..' '..probe..' '..mirror..' '..view..' '..display..' '..tostring(file)..' '..fx)
 assert(M.realm_frame==Loader.STUB,'online.mmo off: realm_frame is not exported')
 print('online.mmo_off_test ok')
