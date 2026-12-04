@@ -731,9 +731,11 @@ if HAIR:
     n0 = np.zeros(len(me.loops) * 3); me.corner_normals.foreach_get('vector', n0)
     me.transform(Mb)
     n1 = np.zeros(len(me.loops) * 3); me.corner_normals.foreach_get('vector', n1)
-    dn = float(np.abs(n1.reshape(-1, 3) - n0.reshape(-1, 3) @ R.T).max())
-    log(f'hair: moved into the hair component space, largest normal error {dn:.6f}')
-    if dn > 1e-3: FAIL.append(f'hair: normals did not turn with the mesh ({dn})')
+    de = np.abs(n1.reshape(-1, 3) - n0.reshape(-1, 3) @ R.T).max(1); dn, d999 = float(de.max()), float(np.percentile(de, 99.9))
+    log(f'hair: moved into the hair component space, largest normal error {dn:.6f}, p99.9 {d999:.6f}, '
+        f'loops over 1e-3: {int((de > 1e-3).sum())} of {len(de)}')
+    # same bounds as the rest pose: single loops lose up to 1e-2 in the 16-bit custom normal storage
+    if dn > 1e-2 or d999 > 1e-3: FAIL.append(f'hair: normals did not turn with the mesh (max {dn}, p99.9 {d999})')
     if WF:   # hair with no strand bones of its own: a vertex held by her root bone alone takes the rig mesh's weights
         src = raw_co(hg) @ C3 * 100.0 @ fit[:, :3].T + fit[:, 3]; sws = raw_weights(hg)
         kd = KDTree(len(src))

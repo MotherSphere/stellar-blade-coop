@@ -13,7 +13,7 @@
 # (SkeletalMesh.cpp:1497-1500 and :2596). So the manifest's transforms written here are the bind the game skins with.
 # Layout in the .uexp (ReferenceSkeleton.cpp:32, TransformVectorized.h:645): int32 count, count x (FName index, FName
 # number, int32 parent), int32 count, count x (quat xyzw, translation xyz, scale xyz) as float32. The block is found by
-# its bone names and parents; exactly one match is required. The file size does not change. Running it twice is safe.
+# its bone names and parents (an FName number gives the name back its _N suffix); exactly one match is required. The file size does not change. Running it twice is safe.
 import json, os, struct, sys
 
 def names_of(uasset):
@@ -40,12 +40,13 @@ def patch(uasset, bones):
     key, off = struct.pack('<i', n), -1
     while (off := x.find(key, off + 1)) >= 0 and off + 8 + n * 52 <= len(x):
         recs = [struct.unpack_from('<iii', x, off + 4 + 12 * i) for i in range(n)]
-        if not all(0 <= r[0] < len(names) and r[1] == 0 and -1 <= r[2] < i for i, r in enumerate(recs)): continue
+        if not all(0 <= r[0] < len(names) and r[1] >= 0 and -1 <= r[2] < i for i, r in enumerate(recs)): continue
         if struct.unpack_from('<i', x, off + 4 + 12 * n)[0] != n: continue
         hits.append((off, recs))
     if len(hits) != 1: sys.exit('%s: %d RefSkeleton blocks found, 1 expected' % (uexp, len(hits)))
     off, recs = hits[0]
-    cooked = [names[r[0]] for r in recs]
+    # FName number: a name ending in _N (N without a leading zero) is stored as its base and N + 1 (UE 4.26 UnrealNames.cpp ParseNumber, 1756-1784)
+    cooked = [names[r[0]] if r[1] == 0 else '%s_%d' % (names[r[0]], r[1] - 1) for r in recs]
     byname = {b['name']: b for b in bones}
     if set(cooked) != set(order): sys.exit('%s: bones differ from the manifest: %s' % (uexp, sorted(set(cooked) ^ set(order))[:5]))
     bad = [c for c, r in zip(cooked, recs) if (cooked[r[2]] if r[2] >= 0 else None) != byname[c]['parent']]

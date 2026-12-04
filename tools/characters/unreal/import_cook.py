@@ -67,7 +67,10 @@ def in_editor():
                          ('normal_import_method', unreal.FBXNormalImportMethod.FBXNIM_IMPORT_NORMALS_AND_TANGENTS),
                          ('vertex_color_import_option', unreal.VertexColorImportOption.REPLACE), ('convert_scene', True),
                          ('force_front_x_axis', False), ('convert_scene_unit', False), ('import_uniform_scale', 1.0),
-                         ('reorder_material_to_fbx_order', True)):
+                         ('reorder_material_to_fbx_order', True),
+                         # SB faces hold morphs of 0.00015 cm (Enya's 16 neck and eye_dilate ones); at the default 0.015 cm the
+                         # import drops them (LODUtilities.cpp:2630, EngineTypes.h:2759). Float noise of the FBX stays near 0.00001 cm.
+                         ('morph_threshold_position', 0.0001)):
                 d.set_editor_property(k, v)
             t.set_editor_property('options', o)
             at.import_asset_tasks([t])

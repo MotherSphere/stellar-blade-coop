@@ -1,0 +1,34 @@
+{
+  "about": "Enya's hair (CH_NPC_Enya_C_Body slot Hair, MI_NPC_EnyaHair): nine strands on Bip001-Head, rebound on SB's EVE_HR_Nikke_02 rig (DLC_2, 35 KawaiiPhysics nodes in EVE_HR_Nikke_02_AnimBP). Chains by place in SBHair's frame (+X back, +Y left, Z up): back strands D (13 bones, 136 cm, left), E (140 cm, middle), F (136 cm, right) -> LongHair_L_C, LongHair_C, LongHair_R_C (14 bones, 110 cm); right side G (46 cm) and front H (43 cm) -> LongHairEx_F, LongHairEx_E; left side C (32 cm, 6 bones) -> LongHairEx_A (6 bones); left front B (37 cm, 7 bones) -> Hair_Side_L_D (7 bones); front locks A (left, 20 cm) and I (right, 18 cm) -> Hair_Side_L_B, Hair_Side_R_B.",
+  "asset": "SBO_Enya_Hair",
+  "from": "Hair",
+  "slots": [
+    [
+      "Hair",
+      "/Game/Art/Character/NPC/CH_NPC_Enya/Material/MI_NPC_EnyaHair"
+    ]
+  ],
+  "uv_sets": 1,
+  "skeleton": "/Game/DLC_2/Art/Character/PC/00_HR/EVE_HR_Nikke_02/EVE_HR_Nikke_02_Skeleton",
+  "socket": "Bip001-Head",
+  "rotation": [
+    -90.0,
+    0.0,
+    -90.0
+  ],
+  "anim_class": "/Game/DLC_2/Art/Character/PC/00_HR/EVE_HR_Nikke_02/EVE_HR_Nikke_02_AnimBP.EVE_HR_Nikke_02_AnimBP_C",
+  "root": {
+    "Bip001-Head": "Root"
+  },
+  "chains": {
+    "Ab_HairA1": "Ab_Hair_Side_L_B_01",
+    "Ab_HairB1": "Ab_Hair_Side_L_D_01",
+    "Ab_HairC1": "Ab_LongHairEx_A_01",
+    "Ab_HairD1": "Ab_LongHair_L_C_01",
+    "Ab_HairE1": "Ab_LongHair_C_01",
+    "Ab_HairF1": "Ab_LongHair_R_C_01",
+    "Ab_HairG1": "Ab_LongHairEx_F_01",
+    "Ab_HairH1": "Ab_LongHairEx_E_01",
+    "Ab_HairI1": "Ab_Hair_Side_R_B_01"
+  }
+}

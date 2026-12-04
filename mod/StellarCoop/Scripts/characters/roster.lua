@@ -106,6 +106,28 @@ local ROWS={
             -- RelativeRotation and RelativePosition of all 14 Hair_*_Part1 rows of
             -- SB/Content/Local/Data/EquipmentTable.uasset, as for Kaya.
             rotation={Pitch=-90,Yaw=0,Roll=-90},location={X=0,Y=0,Z=0}},
+        resize=true,hide_hair=true},
+    {id='enya',name='Enya',
+        -- Enya's NPC body of her third look (CH_NPC_Enya_C_Body, worn by CH_NPC_Enya_Blueprint; CH_NPC_Enya_Blueprint_C
+        -- wears her first body) rebuilt on EVE's skeleton with her bone lengths along EVE's rest directions
+        -- (tools/characters/maps/enya.json), her hair slot cut out. SBO's pak zSBO_Characters_P, not the game's paks.
+        body='/Game/Art/Character/SBO/Enya/SBO_Enya_Body.SBO_Enya_Body',
+        -- Her own face (CH_NPC_Enya_Facial, 180 JALI morphs) rebuilt on EVE's skeleton. Same pak.
+        face='/Game/Art/Character/SBO/Enya/SBO_Enya_Face.SBO_Enya_Face',
+        hair={
+            -- Her own hair (CH_NPC_Enya_C_Body's Hair slot, MI_NPC_EnyaHair) rebound on the skeleton of SB's hair
+            -- EVE_HR_Nikke_02 (DLC_2, EVE_HR_Nikke_02_Skeleton, referenced and not shipped): her nine strands on its long
+            -- and side chains (tools/characters/maps/enya_hair.json). Same pak.
+            mesh='/Game/Art/Character/SBO/Enya/SBO_Enya_Hair.SBO_Enya_Hair',
+            -- EVE_HR_Nikke_02's AnimBP, on its skeleton (its pak data): 35 KawaiiPhysics nodes, no RigidBody node.
+            -- SB's own class, no AnimBP shipped.
+            anim='/Game/DLC_2/Art/Character/PC/00_HR/EVE_HR_Nikke_02/EVE_HR_Nikke_02_AnimBP.EVE_HR_Nikke_02_AnimBP_C',
+            -- No physics asset: the AnimBP has no RigidBody node. EVE_HR_Nikke_02_Physics belongs to SB's own hair
+            -- mesh, not to the rebuilt one.
+            physics=nil,
+            -- RelativeRotation and RelativePosition of all 14 Hair_*_Part1 rows of
+            -- SB/Content/Local/Data/EquipmentTable.uasset, as for Kaya.
+            rotation={Pitch=-90,Yaw=0,Roll=-90},location={X=0,Y=0,Z=0}},
         resize=true,hide_hair=true}}
 local BY_ID={}
 Roster.list={}
