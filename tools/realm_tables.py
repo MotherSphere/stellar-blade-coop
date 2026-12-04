@@ -12,9 +12,9 @@ The listing holds one eve-extract json file per package at <dir>/<package path>.
 <dir>/Game/Art/X/Y.json). Clips: every AnimSequence under /Game/Art/Character/PC/CH_P_EVE_01/Animation/ and the extra
 folders, outside the folders event, RootMotionData, BlendSpace, Facial, Social, PhotoMode and UIStudio (any case).
 Shows: every SBShowData under /Game/Art/Show/CH_P_EVE_01/, /Game/Art/Show/Weapon/Eve/ and the extra folders, with
-its anim keys (as clip ids) and the keys the viewer starts: sound, Niagara and trail. Keys left out: disabled ones,
-conditional ones (a show key tag), keys on the other actor, hit-side and physical-particle effects, character
-particle sets, voice, vibration and every other key class. A field the dump leaves out holds its class default:
+its anim keys (as clip ids; one that needs a show key tag stays out) and the keys the viewer starts: sound, Niagara
+and trail. Keys left out: disabled ones, conditional ones (a show key tag), keys on the other actor, hit-side and
+physical-particle effects, character particle sets, voice, vibration and every other key class. A field the dump leaves out holds its class default:
 StartTime and Duration 0, the multipliers and ParticleScale 1, the flags false. --skip leaves out a folder or a
 package.
 
@@ -166,7 +166,9 @@ def show_row(show, by_path):
     for e in sorted(show['keys'], key=lambda e: e['Name']):
         p = e.get('Properties', {})
         if e['Type'] == 'SBShowAnimKey':
-            if p.get('bEnable') is False or enum(p.get('Target')) == 'ShowActorTarget_OtherActor': continue
+            # A key that needs a show key tag is the other branch of a pair (P_Eve_Sword_Air_Evade1_S): the plain one stays.
+            if (p.get('bEnable') is False or enum(p.get('Target')) == 'ShowActorTarget_OtherActor'
+                    or p.get('CheckShowKeyTag')): continue
             clip = clip_of(p.get('AnimResourcePath', ''), by_path)
             if clip: clips.append({'clip': clip, 'at': ms(p.get('StartTime')), 'dur': ms(p.get('Duration'))})
         elif (key := kept_key(e)) is not None:

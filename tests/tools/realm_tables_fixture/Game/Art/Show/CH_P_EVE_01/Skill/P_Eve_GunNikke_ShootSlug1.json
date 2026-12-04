@@ -14,6 +14,17 @@
   }
  },
  {
+  "Type": "SBShowAnimKey",
+  "Name": "SBShowAnimKey_2",
+  "Properties": {
+   "AnimResourcePath": "/Game/DLC_2/Art/Character/PC/CH_P_EVE_01/Animation/P_Eve_GunNikke_Reload",
+   "CheckShowKeyTag": [
+    "EveMode"
+   ],
+   "Duration": 0.46666667
+  }
+ },
+ {
   "Type": "SBShowSoundKey",
   "Name": "SBShowSoundKey_0",
   "Properties": {

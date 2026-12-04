@@ -3,8 +3,8 @@
 # SPDX-License-Identifier: LicenseRef-SBO-1.0-or-later
 # SBO License 1.0 or later, in LICENSE and at github.com/MotherSphere/stellar-blade-coop; NOTICE adds a permission.
 """tools/realm_tables.py on the trimmed listing of realm_tables_fixture/ (three NIKKE clips of DLC_2, two shows: the
-NIKKE shot with an anim, a sound and a Niagara key plus a vibration key, a conditional sound, an other-actor effect and
-a voice key that must stay out; a sword attack with a trail key). Ids run from 16 with no gap, names are unique, a run
+NIKKE shot with an anim, a sound and a Niagara key plus a vibration key, a conditional sound, an anim key that needs a
+show key tag, an other-actor effect and a voice key that must stay out; a sword attack with a trail key). Ids run from 16 with no gap, names are unique, a run
 twice writes the same bytes, a later run appends a new name after the last id and keeps the old ones, a name found
 twice is refused, the headers carry the rows of the Lua files.
 Run: python3 -I tests/tools/realm_tables_test.py"""
@@ -168,7 +168,7 @@ def test_gun_clips_included():
 
 
 def test_kept_keys_only():
-    _, shows = tables(fresh())
+    clips, shows = tables(fresh())
     rows = {r['name']: r for r in shows['rows']}
     shot, swing = rows['P_Eve_GunNikke_ShootSlug1'], rows['P_Eve_Sword_Air_LightAttack2']
     assert [k['kind'] for k in shot['keys']] == ['sound', 'niagara'], shot['keys']
@@ -183,6 +183,9 @@ def test_kept_keys_only():
     assert [shows['sockets'][trail['sock'] - 1], shows['sockets'][trail['sock2'] - 1]] == ['FX_Trail_Begin',
                                                                                           'FX_Trail_End']
     assert (trail['at'], trail['dur'], trail['width_mode']) == (179, 257, 1), trail
+    # The anim key that needs a show key tag (the reload clip) stays out of the shot's clips.
+    reload = next(r['id'] for r in clips if r['name'] == 'P_Eve_GunNikke_Reload')
+    assert reload not in [c['clip'] for c in shot['clips']] and len(shot['clips']) == 1, shot['clips']
     # The dropped keys leave no asset behind: conditional sound, other-actor effect, voice, vibration.
     for gone in ('SwordMechanismOpen', 'FastDraw', 'Flesh_Stab2', 'Haptic'):
         assert not any(gone in a for a in shows['assets']), (gone, shows['assets'])
