@@ -19,9 +19,9 @@
 #      /Game/Art, the AnimBP of an earlier run removed;
 #   2. UnrealBuildTool builds that module and the plugin (SBORealmBuild, editor only: the AnimBP never references it);
 #   3. the editor runs this file headless (-run=pythonscript, -nullrhi): empty stand-ins of SB's blend spaces, clips
-#      and ponytail curves at their SB package paths (REFS, CURVES), then SBO_Realm_AnimBP made anew (parent AnimInstance) and wired by
-#      SBORealmBuildLibrary.WireRealm (variables, the Move state machine, DefaultSlot and UpperSlot, SB's 27 spring
-#      bones, EVE's ponytail KawaiiPhysics node: tools/realm/README.md), compiled and saved;
+#      and ponytail curves at their SB package paths (REFS, CURVES), then SBO_Realm_AnimBP made anew (parent
+#      AnimInstance) and wired by SBORealmBuildLibrary.WireRealm (variables, the Move state machine, DefaultSlot and
+#      UpperSlot, SB's 27 spring bones, EVE's ponytail KawaiiPhysics node: tools/realm/README.md), compiled and saved;
 #   4. the cook commandlet cooks /Game/Mods/SBORealm for LinuxNoEditor. It passes only with "Success - 0 error(s)",
 #      the AnimBP cooked, nothing cooked outside Mods/SBORealm, every SB path of REFS and CURVES, the skeleton,
 #      /Script/KawaiiPhysics and bEnabled named in the cooked AnimBP: SB's assets are referenced, never shipped;

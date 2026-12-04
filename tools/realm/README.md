@@ -61,8 +61,8 @@ git -C ~/.cache/sbo-mmo/kawaii/KawaiiPhysics checkout 20230830-v1.11.1
 
 The script refuses another version. Version 1.11.1 is the one whose node matches the game's: the game's
 `AnimNode_KawaiiPhysics` has the `*CurveData` curves, `ResetBoneTransformWhenBoneNotFound`, the world collision fields
-and `bEnable` on each limit (1.11.0 and later). It has no warm-up fields (1.13.0 and later). 1.12.0 has the same node but
-adds a library for Unreal 5 anim node references. The game's node also has its own fields `EnterVehicleScale`,
+and `bEnable` on each limit (1.11.0 and later). It has no warm-up fields (1.13.0 and later). 1.12.0 has the same node
+but adds a library for Unreal 5 anim node references. The game's node also has its own fields `EnterVehicleScale`,
 `bEnabled`, `MasterMeshDataAsset`, `MasterMesh*Limits`, `ComponentSpaceLimitAngle` and `ComponentSpaceLimitAngleType`.
 In EVE's node they hold the game's defaults (constructor `0x141749aa0`, build 26123051), with one exception: the
 constructor leaves `bEnabled` at 0 (offset `0x544`). The game's node does nothing while it is 0 (`0x14174a300`,
@@ -87,8 +87,8 @@ replaces. It refuses while Stellar Blade runs. `python3 tools/install.py --unins
 
 Nothing. Unreal 4.26's Python cannot place AnimGraph nodes or set a factory's skeleton. The editor module in
 `unreal/Source/SBORealmBuild/` does both (`USBORealmBuildLibrary::WireRealm`, `BlendSpaceFactory`,
-`OneAxisBlendSpaceFactory`, `SequenceFactory` and `CurveFloatFactory`). The script builds that module into the work project before it makes
-the AnimBP. The pak never references the module.
+`OneAxisBlendSpaceFactory`, `SequenceFactory` and `CurveFloatFactory`). The script builds that module into the work
+project before it makes the AnimBP. The pak never references the module.
 
 ## Ship
 
