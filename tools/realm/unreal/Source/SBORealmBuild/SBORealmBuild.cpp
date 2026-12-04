@@ -17,12 +17,14 @@
 #include "AnimGraphNode_StateResult.h"
 #include "AnimGraphNode_TransitionResult.h"
 #include "AnimGraphNode_UseCachedPose.h"
+#include "AnimNode_KawaiiPhysics.h"
 #include "AnimStateEntryNode.h"
 #include "AnimStateNode.h"
 #include "AnimStateTransitionNode.h"
 #include "Animation/AnimBlueprint.h"
 #include "Animation/AnimSequenceBase.h"
 #include "Animation/BlendSpaceBase.h"
+#include "Curves/CurveFloat.h"
 #include "AnimationStateGraph.h"
 #include "AnimationStateMachineGraph.h"
 #include "AnimationTransitionGraph.h"
@@ -31,6 +33,7 @@
 #include "Factories/AnimSequenceFactory.h"
 #include "Factories/BlendSpaceFactory1D.h"
 #include "Factories/BlendSpaceFactoryNew.h"
+#include "Factories/CurveFactory.h"
 #include "K2Node_CallFunction.h"
 #include "K2Node_VariableGet.h"
 #include "Kismet/KismetMathLibrary.h"
@@ -81,6 +84,43 @@ const FSpring Springs[] = {
 	{TEXT("Ab_ArmL_Spring"), 3, 400, 30, 255, true, true, true, false, false, false, 1},
 	{TEXT("Ab_UpperArmL_Spring"), 5, 400, 30, 255, true, true, true, false, false, false, 1},
 	{TEXT("Ab_UpperArmR_Spring"), 5, 400, 30, 255, true, true, true, false, false, false, 1},
+};
+
+// EVE's ponytail KawaiiPhysics node, as SB's studio AnimBP CH_P_EVE_01_AnimBP_Studio sets it (its pak data, build
+// 26123051): root Ab-TL-HairB01 without Ab-TL-HairB04, 60 fps, dummy bone 10, forward axis -Y, wind on, gravity 0,
+// physics settings at the plugin's defaults (SB's constructor 0x141749aa0 has the same), radius and limit angle curves
+// SB's KPhysics_Dn_Cv01_2 and KPhysics_Dn_Cv01. Its 21 capsules: driving bone, radius, length, offset location, offset
+// rotation (pitch, yaw, roll). Each capsule's bEnable stays at its default, true in the plugin and in SB's constructor
+// 0x141754af0.
+struct FCapsule
+{
+	const TCHAR* Bone;
+	float Radius, Length;
+	FVector Offset;
+	FRotator Turn;
+};
+const FCapsule Capsules[] = {
+	{TEXT("Bip001-Spine2"), 6.901834f, 10.376748f, {-2e-06f, -4.676138f, 3.612453f}, {90, 0, 0}},
+	{TEXT("Bip001-Spine1"), 10.368982f, 3.845543f, {0.000147f, -5.892819f, 1.539094f}, {90, 0, 0}},
+	{TEXT("Bip001-Spine"), 9.16981f, 1.204936f, {-2.4e-05f, -6.242836f, 1.904571f}, {90, 0, 0}},
+	{TEXT("Ab-L-UpperArm-Tw0"), 4.359257f, 23.062878f, {-0.402964f, -10.240209f, 2e-06f}, {0, 0, 90}},
+	{TEXT("Bip001-L-Forearm"), 3.831176f, 23.062878f, {-0.402964f, -10.240209f, 2e-06f}, {0, 0, 90}},
+	{TEXT("Ab-R-UpperArm-Tw0"), 4.862079f, 23.062878f, {0.224128f, -10.240209f, 2.9e-05f}, {0, 0, 90}},
+	{TEXT("Bip001-R-Forearm"), 3.831176f, 23.062878f, {0.224128f, -10.240209f, 2.9e-05f}, {0, 0, 90}},
+	{TEXT("Bip001-Spine2"), 7.169774f, 3.809919f, {0.000586f, -1.683739f, 6.511273f}, {90, -92.2623f, -92.22241f}},
+	{TEXT("Bip001-Pelvis"), 11, 9.172365f, {0, 1.542616f, -3.580349f}, {90, 0, 0}},
+	{TEXT("Bip001-Spine"), 9.070622f, 5.59939f, {1.9e-05f, 1.110473f, -0.401296f}, {90, 0, 0}},
+	{TEXT("Ab-L-Thigh-Tw0"), 9.130295f, 35.782375f, {-0.000432f, -22.058363f, 8.9e-05f}, {-1.4e-05f, -1e-06f, 90}},
+	{TEXT("Bip001-R-Thigh"), 8.735012f, 32.939114f, {0.000433f, -21.569149f, 0.000133f}, {1.4e-05f, 1e-06f, 90}},
+	{TEXT("Ab-FusionWing-R-01"), 5, 10, {5e-06f, -7.146323f, 2e-06f}, {-2e-05f, -6e-06f, 90}},
+	{TEXT("Ab-FusionWing-L-01"), 5, 10, {5e-06f, -7.146323f, 2e-06f}, {-2e-05f, -6e-06f, 90}},
+	{TEXT("Bip001-L-Calf"), 7.333647f, 35.33633f, {-7.5e-05f, -21.71364f, -0.731838f}, {0, -2e-05f, 95.001434f}},
+	{TEXT("Bip001-R-Calf"), 5.578179f, 35.33633f, {-3.1e-05f, -20.57013f, -1.255895f}, {0, -2.1e-05f, 90.001305f}},
+	{TEXT("Bip001-Neck"), 4.338081f, 10, {-1.511485f, -5.223856f, -1.8e-05f}, {0.003818f, 0.050258f, 90.00092f}},
+	{TEXT("Bip001-Head"), 8.61667f, 5.260225f, {0.505783f, -8.579186f, 2.286327f}, {0.028769f, -0.050101f, 85.0004f}},
+	{TEXT("Bip001-L-Clavicle"), 5.286501f, 10, {1.599431f, -3.85117f, 8.3e-05f}, {0.001079f, -19.99897f, 90.00307f}},
+	{TEXT("Bip001-R-Clavicle"), 5.286501f, 10, {-1.599431f, -3.85117f, 8.3e-05f}, {-0.001079f, 19.99897f, 90.00307f}},
+	{TEXT("Bip001-Spine2"), 9.5044f, 10, {-0.000189f, -6.279563f, 0.118735f}, {90, 0.177451f, 0.177434f}},
 };
 
 // Links an output pin of From to an input pin of To through the graph's schema; false when a pin is missing or the
@@ -183,10 +223,16 @@ UFactory* USBORealmBuildLibrary::SequenceFactory(USkeleton* Skeleton)
 	return Factory;
 }
 
-FString USBORealmBuildLibrary::WireRealm(UAnimBlueprint* Blueprint, UBlendSpaceBase* Peaceful, UBlendSpaceBase* Battle,
-	UAnimSequenceBase* JumpStart, UAnimSequenceBase* JumpDouble, UAnimSequenceBase* Fall, UAnimSequenceBase* Land)
+UFactory* USBORealmBuildLibrary::CurveFloatFactory()
 {
-	if (!Blueprint || !Peaceful || !Battle || !JumpStart || !JumpDouble || !Fall || !Land)
+	return NewObject<UCurveFloatFactory>();
+}
+
+FString USBORealmBuildLibrary::WireRealm(UAnimBlueprint* Blueprint, UBlendSpaceBase* Peaceful, UBlendSpaceBase* Battle,
+	UAnimSequenceBase* JumpStart, UAnimSequenceBase* JumpDouble, UAnimSequenceBase* Fall, UAnimSequenceBase* Land,
+	UCurveFloat* PonytailRadius, UCurveFloat* PonytailLimitAngle)
+{
+	if (!Blueprint || !Peaceful || !Battle || !JumpStart || !JumpDouble || !Fall || !Land || !PonytailRadius || !PonytailLimitAngle)
 		return TEXT("an argument is missing");
 	UEdGraph* Graph = nullptr;
 	for (UEdGraph* G : Blueprint->FunctionGraphs)
@@ -297,6 +343,43 @@ FString USBORealmBuildLibrary::WireRealm(UAnimBlueprint* Blueprint, UBlendSpaceB
 			return FString::Printf(TEXT("the spring bone %s could not be linked"), S.Bone);
 		Last = Spring, LastOut = TEXT("Pose");
 	}
+	// EVE's ponytail after the springs, on only while EvePonytail (look 0). The editor node class of the plugin is not
+	// exported, so it is made through reflection like UEdGraph::CreateNode does.
+	UClass* KawaiiClass = FindObject<UClass>(ANY_PACKAGE, TEXT("AnimGraphNode_KawaiiPhysics"));
+	if (!KawaiiClass) return TEXT("no AnimGraphNode_KawaiiPhysics: the KawaiiPhysics plugin is not loaded");
+	FStructProperty* NodeProp = FindFProperty<FStructProperty>(KawaiiClass, TEXT("Node"));
+	if (!NodeProp || NodeProp->Struct != FAnimNode_KawaiiPhysics::StaticStruct()) return TEXT("AnimGraphNode_KawaiiPhysics has no Node");
+	UEdGraphNode* Kawaii = NewObject<UEdGraphNode>(Graph, KawaiiClass, NAME_None, RF_Transactional);
+	Graph->AddNode(Kawaii, false, false);
+	Kawaii->CreateNewGuid();
+	Kawaii->PostPlacedNewNode();
+	Kawaii->NodePosX = 0;
+	FAnimNode_KawaiiPhysics& K = *NodeProp->ContainerPtrToValuePtr<FAnimNode_KawaiiPhysics>(Kawaii);
+	K.RootBone.BoneName = TEXT("Ab-TL-HairB01");
+	K.ExcludeBones.SetNum(1);
+	K.ExcludeBones[0].BoneName = TEXT("Ab-TL-HairB04");
+	K.TargetFramerate = 60;
+	K.OverrideTargetFramerate = true;
+	K.RadiusCurveData.ExternalCurve = PonytailRadius;
+	K.LimitAngleCurveData.ExternalCurve = PonytailLimitAngle;
+	K.DummyBoneLength = 10;
+	K.BoneForwardAxis = EBoneForwardAxis::Y_Negative;
+	K.bEnableWind = true;
+	K.bEnabled = true; // SB's own field (see realm_pak_build.py): when false SB's node does nothing.
+	for (const FCapsule& C : Capsules)
+	{
+		FCapsuleLimit& L = K.CapsuleLimits.AddDefaulted_GetRef();
+		L.DrivingBone.BoneName = C.Bone;
+		L.Radius = C.Radius, L.Length = C.Length;
+		L.OffsetLocation = C.Offset, L.OffsetRotation = C.Turn;
+	}
+	K.LODThreshold = -1;
+	K.AlphaInputType = EAnimAlphaInputType::Bool;
+	Kawaii->AllocateDefaultPins();
+	if (!Link(Last, LastOut, Kawaii, TEXT("ComponentPose")) ||
+		!Link(Get(*Graph, TEXT("EvePonytail")), TEXT("EvePonytail"), Kawaii, TEXT("bAlphaBoolEnabled")))
+		return TEXT("the ponytail node could not be linked");
+	Last = Kawaii, LastOut = TEXT("Pose");
 	UAnimGraphNode_ComponentToLocalSpace* ToLocal = Place<UAnimGraphNode_ComponentToLocalSpace>(*Graph, 100, [](UAnimGraphNode_ComponentToLocalSpace*) {});
 	if (!Link(Last, LastOut, ToLocal, TEXT("ComponentPose")) || !Link(ToLocal, TEXT("Pose"), Roots[0], TEXT("Result")))
 		return TEXT("the springs could not reach the output pose");
@@ -304,5 +387,14 @@ FString USBORealmBuildLibrary::WireRealm(UAnimBlueprint* Blueprint, UBlendSpaceB
 	FBlueprintEditorUtils::MarkBlueprintAsStructurallyModified(Blueprint);
 	FKismetEditorUtilities::CompileBlueprint(Blueprint);
 	if (Blueprint->Status == BS_Error) return TEXT("the AnimBP did not compile: see the editor log");
+	// The compiled class default is what the cook writes: it must keep the ponytail's settings.
+	const FAnimNode_KawaiiPhysics* Compiled = nullptr;
+	for (TFieldIterator<FStructProperty> It(Blueprint->GeneratedClass); It; ++It)
+		if (It->Struct == FAnimNode_KawaiiPhysics::StaticStruct())
+			Compiled = It->ContainerPtrToValuePtr<FAnimNode_KawaiiPhysics>(Blueprint->GeneratedClass->GetDefaultObject());
+	if (!Compiled || !Compiled->bEnabled || Compiled->RadiusCurveData.ExternalCurve != PonytailRadius ||
+		Compiled->LimitAngleCurveData.ExternalCurve != PonytailLimitAngle || Compiled->CapsuleLimits.Num() != UE_ARRAY_COUNT(Capsules) ||
+		Compiled->RootBone.BoneName != TEXT("Ab-TL-HairB01") || Compiled->AlphaInputType != EAnimAlphaInputType::Bool)
+		return TEXT("the compiled ponytail node does not hold SB's settings");
 	return FString();
 }

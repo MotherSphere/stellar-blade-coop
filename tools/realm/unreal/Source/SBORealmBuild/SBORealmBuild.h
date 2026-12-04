@@ -12,6 +12,7 @@
 class UAnimBlueprint;
 class UAnimSequenceBase;
 class UBlendSpaceBase;
+class UCurveFloat;
 class UFactory;
 class USkeleton;
 
@@ -33,6 +34,10 @@ public:
 	UFUNCTION(BlueprintCallable, Category = "SBO Realm")
 	static UFactory* SequenceFactory(USkeleton* Skeleton);
 
+	// A float curve factory (an empty stand-in of an SB curve).
+	UFUNCTION(BlueprintCallable, Category = "SBO Realm")
+	static UFactory* CurveFloatFactory();
+
 	// The realm AnimBP's graph on a new AnimBP (DESIGN 10.3), then compiled:
 	// - member variables Speed, Direction (float), Mode, JumpKind (byte), Sprint, Battle, LockOn, Rifle, EvePonytail
 	//   (bool), written by the mod at run time;
@@ -43,9 +48,11 @@ public:
 	//   to Fall at their clip's end, Fall to Land when Mode is not 1, Land to Ground at its clip's end;
 	// - its pose through the montage slot DefaultSlot, cached; the cache through UpperSlot layered from Bip001-Spine1,
 	//   Bip001-Prop1 and Bip001-Prop2 (depth 1, SB's own upper-body filter) over the cache;
-	// - SB's 27 body spring bones in component space, then the output pose.
+	// - SB's 27 body spring bones in component space, then EVE's ponytail KawaiiPhysics node with SB's settings
+	//   (PonytailRadius and PonytailLimitAngle: its two curves), on while EvePonytail, then the output pose.
 	// Returns "" when it compiled without error, else what failed.
 	UFUNCTION(BlueprintCallable, Category = "SBO Realm")
 	static FString WireRealm(UAnimBlueprint* Blueprint, UBlendSpaceBase* Peaceful, UBlendSpaceBase* Battle,
-		UAnimSequenceBase* JumpStart, UAnimSequenceBase* JumpDouble, UAnimSequenceBase* Fall, UAnimSequenceBase* Land);
+		UAnimSequenceBase* JumpStart, UAnimSequenceBase* JumpDouble, UAnimSequenceBase* Fall, UAnimSequenceBase* Land,
+		UCurveFloat* PonytailRadius, UCurveFloat* PonytailLimitAngle);
 };
