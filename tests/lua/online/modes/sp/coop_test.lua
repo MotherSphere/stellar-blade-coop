@@ -313,6 +313,26 @@ assert(P.status_line():find('n=2',1,true) and not P.status_line():find('fake'),P
 L._mode,L._linked='none',false
 P.poll(); assert(P.n()==3) -- the fake count is kept for the next unlinked time
 P.set_fake(nil); assert(P.n()==1 and not P.status_line():find('fake'))
+-- n_in_run_counts_run_members: in a run (run.party() not 0) n is 1 + the linked members whose vitals carry our party
+-- id. A member who left the run (party 0) but stays in the session no longer counts. Out of a run the pair is 2.
+local party,vits=0,{}
+run.party=function() return party end
+L.vitals=function(id) return vits[id] end
+L.mate=function() return vits.host end
+L._mode,L._linked,L._members='host',true,{{id='11',slot=1,linked=true},{id='22',slot=2,linked=false}}
+P.poll(); assert(P.n()==2)
+party,vits['11'],vits['22']=77,{party=77},{party=77}
+assert(P.n()==2,P.n()) -- 22 is not linked.
+vits['11'].party=0
+assert(P.n()==1,P.n())
+P.tick(); assert(lines(disk[IN])[1]=='link=up role=host n=1',disk[IN])
+L._mode,L._members='guest',{{id='9',slot=0,linked=true}} -- On a guest the host is slot 0: link.mate()'s vitals.
+vits.host={party=77}
+assert(P.n()==2,P.n())
+party=0; assert(P.n()==2)
+run.party,L.vitals,L.mate,L._members=nil,nil,nil,nil
+L._mode,L._linked='none',false
+P.poll()
 -- wave_file_parse
 local w=C.parse_wave('run=R9 wave=4 seq=7 state=run down=1\n')
 assert(w.run=='R9' and w.wave==4 and w.seq==7 and w.state=='run' and w.down==true)

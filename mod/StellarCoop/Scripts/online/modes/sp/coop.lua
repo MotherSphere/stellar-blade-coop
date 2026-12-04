@@ -12,7 +12,7 @@
 -- <seq>|<line>, the newest 64. The seq only rises: a Lua load goes on after
 -- the old file's highest. The first pass, the session's end and coop off write link=down, so SP never takes an old
 -- file's link=up for a session.
--- n is 2 while the pair is linked, else 1. coop sp players <1-4> sets a fake count for tests: it counts only while no one
+-- n is 2 while the pair is linked (in a run: 1 + the linked members of the run), else 1. coop sp players <1-4> sets a fake count for tests: it counts only while no one
 -- is linked. SP's sbo-wave.txt (run=<id> wave=<n> seq=<k> state=<hold|run|end> [down=<0|1>]) is read by wave().
 -- Both files are rewritten whole through a .tmp, a remove and a rename. A reader takes the .tmp while the file is
 -- missing.
@@ -235,11 +235,20 @@ function C.new(o)
         if ok and role=='host' then pending=tier end
         return ok,why
     end
-    -- The players: 2 for the linked pair, else the fake count if one is set, else 1.
+    -- The players: in a run (run.party() not 0) with the pair linked, 1 + the linked members whose vitals carry our
+    -- party id (a member who left the run counts no more). Else 2 for the linked pair, else the fake count if one is
+    -- set, else 1. A member's vitals as online.group reads them: link.mate() for slot 0, else link.vitals(id).
     function self.n()
         local s=self.status
-        if s.linked and s.mode~='none' then return 2 end
-        return fake or 1
+        if not (s.linked and s.mode~='none') then return fake or 1 end
+        local id=o.run and o.run.party and o.run.party() or 0
+        if id==0 then return 2 end
+        local n=1
+        for _,m in ipairs(link.members and link.members() or {}) do
+            local v=m.linked and (m.slot==0 and link.mate and link.mate() or link.vitals and link.vitals(m.id))
+            if v and v.party==id then n=n+1 end
+        end
+        return n
     end
     -- coop sp players: n 1 to 4 sets the fake count, nil clears it. Returns the count.
     function self.set_fake(n) fake=n return n end
