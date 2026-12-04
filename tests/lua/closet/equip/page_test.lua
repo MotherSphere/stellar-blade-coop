@@ -225,6 +225,7 @@ local function make(w, real, opts)
     function R.filling() return R.up and (R.left or 0) > 0 end
     function R.fill_step() R.left = R.left - 1; R.steps = (R.steps or 0) + 1 end
     function R.mark(slot, fit) R.marked = {slot, fit} end
+    function R.fav_marks() R.fav_marked = (R.fav_marked or 0) + 1 end
     function R.reicon(fit, tex)
         R.reicons = R.reicons or {}; R.reicons[#R.reicons + 1] = fit
         R.reicon_tex = tex
@@ -4885,6 +4886,32 @@ return run('page', {
         lv = {0, 0, 0, 0}; p.tick()
         eq(p.key('light_down'), true) _, f = cam.light() eq(f, 1, 'Shift+U')
         eq(held(s), 1)
+    end,
+    -- The Custom list: G, R3 or a click on SB's Favorite hint marks the custom outfit under the cursor a favourite
+    -- (presets.fav), the row's star marked in place: no new open (the Custom open measured 12 ms). Stars show on the
+    -- first open. R3 in camera mode resets the camera.
+    favourite_on_the_custom_list = function()
+        for _, how in ipairs({'pad', 'key', 'click'}) do
+            local c = fake_cam()
+            local p, s, L, _, _, _, R = make({}, nil, {cam = c})
+            s.favs.y = true
+            L.sort = 0; L.sb(); p.tick() L.sort = 1; p.tick() L.sort = 0; p.tick()
+            eq(p.sort(), 'custom', how)
+            eq(R.rows[1].fav, nil, how .. ': x not starred') eq(R.rows[2].fav, true, how .. ': y starred at the open')
+            local opens = #R.opens
+            R.sel = R.rows[1]; s.bits = 0; p.tick()
+            if how == 'pad' then s.bits = 4; p.tick(); s.bits = 0; p.tick()
+            elseif how == 'key' then eq(p.key('fav'), true)
+            else s.hint_hover = 'fav'; eq(p.click('left'), true); s.hint_hover = nil end
+            same(s.fav_calls, {'x'}, how .. ': marked') eq(R.rows[1].fav, true, how .. ': x starred')
+            eq(R.rows[2].fav, true, how .. ': y kept') eq(R.fav_marked, 1, how .. ': the stars marked in place')
+            eq(#R.opens, opens, how .. ': no new open')
+            if how == 'pad' then
+                p.key('cam_mode')
+                s.bits = 4; p.tick()
+                eq(c.resets, 1, 'camera mode: R3 resets the camera') same(s.fav_calls, {'x'}, 'camera mode: no favourite')
+            end
+        end
     end,
     r3_is_favourite_outside_camera_mode = function()
         local c = fake_cam()

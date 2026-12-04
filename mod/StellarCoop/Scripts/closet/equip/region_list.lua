@@ -60,7 +60,7 @@
 --
 -- RegionList.new(o) -> {open(region, rows, menu, into, at, label), close(), shown() -> bool, selected() -> row|nil,
 --     under(x, y) -> the row under the pointer at x, y now|nil, pick(row) -> true when that row became the selection,
---     mark(slot, fit), reicon(fit) -> rows changed, tick(), filling() -> bool, fill_step(), icon_step() -> bool,
+--     mark(slot, fit), fav_marks(), reicon(fit) -> rows changed, tick(), filling() -> bool, fill_step(), icon_step() -> bool,
 --     info() -> text (our list's visibility, canvas slot, focus), forget(), stop()}
 local U=require('core.unreal')
 local Widget=require('closet.equip.widget')
@@ -881,6 +881,18 @@ function RegionList.new(o)
         if not moved then return end
         regen(lv)
         once('region list: a wear moved the worn row: entries made again')
+    end
+    -- After a favourite mark (G, R3): SB's favourite mark of our live rows set from each row's fav, the drawn entries
+    -- made again when one changed (as mark), no new open.
+    function self.fav_marks()
+        local lv=list_live()
+        if not lv then return end
+        local moved=false
+        for _,k in ipairs(cur.kept) do
+            local x=row_of(k)
+            if x and x.bFavorites~=(k.row.fav==true) then x.bFavorites=k.row.fav==true; moved=true end
+        end
+        if moved then regen(lv) end
     end
     -- Our rows' icons read again (o.icon) once framing made or dropped a pack image (closet/wiring.lua), so a
     -- shown page takes its framed squares and glyphs without a new open; fit: that fit's rows only (nil: every row).

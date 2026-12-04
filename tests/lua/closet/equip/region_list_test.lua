@@ -555,6 +555,25 @@ return run('region_list', {
         eq(items[7].Equiped, false, 'Eyes untouched') eq(items[1].Equiped, false, 'a header')
         r.mark('Face', nil) eq(items[2].Equiped, true, 'None worn') eq(items[4].Equiped, false)
     end,
+    -- The Custom list's favourite (G, R3): each live row's bFavorites set from its fav in place, the drawn entries
+    -- made again when one changed, none when nothing changed.
+    fav_marks_set_sbs_favourite_mark_in_place = function()
+        F.reset()
+        local p = F.page({})
+        local r = make(p)
+        local list = rows()
+        r.open('head', list)
+        local items = ours(p).ListView_Inven.items
+        local x
+        for i, row in ipairs(list) do if row.fit then x = i; break end end
+        eq(items[x].bFavorites, false, 'no star at the open')
+        local n = F.count('RegenerateAllEntries')
+        list[x].fav = true; r.fav_marks()
+        eq(items[x].bFavorites, true, 'starred') eq(F.count('RegenerateAllEntries'), n + 1, 'entries made again')
+        r.fav_marks() eq(F.count('RegenerateAllEntries'), n + 1, 'nothing changed: none')
+        list[x].fav = nil; r.fav_marks() eq(items[x].bFavorites, false, 'unstarred')
+        r.close() r.fav_marks()
+    end,
     -- Measured in game (on the Nano Suit Custom list after Mai was worn SB's E marker stayed on the VIP Guard row and
     -- Mai's row got none): SB's list entry draws Equiped when it is made, so a mark that changed a row makes the drawn
     -- entries again. A mark that changed nothing makes none.
