@@ -8,7 +8,8 @@
 -- Lua load takes none: they are from before it (SP sends its newest line again every 2 s). A line that comes while no
 -- one is linked is not sent.
 -- In: the members' sp lines and the link state go to coop-sp-link-in.txt in Mods\StellarCoop\: first
--- link=<up|down> role=<host|guest|none> n=<players>, then <seq>|<line>, the newest 64. The seq only rises: a Lua load goes on after
+-- link=<up|down> role=<host|guest|none> n=<players>[ fail=alldown] (online.group's all_down() on the host), then
+-- <seq>|<line>, the newest 64. The seq only rises: a Lua load goes on after
 -- the old file's highest. The first pass, the session's end and coop off write link=down, so SP never takes an old
 -- file's link=up for a session.
 -- n is 2 while the pair is linked, else 1. coop sp players <1-4> sets a fake count for tests: it counts only while no one
@@ -84,6 +85,7 @@ function C.new(o)
     local inSeq,inLines,inHead,inDirty,inFailed=nil,{},nil,true,false -- inSeq: nil until the first pass.
     local outLast=nil -- SP's last seq taken: nil until the first pass.
     local fake=nil -- coop sp players: a test player count, used while no one is linked.
+    local alldown=false -- online.group's all-down on the host (all_down()): SP fails the run on fail=alldown.
     local pending=nil -- The host's tier, sent to the guest once SB's entry returned 1.
     local told={} -- The run's start line: run=its id, then each guest SteamID it went to.
 
@@ -241,6 +243,8 @@ function C.new(o)
     end
     -- coop sp players: n 1 to 4 sets the fake count, nil clears it. Returns the count.
     function self.set_fake(n) fake=n return n end
+    -- on true: every player of our run is down (online.group's read on the host); the head carries fail=alldown.
+    function self.all_down(on) alldown=on==true end
     -- SP's wave line, or nil without the file (its .tmp counts while the file is missing) or with a bad one.
     function self.wave()
         return wavePath and C.parse_wave(read(wavePath)) or nil
@@ -264,7 +268,8 @@ function C.new(o)
         local s=self.poll()
         local up=s.linked and s.mode~='none'
         if sp then
-            head(string.format('link=%s role=%s n=%d',up and 'up' or 'down',s.mode,self.n()))
+            head(string.format('link=%s role=%s n=%d%s',up and 'up' or 'down',s.mode,self.n(),
+                alldown and ' fail=alldown' or ''))
             for _,text in ipairs(incoming) do
                 if up and type(text)=='string' and not text:find('[\r\n]') then
                     inSeq,self.heard=inSeq+1,self.heard+1

@@ -476,6 +476,15 @@ fails the test. The `main/` tests load `main/fixture.lua` first, with UE4SS stub
   then. A file whose screen no longer reads Hidden is removed and the screen left as it is. A file whose address is not
   SB's death screen's is removed and the widget that reads Hidden left as it is, with no session too. No file, or a
   file without both numbers, means no lookup. A file that cannot be written gives one log line;
+- `online/group/group_test` covers Survival Protocol runs (a fake `sp_party`): a member of our run revives us with
+  neither host nor pair, in a solo area with `boss=1`, and another run's member does not (`sp_run_member_revivable`);
+  her down notice with the seconds left; the wait notice with 20 s and the bleed-out's end 20 s after the down
+  (`bleedout_expires_at_20s`); no call and no return offer after it (`no_revive_after_bleedout`); the respawn call when
+  SP's wave seq rises while we are down, with no revived notice, and none while we are up
+  (`respawn_on_next_wave_seq`); `all_down(true)` on the host after 1 s with every player of the run down, then
+  `false`, never on a guest or with another run's member (`alldown_after_1s_host_only`). `online/partner/ghosts_test`
+  keeps a member's ghost in a solo area while her party id is ours (`ghost_kept_in_same_sp_run`) and hides another
+  run's (`other_run_still_hidden`). `online/modes/sp/coop_test` adds and drops ` fail=alldown` on the head line;
 - `core/mask_test` checks the masking of `UE4SS.log` on the cases `link_protocol_test` checks for the native part's;
 - `core/pak_gate_test` finds the hall lobby pak `zSBO_Lobby` in `~mods`, else `LogicMods`, over fake files, checks its
   version (the `.utoc` size and the `.ucas` size from the `.utoc`'s compression blocks, joined by `_`) and that each

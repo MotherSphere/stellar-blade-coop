@@ -6,7 +6,9 @@
 -- A slot's ghost is made the first time a member holds it, toggled on once and kept for the Lua load, so a member who
 -- leaves and the next one in her slot share it: her table gone clears it, the next one's builds it again.
 -- link: core/link.lua's (members(), slot(k), remote(k), vitals(id)). make(files, k, solo): a online/partner/puppet.lua
--- ghost on slot k's files; solo() is true while the member in slot k now has a solo area's zone type in her vitals.
+-- ghost on slot k's files; solo() is true while the member in slot k now has a solo area's zone type in her vitals,
+-- unless she is in our SP run (Ghosts.solo). party(): our SP party id (online.modes.sp's sp_party.party), 0 or nil
+-- outside a run.
 -- sync() every 250 ms after link.changes(), tick() each frame before the native tick, place() after it, off() at coop
 -- off, get(k) slot k's ghost (nil before a member held it: the HUD rows, the revive and the follow read it). Each
 -- returns what the ghosts said, a {ok, message} each with its slot. A ghost that raises is said once a Lua
@@ -14,7 +16,12 @@
 local Link=require('core.link')
 local Ghosts={}
 local SLOTS=6
-function Ghosts.new(link,make)
+-- Vitals vit read a solo area's zone type and are not of our SP run (her party id is ours, not 0): her ghost hides.
+function Ghosts.solo(vit,ours)
+    vit=vit or {}
+    return Link.solo(vit.zone) and not (ours~=nil and ours~=0 and vit.party==ours)
+end
+function Ghosts.new(link,make,party)
     local self,ghosts,raised,current={},{},{},nil
     local function traced(e) return raised[current] and e or debug.traceback(e,2) end
     local function call(out,k,name,...)
@@ -39,7 +46,7 @@ function Ghosts.new(link,make)
             if k>=1 and k<=SLOTS and not ghosts[k] then
                 ghosts[k]=make(link.slot(k),k,function()
                     for _,held in ipairs(link.members()) do
-                        if held.slot==k then return Link.solo((link.vitals(held.id) or {}).zone) end
+                        if held.slot==k then return Ghosts.solo(link.vitals(held.id),party and party()) end
                     end
                     return false
                 end)

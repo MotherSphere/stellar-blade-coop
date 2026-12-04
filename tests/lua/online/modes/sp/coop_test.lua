@@ -305,6 +305,10 @@ P.tick(); assert(lines(disk[IN])[1]=='link=down role=none n=3',disk[IN])
 assert(P.status_line():find('n=3 (fake)',1,true),P.status_line())
 L._mode,L._linked='host',true
 P.tick(); assert(P.n()==2 and lines(disk[IN])[1]=='link=up role=host n=2',disk[IN])
+-- head_fail_alldown: all_down(true) adds fail=alldown to the head (online.group's all-down on the host), false
+-- drops it.
+P.all_down(true); P.tick(); assert(lines(disk[IN])[1]=='link=up role=host n=2 fail=alldown',disk[IN])
+P.all_down(false); P.tick(); assert(lines(disk[IN])[1]=='link=up role=host n=2',disk[IN])
 assert(P.status_line():find('n=2',1,true) and not P.status_line():find('fake'),P.status_line())
 L._mode,L._linked='none',false
 P.poll(); assert(P.n()==3) -- the fake count is kept for the next unlinked time
