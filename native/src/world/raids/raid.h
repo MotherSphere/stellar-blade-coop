@@ -13,7 +13,8 @@
 //   5 Destroy, 6 Spawning. 0x141a6f32c writes 3 at death. 4 and 5 come only from the despawn path (the actor
 //   manager's list 0x141ab0810, then the actor tick 0x141a590e0), with or without a death before. Only 3 is a death.
 // - Logic actor +0x638 is the logic death's fallback killer GUID (0x141bafd31). EVE's own GUID is client +0x58.
-//   Equal and not 0 is a kill by EVE. A kill whose cause argument was set may read 0 here: killer=0, no pay.
+//   Equal and not 0 is a kill by EVE. A kill whose cause argument was set may read 0 here: killer=0, no pay. It is
+//   set when the boss targeted EVE or her hit landed (game/types.h's kLastPlayer): EVE engaged it, not only hit last.
 // - World +0x1c4 is the camp process type (ESBInteractCamp at 0x145e2b1a0: 0 Interact, 1 InteractWithResetZone,
 //   2 OnlyResetZone). 0x141ca7040 sets it to 1 at rest. 2 is a respawn request (read in game, game/travel.h).
 #pragma once
@@ -55,8 +56,8 @@ inline bool real(const std::string &w, float &out) {
 }
 } // namespace detail
 
-// False for a field count other than 10, a tier outside 1-6, a negative id or index, a place or yaw not finite or a
-// rate outside 0-50. Char 0 is taken: NewActor returns null for it and the job answers nospawn.
+// False for a field count other than 10, a tier outside 1-6, a negative id, an index outside 0-255, a place or yaw
+// not finite or a rate outside 0-50. Char 0 is taken: NewActor returns null for it and the job answers nospawn.
 inline bool parse_spawn(const std::string &line, Spawn &s) {
   std::istringstream in(line);
   std::string w[11];
@@ -66,7 +67,7 @@ inline bool parse_spawn(const std::string &line, Spawn &s) {
   if (n != 10)
     return false;
   long long v[4];
-  const long long hi[4] = {6, INT32_MAX, UINT32_MAX, UINT32_MAX};
+  const long long hi[4] = {6, INT32_MAX, UINT32_MAX, UINT8_MAX}; // SpawnIndex: NewActor's byte, logic actor +0x620.
   for (int i = 0; i < 4; ++i)
     if (!detail::whole(w[i], i == 0 ? 1 : 0, hi[i], v[i]))
       return false;
@@ -82,7 +83,8 @@ inline bool parse_spawn(const std::string &line, Spawn &s) {
 }
 
 enum class State { off, idle, asked, up, killed, gone, fault, refused };
-enum class Why { none, theater, photo, eve, world, zone, nospawn, lost, drop };
+// nospot: no raid spot is read in game yet (world/raids/spots.lua), so the native part spawns nothing and refuses.
+enum class Why { none, theater, photo, eve, world, zone, nospawn, lost, drop, nospot };
 enum class Do { none, spawn, watch }; // what the job does this turn
 
 inline const char *state_word(State s) {
@@ -90,7 +92,8 @@ inline const char *state_word(State s) {
   return w[int(s)];
 }
 inline const char *why_word(Why y) {
-  static const char *const w[] = {"none", "theater", "photo", "eve", "world", "zone", "nospawn", "lost", "drop"};
+  static const char *const w[] = {"none",    "theater", "photo", "eve",  "world",
+                                  "zone",    "nospawn", "lost",  "drop", "nospot"};
   return w[int(y)];
 }
 
@@ -141,6 +144,12 @@ public:
       return Do::none;
     }
     return Do::spawn;
+  }
+
+  // An asked spawn refused before any game read (the glue's: no spot is read in game yet).
+  void refuse(Why w) {
+    if (state_ == State::asked)
+      set(State::refused, w);
   }
 
   // NewActor's answer: the GUID, or 0 for a null actor.

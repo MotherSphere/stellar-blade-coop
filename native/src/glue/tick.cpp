@@ -302,6 +302,7 @@
 #include <cstddef>
 #include <cstdio>
 #include <cstring>
+#include <ctime>
 #include <limits>
 #include <memory>
 #include <mutex>
@@ -351,6 +352,9 @@
 #include "world/teamshop/shop_ui.h"
 #include "world/maps/sboxion/sboxion.h"
 #include "online/modes/sp/run.h"
+#include "fight/tiers/beat.h"
+#include "fight/tiers/tiers.h"
+#include "world/raids/raid.h"
 #include "online/modes/photohunt/photohunt.h"
 #include "closet/keys.h"
 #include "game/codec.h"
@@ -436,6 +440,8 @@
 // theater's last read.
 #include "world/maps/sboxion/warp_game.inc"
 #include "online/modes/sp/run_game.inc" // Likewise. Also after anim_game_shared.inc: its FStringArg.
+// After fight_game_shared.inc and theater_game.inc: its job calls, JobVtable and the theater's last read.
+#include "fight/tiers/tiers_game.inc"
 #include "glue/tick/worker.inc"
 #include "online/partner/bench_worker.inc" // After worker.inc: its dir, read_file, capture and sent_table.
 #include "glue/tick/saves_worker_shared.inc"
@@ -453,6 +459,8 @@
 #include "world/teamshop/teamshop_worker.inc"
 #include "world/maps/sboxion/warp_worker.inc" // After saves_worker_shared.inc: its saves_now.
 #include "online/modes/sp/run_worker.inc"      // Likewise.
+#include "fight/tiers/tiers_worker.inc"         // After fight_worker_shared.inc: its fault_where.
+#include "world/raids/raid_worker.inc"
 #include "online/group/travel_worker.inc"
 #include "online/saves/shortcut_worker.inc"
 #include "cutmenus/items_worker.inc"
@@ -741,6 +749,10 @@ extern "C" __declspec(dllexport) int coop_tick(void *) noexcept {
   // and the watch of the trip; none after coop off or its first fault.
   if (game_pinned && !sprun_faulted && !blocked)
     sprun_tick();
+  // World tiers, their own latch: each frame the hold read and the job's arm while Lua has them on; none after coop off
+  // or their first fault (the job then ends at its next turn).
+  if (game_pinned && !tiers_faulted && !blocked)
+    tiers_tick();
   // The photo hunt's photo check, its own latch: a new arm taken each frame, then SB's check of the armed rows at each
   // selfie photo; none after coop off or its first fault.
   if (game_pinned && !photohunt_faulted && !blocked)

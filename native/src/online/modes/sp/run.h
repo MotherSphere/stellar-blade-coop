@@ -18,11 +18,15 @@
 //
 // The way back is SB's in-game reload 0x141cf2610 (client, 0, 0, D, 0, 1) of the entered slot. Argument 6 at 1 sets
 // the countdown +0x2fa4 to 0 (0x141cf2884), so the leave starts at the next client tick even while a result screen
-// pauses the world. From a run it follows six writes taken from SB's own exits: +0x3688 = 0 (0x141ce46cf), +0x36f0 =
+// pauses the world. From a run it follows nine writes taken from SB's own exits: +0x3688 = 0 (0x141ce46cf), +0x36f0 =
 // 0 (StartLobby re-enters a run while +0x3688 and +0x36f0 are 1: 0x141cca6d0, 0x141cca6dd), word +0x3696 = 3
 // (0x141cdaadd; byte +0x3696 must stay non-zero, lobby state 3 removes the result pause only then: 0x141cd4779),
-// +0x3b90 = 0 (0x141cdaafc), +0x3ec1 = 0 (0x141cdab02) and the resource cache's +0x8c1 = 0 (0x141ab4675; the entry
-// set it to 1 at 0x141ce4528). In a type-5 zone with no run (SBO Xion) the back is the reload alone.
+// client +0xa4 = 0 (0x141cdaaeb) and the registry's +0xe4 = 0 (0x141cdaaf6; the entry set both to the
+// newest save's count when it is above 0), +0x3b90 = 0 (0x141cdaafc), +0x3ec1 = 0 (0x141cdab02), the photo manager's
+// +0x41 = 0 (0x141ab4667; the Boss Challenge finish sets it) and the resource cache's +0x8c1 = 0 (0x141ab4675; the
+// entry set it to 1 at 0x141ce4528). The exit 0x141cdaa70 also restores the loadout (0x141ab6e10 through 0x141ab4620)
+// and calls 0x14249c2f0: the back leaves those two to the reload of the save. In a type-5 zone with no run (SBO Xion)
+// the back is the reload alone.
 //
 // The death screen (UI type 0x14, controller vtable 0x145c341e0) is opened by the actor's death 0x141a6efe0
 // (0x141a70533), which sets EVE's life state +0x2600 to 3 (0x141a6f32c) and writes neither the phase +0xb9c nor the
@@ -66,9 +70,14 @@ constexpr uint64_t kNamesReady = 0x146fb0aaa;     // Byte: the FName pool is mad
 constexpr uint64_t kNoneIndex = 0x147017b00;
 constexpr uint64_t kResourceCache = 0x147037418;  // The resource cache's pointer (getter 0x141a984c0; never made here).
 constexpr size_t kCacheByte = 0x8c1;              // Its byte the entry sets (0x141ce4528) and 0x141ab4675 clears.
+// The registry's int32 (game/travel.h's kRegistryAt, getter 0x141a98bc0) the entry sets to the save's count
+// (0x141ce4150) and the exit zeroes (0x141cdaaf6).
+constexpr size_t kRegistryCount = 0xe4;
+constexpr size_t kPhotoPause = 0x41; // u8 of the photo manager (fight::kPhotoMode), cleared at 0x141ab4667.
 // ---- Client fields (client = u64 [0x1470373f8]) ----
 constexpr uint64_t kStageMap = 0x3628; // TMap stage key -> stage value (0x141ab1f00 finds a key in it).
 constexpr uint64_t kStep = 0x3696;     // u8 step and u8 +0x3697 next to it, written as one word by the exits.
+constexpr uint64_t kCount = 0xa4;      // int32: the entry's copy of the save's count above 0; the exit zeroes it.
 constexpr uint64_t kRetry = 0x36f0;    // u8: StartLobby re-enters a run while this and +0x3688 are 1 (0x141cca6dd).
 constexpr uint64_t kNgCopy = 0x3b90;   // int32: the entry's copy of the newest save's count; the exits zero it.
 constexpr uint64_t kLoadout = 0x3ec1;  // u8: the generic exit zeroes it (0x141cdab02).
@@ -125,7 +134,7 @@ inline const char *verb_word(Verb v) {
 // the death screen is past its state 0; (back) EVE is down or the death screen is open past its state 0, out of its
 // prompts. exiting: the result screen runs its Retry or Exit. source: the reload would take another source than the
 // slot's file. notrun: back while the run byte is 0. notarena: back outside a type-5 zone. stuck: SB's reload returned
-// 0 after the run's six writes, which stay: quit to the title without saving. verb: the request's number is no verb.
+// 0 after the run's nine writes, which stay: quit to the title without saving. verb: the request's number is no verb.
 enum class Why : uint8_t {
   none, off, build, fault, client, names, coop, slot, newest, busy, run, retry, flow, phase, warp, camp, reload, logic,
   theater, photo, nosave, inzone, manager, queue, unsaved, timeout, key, game, nostart, left, dying, exiting, source,
@@ -266,7 +275,7 @@ inline Why xion_guard(const Reads &r) {
   return Why::none;
 }
 // What coop sp back does this frame: a refusal, nothing more (one is under way, or done), the reload after the run's
-// six writes, or the reload alone. Asked again it makes no second call.
+// nine writes, or the reload alone. Asked again it makes no second call.
 enum class Call : uint8_t { none, trip, xion };
 struct Plan {
   Why why = Why::none;

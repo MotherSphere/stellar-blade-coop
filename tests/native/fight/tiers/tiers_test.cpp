@@ -300,6 +300,34 @@ int main() {
     assert(!t.set(1, line(std::numeric_limits<float>::infinity(), 1)) && !t.set(1, line(1, std::numeric_limits<float>::quiet_NaN())));
     assert(!t.set(1, line(1, 1, {11, -1, 0})));
   }
+  { // needs_row: a new actor and a boss each census; one seen alive no more; one seen dead again (pooled).
+    Tiers t = armed();
+    assert(t.needs_row(1, kTypeMonster) && t.needs_row(2, kTypeBoss));
+    t.census({monster(1)}, true, hp100);
+    assert(!t.needs_row(1, kTypeMonster) && t.needs_row(1, kTypeBoss));
+    Actor dead = monster(1);
+    dead.life = 3;
+    t.census({dead}, true, hp100);
+    assert(t.needs_row(1, kTypeMonster));
+  }
+  { // The status line: the state, why, the run, the counts and the ring as tiers.lua parses them.
+    Tiers t = armed();
+    assert(status_line("off", "none", 5, t.view()) == "tiers=off why=none run=5 seen=0 raised=0 kept=0 full=0 tk=-");
+    t.force(2);
+    t.census({monster(1)}, true, hp100);
+    Map m;
+    m.at[1] = {true, 3, kEve};
+    t.watch(kEve, m);
+    assert(status_line("held", hold_word(Hold::zone), 9, t.view()) ==
+           "tiers=held why=zone run=9 seen=1 raised=1 kept=0 full=0 tk=1.2.0.1001.2");
+    assert(std::string(hold_word(Hold::none)) == "none" && std::string(hold_word(Hold::photo)) == "photo");
+  }
+  { // line_of: millionths to rates, the ids as given; a line of 10 passes set(), above it does not.
+    const Line l = line_of({1'500'000, 1}, {7, 0, 9});
+    assert(l.hp == 1.5f && l.atk == 1e-6f && l.effects[0] == 7 && l.effects[2] == 9);
+    Tiers t;
+    assert(t.set(1, line_of({10'000'000, 0}, {})) && !t.set(1, line_of({10'000'001, 0}, {})));
+  }
   std::puts("tiers_test ok");
   return 0;
 }

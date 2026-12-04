@@ -249,6 +249,19 @@ int main() {
     assert(has(r.status_line(), "raid=fault"));
   }
 
+  { // refuse: an asked spawn refused before any read keeps the asked tier; a raid not asked is left alone.
+    Raid r;
+    assert(r.ask_spawn(spawn_of("2 5004001 41 0 1 2 3 90 1.5 0.5"), kWorld));
+    r.refuse(Why::nospot);
+    assert(r.state() == State::refused && std::string(why_word(r.why())) == "nospot" &&
+           r.status_line().rfind("raid=refused why=nospot tier=2 ", 0) == 0);
+    Raid idle;
+    idle.refuse(Why::nospot);
+    assert(idle.state() == State::idle);
+    // The spawn index is a byte (logic actor +0x620): 255 passes, 256 does not.
+    Spawn s;
+    assert(parse_spawn("2 5004001 41 255 1 2 3 90 1.5 0.5", s) && !parse_spawn("2 5004001 41 256 1 2 3 90 1.5 0.5", s));
+  }
   std::puts("raid_test: ok");
   return 0;
 }

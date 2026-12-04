@@ -22,15 +22,13 @@ static Message parse_text(const std::string &text) { return parse(text.data(), t
 int main() {
   // Lobby tag: protocol and game build.
   assert(lobby_tag(24463856) == std::to_string(kProtocol) + ":24463856");
-  // The match modes: FFA on its first arena, score attack, the Doro race and Survival Protocol in the lobby room.
+  // The match modes: FFA on its first arena, the score attack and the Doro race in the lobby room, nothing else.
   assert(find_mode("ffa") && find_mode("ffa")->min == 2 && std::string(find_mode("ffa")->map) == "NK_Boss_Scarlet" &&
          !find_mode("tdm") && !find_mode(""));
   assert(find_mode("scoreattack") && find_mode("scoreattack")->min == 2 &&
          std::string(find_mode("scoreattack")->map) == "lobby");
-  assert(find_mode("race") && find_mode("race")->min == 2 && std::string(find_mode("race")->map) == "lobby");
-  assert(find_mode("sp") && find_mode("sp")->min == 2 && std::string(find_mode("sp")->map) == "lobby" &&
-         mode_cap("sp") == 2 && mode_cap("ffa") == kMatchMembers && mode_cap("tdm") == kMatchMembers &&
-         std::size(kModes) == 4 && !find_mode("dr") && !find_mode("Race"));
+  assert(find_mode("race") && find_mode("race")->min == 2 && std::string(find_mode("race")->map) == "lobby" &&
+         std::size(kModes) == 3 && !find_mode("dr") && !find_mode("Race") && !find_mode("sp"));
 
   // The handshake envelope reads the same whatever the sender's protocol: a mismatch is answered, never ignored.
   Message m = parse_text(hello(kProtocol, "v0.2-3-gabc", 24463856));
@@ -1783,6 +1781,41 @@ int main() {
         std::string("sprun start 1 ") + stage40 + "a", std::string("sprun list 1"), std::string("sprun back 1"),
         std::string("sprun go"), std::string("sprun stop"), std::string("sprun  list"), std::string("sprunlist")})
     assert(parse_request(bad).command != Command::sprun);
+  // World tiers (fight/tiers/tiers.h): on, off, a line of rates in decimal digits (0 to 10, in millionths) with three
+  // EffectTable ids, and the test word force <0-4>. Rates take no sign, exponent, comma or seventh decimal.
+  assert(parse_request("tiers on").command == Command::tiers && parse_request("tiers on").tiers == 1);
+  assert(parse_request("tiers off\r\n").command == Command::tiers && parse_request("tiers off").tiers == 2);
+  const Request tl = parse_request("tiers set 4 1.5 0.000001 7 0 2147483647");
+  assert(tl.command == Command::tiers && tl.tiers == 3 && tl.number == 4 && tl.rate[0] == 1'500'000 &&
+         tl.rate[1] == 1 && tl.effects[0] == 7 && tl.effects[1] == 0 && tl.effects[2] == 2147483647);
+  assert(parse_request("tiers set 1 0 10 0 0 0").rate[1] == 10'000'000 &&
+         parse_request("tiers set 6 0 0 0 0 0").number == 6);
+  assert(parse_request("tiers force 0").tiers == 4 && parse_request("tiers force 4").number == 4);
+  uint32_t mil = 0;
+  assert(millionths("0.25", 10'000'000, mil) && mil == 250'000 && millionths("3", 10'000'000, mil) && mil == 3'000'000);
+  for (const std::string &bad :
+       {std::string("tiers"), std::string("tiers on 1"), std::string("tiers set 0 0 0 0 0 0"),
+        std::string("tiers set 7 0 0 0 0 0"), std::string("tiers set 1 10.000001 0 0 0 0"),
+        std::string("tiers set 1 11 0 0 0 0"), std::string("tiers set 1 -1 0 0 0 0"),
+        std::string("tiers set 1 1e1 0 0 0 0"),
+        std::string("tiers set 1 1,5 0 0 0 0"), std::string("tiers set 1 .5 0 0 0 0"), std::string("tiers set 1 5. 0 0 0 0"),
+        std::string("tiers set 1 0.0000001 0 0 0 0"), std::string("tiers set 1 nan 0 0 0 0"),
+        std::string("tiers set 1 0 0 2147483648 0 0"), std::string("tiers set 1 0 0 -1 0 0"),
+        std::string("tiers set 1 0 0 0 0"), std::string("tiers set 1 0 0 0 0 0 0"),
+        std::string("tiers set 1  0 0 0 0 0"),
+        std::string("tiers force 5"), std::string("tiers force"), std::string("tiers force boss"), std::string("tiers go")})
+    assert(parse_request(bad).command != Command::tiers);
+  // Raid bosses (world/raids/raid.h): drop, and spawn with its ten fields as text, each 1 to 24 digits, dots or minus
+  // signs; raid.h's parse_spawn reads their values.
+  assert(parse_request("raid drop").command == Command::raid && parse_request("raid drop").raid == 2);
+  const Request rs = parse_request("raid spawn 2 5004001 41 0 -1250.5 300 12.25 90 1.5 0.5");
+  assert(rs.command == Command::raid && rs.raid == 1 && rs.text == "2 5004001 41 0 -1250.5 300 12.25 90 1.5 0.5");
+  for (const std::string &bad :
+       {std::string("raid"), std::string("raid drop 1"), std::string("raid status"), std::string("raid spawn"),
+        std::string("raid spawn 1 2 3 4 5 6 7 8 9"), std::string("raid spawn 1 2 3 4 5 6 7 8 9 10 11"),
+        std::string("raid spawn 1 2 3 4 5 6 7 8 9 1e3"), std::string("raid spawn 1 2 3 4 5 6 7 8  9 10"),
+        std::string("raid spawn 1 2 3 4 5 6 7 8 9 ") + std::string(25, '1')})
+    assert(parse_request(bad).command != Command::raid);
   assert(parse_request("roxanne on").command == Command::roxanne && parse_request("roxanne on").on &&
          parse_request("roxanne off\n").command == Command::roxanne && !parse_request("roxanne off").on &&
          !parse_request("roxanne on").lily);
