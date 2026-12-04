@@ -10,8 +10,9 @@
 package.path='mod/StellarCoop/Scripts/?.lua;'..package.path
 local H=require('ui.kit.menu_hud')
 local P='/Game/Art/UI/Texture/Interaction/'
--- A pad (the marker's gamepad layer up): SB's PlayStation D-pad Left, then its LB, whatever the pad and the key. The
--- marker's own pad textures give nothing: a pad is told by the marker's gamepad layer.
+-- A pad (the marker's gamepad layer up, or a pad's DPad_Up on the marker's up button): SB's PlayStation D-pad Left,
+-- then its LB, whatever the pad and the key. With a DualSense the marker's up button shows SB's DualSense_Item DPad_Up
+-- while its gamepad layer reads hidden (game run of 4 Dec 2026: "hud: glyph nil (missing)" at uidev=5).
 local DS=P..'DualSense/KeyIcon_DualSense_Gamepad_'
 assert(H.PAD_LEFT==DS..'DPad_Left.KeyIcon_DualSense_Gamepad_DPad_Left'
     and H.PAD_LB==DS..'LeftShoulder.KeyIcon_DualSense_Gamepad_LeftShoulder')
@@ -21,8 +22,12 @@ do
     left,lb=H.glyph_path('pad',nil)
     assert(left==H.PAD_LEFT and lb==H.PAD_LB,'the same with no key')
 end
-assert(H.glyph_path(P..'XB/KeyIcon_XboxOne_Gamepad_DPad_Up.KeyIcon_XboxOne_Gamepad_DPad_Up','F1')==nil)
-assert(H.glyph_path(P..'PS/KeyIcon_DualShock4_Gamepad_DPad_Up.KeyIcon_DualShock4_Gamepad_DPad_Up',nil)==nil)
+for _,up in ipairs({P..'XB/KeyIcon_XboxOne_Gamepad_DPad_Up.KeyIcon_XboxOne_Gamepad_DPad_Up',
+        P..'PS/KeyIcon_DualShock4_Gamepad_DPad_Up.KeyIcon_DualShock4_Gamepad_DPad_Up',
+        P..'DualSense_Item/KeyIcon_DualSense_Gamepad_DPad_Up.KeyIcon_DualSense_Gamepad_DPad_Up'}) do
+    local left,lb=H.glyph_path(up,'F1')
+    assert(left==H.PAD_LEFT and lb==H.PAD_LB,'a pad DPad_Up on the marker: LB and D-pad Left: '..up)
+end
 assert(H.glyph_path(P..'PC/KeyIcon_KeyBoard_Q.KeyIcon_KeyBoard_Q','F1')
     ==P..'PC/KeyIcon_KeyBoard_F1.KeyIcon_KeyBoard_F1')
 assert(H.glyph_path(P..'PC/KeyIcon_KeyBoard_Q.KeyIcon_KeyBoard_Q',nil)==nil,'no keyboard glyph with no closet key')

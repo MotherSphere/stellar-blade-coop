@@ -69,11 +69,14 @@ Hud.PAD_LEFT='/Game/Art/UI/Texture/Interaction/DualSense/KeyIcon_DualSense_Gamep
 Hud.PAD_LB='/Game/Art/UI/Texture/Interaction/DualSense/KeyIcon_DualSense_Gamepad_LeftShoulder.'
     ..'KeyIcon_DualSense_Gamepad_LeftShoulder'
 -- The glyph textures for our entry from the one the game shows on its D-pad marker's up button: 'pad' (its gamepad
--- layer up) gives PAD_LEFT, then PAD_LB second; a keyboard key icon gives the chat key's (KeyIcon_KeyBoard_<key>)
--- alone. nil: no change known, or no key on the keyboard.
+-- layer up) or a pad's DPad_Up on the marker's up button gives PAD_LEFT, then PAD_LB second; a keyboard key icon gives
+-- the chat key's (KeyIcon_KeyBoard_<key>) alone. nil: no change known, or no key on the keyboard. With a DualSense the
+-- up button shows SB's DualSense_Item DPad_Up while the gamepad layer reads hidden (game run of 4 Dec 2026), as gun
+-- mode's Dpad.glyph_path reads it.
 function Hud.glyph_path(up_path,key)
     if up_path=='pad' then return Hud.PAD_LEFT,Hud.PAD_LB end
     if type(up_path)~='string' then return nil end
+    if up_path:find('Gamepad_DPad_Up',1,true) then return Hud.PAD_LEFT,Hud.PAD_LB end
     local dir=up_path:match('^(.*/)KeyIcon_KeyBoard_[%w_]+%.KeyIcon_KeyBoard_[%w_]+$')
     if dir and key then return dir..'KeyIcon_KeyBoard_'..key..'.KeyIcon_KeyBoard_'..key end
     return nil
@@ -382,7 +385,7 @@ function Hud.new(g)
                 local left=a and Hud.ARROW_PAD or ui.lb_on and Hud.SPACE or Hud.GAP
                 ui.key_slot:SetPadding({Left=left,Top=0,Right=0,Bottom=0})
             end)
-            g.log('hud: glyph '..tostring(path)..(t and '' or ' (missing)'))
+            g.log('hud: glyph '..tostring(path)..(t and '' or ' (missing)')..' from '..up)
         end
         -- place: the holder takes the marker's size, the row is moved by a render translation to where gun mode's
         -- row would start (the marker's width + GAP). Gun mode's row moves right by lead (below).
