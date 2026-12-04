@@ -16,6 +16,9 @@ code is written from those pages.
 - `coop realm with <steamid>` adds that SteamID to the members her join lists. `coop realm with off` drops it. It is
   for the one-PC group test with a member bot (`sbo-world-bots --host <her steamid>`). A build without the sign-in
   refuses it.
+- `coop realm probe on` logs what the realm sender reads of her EVE into `coop-link.log`: each action record, each
+  clip or show name missing from the tables and one counter line a second (`realm act:` and `realm probe:` lines).
+  The status gets a `realm_acts` counter line. `coop realm probe off` stops the log. It is refused after `coop off`.
 
 - `coop name` asks her SBO name from the server. `coop name <pseudo>` checks the name first (`PUT /v1/me/name` with
   `"check":true`, nothing stored), then sets it. The answer comes as a notice in the player's language. A name over 48

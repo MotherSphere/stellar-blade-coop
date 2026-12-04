@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: LicenseRef-SBO-1.0-or-later
 // SBO License 1.0 or later, in LICENSE and at github.com/MotherSphere/stellar-blade-coop; NOTICE adds a permission.
 // Part of glue/tick.cpp, one translation unit with it (see there). After theater_game.inc (theater_was),
-// freeze_game_shared.inc (kController) and anim_game_shared.inc.
+// freeze_game_shared.inc (kController), anim_game_shared.inc and fight_worker_shared.inc (swap_slot).
 // The realm sender (online/mmo/acts/, DESIGN 6): once a frame while the realm is on or its probe runs, her EVE's custom
 // animation slots, jump count, flags and root place go through acts.h's Watch into the latest-state block glue/steam.cpp's
 // worker reads (realm_latest); a hook on the show anim key's start slot pushes the shows played on her into a fixed
@@ -68,19 +68,6 @@ using StageActor = uint64_t (*)(uint64_t stage);
 using StageActorAt = uint64_t (*)(uint64_t stage, int32_t index);
 using OptionGet = bool (*)(void *unused, uint8_t option, int32_t *out);
 using SpeedBody = float (*)(uint64_t character);
-// The slot (its address as Ghidra names it) swapped from from to to by compare-and-swap, its page writable for the
-// store only: what it held (from when the swap was made); false when the page's protection would not change.
-bool realm_swap(uint64_t at_address, uint64_t from, uint64_t to, uint64_t &held) {
-  void *const slot = reinterpret_cast<void *>(base + (at_address - game::kImageBase));
-  DWORD old = 0;
-  if (!VirtualProtect(slot, sizeof(uint64_t), PAGE_READWRITE, &old))
-    return false;
-  held = static_cast<uint64_t>(InterlockedCompareExchange64(static_cast<volatile LONG64 *>(slot),
-                                                            static_cast<LONG64>(to), static_cast<LONG64>(from)));
-  VirtualProtect(slot, sizeof(uint64_t), old, &old);
-  return true;
-}
-
 // The worker's asks and what it reads back.
 std::atomic<bool> realm_want{false}, realm_probe{false}, realm_faulted{false}, realm_hooked{false};
 bool realm_hook_refused = false; // The game thread's: the slot held another value once, no second try this run.
@@ -204,9 +191,11 @@ void realm_hook(bool on) {
   uint64_t held = 0;
   const uint64_t sb = base + (kShowStart - game::kImageBase), ours = reinterpret_cast<uint64_t>(&realm_show_hook);
   realm_show_run = sb;
-  if (!realm_swap(kShowSlot, on ? sb : ours, on ? ours : sb, held)) {
+  if (!swap_slot(kShowSlot, on ? sb : ours, on ? ours : sb, held)) {
     acts_say("realm sender: the show slot's page would not become writable");
-    realm_hook_refused = realm_hook_refused || on;
+    if (!on) // Ours stays in the slot (it calls SB's function, the DLL stays loaded): one line, no retry each frame.
+      realm_hooked = false;
+    realm_hook_refused = true;
     return;
   }
   if (held != (on ? sb : ours)) {
@@ -281,12 +270,16 @@ __declspec(noinline) void realm_frame() {
 
   acts::LatestValue v;
   const uint64_t root = at<uint64_t>(her + kRoot);
-  if (game::plausible(root) && std::isfinite(at<float>(root + kRootAt)) &&
-      std::isfinite(at<float>(root + kRootAt + 4)) && std::isfinite(at<float>(root + kRootAt + 8))) {
+  // No root read: nothing published, the worker keeps the last state (never her at 0, 0, 0).
+  if (!game::plausible(root) || !std::isfinite(at<float>(root + kRootAt)) ||
+      !std::isfinite(at<float>(root + kRootAt + 4)) || !std::isfinite(at<float>(root + kRootAt + 8)))
+    return;
+  {
     const float px = at<float>(root + kRootAt), py = at<float>(root + kRootAt + 4), pz = at<float>(root + kRootAt + 8);
     const float qx = at<float>(root + kRootQuat), qy = at<float>(root + kRootQuat + 4),
                 qz = at<float>(root + kRootQuat + 8), qw = at<float>(root + kRootQuat + 12);
-    const auto cm = [](float x) { return int32_t(std::clamp<double>(std::lround(x), -1e9, 1e9)); };
+    // Clamped before the rounding: lround of a huge float is undefined.
+    const auto cm = [](float x) { return int32_t(std::lround(std::clamp<double>(x, -1e9, 1e9))); };
     v.x = cm(px), v.y = cm(py), v.z = cm(pz);
     const double yaw = std::atan2(2.0 * (qw * qz + qx * qy), 1.0 - 2.0 * (qy * qy + qz * qz)) * 180.0 / 3.14159265358979;
     v.yaw = uint16_t(int64_t(std::lround((yaw < 0 ? yaw + 360.0 : yaw) * 65536.0 / 360.0)) & 0xffff);

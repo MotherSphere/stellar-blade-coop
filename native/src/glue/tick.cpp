@@ -441,9 +441,6 @@ void set_map_hash(uint32_t hash) { map_hash_now.store(hash, std::memory_order_re
 // After anim_game_shared.inc, eve/anim_game.inc, freeze_game_shared.inc and theater_game.inc: its controller reach and
 // the theater's last read.
 #include "online/modes/race/hold_game.inc"
-// After theater_game.inc, freeze_game_shared.inc and anim_game_shared.inc: the theater's last read, the controller
-// reach and anim_live's way.
-#include "online/mmo/acts/acts_game.inc"
 #include "glue/tick/camp_text_game_shared.inc"
 // After anim_game_shared.inc and freeze_game_shared.inc: their FStringArg and MakeName.
 #include "world/maps/matrix13/camp_text_game.inc"
@@ -466,6 +463,9 @@ void set_map_hash(uint32_t hash) { map_hash_now.store(hash, std::memory_order_re
 #include "glue/tick/saves_worker_shared.inc"
 #include "online/saves/saves_worker.inc"
 #include "glue/tick/fight_worker_shared.inc"
+// After theater_game.inc, freeze_game_shared.inc, anim_game_shared.inc and fight_worker_shared.inc: the theater's
+// last read, the controller reach, anim_live's way and swap_slot.
+#include "online/mmo/acts/acts_game.inc"
 #include "fight/enemies/fight_worker.inc"
 #include "fight/enemies/spectate_worker.inc" // After fight_worker_shared.inc: its swap_slot, slot_value and Filter.
 // After fight_worker_shared.inc and freeze_game_shared.inc: swap_slot, slot_value, Filter and story_scene.

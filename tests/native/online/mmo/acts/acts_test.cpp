@@ -101,6 +101,26 @@ int main() {
     v.frame(g);
     assert(v.counters().records == 2 && v.newest(121000).action == 0);
   }
+  { // stopped_slot_forgets_weight_zero: a slot that blended out to weight 0, then stopped, starts its next play at
+    // weight 0; that play is not a stop until its own 100 ms at weight 0.
+    Watch w = make();
+    FrameIn f = at(1000);
+    f.slots[0] = play(7, 1);
+    w.frame(f);
+    f.slots[0].weight = 0, f.now_us = 20000;
+    w.frame(f);
+    f.slots[0].playing = false, f.now_us = 40000; // Stopped: the zero record.
+    w.frame(f);
+    assert(w.counters().records == 2);
+    f.slots[0] = play(8, 2), f.slots[0].weight = 0, f.now_us = 1000000;
+    w.frame(f);
+    f.now_us = 1016000;
+    w.frame(f);
+    assert(w.counters().records == 3 && w.newest(1016000).action == 200);
+    f.now_us = 1101000;
+    w.frame(f);
+    assert(w.counters().records == 4 && w.newest(1101000).action == 0);
+  }
   { // jump_counts
     Watch w = make();
     FrameIn f = at(1000);

@@ -99,7 +99,7 @@ public:
     bool all_stopped = true;
     for (size_t i = 0; i < n; ++i) {
       const Slot &s = f.slots[i];
-      if (s.playing && s.weight > 0)
+      if (!s.playing || s.weight > 0) // A stopped slot forgets its weight-0 time: its next play counts its own.
         zero_since_[i] = 0;
       else if (s.playing && !zero_since_[i])
         zero_since_[i] = now ? now : 1;
