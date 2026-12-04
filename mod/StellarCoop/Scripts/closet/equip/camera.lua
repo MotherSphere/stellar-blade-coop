@@ -209,6 +209,21 @@ Cam.SNAP=0.005
 -- the camera's relative place and rotation from the spline [V Ghidra 3 Dec 2026]). With yaw 0 the glide ends where
 -- SB's own pose is, so nothing is done without a kept yaw.
 Cam.GLIDE=0.05
+-- Game check of c4964a5b (4 Dec 2026, log at 06:06:47): a left click on our Presets tile with the grid focus on SB's
+-- Exospine tile showed the slot's torso close-up. Our top view was reached (LastSplineProgress 0 on Spline_Eve) 110 ms
+-- after the click. SB's refill for its tile's focus change ran 60 ms after our open. The Exospine slot names no spline
+-- (FUN_141dbf310: Spline_EVE for slot types 1/6/7, Spline_Lily 9, Spline_Adam 10, else None). FUN_1424c5380 does
+-- nothing for None (FUN_1424c51d0 finds no component) [V Ghidra 4 Dec 2026]. So SB poses that close-up another way
+-- (its Blueprint, or the studio LevelSequence FUN_1424bed50 spawns: not readable in Ghidra). SB's studio tick
+-- (FUN_1424c3960) re-poses only while |TargetSplineProgress - LastSplineProgress| > 0.001 or the yaw gap is over 0.001
+-- [V Ghidra 4 Dec 2026]: with the top view reached it never re-poses after SB's mover. So the top view holds from
+-- top_view() until top_view(false) (the grid focus on another tile), a Head page framing or stop(). While it holds,
+-- with TOP reached and nothing of ours due, a CineCamera RelativeLocation moved over TOP_HOLD cm, or RelativeRotation or
+-- FieldOfView over GLIDE degrees, since the last pass is SB's mover (FUN_1424c5380 also writes the CineCamera's +0x968
+-- and +0x914 from the spline's curves +0x648 and +0x660 [V Ghidra 4 Dec 2026], so a lens change counts); once it is still for a pass LastSplineProgress goes NUDGE_BY off
+-- TOP, so SB's tick re-poses on Spline_Eve. shortcut: the mover is not read; the probe lines (page.lua's 'presets
+-- open' and 'presets refill', +PROBE_T s) name what moves it at the next game check.
+Cam.TOP_HOLD=0.5
 Cam.REACH_N=300 -- applies (frames) a framing may take before one 'not reached' line names the values.
 -- s after a Head page row's probe line (probe) that the second line reads the studio again: SB's damping has moved it.
 Cam.PROBE_T=1
@@ -280,6 +295,10 @@ function Cam.new(o)
     -- said)}.
     local want=nil
     local top=false -- The whole-body view due (top_view()).
+    -- The top view held (Cam.TOP_HOLD's note) until top_view(false), a Head page framing or stop(); top_at: the
+    -- CineCamera's {RelativeLocation, RelativeRotation} at the last still pass, nil after a write of ours; top_moved:
+    -- SB moved it since; top_said: its line said (one a Lua load).
+    local top_hold,top_at,top_moved,top_said=false,nil,false,false
     local kept=nil -- The kept yaw (Cam.SNAP's note), nil before our first turn and after a reset.
     local named_said,kept_said=false,false -- The spline named, the kept yaw put back: one line each a Lua load.
     local took_said=false -- A yaw of SB's taken as the kept one: one line a Lua load.
@@ -479,6 +498,16 @@ function Cam.new(o)
         a.LastSplineProgress,a.TargetSplineProgress=p,p
         return p
     end
+    -- The studio's CineCamera, kept on s (false: none).
+    local function cine(s)
+        local c=s.cam
+        if c==nil or (c and not U.valid(c)) then
+            c=false
+            U.each(s.a:K2_GetComponentsByClass(U.find(Cam.CINE)),function(_,x) c=c or U.valid(x) or false end)
+            s.cam=c
+        end
+        return c
+    end
     -- The writes due on the studio; base: SB's own values back (carrier and lights) and our lights off.
     -- apply's engine writes, made once (a function made each frame was garbage).
     local function apply_writes(s,base)
@@ -546,12 +575,7 @@ function Cam.new(o)
                 and not nudged and a.TargetCameraRotationYaw==kept
                 and math.abs(a.LastCameraRotationYaw-kept)<=0.001
                 and math.abs(a.TargetSplineProgress-(a.LastSplineProgress or a.TargetSplineProgress))<=0.001 then
-                local c=s.cam
-                if c==nil or (c and not U.valid(c)) then
-                    c=false
-                    U.each(a:K2_GetComponentsByClass(U.find(Cam.CINE)),function(_,x) c=c or U.valid(x) or false end)
-                    s.cam=c
-                end
+                local c=cine(s)
                 local r=c and c.RelativeRotation
                 gy=r and r.Yaw
                 if gy and glide_y and math.abs(gy-glide_y)>Cam.GLIDE then
@@ -564,6 +588,37 @@ function Cam.new(o)
                 end
             end
             glide_y=gy
+            -- Cam.TOP_HOLD's note: SB moved the camera off our reached top view; once it is still, back at TOP.
+            if top_hold and not base and framed==nil and not zero and dyaw==0 and dzoom==0 and not carrier
+                and not back and not nudged and not top then
+                local last=a.LastSplineProgress
+                if type(last)=='number' and math.abs(a.TargetSplineProgress-Cam.TOP)<=0.001
+                    and math.abs(last-Cam.TOP)<=0.001 then
+                    local c=cine(s)
+                    local l,r=c and c.RelativeLocation,c and c.RelativeRotation
+                    local fov=c and tonumber(c.FieldOfView) or 0
+                    if l and r then
+                        local w=top_at
+                        if w and (math.abs(l.X-w.X)+math.abs(l.Y-w.Y)+math.abs(l.Z-w.Z)>Cam.TOP_HOLD
+                            or math.abs(r.Pitch-w.Pitch)+math.abs(r.Yaw-w.Yaw)+math.abs(r.Roll-w.Roll)>Cam.GLIDE
+                            or math.abs(fov-w.fov)>Cam.GLIDE) then
+                            top_moved=true
+                            top_at={X=l.X,Y=l.Y,Z=l.Z,Pitch=r.Pitch,Yaw=r.Yaw,Roll=r.Roll,fov=fov}
+                        elseif w and top_moved then
+                            top_moved,top_at=false,nil
+                            a.LastSplineProgress=Cam.TOP+(Cam.TOP+Cam.NUDGE_BY>1 and -Cam.NUDGE_BY or Cam.NUDGE_BY)
+                            if not top_said then
+                                top_said=true
+                                log(('camera: SB moved its camera off our top view (now at %.1f %.1f %.1f yaw %.1f): '..
+                                    'back on %s at %.3f (one line a Lua load)'):format(l.X,l.Y,l.Z,r.Yaw,
+                                    tostring(U.text(a.LastSplineComponentTag)),Cam.TOP))
+                            end
+                        elseif not w then
+                            top_at={X=l.X,Y=l.Y,Z=l.Z,Pitch=r.Pitch,Yaw=r.Yaw,Roll=r.Roll,fov=fov}
+                        end
+                    end
+                else top_at=nil end
+            end
             if zero then
                 a.TargetCameraRotationYaw,tsp=0,0
                 a.TargetSplineProgress=0
@@ -889,6 +944,7 @@ function Cam.new(o)
         local ran,why=pcall(function()
             local live=nudged and saved or s.a.TargetSplineProgress
             if head then
+                top_hold,top_at,top_moved=false,nil,false -- The Head page frames her head (Cam.TOP_HOLD's note).
                 if framed==nil then framed=live end
                 dzoom=Cam.HEAD-live
             elseif framed~=nil then
@@ -903,10 +959,12 @@ function Cam.new(o)
         if not ran then fail(why) end
         apply()
     end
-    -- Her whole body on the top screen (Cam.TOP), as a zoom step reaches it; nothing while the Head page frames.
-    function self.top_view()
+    -- Her whole body on the top screen (Cam.TOP), as a zoom step reaches it; nothing while the Head page frames. It
+    -- holds after it is reached (Cam.TOP_HOLD) until top_view(false).
+    function self.top_view(v)
+        if v==false then top_hold,top_at,top_moved=false,nil,false; return end
         if not loaded then load() end
-        top=true
+        top,top_hold,top_at,top_moved=true,true,nil,false
         apply()
     end
     -- One line of the studio as it frames her now (game check of 0e3cff2c: the 'Face: None' row moved the framing
@@ -944,10 +1002,28 @@ function Cam.new(o)
                 get(function() return tostring(f:IsVisible()) end),v3(function() return f.RelativeLocation end),
                 v3(function() return f:K2_GetComponentLocation() end))
         end)
-        log(('camera: probe %s: camera %s; progress %s last %s; yaw %s last %s; spline %s; carrier %s; face %s')
+        -- Cam.TOP_HOLD's probe: the CineCamera's relative place, rotation and FieldOfView (a place move or a lens
+        -- change). Also each LevelSequenceActor with the sequence it plays (SB's studio sequence, FUN_1424bed50).
+        local rel=get(function()
+            local l,r=c.cam.RelativeLocation,c.cam.RelativeRotation
+            return ('%.1f %.1f %.1f rot %.1f %.1f %.1f fov %.2f'):format(l.X,l.Y,l.Z,r.Pitch,r.Yaw,r.Roll,c.fov)
+        end)
+        local seqs=get(function()
+            local out={}
+            -- Our copy of online/group/group.lua's read of the playing LevelSequenceActors.
+            for _,x in ipairs((U.actors_of(U.find('/Script/LevelSequence.LevelSequenceActor'),'LevelSequenceActor',a))) do
+                local p=U.valid(x.SequencePlayer)
+                local q=p and U.valid(p.Sequence)
+                out[#out+1]=('%s %s playing %s'):format(U.text(x:GetFName()),q and full(q) or 'no sequence',
+                    p and tostring(p:IsPlaying()) or '?')
+            end
+            return #out>0 and table.concat(out,', ') or 'none'
+        end)
+        log(('camera: probe %s: camera %s; relative %s; sequences %s; progress %s last %s; yaw %s last %s; spline %s; '..
+            'carrier %s; face %s')
             :format(tostring(tag),c and ('%.1f %.1f %.1f looking %.3f %.3f %.3f'):format(c.at.X,c.at.Y,c.at.Z,
-            (c.look.X-c.at.X)/Cam.LOOK,(c.look.Y-c.at.Y)/Cam.LOOK,(c.look.Z-c.at.Z)/Cam.LOOK) or '?',
-            n(get(function() return a.TargetSplineProgress end)),n(get(function() return a.LastSplineProgress end)),
+            (c.look.X-c.at.X)/Cam.LOOK,(c.look.Y-c.at.Y)/Cam.LOOK,(c.look.Z-c.at.Z)/Cam.LOOK) or '?',tostring(rel),
+            tostring(seqs),n(get(function() return a.TargetSplineProgress end)),n(get(function() return a.LastSplineProgress end)),
             n(get(function() return a.TargetCameraRotationYaw end)),
             n(get(function() return a.LastCameraRotationYaw end)),
             get(function() return U.text(a.LastSplineComponentTag) end),#roots>0 and table.concat(roots,', ') or '?',
@@ -979,6 +1055,7 @@ function Cam.new(o)
         carrier,nudged,saved=false,false,nil
         framed,hold,want,kept=nil,nil,nil,nil -- No Head page framing or kept yaw over SB's views after the page stops.
         carrier_said,probe_t=false,nil
+        top_hold,top_at,top_moved=false,nil,false
         at=nil -- Read again next time: SB's values are back.
         px,py=nil,nil
     end

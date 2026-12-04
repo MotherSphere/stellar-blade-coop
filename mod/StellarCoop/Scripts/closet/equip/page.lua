@@ -1582,7 +1582,12 @@ function EquipPage.new(o)
         -- writes TargetSplineProgress and LastSplineProgress (+0x810, +0x814) to 0 or 1 by the slot and re-poses at
         -- once (FUN_1424c5380) [V Ghidra 4 Dec 2026]. A click opens the page with no focus change, so the tile's top
         -- view never ran. Her whole body again after the open, on every path.
-        if id=='presets' and cam.top_view then cam.top_view() end
+        -- Game check of c4964a5b: SB moved its camera after the top view was reached; it holds there (closet/equip/
+        -- camera.lua's TOP_HOLD) and the probe names the mover. Another page releases the hold.
+        if id=='presets' and cam.top_view then
+            cam.top_view()
+            if cam.probe then pcall(cam.probe,'presets open') end
+        elseif cam.top_view then cam.top_view(false) end
         return true
     end
     local function on_region() local top=stack[#stack]; return top and top.region or nil end
@@ -3107,7 +3112,10 @@ function EquipPage.new(o)
                     pcall(sb_frame,true,f.region)
                     -- Game check of f035c2c4 (4 Dec 2026): after a click the refill comes after our open and the
                     -- Presets page showed the slot's close-up again. Her whole body again, as at the open.
-                    if f.region=='presets' and cam.top_view then cam.top_view() end
+                    if f.region=='presets' and cam.top_view then
+                        cam.top_view()
+                        if cam.probe then pcall(cam.probe,'presets refill') end
+                    end
                 end
                 -- S5 (game check of 0a043523): one click on the Presets tile opened our page, then SB opened its
                 -- focused Nano Suit list for the same click. Hidden again, SB's ListView went and our rows did not
@@ -3289,7 +3297,9 @@ function EquipPage.new(o)
             if f~=focus.id then
                 focus={id=f}
                 -- SB's camera stays on its last tile's close-up there (closet/equip/camera.lua's TOP).
-                if f=='presets' and not sb_list_shown() and cam.top_view then cam.top_view() end
+                if f=='presets' and not sb_list_shown() and cam.top_view then cam.top_view()
+                -- Another tile focused: SB's own slot camera there (camera.lua's TOP_HOLD released).
+                elseif f and cam.top_view then cam.top_view(false) end
                 -- Focused after a left click that found no button (Slate's focus came after the click's read).
                 if f and clicked and clock()-clicked<=EquipPage.CLICK_FOCUS then
                     clicked=nil

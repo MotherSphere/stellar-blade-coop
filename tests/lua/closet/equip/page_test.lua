@@ -5103,20 +5103,25 @@ return run('page', {
     -- snaps to a slot's close-up); back on the tile after the Presets page frames it again.
     presets_tile_focus_frames_her_whole_body = function()
         local c = fake_cam()
-        c.tops = 0
-        function c.top_view() c.tops = c.tops + 1 end
+        c.tops, c.released, c.probes = 0, 0, {}
+        function c.top_view(v) if v == false then c.released = c.released + 1 else c.tops = c.tops + 1 end end
+        function c.probe(tag) c.probes[#c.probes + 1] = tag end
         local p, _, _, _, _, B = on_button({}, 'presets', {cam = c})
         eq(c.tops, 1, 'focused: the top view') p.tick() eq(c.tops, 1, 'once a focus change')
         B.focus_id = 'head'; p.tick() eq(c.tops, 1, 'the Head tile: no top view')
+        eq(c.released, 1, "the Head tile: the top view's hold released")
         B.focus_id = 'presets'; p.tick() eq(c.tops, 2, 'back on Presets')
         p.pad('select') eq(c.tops, 3, 'the Presets page frames her whole body at its open')
-        p.tick() eq(c.tops, 3, 'once an open')
-        p.pad('back') p.tick() eq(c.tops, 4, 'the grid on the Presets tile again')
+        same(c.probes, {'presets open'}, 'the open probes the studio')
+        p.tick() eq(c.tops, 3, 'once an open') eq(c.released, 1, 'the page open: the hold kept')
+        p.pad('back') p.tick() eq(c.tops, 4, 'the grid on the Presets tile again') eq(c.released, 1, 'still held')
+        B.focus_id = 'head'; p.tick() p.pad('select') eq(c.released, 3, 'the Head tile and its page release it')
         -- The key and the mouse open the page the same way (a click opens it with no focus change).
         for _, how in ipairs({'key', 'click'}) do
             local d = fake_cam()
-            d.tops = 0
-            function d.top_view() d.tops = d.tops + 1 end
+            d.tops, d.probes = 0, {}
+            function d.top_view(v) if v ~= false then d.tops = d.tops + 1 end end
+            function d.probe(tag) d.probes[#d.probes + 1] = tag end
             local q, s, _, _, _, QB = on_button({}, 'head', {cam = d})
             if how == 'key' then
                 QB.focus_id = 'presets'; q.tick()
@@ -5132,6 +5137,7 @@ return run('page', {
             if how == 'click' then
                 s.W.lv.vis = 0; q.tick()
                 eq(d.tops, 2, 'click: the refill after the open, framed again') q.tick() eq(d.tops, 2, 'once a refill')
+                same(d.probes, {'presets open', 'presets refill'}, 'click: the open and the refill probe the studio')
             end
         end
     end,
@@ -5148,7 +5154,7 @@ return run('page', {
         p.pad('back')
         local q, _, _, _, _, B, Q = on_button({}, 'presets', {cam = c})
         q.pad('select') Q.sel = {id = 'save', action = 'save'} q.tick()
-        eq(#c.probes, 2, 'Presets: no probe')
+        eq(#c.probes, 2, 'Presets: no row probe (its open probes with a top view: presets_tile_focus_frames_her_whole_body)')
     end,
     -- A pack piece of a region page (Head's glasses): Colour & options by D-pad Right, the Right arrow and a click on
     -- its hint; the hint shows on a piece only (not None); back opens the Head page on that row.
@@ -6101,7 +6107,7 @@ return run('page', {
             local ids = {'presets', 'head', 'torso', 'arms', 'hips', 'legs', 'feet', 'body'}
             local c = fake_cam()
             c.tops = 0
-            function c.top_view() c.tops = c.tops + 1 end
+            function c.top_view(v) if v ~= false then c.tops = c.tops + 1 end end
             local p, s = make({}, nil, {engine = true, real_buttons = ids, lap = lap, cam = c,
                 real_list = function() return {{id = 'custom:y', fit = 'y', text = 'Y'}} end})
             local W = s.W

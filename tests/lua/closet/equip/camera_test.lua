@@ -991,6 +991,65 @@ return run('camera', {
         s2.actor.TargetSplineProgress = 0.3
         cam2.frame(true) cam2.top_view() near(zoom(s2), Cam.HEAD, 'the head framing kept')
     end,
+    -- Game check of c4964a5b: after a click on our Presets tile SB moved its CineCamera to the slot's close-up with the
+    -- studio still, after our top view was reached. While the top view holds, a camera that moved and then stays still
+    -- goes back on Spline_Eve at TOP once (LastSplineProgress NUDGE_BY off it, so SB's tick re-poses). One line a Lua
+    -- load. top_view(false) (focus on another tile) releases the hold: SB's camera is kept.
+    top_view_goes_back_after_sb_moves_the_camera = function()
+        local cam, s = make()
+        local a = s.actor
+        a.TargetSplineProgress, a.LastSplineProgress, a.LastSplineComponentTag = 0.7, 0.7, 'None'
+        local sp = obj('Spline_Eve')
+        function sp:GetNumberOfSplinePoints() return 5 end
+        function sp:IsClosedLoop() return false end
+        function sp:FindInputKeyClosestToWorldLocation() return 2.8 end
+        a.splines = {sp}
+        a.camera.RelativeLocation = {X = -294, Y = 24, Z = 581}
+        a.camera.RelativeRotation = {Pitch = 0, Yaw = 0, Roll = 0}
+        cam.top_view()
+        a.LastSplineProgress = Cam.TOP cam.tick(0.016, true) -- Reached.
+        cam.tick(0.016, true) cam.tick(0.016, true)
+        near(a.LastSplineProgress, Cam.TOP, 'still: nothing')
+        a.camera.RelativeLocation = {X = -150, Y = 24, Z = 600} -- SB's mover, the studio still.
+        cam.tick(0.016, true) near(a.LastSplineProgress, Cam.TOP, 'moving: wait')
+        cam.tick(0.016, true) near(a.LastSplineProgress, Cam.TOP + Cam.NUDGE_BY, 're-posed at TOP once settled')
+        near(zoom(s), Cam.TOP, 'the target kept')
+        local function lines()
+            local n = 0
+            for _, l in ipairs(s.logs) do if l:find('SB moved its camera off our top view', 1, true) then n = n + 1 end end
+            return n
+        end
+        eq(lines(), 1, 'one line')
+        -- SB's tick re-poses on the spline.
+        cam.tick(0.016, true)
+        a.LastSplineProgress = Cam.TOP a.camera.RelativeLocation = {X = -294, Y = 24, Z = 581}
+        cam.tick(0.016, true) cam.tick(0.016, true) cam.tick(0.016, true)
+        near(a.LastSplineProgress, Cam.TOP, 'no second re-pose')
+        -- SB moves it again: back again, no second line.
+        a.camera.RelativeRotation = {Pitch = 0, Yaw = 10, Roll = 0}
+        cam.tick(0.016, true) cam.tick(0.016, true)
+        near(a.LastSplineProgress, Cam.TOP + Cam.NUDGE_BY, 'a turn too') eq(lines(), 1, 'one line a Lua load')
+        a.LastSplineProgress = Cam.TOP a.camera.RelativeRotation = {Pitch = 0, Yaw = 0, Roll = 0}
+        cam.tick(0.016, true) cam.tick(0.016, true)
+        -- A lens change (FieldOfView) at the same place: back too.
+        a.camera.FieldOfView = 15
+        cam.tick(0.016, true) cam.tick(0.016, true)
+        near(a.LastSplineProgress, Cam.TOP + Cam.NUDGE_BY, 'a lens change too')
+        a.LastSplineProgress = Cam.TOP a.camera.FieldOfView = 29.86
+        cam.tick(0.016, true) cam.tick(0.016, true)
+        -- Released: SB's camera kept.
+        cam.top_view(false)
+        a.camera.RelativeLocation = {X = -150, Y = 24, Z = 600}
+        cam.tick(0.016, true) cam.tick(0.016, true) cam.tick(0.016, true)
+        near(a.LastSplineProgress, Cam.TOP, "released: SB's camera kept")
+        -- The Head page's framing ends the hold.
+        cam.top_view() a.LastSplineProgress = Cam.TOP cam.tick(0.016, true)
+        cam.frame(true) cam.frame(false) a.LastSplineProgress = a.TargetSplineProgress
+        cam.tick(0.016, true) cam.tick(0.016, true)
+        a.camera.RelativeLocation = {X = -294, Y = 24, Z = 581}
+        cam.tick(0.016, true) cam.tick(0.016, true)
+        near(a.LastSplineProgress, a.TargetSplineProgress, 'framed: no hold')
+    end,
     head_framing_names_the_spline_until_reached = function()
         local cam, s = make()
         local a = s.actor
