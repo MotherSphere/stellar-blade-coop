@@ -55,7 +55,7 @@
 -- can be revived there, the host and the pair or not. The wait notice then gives sboxion's own respawn wait
 -- (o.xion_wait, when it answers). No return offer: SB refuses its spot warp in a type-5 zone.
 -- A Survival Protocol run (o.sp(), online.modes.sp's sp_party): a member is in our run when her vitals' party id is
--- ours and not 0. She revives us and we her with no boss=0 gate and no solo area, host and pair or not, and her solo
+-- ours and not 0. She revives us and we her with no boss=0 gate and no solo area, host and pair or not. Her solo
 -- stay is not said. While a member of our run is linked, a death bleeds out 20 s after the down: the wait and down
 -- notices give the seconds left, then no revive is taken (the held death screen) and no return is offered in a run.
 -- When SP's wave seq rises while we are down, our game makes the respawn call with coop revive test's guards. On the

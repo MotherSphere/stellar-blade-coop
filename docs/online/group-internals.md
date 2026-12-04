@@ -336,7 +336,7 @@ none is near enough.
     that fails waits for the next tick. No `Revived by` notice follows.
   - All down: on the host, when our EVE and every linked member of our run are down for 1 s, the group calls
     `sp_party.all_down(true)`. `online/modes/sp/coop.lua` then adds ` fail=alldown` to the head line of
-    `coop-sp-link-in.txt`, and SP fails the run. `all_down(false)` drops the field once that no longer holds.
+    `coop-sp-link-in.txt`. SP then fails the run. `all_down(false)` drops the field once that no longer holds.
   - No [way back](#back-to-a-friend-after-a-death) is offered in a run: the run stands the player up.
   - A solo run (no member of our run linked) keeps SP's one life.
 
