@@ -7,7 +7,7 @@
 #   blender -b --factory-startup --python-exit-code 1 -P rebind.py -- --body <glb> --face <glb>
 #     --eve-skeleton <CH_P_EVE_01_Skeleton.json> --eve-body <CH_P_EVE_08.glb> --eve-ref <CH_P_EVE_01_Body.glb>
 #     --map <maps/<id>.json> --sbfbx <folder holding io_scene_fbx of sbfbx_5> --out <folder>
-#     [--rest eve|kaya] [--hair <maps/<id>_hair.json> --hair-skeleton <the hair rig's skeleton json>]
+#     [--rest eve|kaya] [--joints eve|kaya] [--hair <maps/<id>_hair.json> --hair-skeleton <the hair rig's skeleton json>]
 #
 # The glb and JSON inputs are eve-extract exports of the game's paks (export and json modes). Bones keep EVE's names,
 # parents and local rotations (CH_P_EVE_08's mesh ref pose, else the skeleton's). The 8 breast bones of mode Skeleton
@@ -20,7 +20,8 @@
 # stay as they are. Any other EVE bone keeps EVE's local offset scaled by her limb ratio.
 # --rest kaya (variant A): a bone mapped from the character sits at her world position, the rest as above.
 # Weights move by bone name and the map. EVE's breast and hip spring weights are copied from EVE's reference body,
-# morphed onto her joints. Then the map's weight smoothing and neck seam band apply (README).
+# morphed onto her joints. --joints eve (the default) gives her body skin EVE's own skin weights near the joints, from
+# maps/joint_zones.json next to the map (README). Then the map's weight smoothing and neck seam band apply (README).
 # With --hair, the hair map's slot leaves the body and becomes a third mesh on an SB hair rig's skeleton, worn on
 # EVE's SBHair at the map's socket and rotation. Its bones keep the rig's names, parents and local rotations. Each of
 # her hair chains is laid on one rig chain: the rig bones sit on her strand at equal arc lengths. A weight on her bone
@@ -39,6 +40,8 @@ def arg(k):
 OUT = arg('--out'); os.makedirs(OUT, exist_ok=True)
 RESTMODE = arg('--rest') if '--rest' in A else 'eve'
 if RESTMODE not in ('eve', 'kaya'): sys.exit('--rest takes eve or kaya')
+JOINTMODE = arg('--joints') if '--joints' in A else 'eve'
+if JOINTMODE not in ('eve', 'kaya'): sys.exit('--joints takes eve or kaya')
 VB = RESTMODE == 'eve'
 LOG = open(os.path.join(OUT, 'rebind.log'), 'w')
 def log(*a):
@@ -118,7 +121,7 @@ def ref_local(rs, i):
     p = rs['FinalRefBonePose'][i]; r, t, s = p['Rotation'], p['Translation'], p['Scale3D']
     return (np.array([t['X'], t['Y'], t['Z']]), (r['X'], r['Y'], r['Z'], r['W']), np.array([s['X'], s['Y'], s['Z']]))
 def sk_local(i): return ref_local(ref, i)
-E08, _, _ = glb_joints(arg('--eve-body'))
+E08, E08W, E08G = glb_joints(arg('--eve-body'))
 E01, E01W, E01G = glb_joints(arg('--eve-ref'))
 KB, KBW, KBG = glb_joints(arg('--body'))
 KF, KFW, KFG = glb_joints(arg('--face'))
@@ -410,6 +413,186 @@ for vi, v in enumerate(body.data.vertices):
     BW[vi] = new
 log('spring weights copied:', dict(got), 'peak', {g: round(w, 3) for g, w in peak.items()})
 
+# ---- joint zones (--joints eve, maps/joint_zones.json): near the joints her skin takes EVE's own skin weights ----
+def glb_tris(g):
+    j = g[0]; prims = j['meshes'][0]['primitives']; out, sl, off = [], [], 0
+    for i, p in enumerate(prims):
+        t = accessor(g, p['indices']).reshape(-1, 3).astype(int) + off; out.append(t); sl += [i] * len(t)
+        off += j['accessors'][p['attributes']['POSITION']]['count']
+    return np.concatenate(out), np.array(sl)
+def smoothstep(x): x = np.clip(x, 0.0, 1.0); return x * x * (3 - 2 * x)
+def fit_eve(W0, g):
+    """EVE's body moved onto the new joints: each vertex follows its bones' main (Bip001) bones. A main bone with one
+    main child is also stretched along its segment, so EVE's child joint lands on hers. UE cm."""
+    co = raw_co(g) @ C3 * 100.0; ws = raw_weights(g); M = {}
+    def mat(a):
+        if a not in M:
+            kids = [c for c in KIDS[a] if c in MAINB and c in W0]; L = np.eye(4)
+            if len(kids) == 1:
+                e = (np.linalg.inv(W0[a]) @ W0[kids[0]])[:3, 3]; n = (np.linalg.inv(NW[a]) @ NW[kids[0]])[:3, 3]
+                L[:3, :3] += np.outer(n - e, e) / (e @ e)
+            M[a] = NW[a] @ L @ np.linalg.inv(W0[a])
+        return M[a]
+    out = np.zeros_like(co)
+    for vi, w in enumerate(ws):
+        tot = sum(x for _, x in w)
+        for b_, x in w: out[vi] += x / tot * (mat(group(b_)) @ np.append(co[vi], 1.0))[:3]
+    miss = max(np.linalg.norm((mat(group(c)) @ W0[c])[:3, 3] - NW[c][:3, 3]) for c in MAINB if c in W0)
+    return out, ws, miss
+def diffuse(pos, ed, X, t, tol=1e-8, most=2000):
+    """Solves (M / t + L) Y = M / t X by conjugate gradients, column by column at once. L: the graph Laplacian of edges ed
+    (node pairs), M: the squared mean edge length at each node, so t (cm2, one per node) means the same at any mesh
+    density."""
+    n = len(X); r = np.concatenate([ed[:, 0], ed[:, 1]]); c = np.concatenate([ed[:, 1], ed[:, 0]])
+    o = np.argsort(r, kind='stable'); r, c = r[o], c[o]
+    deg = np.bincount(r, minlength=n).astype(float); ln = np.linalg.norm(pos[ed[:, 0]] - pos[ed[:, 1]], axis=1)
+    h = (np.bincount(ed[:, 0], ln, n) + np.bincount(ed[:, 1], ln, n)) / np.maximum(deg, 1)
+    m = (np.where(deg > 0, h * h, 1.0) / t)[:, None]; has = np.nonzero(deg > 0)[0]; st = np.searchsorted(r, has)
+    def A(Y):
+        nb = np.zeros_like(Y)
+        if len(has): nb[has] = np.add.reduceat(Y[c], st, axis=0)
+        return m * Y + deg[:, None] * Y - nb
+    P = 1.0 / (m + deg[:, None]); b = m * X; Y = X.copy(); R = b - A(Y); Z = P * R; D = Z.copy(); rz = (R * Z).sum(0)
+    nb0 = np.maximum(np.linalg.norm(b, axis=0), 1e-30)
+    for it in range(most):
+        AD = A(D); al = rz / np.maximum((D * AD).sum(0), 1e-30); Y += al * D; R -= al * AD
+        res = float((np.linalg.norm(R, axis=0) / nb0).max())
+        if res < tol: break
+        Z = P * R; rz1 = (R * Z).sum(0); D = Z + rz1 / np.maximum(rz, 1e-30) * D; rz = rz1
+    return Y, it + 1, res
+MAINB = {n for n in PLACED if n.startswith('Bip001') and n in NW}
+_group = {}
+def group(n):
+    """The main bone at or above EVE bone n."""
+    if n not in _group:
+        i = EI[n]
+        while EN[i] not in MAINB and EP[i] >= 0: i = EP[i]
+        _group[n] = EN[i]
+    return _group[n]
+def side(ws):
+    s = {x: sum(w for b_, w in ws.items() if f'-{x}-' in b_) for x in 'LR'}
+    return 'L' if s['L'] > 0.6 else 'R' if s['R'] > 0.6 else 'C'
+if JOINTMODE == 'eve':
+    from mathutils.bvhtree import BVHTree
+    JZ = json.load(open(os.path.join(os.path.dirname(os.path.abspath(arg('--map'))), 'joint_zones.json')))
+    JC = MAP.get('joints', {}); jskip = set(JZ['skip_bones']); jkeep = set(MAP['spring']['groups'])   # her breast and hip spring weights stay
+    jslots = {bslots.index(s) for s in JC.get('skip_slots', [])}
+    me = body.data; nv = len(me.vertices); kco = np.zeros(nv * 3); me.vertices.foreach_get('co', kco); kco = kco.reshape(-1, 3)
+    kue = kco @ C3 * 100.0
+    lv = np.zeros(len(me.loops), int); me.loops.foreach_get('vertex_index', lv)
+    cn = np.zeros(len(me.loops) * 3); me.corner_normals.foreach_get('vector', cn)
+    kn = np.zeros((nv, 3)); np.add.at(kn, lv, cn.reshape(-1, 3))
+    kdj = KDTree(nv)
+    for i, p in enumerate(kco): kdj.insert(p, i)
+    kdj.balance(); rep = np.array([min(j for _, j, _ in kdj.find_range(p, 1e-5)) for p in kco])   # one spot, one normal
+    members = collections.defaultdict(list)
+    for i, r in enumerate(rep): members[r].append(i)
+    sn = np.zeros((nv, 3)); np.add.at(sn, rep, kn); kn = sn[rep] @ C3; kn /= np.maximum(np.linalg.norm(kn, axis=1, keepdims=True), 1e-9)
+    RAWB = raw_weights(KBG); held = JC.get('keep_vertices_on', [])
+    hold = np.array([sum(w for k, w in RAWB[vi] if any(k.startswith(h) for h in held)) for vi in range(nv)])
+    SRC = {}
+    for key, (W0, g, slots_ok) in {'eve-ref': (E01W, E01G, None), 'eve-body': (E08W, E08G, JZ['eve_body_slots'])}.items():
+        if not any(z['from'] == key for z in JZ['zones']): continue
+        fco, fws, miss = fit_eve(W0, g); tris, tsl = glb_tris(g)
+        if slots_ok is not None:
+            names = [g[0]['materials'][p['material']]['name'] for p in g[0]['meshes'][0]['primitives']]
+            tris = tris[np.isin(tsl, [i for i, n in enumerate(names) if n in slots_ok])]
+        nrm = np.cross(fco[tris[:, 1]] - fco[tris[:, 0]], fco[tris[:, 2]] - fco[tris[:, 0]])
+        vn = raw(g, 'NORMAL').astype(float); vn = np.stack([vn[:, 0], vn[:, 2], vn[:, 1]], 1)   # glb axes to UE axes
+        nrm *= np.sign(np.einsum('ij,ij->i', nrm, vn[tris].sum(1)))[:, None]                    # outward, as her normals
+        nrm /= np.maximum(np.linalg.norm(nrm, axis=1, keepdims=True), 1e-12)
+        wd = [dict(w) for w in fws]
+        SRC[key] = (fco, wd, tris, nrm)
+        log(f'joints: {key} fitted onto the new joints, main joints off by {miss:.4f} cm, {len(tris)} triangles')
+        if miss > 0.01: FAIL.append(f'joints: {key} main joints off by {miss:.4f} cm after the fit')
+    acc_t = [collections.defaultdict(float) for _ in range(nv)]; acc_f = np.zeros(nv); acc_d = np.zeros(nv); F = np.zeros(nv)
+    for z0 in JZ['zones']:
+        for x in (('L', 'R') if 'X' in z0['joint'] else ('',)):
+            z = json.loads(json.dumps(z0).replace('-X-', f'-{x}-')); name = z['name'].replace('X', x)
+            fco, wd, tris, nrm = SRC[z['from']]; groups = set(z['groups'])
+            J = NW[z['joint']][:3, 3]; ax = [unit_ for unit_ in ((NW[e][:3, 3] - J) / np.linalg.norm(NW[e][:3, 3] - J) for e in z['ends'])]
+            d = np.maximum(np.linalg.norm(kue - J, axis=1) - z['radius_cm'], 0.0)
+            for u in ax: d = np.maximum(d, (kue - J) @ u)
+            share = np.array([sum(w for b_, w in ws.items() if group(b_) in groups) for ws in BW])
+            f = smoothstep((share - 0.3) / 0.4) * (1 - smoothstep((d - z['full_cm']) / (z['fade_cm'] - z['full_cm']))) * (1 - hold)
+            f[np.isin(BVS, list(jslots))] = 0.0
+            tg = np.array([sum(w for b_, w in wd[v].items() if group(b_) in groups) for v in range(len(wd))])
+            tside = np.array([side(wd[v]) for v in range(len(wd))])
+            ok = tg[tris].mean(1) >= 0.5; zt = np.nonzero(ok)[0]
+            ts = np.array(['L' if (tside[t] == 'L').sum() >= 2 else 'R' if (tside[t] == 'R').sum() >= 2 else 'C' for t in tris[zt]])
+            bvh = BVHTree.FromPolygons([tuple(p) for p in fco], [tuple(t) for t in tris[zt]])
+            dist, nofit, n_in = [], 0, 0
+            for vi in np.nonzero(f > 1e-4)[0]:
+                if rep[vi] != vi: continue   # computed once per spot
+                p = kue[vi]; first = bvh.find_nearest(p)
+                if first[0] is None: nofit += 1; f[vi] = 0; continue
+                sv = side(BW[vi]); best = loose = None
+                for loc, _, ti, dd in bvh.find_nearest_range(p, first[3] + 4.0):
+                    t = zt[ti]
+                    if sv != 'C' and ts[ti] not in (sv, 'C'): continue
+                    if loose is None or dd < loose[2]: loose = (np.array(loc), t, dd)
+                    if nrm[t] @ kn[vi] < 0.3: continue   # the inner knee must not take the outer knee
+                    if best is None or dd < best[2]: best = (np.array(loc), t, dd)
+                if best is None: best = loose; nofit += 1   # an inner layer of cloth faces in: nearest on her side
+                if best is None: f[vi] = 0; continue
+                a_, b2, c_ = fco[tris[best[1]]]; v0, v1, v2 = b2 - a_, c_ - a_, best[0] - a_
+                d00, d01, d11, d20, d21 = v0 @ v0, v0 @ v1, v1 @ v1, v2 @ v0, v2 @ v1; den = d00 * d11 - d01 * d01
+                bv = (d11 * d20 - d01 * d21) / den; bw_ = (d00 * d21 - d01 * d20) / den; bc = (1 - bv - bw_, bv, bw_)
+                t_ = collections.defaultdict(float)
+                for k, vx in zip(bc, tris[best[1]]):
+                    for b_, w in wd[vx].items():
+                        if b_ not in jskip and b_ not in jkeep: t_[b_] += max(k, 0.0) * w
+                tot = sum(t_.values()); kept = {b_: w for b_, w in BW[vi].items() if b_ in jkeep}; sk = sum(kept.values())
+                t_ = {b_: w / tot * (1 - sk) for b_, w in t_.items()}
+                for b_, w in kept.items(): t_[b_] = t_.get(b_, 0) + w
+                for vj in members[vi]:
+                    for b_, w in t_.items(): acc_t[vj][b_] += f[vj] * w
+                    acc_f[vj] += f[vj]; acc_d[vj] += f[vj] * z.get('diffuse_cm2', JZ['diffuse_cm2']); F[vj] = max(F[vj], f[vj])
+                dist.append(best[2]); n_in += f[vi] >= 1 - 1e-6
+            dist = np.array(dist or [0.0])
+            log(f'joints: {name} from {z["from"]}: {int((f > 1e-4).sum())} vertices ({n_in} spots fully), '
+                f'distance to EVE median {np.median(dist):.2f} cm, p95 {np.percentile(dist, 95):.2f} cm, {nofit} spots without a match '
+                f'facing their way (nearest on their side taken)')
+    # nearest points jump where her skin lies far from EVE's: the EVE weights and the blend are spread over her skin by
+    # heat diffusion over the joint zones (one spot, one node), a blur of about sqrt(2 t) cm whatever her mesh density
+    zv = np.nonzero(acc_f > 0)[0]; nodes = np.unique(rep[zv]); ni = {r: k for k, r in enumerate(nodes)}
+    bn = sorted({b_ for vi in zv for b_ in acc_t[vi]}); bc = {b_: k for k, b_ in enumerate(bn)}
+    X = np.zeros((len(nodes), len(bn) + 1))
+    for r in nodes:
+        for b_, w in acc_t[r].items(): X[ni[r], bc[b_]] = w / acc_f[r]
+        X[ni[r], -1] = F[r]
+    ed = np.zeros(len(me.edges) * 2, int); me.edges.foreach_get('vertices', ed); ed = rep[ed.reshape(-1, 2)]
+    ed = ed[np.isin(ed[:, 0], nodes) & np.isin(ed[:, 1], nodes) & (ed[:, 0] != ed[:, 1])]
+    ed = np.unique(np.sort(np.searchsorted(nodes, ed), axis=1), axis=0)
+    ns = np.array([side({bn[k]: X[i, k] for k in np.nonzero(X[i, :-1])[0]}) for i in range(len(nodes))])
+    ed = ed[~(((ns[ed[:, 0]] == 'L') & (ns[ed[:, 1]] == 'R')) | ((ns[ed[:, 0]] == 'R') & (ns[ed[:, 1]] == 'L')))]   # no spread across the middle
+    Y, its, res = diffuse(kue[nodes], ed, X, acc_d[nodes] / acc_f[nodes])
+    log(f'joints: weights spread over {len(nodes)} spots and {len(ed)} edges, t {JZ["diffuse_cm2"]} cm2 (zones may set their own), '
+        f'{its} steps, residual {res:.1e}')
+    if res > 1e-6: FAIL.append(f'joints: the weight spread did not converge (residual {res:.1e})')
+    for vi in zv:
+        y = Y[ni[rep[vi]]]; f_ = float(np.clip(y[-1], 0, 1)); tw = np.clip(y[:-1], 0, None); tw /= tw.sum()
+        new = collections.defaultdict(float)
+        for k in np.nonzero(tw > 1e-5)[0]: new[bn[k]] += f_ * tw[k]
+        for b_, w in BW[vi].items(): new[b_] += (1 - f_) * w
+        BW[vi] = dict(new); F[vi] = f_
+    # left against right: each zone vertex against the vertex at its mirror place, bone sides swapped
+    LAT = NW['Bip001-L-UpperArm'][:3, 3] - NW['Bip001-R-UpperArm'][:3, 3]; LAT /= np.linalg.norm(LAT); c0 = NW['Bip001-Pelvis'][:3, 3]
+    mir = kue - 2 * ((kue - c0) @ LAT)[:, None] * LAT; kdm = KDTree(nv)
+    for i, p in enumerate(kue): kdm.insert(p, i)
+    kdm.balance(); sw = lambda b_: b_.replace('-L-', '-#-').replace('-R-', '-L-').replace('-#-', '-R-'); dif = []
+    for vi in np.nonzero(F > 0.5)[0]:
+        _, vj, dd = kdm.find(mir[vi])
+        if dd > 0.05: continue
+        a_, b2 = BW[vi], {sw(k): w for k, w in BW[vj].items()}
+        dif.append(max(abs(a_.get(k, 0) - b2.get(k, 0)) for k in set(a_) | set(b2)))
+    dif = np.array(dif or [0.0])
+    log(f'joints: {int((F > 0).sum())} body vertices changed, {int((F >= 1 - 1e-6).sum())} fully; left against right on '
+        f'{len(dif)} mirror pairs: weight difference p95 {np.percentile(dif, 95):.4f}, max {dif.max():.4f}')
+    for vi in np.nonzero(F > 0)[0]:
+        bad = [b_ for b_ in BW[vi] if b_ in jskip or b_ not in EI]
+        if bad: FAIL.append(f'joints: vertex {vi} carries {bad}'); break
+
 # ---- hair (--hair): the map's slot leaves the body and becomes its own mesh on an SB hair rig's skeleton ----
 SPEC = {p: dict(MAP[p]) for p in ('body', 'face')}
 ROWS = {'body': np.arange(len(BW)), 'face': np.arange(len(FW))}   # glb vertex of each mesh vertex
@@ -516,7 +699,8 @@ if HAIR:
 
 # ---- weight smoothing (map 'smooth'): each vertex moves toward its neighbours' mean, which spreads sharp weight steps ----
 def smooth(ob, ws, it, lam, part):
-    """Vertices at one spot (UV and normal splits) are smoothed as one, so they keep equal weights and the skin stays shut."""
+    """Vertices at one spot (UV and normal splits) are smoothed as one, so they keep equal weights and the skin stays shut.
+"""
     me = ob.data; nv = len(me.vertices); co = np.zeros(nv * 3); me.vertices.foreach_get('co', co); co = co.reshape(-1, 3)
     kd = KDTree(nv)
     for i, p in enumerate(co): kd.insert(p, i)
@@ -533,9 +717,10 @@ def smooth(ob, ws, it, lam, part):
     S = np.zeros((nv, len(names))); np.add.at(S, rep, W); W = S[r] / cnt[:, None]   # one row per spot, mean of its vertices
     ri = np.searchsorted(r, rep); ed = np.searchsorted(r, ed)
     deg = np.bincount(ed.ravel(), minlength=len(r)).astype(float)[:, None]; has = deg[:, 0] > 0
+    la = np.full((len(r), 1), lam)
     for _ in range(it):
         nb = np.zeros_like(W); np.add.at(nb, ed[:, 0], W[ed[:, 1]]); np.add.at(nb, ed[:, 1], W[ed[:, 0]])
-        W[has] = (1 - lam) * W[has] + lam * nb[has] / deg[has]
+        W[has] = (1 - la[has]) * W[has] + la[has] * nb[has] / deg[has]
     W = W[ri]
     return [{names[c]: float(W[vi, c]) for c in np.nonzero(W[vi] > 1e-4)[0]} for vi in range(nv)]
 SM = MAP.get('smooth')

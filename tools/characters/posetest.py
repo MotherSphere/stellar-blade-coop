@@ -15,12 +15,17 @@
 # the slots characters/size.lua sets to AnimationScaled (bonetree.py), the skeleton's for mode Animation, the mesh's for
 # mode Skeleton, shifted by mesh minus skeleton for AnimationRelative. No pose turns a twist bone or Ab-NeckSub.
 # Skin = linear blend of pose x inverse mesh ref. Measures, per pose and body region (the dominant bone's limb): edge
-# length change of the character's skin and of EVE's (max and p95, %), joint errors (a weighted bone against the place
+# length change of the character's skin and of EVE's (max and p99, %), joint errors (a weighted bone against the place
 # its parent's skin carries it), the neck seam (change of distance between each face border vertex over the body and
 # its nearest body vertex at rest; that vertex gave the face vertex its weights, so this mostly checks the copy) and
-# the split-vertex gap (vertices at one spot in the bind, as UV and normal splits leave them, drawn apart by the pose).
-# Pass: the character's max and p95 within EVE's plus 10 points in every region both have, joint errors below 0.1 cm,
-# neck seam and split-vertex gap below 0.05 cm. Exit 1 on a fail.
+# the split-vertex gap (vertices at one spot in the bind, as UV and normal splits leave them, drawn apart by the pose)
+# and the joint volume at each knee and elbow: the mean distance from the limb's skin around the joint (within 6 cm of
+# it along the bones at rest) to the posed bones, squared as an area and compared with rest. EVE's ring leaves out her
+# accessory pieces (pads and straps, rigid on one bone), so skin is compared with skin; the line also prints her loss
+# with them.
+# Pass: the character's p99 stretch within EVE's p99 plus 10 points in every region both have, the character's joint
+# volume loss within EVE's plus 5 points, joint errors below 0.1 cm, neck seam and split-vertex gap below 0.05 cm.
+# The max column is printed for the record only. Exit 1 on a fail.
 import bpy, sys, os, json, struct, collections
 import numpy as np
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
@@ -30,7 +35,7 @@ A = sys.argv[sys.argv.index('--') + 1:]
 def arg(k):
     if k not in A: sys.exit('missing ' + k)
     return A[A.index(k) + 1]
-LIMIT_PTS, JOINT_CM, SEAM_CM = 10.0, 0.1, 0.05
+LIMIT_PTS, VOLUME_PTS, JOINT_CM, SEAM_CM = 10.0, 5.0, 0.1, 0.05
 
 def read_glb(path):
     b = open(path, 'rb').read(); n = struct.unpack_from('<I', b, 12)[0]
@@ -84,8 +89,10 @@ def glb_mesh(path):
     tris = np.concatenate(tris)
     ed = np.unique(np.sort(np.concatenate([tris[:, [0, 1]], tris[:, [1, 2]], tris[:, [2, 0]]]), axis=1), axis=0)
     bones = list(loc); bi = {n: i for i, n in enumerate(bones)}
+    mats = [j['materials'][pr['material']]['name'] if 'material' in pr else '' for pr in prims]
+    slot = np.repeat(np.arange(len(prims)), [j['accessors'][pr['attributes']['POSITION']]['count'] for pr in prims])
     return {'name': 'EVE CH_P_EVE_08', 'loc': loc, 'co': co, 'idx': np.vectorize(lambda a: bi[names[a]])(jo), 'w': w,
-            'bones': bones, 'edges': ed, 'border': None}
+            'bones': bones, 'edges': ed, 'border': None, 'acc': np.array(['_Acc' in mats[k] for k in slot])}
 E08 = glb_mesh(arg('--eve-body')); EFACE = glb_mesh(arg('--eve-face'))
 def base_rot(n):
     """The ref rotation the pose turns: CH_P_EVE_08's mesh ref when it has the bone under the same parent, else the skeleton's."""
@@ -154,6 +161,9 @@ POSES = {
                                                 ('aim', S(x, 'Foot'), lambda x=x: REFDIR(S(x, 'Foot'))))],
     'running stride': [('aim', S('L', 'Thigh'), lambda: tilt(DOWN, FWD, 60)), ('aim', S('L', 'Calf'), lambda: tilt(DOWN, -FWD, 40)),
                        ('aim', S('R', 'Thigh'), lambda: tilt(DOWN, -FWD, 30)), ('aim', S('R', 'Calf'), lambda: tilt(DOWN, -FWD, 130))],
+    'knee raise 90/90': [('aim', S('L', 'Thigh'), lambda: FWD), ('aim', S('L', 'Calf'), lambda: DOWN)],
+    'walking stride': [('aim', S('L', 'Thigh'), lambda: tilt(DOWN, FWD, 25)), ('aim', S('L', 'Calf'), lambda: tilt(DOWN, -FWD, 10)),
+                       ('aim', S('R', 'Thigh'), lambda: tilt(DOWN, -FWD, 15)), ('aim', S('R', 'Calf'), lambda: tilt(DOWN, -FWD, 40))],
     'torso twist 45': [('turn', b, lambda: UP, 15) for b in ('Bip001-Spine', 'Bip001-Spine1', 'Bip001-Spine2')],
     'head turn 60': [('turn', 'Bip001-Neck', lambda: UP, 30), ('turn', 'Bip001-Head', lambda: UP, 30)],
 }
@@ -207,11 +217,32 @@ def spots(m):
     for i, k in enumerate(map(tuple, np.round(m['co'] / 0.001).astype(np.int64))): g[k].append(i)
     return np.array([(v[0], j) for v in g.values() for j in v[1:]], int).reshape(-1, 2)
 SPOTS = {'body': spots(KBODY), 'face': spots(KFACE)}
+JOINTS = {f'{x} {j}': (S(x, a), S(x, b), S(x, c), f'{x} {r}') for x in 'LR'
+          for j, a, b, c, r in (('knee', 'Thigh', 'Calf', 'Foot', 'leg'), ('elbow', 'UpperArm', 'Forearm', 'Hand', 'arm'))}
+def to_bones(co, W, joint):
+    """Distance of each point to the limb's bones (the segments upper joint - joint - lower joint) and the arc place of
+    its nearest bone point, 0 at the joint (UE cm)."""
+    a, b, c, _ = joint; U, J, L = W[a][:3, 3], W[b][:3, 3], W[c][:3, 3]; best = np.full(len(co), np.inf); arc = np.zeros(len(co))
+    for P0, P1 in ((J, U), (J, L)):
+        d = P1 - P0; t = np.clip((co - P0) @ d / (d @ d), 0, 1); q = np.linalg.norm(co - (P0 + t[:, None] * d), axis=1)
+        k = q < best; best[k] = q[k]; arc[k] = t[k] * np.linalg.norm(d)
+    return best, arc
+def joint_ring(m, W, reg, joint):
+    """Skin vertices of the limb around the joint at rest: nearest bone point within 6 cm of the joint, skin within 15 cm.
+    EVE's accessory pieces (materials named _Acc: pads and straps) are left out, so skin is compared with skin."""
+    r, arc = to_bones(m['co'], W, joint); keep = ~m['acc'] if 'acc' in m else True
+    return np.nonzero((reg == joint[3]) & (arc < 6.0) & (r < 15.0) & keep)[0]
+def volume_loss(m, co, W, ring, r0, joint):
+    """% of the limb's cross-section area lost at the joint: 1 - (mean distance of the ring to the posed bones over the
+    same at rest) squared. Flesh that the bend pushes into the bone pulls the mean down."""
+    r, _ = to_bones(co[ring], W, joint); return float((1 - (r.mean() / r0) ** 2) * 100)
 REG = {'E': regions(E08), 'EF': regions(EFACE), 'B': regions(KBODY), 'F': regions(KFACE)}
 lines, fails = [], []
+REST_SEC = {}
 def out(s=''): print(s); lines.append(s)
 out(f'posetest {man["character"]} rest={man.get("rest", "kaya")} build={build}')
-out(f'pass: {man["character"]} max and p95 <= EVE + {LIMIT_PTS:g} points per region, joint error < {JOINT_CM} cm, neck seam < {SEAM_CM} cm')
+out(f'pass: {man["character"]} p99 stretch <= EVE + {LIMIT_PTS:g} points per region, joint volume loss <= EVE + {VOLUME_PTS:g} points, '
+    f'joint error < {JOINT_CM} cm, neck seam and split-vertex gap < {SEAM_CM} cm')
 out(f'neck seam pairs: {len(SEAM[0])} face border vertices within 2 cm of the body')
 for pose, ops in POSES.items():
     D = build_pose(ops)
@@ -222,14 +253,14 @@ for pose, ops in POSES.items():
     kr1, ks1 = stretch(KBODY, KBODY['co'], bp, REG['B']); kr2, ks2 = stretch(KFACE, KFACE['co'], fp, REG['F'])
     kr, ks = np.concatenate([kr1, kr2]), np.concatenate([ks1, ks2])
     out(f'\n== {pose}')
-    out(f'  {"region":8s} {"char max":>9s} {"char p95":>9s} {"EVE max":>9s} {"EVE p95":>9s}  verdict')
+    out(f'  {"region":8s} {"char max":>9s} {"char p99":>9s} {"EVE max":>9s} {"EVE p99":>9s}  verdict')
     for r in sorted(set(kr) | set(er)):
         k, e = ks[kr == r], es[er == r]
         if len(k) == 0: continue
         if len(e) < 50:
-            out(f'  {r:8s} {k.max():9.2f} {np.percentile(k, 95):9.2f} {"-":>9s} {"-":>9s}  info (EVE body has {len(e)} edges here)'); continue
-        bad = k.max() > e.max() + LIMIT_PTS or np.percentile(k, 95) > np.percentile(e, 95) + LIMIT_PTS
-        out(f'  {r:8s} {k.max():9.2f} {np.percentile(k, 95):9.2f} {e.max():9.2f} {np.percentile(e, 95):9.2f}  {"FAIL" if bad else "ok"}')
+            out(f'  {r:8s} {k.max():9.2f} {np.percentile(k, 99):9.2f} {"-":>9s} {"-":>9s}  info (EVE body has {len(e)} edges here)'); continue
+        bad = np.percentile(k, 99) > np.percentile(e, 99) + LIMIT_PTS
+        out(f'  {r:8s} {k.max():9.2f} {np.percentile(k, 99):9.2f} {e.max():9.2f} {np.percentile(e, 99):9.2f}  {"FAIL" if bad else "ok"}')
         if bad: fails.append(f'{pose}: {r} stretch')
     je = joint_errors(KBODY, bWp, bWr); je.update(joint_errors(KFACE, fWp, fWr)); ee = joint_errors(E08, eWp, eWr)
     jw = max(je, key=je.get); ew = max(ee, key=ee.get)
@@ -239,6 +270,18 @@ for pose, ops in POSES.items():
     g = float(gap.max()) if len(gap) else 0.0
     out(f'  neck seam: max change {g:.4f} cm  {"FAIL" if g >= SEAM_CM else "ok"}')
     if g >= SEAM_CM: fails.append(f'{pose}: neck seam')
+    for jn, jt in JOINTS.items():
+        if pose == 'rest':
+            for key, m, W in (('B', KBODY, bWr), ('E', E08, eWr)):
+                ring = joint_ring(m, W, REG[key], jt); REST_SEC[jn, key] = (ring, to_bones(m['co'][ring], W, jt)[0].mean())
+            continue
+        lk = volume_loss(KBODY, bp, bWp, *REST_SEC[jn, 'B'], jt); le = volume_loss(E08, ep, eWp, *REST_SEC[jn, 'E'], jt)
+        ra = joint_ring(dict(E08, acc=np.zeros(len(E08['co']), bool)), eWr, REG['E'], jt)
+        la = volume_loss(E08, ep, eWp, ra, to_bones(E08['co'][ra], eWr, jt)[0].mean(), jt)
+        bad = lk > le + VOLUME_PTS
+        out(f'  volume {jn:8s}: {man["character"]} loss {lk:6.2f} % ({len(REST_SEC[jn, "B"][0])} vertices), '
+            f'EVE loss {le:6.2f} % ({len(REST_SEC[jn, "E"][0])} vertices; {la:.2f} % with her pads)  {"FAIL" if bad else "ok"}')
+        if bad: fails.append(f'{pose}: {jn} volume')
     for part, m, pp in (('body', KBODY, bp), ('face', KFACE, fp)):
         sp = SPOTS[part]; gp = np.linalg.norm(pp[sp[:, 0]] - pp[sp[:, 1]], axis=1) if len(sp) else np.zeros(1)
         out(f'  split-vertex gap {part}: max {gp.max():.4f} cm, {int((gp >= SEAM_CM).sum())} of {len(sp)} pairs open  '

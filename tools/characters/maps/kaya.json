@@ -66,6 +66,7 @@
     "Ab_BeltStrap9": {"Ab-L-Thigh-Tw1": 0.5, "Ab-R-Thigh-Tw1": 0.5},
     "Ab_BeltStrap10": {"Ab-L-Thigh-Tw1": 0.5, "Ab-R-Thigh-Tw1": 0.5}
   },
+  "joints": {"skip_slots": ["MI_CH_NPC_Kaya_Hair", "MI_CH_NPC_Kaya_inner"], "keep_vertices_on": ["Ab_BeltStrap"]},
   "smooth": {"iterations": 10, "factor": 0.5},
   "neck_seam": {"full_cm": 1.5, "fade_cm": 3.0},
   "spring": {
