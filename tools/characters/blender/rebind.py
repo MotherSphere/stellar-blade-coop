@@ -6,8 +6,8 @@
 #
 #   blender -b --factory-startup --python-exit-code 1 -P rebind.py -- --body <glb> [--face <glb>]
 #     --eve-skeleton <CH_P_EVE_01_Skeleton.json> --eve-body <CH_P_EVE_08.glb> --eve-ref <CH_P_EVE_01_Body.glb>
-#     --map <maps/<id>.json> --sbfbx <folder holding io_scene_fbx of sbfbx_5> --out <folder>
-#     [--rest eve|kaya] [--joints eve|kaya] [--hair <maps/<id>_hair.json> --hair-skeleton <the hair rig's skeleton json>]
+#     --map <bonemaps/<id>.json> --sbfbx <folder holding io_scene_fbx of sbfbx_5> --out <folder>
+#     [--rest eve|kaya] [--joints eve|kaya] [--hair <bonemaps/<id>_hair.json> --hair-skeleton <the hair rig's skeleton json>]
 #     [--hair-mesh <the hair rig's mesh glb>, for a hair map with weights_from]
 #
 # The glb and JSON inputs are eve-extract exports of the game's paks (export and json modes). Bones keep EVE's names,
@@ -22,7 +22,7 @@
 # --rest kaya (variant A): a bone mapped from the character sits at her world position, the rest as above.
 # Weights move by bone name and the map. EVE's breast and hip spring weights are copied from EVE's reference body,
 # morphed onto her joints. --joints eve (the default) gives her body skin EVE's own skin weights near the joints, from
-# maps/joint_zones.json next to the map (README). Then the map's weight smoothing and neck seam band apply (README).
+# bonemaps/joint_zones.json next to the map (README). Then the map's weight smoothing and neck seam band apply (README).
 # With --hair, the hair map's slot leaves the body and becomes a third mesh on an SB hair rig's skeleton, worn on
 # EVE's SBHair at the map's socket and rotation. Its bones keep the rig's names, parents and local rotations. Each of
 # her hair chains is laid on one rig chain: the rig bones sit on her strand at equal arc lengths. A weight on her bone
@@ -30,7 +30,7 @@
 # A hair map's weights_from (her hair has no strand bones) gives the vertices on her root bone the weights of the rig's
 # own mesh (--hair-mesh), moved by the map's fit, and puts the rig bones where that moved mesh's ref pose has them.
 # Without --face only the body is rebuilt (a character whose head is part of her body, as a helmet). A map's 'base' names
-# a skeleton family's map next to it (maps/<family>.json): its bones and drop apply under the map's own.
+# a skeleton family's map next to it (bonemaps/<family>.json): its bones and drop apply under the map's own.
 # A map's 'chains' lays her skirt chains on the skirt chains of an EVE suit the same way (EVE's bone names), its
 # 'to_nearest_chain' bones follow the nearest of those bones, its body 'post_process_anim' goes into the manifest.
 # The script ends with a self-check and exits 1 when it fails.
@@ -490,7 +490,7 @@ for vi, v in enumerate(body.data.vertices):
     BW[vi] = new
 log('spring weights copied:', dict(got), 'peak', {g: round(w, 3) for g, w in peak.items()})
 
-# ---- joint zones (--joints eve, maps/joint_zones.json): near the joints her skin takes EVE's own skin weights ----
+# ---- joint zones (--joints eve, bonemaps/joint_zones.json): near the joints her skin takes EVE's own skin weights ----
 def glb_tris(g):
     j = g[0]; prims = j['meshes'][0]['primitives']; out, sl, off = [], [], 0
     for i, p in enumerate(prims):
