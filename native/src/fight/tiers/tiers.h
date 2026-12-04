@@ -35,6 +35,7 @@
 #include <cmath>
 #include <cstddef>
 #include <cstdint>
+#include <cstdio>
 #include <string>
 #include <unordered_map>
 #include <vector>
@@ -171,13 +172,21 @@ struct Spot {
   float at[3] = {};
 };
 
+// A kept actor for the colours (tiers_game.inc's tiers_paint_look finds its character on the game thread).
+struct Mark {
+  uint32_t guid = 0;
+  uint8_t tier = 0;
+  bool boss = false;
+};
+
 // The counts and the ring, copied on the logic thread for coop-status.txt. spots: the kept actors with a place, at most
-// kMaxKept. eve: our EVE's FSBActor +0x4cc location and +0x4e4 rotation (pitch, yaw, roll, degrees), when eve_ok.
+// kMaxKept. marks: every kept actor, placed or not. eve: our EVE's FSBActor +0x4cc location and +0x4e4 rotation (pitch, yaw, roll, degrees), when eve_ok.
 struct View {
   size_t seen = 0, kept = 0;
   uint32_t raised = 0, full = 0, kills = 0;
   std::array<Kill, kRingSize> ring{};
   std::vector<Spot> spots;
+  std::vector<Mark> marks;
   bool eve_ok = false;
   float eve_at[3] = {}, eve_rot[3] = {};
 };
@@ -232,12 +241,36 @@ inline std::string ring_words(const View &v) {
   return v.kills ? s : s + '-';
 }
 
+// A kept actor's character as the game thread found it: fight/tiers/paint.lua colours the actor at that address.
+struct Paint {
+  uint8_t tier = 0;
+  bool boss = false;
+  uint64_t character = 0; // its ASBCharacter, 0 when not found
+};
+
+// " tc=<tier>.<boss>.<hex address>;..." (" tc=-" with none). Hex in lower case without 0x; a character of 0 is left
+// out.
+inline std::string paint_words(const std::vector<Paint> &p) {
+  std::string s = " tc=";
+  bool any = false;
+  for (const Paint &x : p) {
+    if (!x.character)
+      continue;
+    char hex[17];
+    std::snprintf(hex, sizeof hex, "%llx", static_cast<unsigned long long>(x.character));
+    s += (any ? ";" : "") + std::to_string(x.tier) + '.' + (x.boss ? '1' : '0') + '.' + hex;
+    any = true;
+  }
+  return any ? s : s + '-';
+}
+
 // coop-status.txt's tiers line (fight/tiers/tiers.lua reads it): tiers=<on|off|held|faulted> why=<word> run=<this
-// DLL's run> seen=<n> raised=<n> kept=<n> full=<n> tk=<ring> tw=<ways>.
-inline std::string status_line(const char *state, const char *why, uint64_t run, const View &v) {
+// DLL's run> seen=<n> raised=<n> kept=<n> full=<n> tk=<ring> tw=<ways> tc=<characters>.
+inline std::string status_line(const char *state, const char *why, uint64_t run, const View &v,
+                               const std::vector<Paint> &paint) {
   return std::string("tiers=") + state + " why=" + why + " run=" + std::to_string(run) +
          " seen=" + std::to_string(v.seen) + " raised=" + std::to_string(v.raised) + " kept=" + std::to_string(v.kept) +
-         " full=" + std::to_string(v.full) + ring_words(v) + way_words(v);
+         " full=" + std::to_string(v.full) + ring_words(v) + way_words(v) + paint_words(paint);
 }
 
 // A `tiers set` line as link/protocol.h parsed it: rates in millionths, effect ids.
@@ -361,14 +394,16 @@ public:
     return type == kTypeBoss || s == seen_.end() || s->second;
   }
   View view() const {
-    View v{seen_.size(), kept_.size(), raised_, full_, seq_, ring_, {}, false, {}, {}};
-    for (const Kept &k : kept_)
+    View v{seen_.size(), kept_.size(), raised_, full_, seq_, ring_, {}, {}, false, {}, {}};
+    for (const Kept &k : kept_) {
+      v.marks.push_back({k.guid, k.tier, k.boss});
       if (k.placed) {
         Spot s;
         s.tier = k.tier, s.boss = k.boss;
         std::copy(k.at, k.at + 3, s.at);
         v.spots.push_back(s);
       }
+    }
     return v;
   }
 

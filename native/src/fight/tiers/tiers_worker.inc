@@ -71,6 +71,11 @@ std::string tiers_status() {
     std::lock_guard<std::mutex> lock(tiers_view_m);
     v = tiers_view;
   }
+  std::vector<fight::tiers::Paint> paint; // The last list, also while latched: tiers.lua reads it only while on.
+  {
+    std::lock_guard<std::mutex> lock(tiers_paint_m);
+    paint = tiers_paint;
+  }
   const Hold h = Hold(tiers_hold.load());
   const char *state = tiers_faulted || tiers_beat.latched() ? "faulted"
                       : !game_pinned || blocked || !tiers_on ? "off"
@@ -82,7 +87,7 @@ std::string tiers_status() {
                     : blocked              ? "off"
                     : !tiers_on            ? "none"
                                            : fight::tiers::hold_word(h);
-  return fight::tiers::status_line(state, why, run, v);
+  return fight::tiers::status_line(state, why, run, v, paint);
 }
 
 } // namespace coop::pose

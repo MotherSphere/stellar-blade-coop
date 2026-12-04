@@ -219,6 +219,57 @@ void tiers_job_simulate(void *self) {
 }
 const JobVtable kTiersJobVtable = {fight::job_release, tiers_job_simulate, fight::job_nothing};
 
+// ---- The colours: each kept actor's ASBCharacter for fight/tiers/paint.lua (status line tc=) ----
+// The game thread finds each kept actor's character every kTiersPaintMs through SB's two read-only lookups by GUID, as
+// game/pilot.h's find_character makes them: FSBActorManager::FindActor 0x141aae0d0 (glue/tick/pilot_game_shared.inc's
+// kFindFsb; it logs, and so allocates, only when its two maps disagree), then the registry's character map by the
+// FSBActor's FGuid (+0x4a4) 0x14201d4e0 (kFindCharacter; 0 when pending kill or not an ASBCharacter). Never while a
+// logic task runs: that task may grow both maps (pilot::logic_busy). Lua paints on its own game thread loop.
+using TiersCharacterOf = void *(*)(void *map, const int32_t *guid); // 0x14201d4e0: (character map, int32 guid[4])
+struct TiersFind {
+  uint64_t fsb(uint64_t manager, uint32_t guid) {
+    return reinterpret_cast<uintptr_t>(
+        game_function<FindFsb>(kFindFsb)(reinterpret_cast<void *>(manager), int32_t(guid)));
+  }
+  uint64_t character(uint64_t map, const int32_t *guid) {
+    return reinterpret_cast<uintptr_t>(
+        game_function<TiersCharacterOf>(kFindCharacter)(reinterpret_cast<void *>(map), guid));
+  }
+};
+constexpr uint64_t kTiersPaintMs = 250;
+std::mutex tiers_paint_m;                    // The game thread writes, the worker reads.
+std::vector<fight::tiers::Paint> tiers_paint; // Under tiers_paint_m.
+uint64_t tiers_paint_next = 0;                // The game thread's.
+std::vector<fight::tiers::Mark> tiers_marks;  // The game thread's copy of the view's marks.
+// Once per kTiersPaintMs while on and not loading: the character of each kept actor. A busy view or a logic task in
+// flight: a later frame tries again.
+__declspec(noinline) void tiers_paint_look() {
+  const uint64_t now = clock_us() / 1000;
+  if (now < tiers_paint_next)
+    return;
+  if (!tiers_view_m.try_lock())
+    return;
+  tiers_marks = tiers_view.marks;
+  tiers_view_m.unlock();
+  auto read = [](uint64_t a, void *out, size_t size) {
+    std::memcpy(out, reinterpret_cast<const void *>(a), size);
+    return true;
+  };
+  pilot::Globals s;
+  if (pilot::logic_busy(read, base) || !pilot::globals(read, base, s))
+    return;
+  tiers_paint_next = now + kTiersPaintMs;
+  std::vector<fight::tiers::Paint> found;
+  found.reserve(tiers_marks.size());
+  TiersFind f;
+  for (const fight::tiers::Mark &m : tiers_marks) {
+    uint64_t fsb = 0, root = 0;
+    found.push_back({m.tier, m.boss, pilot::find_character(f, read, objects, s, m.guid, fsb, root)});
+  }
+  std::lock_guard<std::mutex> lock(tiers_paint_m);
+  tiers_paint = std::move(found);
+}
+
 // A plain read for game/types.h's photo_mode and world_paused: a fault is the latch's.
 bool tiers_plain(uint64_t from, void *out, size_t n) {
   std::memcpy(out, reinterpret_cast<const void *>(from), n);
@@ -241,6 +292,8 @@ __declspec(noinline) void tiers_frame(bool on) {
     ++tiers_epoch;
   if (load || !on) {
     tiers_hold = uint8_t(load ? Hold::load : Hold::none);
+    std::lock_guard<std::mutex> lock(tiers_paint_m); // A load or off: no colour list.
+    tiers_paint.clear();
     tiers_beat.arm(false, 0, false, 0, 0); // Forget the last arm: the next on arms at once.
     return;
   }
@@ -262,6 +315,7 @@ __declspec(noinline) void tiers_frame(bool on) {
   const bool paused = go && fight::world_paused(base, tiers_plain);
   if (fight::Job *j = tiers_beat.arm(go, turn, paused, task, clock_us() / 1000))
     game_function<SendJob>(kSendJob)(nullptr, j, 0);
+  tiers_paint_look();
 }
 // Each frame on the pinned build before coop off until the latch.
 void tiers_tick() {

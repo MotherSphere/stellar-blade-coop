@@ -329,14 +329,15 @@ int main() {
   }
   { // The status line: the state, why, the run, the counts and the ring as tiers.lua parses them.
     Tiers t = armed();
-    assert(status_line("off", "none", 5, t.view()) == "tiers=off why=none run=5 seen=0 raised=0 kept=0 full=0 tk=- tw=-");
+    assert(status_line("off", "none", 5, t.view(), {}) ==
+           "tiers=off why=none run=5 seen=0 raised=0 kept=0 full=0 tk=- tw=- tc=-");
     t.force(2);
     t.census({monster(1)}, true, hp100);
     Map m;
     m.at[1] = {true, 3, kEve};
     t.watch(kEve, m);
-    assert(status_line("held", hold_word(Hold::zone), 9, t.view()) ==
-           "tiers=held why=zone run=9 seen=1 raised=1 kept=0 full=0 tk=1.2.0.1001.2 tw=-");
+    assert(status_line("held", hold_word(Hold::zone), 9, t.view(), {{2, false, 0xab}}) ==
+           "tiers=held why=zone run=9 seen=1 raised=1 kept=0 full=0 tk=1.2.0.1001.2 tw=- tc=2.0.ab");
     assert(std::string(hold_word(Hold::none)) == "none" && std::string(hold_word(Hold::photo)) == "photo");
   }
   { // line_of: millionths to rates, the ids as given; a line of 10 passes set(), above it does not.
@@ -391,6 +392,30 @@ int main() {
     v = many.view();
     v.eve_ok = true;
     assert(way_words(v) == " tw=1.0.10.0.12;1.0.20.0.12;1.0.30.0.12;1.0.40.0.12");
+  }
+  { // marks: every kept actor, placed or not, with its tier and boss; one the watch erases leaves.
+    Tiers t = armed();
+    t.force(1);
+    t.census({monster(1)}, true, hp100);
+    t.force(kForceBoss);
+    t.census({monster(1), monster(2)}, true, hp100);
+    Map m;
+    m.at[1] = {true, 1, 0, true, {5000, 0, 0}};
+    m.at[2] = {true, 1, 0, false, {}};
+    t.watch(kEve, m);
+    View v = t.view();
+    assert(v.spots.size() == 1 && v.marks.size() == 2);
+    assert(v.marks[0].guid == 1 && v.marks[0].tier == 1 && !v.marks[0].boss);
+    assert(v.marks[1].guid == 2 && v.marks[1].tier == 1 && v.marks[1].boss);
+    m.at[1] = {true, 3, kEve};
+    t.watch(kEve, m);
+    v = t.view();
+    assert(v.marks.size() == 1 && v.marks[0].guid == 2);
+  }
+  { // tc=: tier, boss and the character's hex address; an address of 0 is left out; none gives "-".
+    assert(paint_words({{1, false, 0x1a2b3c}, {2, true, 0}}) == " tc=1.0.1a2b3c");
+    assert(paint_words({{1, false, 0x1a2b3c}, {3, true, 0x7ff6aa00}}) == " tc=1.0.1a2b3c;3.1.7ff6aa00");
+    assert(paint_words({}) == " tc=-" && paint_words({{2, true, 0}}) == " tc=-");
   }
   std::puts("tiers_test ok");
   return 0;
