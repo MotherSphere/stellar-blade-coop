@@ -74,12 +74,11 @@ function Clock.reward(lines,tier,t,except)
     return Rules.reward(tier,Clock.first_today(lines,tier,t,except))
 end
 
--- True when the refund of the warp spent at unix is in the ledger: it is owed no more.
-function Clock.refunded(lines,tier,unix)
-    local key=Clock.back_key(tier,unix)
-    local found=false
-    each(lines,function(e) if e.key==key then found=true end end)
-    return found
+-- The state of the warp spent at unix (done, pending or unclear), or nil when the ledger did not spend it.
+function Clock.spent(lines,tier,unix)
+    local key,state=Clock.warp_key(tier,unix),nil
+    each(lines,function(e) if e.key==key then state=e.state end end)
+    return state
 end
 
 -- A raid row's state at time now: locked (not open in SP), down and the seconds until back, unavailable (no spot for

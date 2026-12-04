@@ -70,8 +70,12 @@ local function fake(f)
         path=function() return PATH end,
         files={
             read=function(p) return f.files[p] end,
-            write=function(p,text) f.writes=f.writes+1; f.files[p]=text; return true end,
+            write=function(p,text) if f.nowrite then return false end; f.writes=f.writes+1; f.files[p]=text; return true end,
             remove=function(p) f.files[p]=nil; return true end,
+            rename=function(a,b)
+                if f.norename then return nil,'denied' end
+                f.files[b],f.files[a]=f.files[a],nil; return true
+            end,
         },
         tell=function(id,...) f.told[#f.told+1]={id,...} end,
         log=function(m) f.logs[#f.logs+1]=m end,
@@ -285,6 +289,62 @@ do
     local f=fake({files={[PATH]='kill x'}})
     tick(f,2)
     assert(f.files[PATH]==nil and #f.ledger==0 and f.logs[1]:find('bad'),tostring(f.logs[1]))
+end
+
+-- Arena: the pending trip is on disk before the spend, written through a .tmp that does not stay.
+do
+    local f=fake(); tick(f)
+    local spend,seen=f.sp.spend,nil
+    f.sp.spend=function(key,amount) seen=f.files[PATH]; return spend(key,amount) end
+    assert(f.raid.go(2))
+    assert(seen=='trip 2 '..T and f.files[PATH..'.tmp']==nil,tostring(seen))
+end
+-- A pending file that cannot be written refuses the raid: nothing spent, no trip.
+do
+    local f=fake({norename=true}); tick(f)
+    local ok,why=f.raid.go(2)
+    assert(ok==false and why:find('cannot be written',1,true) and #f.ledger==0 and not f.trip,tostring(why))
+    assert(f.raid.state().phase=='idle')
+end
+-- A Lua reload after the pending trip, before the spend: no warp in the ledger, nothing given back, the file goes.
+do
+    local f=fake({files={[PATH]='trip 2 '..T}})
+    tick(f,4)
+    assert(#f.ledger==0 and f.points==100 and f.files[PATH]==nil and f.raid.state().phase=='idle')
+end
+-- A refund waits while the warp's spend is still pending in the ledger.
+do
+    local f=fake({files={[PATH]='back 2 '..T},ledger={{kind='spend',key='raidwarp2#'..T,amount=10,state='pending'}}})
+    tick(f,4)
+    assert(count(f,'raidback2#')==0 and f.raid.state().phase=='back')
+    f.ledger[1].state='done'; tick(f)
+    assert(count(f,'raidback2#'..T)==1 and f.files[PATH]==nil)
+end
+-- The .tmp a failed rename left is taken up while the file is missing.
+do
+    local f=fake({files={[PATH..'.tmp']='kill 2 '..T}})
+    tick(f,4)
+    assert(count(f,'raid2@'..DAY..'#'..T)==1 and f.files[PATH..'.tmp']==nil)
+end
+-- An arena win whose pay waits: the kill is in the pending file, so a new SP run replacing the result changes nothing.
+do
+    local f=fake(); tick(f)
+    assert(f.raid.go(2))
+    local run='r1-0-'..T..'-1'
+    f.refuse_pay='busy'
+    f.result={run=run,tier=2,final=true,ended='won'}; f.left=true; tick(f,2)
+    assert(f.files[PATH]=='kill 2 '..run and f.raid.state().phase=='pay',tostring(f.files[PATH]))
+    f.result=nil; f.refuse_pay=nil; wait(f,12)
+    assert(count(f,'raid2@'..DAY..'#'..run)==1 and count(f,'raidback2#')==0 and f.points==140)
+end
+-- A second start in the same second after a refused trip reuses no warp: refused, nothing spent again.
+do
+    local f=fake({noarena='the Steam link is not ready'}); tick(f)
+    assert(f.raid.go(2)==false and f.points==100)
+    f.noarena=nil
+    local ok,why=f.raid.go(2)
+    assert(ok==false and why:find('a moment ago',1,true) and f.points==100 and not f.trip and f.files[PATH]==nil,
+        tostring(why))
 end
 
 print('raid_test: all passed')

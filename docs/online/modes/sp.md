@@ -16,7 +16,8 @@ holds an `sbo=` line of 1 or more (`economy.installed()`). Otherwise:
 - The cabinet and vending spots in SBO Xion show no hint. F5 or View held there opens the normal co-op menu.
 - `coop sp start` refuses: `no reward list yet: start Survival Protocol once` with no catalogue, or `this Survival
   Protocol has no SBO mode: update it` with a catalogue that has no `sbo=` line. Nothing is written.
-- The relay finds no `sbo-link-out.txt` and sends nothing. It still writes the link line of `coop-sp-link-in.txt`.
+- The relay neither reads `sbo-link-out.txt` nor writes `coop-sp-link-in.txt`. The economy writes no file:
+  `coop-sp-player.txt` and the ledger wait for SP. Only the catalogue is looked for, at most every 2 s.
 
 The check reads the catalogue at most every 2 s. Installing or removing SP shows at the next menu draw after that.
 
@@ -145,10 +146,10 @@ The relay's files:
 
 - SP writes `sbo-link-out.txt` in `Mods\RoguelikeMode\`: lines `<seq>|<line>`, the newest 64. SBO sends each line
   with a seq above the last one taken on the mode line with word `sp`, 2 a pass at most. Lines from before the Lua
-  load, or that come while no one is linked, are not sent.
+  load, or that come while no one is linked, are not sent. The file is not read while no one is linked.
 - SBO writes `coop-sp-link-in.txt` in `Mods\StellarCoop\`: first `link=<up|down> role=<host|guest|none>`, then
   `<seq>|<line>` for each `sp` line heard, the newest 64. The seq only rises. The first pass, the session's end and
-  `coop off` write `link=down`.
+  `coop off` write `link=down`. Without SP installed the file is not written.
 
 Both files are rewritten whole through a `.tmp`, a remove and a rename. A reader takes the `.tmp` while the file is
 missing.
@@ -220,6 +221,11 @@ Each payout and each purchase has a ledger line: `pay <run id>` or `buy <item id
 the state. The line is written `pending` before the wallet changes and `done` after.
 A pending line is settled by the wallet count alone, so a crash never pays twice.
 A count that matches neither side marks the line `unclear`, changes nothing and is logged.
+An `unclear` line keeps its key, as `done` and `pending` lines do: the same run, item or key is never paid or charged
+again. Only a `dropped` line frees its key.
+A rewrite keeps only the newest 100 `done` world tier lines (`pay wt-<n>`, `Ledger.WORLD_KEEP`). Every other line
+stays.
+The 2 s check parses the ledger only when the ledger or `sbo-result.txt` changed, or a line is still `pending`.
 
 A ledger line that does not parse stops the ledger. Nothing is paid or bought. The file is not rewritten, so the line is
 not lost.
@@ -283,9 +289,9 @@ they open the normal menu.
 
 ## Not done yet
 
-- Nothing of a run from SBO was tested in game yet: the save, the start, the arena, the way back from a clear, a death
-  and SP's leave, the payout after it, two players over the link.
-- The spots' places in SBO Xion: read in game with `coop xion status`, then set in `xion/spots.lua`.
+- Tested in game on 3 December 2026, solo by keyboard: SP's leave, a death paid once, the page's start and leave, no
+  second payout, both spots in SBO Xion and the cabinet's start. Not tested yet: the way back from a clear, a buy, the
+  pad, two players over the link.
 - No on-screen notice for a run's end, a refused start after the save or a refused guest start. They go to
   `UE4SS.log`. The page does not show a run's last outcome.
 - The guest answers nothing to the host's start. Only SP's own lines tell the host the guest's state.

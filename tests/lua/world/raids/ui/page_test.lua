@@ -67,12 +67,16 @@ assert(got==table.concat({
     'head:Great Desert',
     'raid4|Tier 4  Made-up four|Locked'},'\n'),got)
 
--- The ledger lines are read at most every 2 s.
+-- The ledger lines and the wallet are read at most every 2 s.
 f.keyreads=0
+f.points=55
 f.page.rows(W); f.page.rows(W)
 assert(f.keyreads==0,'Cached')
-f.now=2.5; f.page.rows(W)
+assert(f.page.rows(W)[1].label=='Beta Seeds: 40','The wallet is cached too')
+f.now=2.5
+assert(f.page.rows(W)[1].label=='Beta Seeds: 55')
 assert(f.keyreads==1,'Read again after 2 s')
+f.points=40
 
 -- Select asks, a second Select within 3 s starts the raid; after 3 s it asks again.
 local ok,m=row(f,'raid1').select()
@@ -99,7 +103,7 @@ assert(row(f,'raid2').value=='Arena')
 f.nokeys=true; f.points=nil; f.now=f.now+5
 got=ids(f.page.rows(W))
 assert(got:find('head:Raid bosses',1,true)==1 and got:find('raid1|Tier 1  Made-up one|Not available now',1,true),got)
-f.nokeys=nil; f.points=40
+f.nokeys=nil; f.points=40; f.now=f.now+5
 
 -- During a raid: the raid heading first, Leave the raid twice within 3 s, Co-op menu at once.
 f.phase='up'
@@ -118,5 +122,12 @@ ok,m=rows[2].select(); assert(ok==false and m==f.nolist)
 f.nolist=nil; f.raids={}
 rows=f.page.rows(W)
 assert(ids(rows)=='head:Beta Seeds: 40\nnone|No raid boss in Survival Protocol|',ids(rows))
+
+-- No title (no row under MODES) while SP has no raid line.
+local here=false
+local q=Page.new({installed=function() return here end})
+assert(q.title(W)==nil)
+here=true
+assert(q.title(W)=='Raid bosses' and f.page.title(W)=='Raid bosses')
 
 print('raids_page_test ok')

@@ -6,7 +6,8 @@
 -- back in mm:ss, locked, arena, not available now). Select asks, a second Select of the same row within 3 s starts the
 -- raid. While a raid is on, Leave the raid (twice within 3 s) and Co-op menu come first. Never an empty page.
 -- Names come from SP's catalogue at run time. The rows are made anew at each draw from cached values: SP's catalogue
--- (2 s cache in online.modes.sp) and the ledger lines (2 s cache here). Words: the raids table of ui/text/.
+-- (2 s cache in online.modes.sp), the ledger lines and the wallet (2 s cache here). Words: the raids table of
+-- ui/text/.
 local Line=require('core.line')
 local Clock=require('world.raids.clock')
 local Rules=require('world.raids.rules')
@@ -14,17 +15,18 @@ local Spots=require('world.raids.spots')
 local Page={}
 local LABEL,CONFIRM,EVERY=34,3,2 -- The menu's label columns; seconds for a second Select; seconds the ledger is kept.
 local function mmss(s) return s//60,s%60 end
--- o: list, points and keys (online.modes.sp's sp_raid), state() (the raid flow's {phase}, idle when none), go(tier)
--- and leave() (the flow's start and leave: ok and why), menu() (closes this page, opens the co-op menu), clock() in
--- seconds, unix() the unix time, log(m) (optional), spots (tests only; default Spots.LIST).
+-- o: installed() (optional: true while SP has a raid line), list, points and keys (online.modes.sp's sp_raid), state()
+-- (the raid flow's {phase}, idle when none), go(tier) and leave() (the flow's start and leave: ok and why), menu()
+-- (closes this page, opens the co-op menu), clock() in seconds, unix() the unix time, log(m) (optional), spots (tests
+-- only; default Spots.LIST).
 function Page.new(o)
     local self={}
     local asked=nil -- {id=, at=}: the first Select of a row that runs on a second one.
-    local cache=nil -- {at=clock, lines=}: sp_raid.keys('raid')'s lines, or nil when not read.
-    local function lines()
+    local cache=nil -- {at=clock, lines=, points=}: sp_raid.keys('raid')'s lines and the wallet, or nil when not read.
+    local function read()
         local now=o.clock()
-        if not cache or now-cache.at>=EVERY then cache={at=now,lines=o.keys('raid')} end
-        return cache.lines
+        if not cache or now-cache.at>=EVERY then cache={at=now,lines=o.keys('raid'),points=o.points()} end
+        return cache
     end
     local function twice(id,ask,fn)
         return function()
@@ -39,7 +41,8 @@ function Page.new(o)
     local function add(rows,id,label,value,select)
         rows[#rows+1]={id=id,label=Line.wrap(label,LABEL)[1],value=value or '',select=select}
     end
-    function self.title(w) return w.raids.title end
+    -- No title (no row under MODES) while o.installed() says SP has no raid line.
+    function self.title(w) if not o.installed or o.installed() then return w.raids.title end end
     function self.rows(w)
         local r,rows=w.raids,{}
         if o.state().phase~='idle' then
@@ -47,7 +50,7 @@ function Page.new(o)
             add(rows,'leave',r.leave,'',twice('leave',r.confirm_leave,function() return o.leave() end))
             add(rows,'menu',r.menu,'',once(function() return o.menu() end))
         end
-        local points=o.points()
+        local points=read().points
         head(rows,'h_seeds',points and r.seeds:format(points) or r.title)
         local list,why=o.list()
         if not list then
@@ -58,7 +61,7 @@ function Page.new(o)
             add(rows,'none',r.no_raid,'',once(function() return false,r.no_raid end))
             return rows
         end
-        local ledger,now,world=lines(),o.unix(),nil
+        local ledger,now,world=read().lines,o.unix(),nil
         for _,raid in ipairs(list) do
             local spot=Spots.of(raid.tier,o.spots)
             if spot and spot.world~=world then

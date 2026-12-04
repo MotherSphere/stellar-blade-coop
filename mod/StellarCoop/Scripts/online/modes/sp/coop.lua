@@ -16,6 +16,7 @@
 -- SBO's own start goes on mode word spstart: the host's run sends "<tier> <run>" once SB's entry returned 1. The
 -- guest's SBO then starts its own run with role guest (run/run.lua, which leaves the tier's lock to SP).
 -- Mode lines do not pass in a match lobby: two players run together in a plain coop sp host session only.
+-- Without SP installed (o.installed() false) neither file is opened or written: the relay stays dormant.
 -- Game calls are passed in (link, files, run), so tests run with plain Lua.
 local C={}
 C.MODE_WORD='sp'
@@ -60,7 +61,8 @@ end
 
 -- o: link (core/link.lua's, or a fake), files (core/link.lua's read, write, remove, rename), folder (the mod's) and
 -- sp_folder (SP's), run (run/run.lua's: start, state), off() true after coop off, settings (main.lua's, optional),
--- log(m), after() (optional: called at the end of each pass).
+-- log(m), after() (optional: called at the end of each pass), installed() (optional: true while SP is installed; the
+-- relay's files wait for it).
 function C.new(o)
     local link,files,log=o.link,o.files,o.log or function() end
     local inPath=files and o.folder and o.folder..'\\'..C.IN
@@ -99,13 +101,15 @@ function C.new(o)
         elseif not inFailed then inFailed=true; log(C.IN..' not written: tried again at the next pass') end
     end
     -- SP's new lines on mode line sp. up: someone is linked.
+    -- While no one is linked the file is not read: the first read after the link comes up takes none of its lines.
     local function relay(up)
         if not outPath then return end
+        if not up then outLast=nil return end
         local text=read(outPath)
         -- No file: SP has written none yet (its first lines are new) or it is between its remove and its rename.
         if text==nil then outLast=outLast or 0 return end
         local p=C.parse(text)
-        if outLast==nil or not up then outLast=p.top return end
+        if outLast==nil then outLast=p.top return end
         if p.top<outLast then outLast=0 end -- SP started its seq over.
         local n=0
         for _,l in ipairs(p.lines) do
@@ -151,11 +155,9 @@ function C.new(o)
         end
     end
 
+    -- The link's state as of the pass's own changes() (main/pass.lua reads the status once a pass).
     function self.poll()
         local was=self.status
-        if link and link.changes then
-            for _,line in ipairs(link.changes() or {}) do log('link: '..tostring(line)) end
-        end
         self.status=C.fromLink(link)
         local s=self.status
         if link and link.take_mode then
@@ -168,8 +170,6 @@ function C.new(o)
         end
         return s
     end
-    function self.role() local m=self.status.mode; return (m=='host' or m=='guest') and m or nil end
-    function self.linked() return self.status.linked==true end
     -- 'host' alone means friends. A host line ends in 2: the session holds two players.
     -- friends_ask=on adds ask on public and invitation, as coop host does.
     function self.request(word)
@@ -208,25 +208,31 @@ function C.new(o)
     end
     -- The 250 ms pass (main/pass.lua), also after coop off.
     function self.tick()
-        first()
+        local sp=not o.installed or o.installed()==true
+        if sp then first() end
         if o.off and o.off() then -- SP reads the session's end. Nothing is relayed any more.
+            if not sp then return end
             head('link=down role=none')
             return flush()
         end
         local s=self.poll()
         local up=s.linked and s.mode~='none'
-        head(string.format('link=%s role=%s',up and 'up' or 'down',s.mode))
-        for _,text in ipairs(incoming) do
-            if up and type(text)=='string' and not text:find('[\r\n]') then
-                inSeq,self.heard=inSeq+1,self.heard+1
-                inLines[#inLines+1]={seq=inSeq,text=text}
-                if #inLines>C.KEEP then table.remove(inLines,1) end
-                inDirty=true
+        if sp then
+            head(string.format('link=%s role=%s',up and 'up' or 'down',s.mode))
+            for _,text in ipairs(incoming) do
+                if up and type(text)=='string' and not text:find('[\r\n]') then
+                    inSeq,self.heard=inSeq+1,self.heard+1
+                    inLines[#inLines+1]={seq=inSeq,text=text}
+                    if #inLines>C.KEEP then table.remove(inLines,1) end
+                    inDirty=true
+                end
             end
+            relay(up)
+            flush()
+        else
+            outLast=nil -- Once SP is there, its first read takes none of its old lines.
         end
         incoming={}
-        relay(up)
-        flush()
         started(s)
         if o.after then o.after() end
         announce(s)

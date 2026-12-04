@@ -18,7 +18,9 @@ local CATALOGUE='version=1\ncleared=1:2\nitem=col1|1|colour|0|-|Colour 1\nitem=a
 -- f.norename makes every rename fail, f.noremove every remove. f.raise: a value every read raises. f.busy: Night Operation's why while its
 -- shop screen is open or its run is on. f.lobby: an SBO lobby record not closed. f.trip: an SP trip is on.
 local function fake()
-    local f={files={},logs={},told={},writes={},now=0,wallet=50,status='mod=x steamid=7656\nslot=coop index=2\n'}
+    -- SP is installed: the catalogue with its SBO mode and one tier (the tick reads nothing without it).
+    local f={files={['S\\sbo-catalogue.txt']=CATALOGUE..'sbo=1\ntier=1|1|Stage_one|One\n'},logs={},told={},
+        writes={},now=0,wallet=50,status='mod=x steamid=7656\nslot=coop index=2\n'}
     f.export={points=function() return f.wallet end,busy=function() return f.busy end,
         change=function(d)
             if f.refuse then return nil,f.refuse,f.mark end
@@ -86,6 +88,18 @@ f.now=5 f.e.tick()
 assert(f.wallet==90)
 f.now=6 f.e.tick()
 assert(f.wallet==110 and f.told[2]==T.spseeds.paid:format(20,110),f.wallet)
+-- a paid run with no pending line: while neither file changes the tick parses no ledger; a new line parses again
+local Contract=require('online.modes.sp.economy.contract')
+local parse,parsed=Contract.ledger,0
+Contract.ledger=function(...) parsed=parsed+1 return parse(...) end
+f.now=8 f.e.tick()
+local first=parsed
+f.now=10 f.e.tick() f.now=12 f.e.tick()
+assert(first>0 and parsed==first and f.wallet==110,parsed)
+f.files[L]=f.files[L]..'pay r0 5 110 pending\n'
+f.now=14 f.e.tick()
+assert(parsed>first and f.wallet==115,f.wallet)
+Contract.ledger=parse
 
 -- another SteamID's run or another co-op slot's is not paid here
 for _,other in ipairs({{steamid='1111'},{slot='3'}}) do
@@ -148,7 +162,6 @@ assert(f.files[L]==nil and #f.told==0)
 
 -- shop and buy: one offer a line; buy 1 takes 15 of 50 and owns it; owned or locked takes nothing
 f=fake()
-f.files['S\\sbo-catalogue.txt']=CATALOGUE
 ok,said=f.e.shop()
 assert(ok and said=='1 Colour 1 (tier 1) 15\n2 Accessory 1 (tier 1) 25 owned\n3 Track 1 (tier 2) 22 locked',said)
 ok,said=f.e.buy(1)
@@ -221,11 +234,17 @@ f.files[R]=result()
 f.e.tick()
 assert(f.wallet==50 and not f.e.ids() and f.files[P]==nil)
 
+-- without SP installed (no catalogue): the tick writes nothing (coop-sp-player.txt included) and pays nothing
+f=fake()
+f.files['S\\sbo-catalogue.txt']=nil
+f.files[R]=result()
+f.e.tick() f.now=2 f.e.tick()
+assert(f.wallet==50 and f.files[P]==nil and next(f.writes)==nil and f.files[L]==nil)
+
 -- coop-sp-player.txt: the SteamID for SP, written once a Lua load; a buy or a request rewrites it only when it changed
 f=fake()
 f.e.tick() f.now=2 f.e.tick() f.now=4 f.e.tick()
 assert(f.files[P]=='7656' and f.writes[P..'.tmp']==1,f.files[P])
-f.files['S\\sbo-catalogue.txt']=CATALOGUE
 assert(f.e.buy(1) and f.e.request(3,'solo') and f.writes[P..'.tmp']==1)
 f.status='mod=x steamid=8888\nslot=coop index=2\n'
 f.e.buy(1)
@@ -238,7 +257,6 @@ assert(f.writes[P..'.tmp']==3)
 -- a file of ours that cannot be opened: the tick logs it once and tries again later; the words say why
 f=fake()
 f.files[R]=result()
-f.files['S\\sbo-catalogue.txt']=CATALOGUE
 f.locked={[L]=true,[B]=true}
 f.e.tick() f.now=2 f.e.tick()
 assert(f.wallet==50 and #f.told==0 and logged('coop-sp-ledger-7656-2.txt not read: locked')==1,#f.logs)
@@ -273,7 +291,6 @@ assert(f.wallet==90)
 -- a ledger line that cannot be read: nothing paid or sold, logged once, the words say the ledger needs a look
 f=fake()
 f.files[R]=result()
-f.files['S\\sbo-catalogue.txt']=CATALOGUE
 f.files[L]='pay r0 5 45 done\npay r9 4 pen\n'
 f.e.tick() f.now=2 f.e.tick()
 assert(f.wallet==50 and #f.told==0 and logged('needs a look')==1 and f.files[L]=='pay r0 5 45 done\npay r9 4 pen\n')
@@ -342,6 +359,7 @@ local C='S\\sbo-catalogue.txt'
 local TIERS='sbo=1\ntier=1|1|Stage_one|One\ntier=2|0|Stage_two|Two\n'
 local NO_SBO='this Survival Protocol has no SBO mode: update it'
 f=fake()
+f.files[C]=nil
 local yes,why=f.e.installed()
 assert(yes==false and why=='no reward list yet: start Survival Protocol once',why)
 f.files[C]=CATALOGUE..TIERS
@@ -405,6 +423,7 @@ f.status='mod=x steamid=7656\n'
 ok,l=f.e.list()
 assert(ok==false and l=='Beta Seeds are paid and spent on a co-op save only',l)
 f=fake()
+f.files[C]=nil
 ok,l=f.e.list()
 assert(ok==false and l=='no reward list yet: start Survival Protocol once',l)
 f=fake()
@@ -416,7 +435,6 @@ assert(ok==false and l=='coop-sp-bought-7656.txt not read: locked',l)
 -- Night Operation busy (its shop screen open or its run on): nothing paid, bought or requested, nothing written
 f=fake()
 f.files[R]=result()
-f.files[C]=CATALOGUE
 f.busy='a Night Operation run is on'
 f.e.tick()
 assert(f.wallet==50 and f.files[L]==nil and #f.told==0 and #f.logs==0,#f.logs)
@@ -494,6 +512,7 @@ assert(f.e.unrequest()==true and f.files[Q]==nil)
 -- world: SP's world tier lines from an SP with its SBO mode, read at most every 2 s; nil and why without them
 local WORLD='world=1\nwtier=1|0.5|0|-|Name A\nwtier=2|1|0.5|7|Name B\nwtier=3|2|1|7,8|Name C\nwboss=1|3|1|-|Boss A\n'
 f=fake()
+f.files[C]=nil
 local w
 w,why=f.e.world()
 assert(w==nil and why=='no reward list yet: start Survival Protocol once',why)
@@ -588,6 +607,7 @@ assert(none==nil and nw=='Beta Seeds are paid and spent on a co-op save only',nw
 
 -- raids: SP's raid lines from an SP with its SBO mode, read at most every 2 s; an empty list without raid lines
 f=fake()
+f.files[C]=nil
 local rs
 rs,why=f.e.raids()
 assert(rs==nil and why=='no reward list yet: start Survival Protocol once',why)
@@ -628,6 +648,13 @@ n,nw=f.e.raid_spend('raidwarp3#2',10)
 assert(n==nil and nw:find('still being settled',1,true) and f.wallet==100,tostring(nw))
 assert(f.files[L]=='spend raidwarp3#2 10 100 dropped\n',f.files[L])
 assert(f.e.raid_spend('raidwarp3#2',10)==90 and f.wallet==90)
+-- an unclear line counts as settled: the wallet total and the ledger's why, nothing paid again, logged once
+f.files[L]='pay raid3@2026-12-03#5 25 10 unclear\n'
+n,nw=f.e.raid_pay('raid3@2026-12-03#5',25)
+assert(n==90 and nw=='already paid' and f.wallet==90 and f.files[L]=='pay raid3@2026-12-03#5 25 10 unclear\n',
+    tostring(nw))
+n,nw=f.e.raid_pay('raid3@2026-12-03#5',25)
+assert(n==90 and nw=='already paid' and f.wallet==90 and logged('raid3@2026-12-03#5 is unclear')==1,tostring(nw))
 f.files[L],f.wallet=keep,100
 for _,bad in ipairs({{'wt-1',3},{'raid 1',3},{'raid1#1\n',3},{'raid1#1',-1},{'raid1#1',1.5},{nil,3},
     {'raid'..string.rep('1',80),3}}) do

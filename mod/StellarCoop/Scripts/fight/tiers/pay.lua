@@ -146,13 +146,23 @@ function Pay.new(io)
     end
 
     -- Takes the DLL's kill events {seq, tier 1-3, boss 0|1, id, index} of DLL run run, oldest first (the status ring's
-    -- order): those after the last {run, seq} taken, in one file write with their amounts. Returns the events taken (each with its amount) and the count of
-    -- bad events skipped, or nil and why when the file cannot be read or written (nothing taken then).
+    -- order): those after the last {run, seq} taken, in one file write with their amounts. Returns the events taken
+    -- (each with its amount) and the count of bad events skipped, or nil and why when the file cannot be read or
+    -- written (nothing taken then).
     function self.take(run,events)
         run=int(run,0)
         if not run then return nil,'the DLL run id is not a whole number' end
         if type(events)~='table' then return nil,'the events are not a list' end
-        local s,why=edit()
+        local s,why=load()
+        if not s then return nil,why end
+        -- Nothing after the last {run, seq} taken (each pass after a kill sees the same ring): no copy of the state.
+        local from,new=s.run==run and s.seq or 0,false
+        for _,ev in ipairs(events) do
+            local q=int(ev.seq,1)
+            if not q or q>from then new=true break end
+        end
+        if not new then return {},0 end
+        s,why=edit()
         if not s then return nil,why end
         local now=io.now()
         prune(s,now)

@@ -63,10 +63,11 @@ assert(Clock.reward(lines,9,T)==nil)
 local dropped={line('pay',Clock.kill_key(4,T),100,'dropped')}
 assert(Clock.last_kill(dropped,4)==nil and Clock.first_today(dropped,4,T)==true)
 
--- refunds: a warp's refund is owed once
-assert(Clock.refunded(lines,2,T+9000)==true)
-assert(Clock.refunded(lines,2,T+9001)==false and Clock.refunded(lines,3,T+9000)==false)
-assert(Clock.refunded({line('pay','raidback2#'..T,10,'dropped')},2,T)==false)
+-- spent: the warp's line state, nil when the ledger did not spend it (a dropped line spent nothing)
+assert(Clock.spent(lines,2,T+9000)=='done')
+assert(Clock.spent(lines,2,T+9001)==nil and Clock.spent(lines,3,T+9000)==nil)
+assert(Clock.spent({line('spend','raidwarp2#'..T,10,'pending')},2,T)=='pending')
+assert(Clock.spent({line('spend','raidwarp2#'..T,10,'dropped')},2,T)==nil)
 
 -- nil or a broken list reads as no lines
 assert(Clock.last_kill(nil,2)==nil and Clock.back_in(nil,2,T)==0 and Clock.first_today(nil,2,T)==true)

@@ -305,6 +305,15 @@ f.result={run='runX',ended='fail'}
 f.run.tick()
 f.now=3 f.run.tick()
 events(f,'unrequest','ask sprun back')
+-- a raid trip taken up keeps its kind: once it ends, left() is true for world.raids
+f=fake()
+f.status=st({asks=5,tier='2',start='1',arrived='1'})
+f.request={run='runR',tier=2,role='solo',kind='raid'}
+f.run.tick()
+assert(phase(f)=='run' and not f.run.left())
+f.status=st({asks=5,tier='2',start='1',arrived='1',left='1'})
+f.run.tick()
+assert(phase(f)=='idle' and f.run.left())
 -- a run taken up with no request on disk (gone after SP's result or a lost start): back after 3 s
 f=fake()
 f.status=st({asks=5,start='1'})
