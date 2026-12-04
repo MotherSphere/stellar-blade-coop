@@ -557,6 +557,9 @@ if JOINTMODE == 'eve':
     jslots = {bslots.index(s) for s in JC.get('skip_slots', [])}
     zoff = set(JC.get('zones_off', []))   # zones whose skin keeps her own weights, by the zone table's names
     if zoff - {z['name'] for z in JZ['zones']}: sys.exit(f'joints.zones_off names no zone: {sorted(zoff - {z["name"] for z in JZ["zones"]})}')
+    zfrom = JC.get('from', {})   # zones whose EVE weights come from another EVE body than the zone table's, by name
+    if set(zfrom) - {z['name'] for z in JZ['zones']} or set(zfrom.values()) - {'eve-ref', 'eve-body'}: sys.exit(f'joints.from names no zone or source: {zfrom}')
+    for z in JZ['zones']: z['from'] = zfrom.get(z['name'], z['from'])
     me = body.data; nv = len(me.vertices); kco = np.zeros(nv * 3); me.vertices.foreach_get('co', kco); kco = kco.reshape(-1, 3)
     kue = kco @ C3 * 100.0
     lv = np.zeros(len(me.loops), int); me.loops.foreach_get('vertex_index', lv)

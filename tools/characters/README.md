@@ -64,7 +64,8 @@ work folder you name.
   spring groups) get back the exact weight they had before the zones. EVE's spring and Kawaii bones of the zone table
   carry no weight. The map's
   `joints` lists the slots the zones skip, the bones whose vertices keep their own weights (the belt straps) and the
-  zones that stay off (`zones_off`, by their names in the zone table, `X` for both sides). The log gives each zone's
+  zones that stay off (`zones_off`, by their names in the zone table, `X` for both sides). Its `from` gives a zone
+  another EVE body than the zone table's (Kaya: `{"X knee": "eve-body"}`). The log gives each zone's
   vertex count, the distance from her skin to EVE's and the left/right weight difference.
   `--joints kaya` keeps her own weights everywhere.
 - Smoothing (map `smooth`): each body and face vertex moves its weights toward its neighbours' mean, for the given
