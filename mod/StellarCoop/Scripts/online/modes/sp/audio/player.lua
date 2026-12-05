@@ -117,7 +117,7 @@ function Player.new(e,log)
             if my~=gen then return end
             local late=e.clock()-t0-p.start
             if late<0 then return e.later(math.ceil(-late*1000),switch) end
-            local again=asset(p.loop)
+            local again=call('alive',e.alive,body) and body or asset(p.loop)
             local l=again and call('play',e.spawn,again,vol,Player.SWITCH,late)
             if not l then return end
             if call('alive',e.alive,c) then call('fade out',e.fade_out,c,Player.SWITCH) end
@@ -160,38 +160,49 @@ function Player.engine(o)
         return assert(pc,'no player controller')
     end
     local e={later=o.later,clock=o.clock}
-    -- In memory, else LoadAsset, else the asset registry helpers' GetAsset (a mod pak's asset that the cooked registry
-    -- does not list). Copy of characters/wear.lua's load.
-    -- A load over Player.SLOW seconds is logged with the time of each step.
+    -- In memory, else the asset registry helpers' GetAsset, else LoadAsset. In game on 2026-12-05 LoadAsset took about
+    -- 35 ms for each of this pak's waves and found none (the cooked registry does not list a mod pak's assets);
+    -- GetAsset loaded each in 1 to 4 ms. A load over Player.SLOW seconds is logged with the time of each step.
     function e.asset(path)
         local a=valid(StaticFindObject(path))
         if a then return a end
         local t0=os.clock()
-        local ok,loaded=pcall(LoadAsset,path)
-        a=ok and valid(loaded) or valid(StaticFindObject(path))
+        local ok,got=pcall(function()
+            local helpers=StaticFindObject('/Script/AssetRegistry.Default__AssetRegistryHelpers')
+            return helpers:GetAsset({ObjectPath=FName(path)})
+        end)
+        a=ok and valid(got) or valid(StaticFindObject(path))
         local t1=os.clock()
-        local got
         if not a then
-            ok,got=pcall(function()
-                local helpers=StaticFindObject('/Script/AssetRegistry.Default__AssetRegistryHelpers')
-                return helpers:GetAsset({ObjectPath=FName(path)})
-            end)
-            a=ok and valid(got) or nil
+            local loaded
+            ok,loaded=pcall(LoadAsset,path)
+            a=ok and valid(loaded) or valid(StaticFindObject(path))
         end
         local t2=os.clock()
         if t2-t0>Player.SLOW and o.log then
-            o.log(('sp audio: %s loaded in %.0f ms (LoadAsset %.0f ms%s)'):format(path:match('[^.]+$'),(t2-t0)*1000,
-                (t1-t0)*1000,t2>t1 and (', GetAsset %.0f ms'):format((t2-t1)*1000) or ''))
+            o.log(('sp audio: %s loaded in %.0f ms (GetAsset %.0f ms%s)'):format(path:match('[^.]+$'),(t2-t0)*1000,
+                (t1-t0)*1000,t2>t1 and (', LoadAsset %.0f ms'):format((t2-t1)*1000) or ''))
         end
         return a
     end
+    local function slow(what,wave,t0)
+        local t=os.clock()-t0
+        if t>Player.SLOW and o.log then
+            o.log(('sp audio: %s of %s took %.0f ms'):format(what,tostring(valid(wave) and wave:GetFName():ToString()),t*1000))
+        end
+    end
     function e.oneshot(wave,vol)
-        return valid(StaticFindObject(STATICS):SpawnSound2D(context(),wave,vol,1,0,nil,false,true))
+        local t0=os.clock()
+        local c=valid(StaticFindObject(STATICS):SpawnSound2D(context(),wave,vol,1,0,nil,false,true))
+        slow('play',wave,t0)
+        return c
     end
     function e.spawn(wave,vol,fade,start)
+        local t0=os.clock()
         local c=assert(valid(StaticFindObject(STATICS):CreateSound2D(context(),wave,1,1,0,nil,false,false)),'no component')
         c:SetVolumeMultiplier(vol)
         c:FadeIn(fade,1,start,fade>Player.SWITCH and 3 or 0)
+        slow('play',wave,t0)
         return c
     end
     function e.fade_out(c,fade) c:FadeOut(fade,0,fade>Player.SWITCH and 3 or 0) end
