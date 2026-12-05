@@ -5,8 +5,8 @@
 -- globals, its replacements of the UE4SS functions, its timer queue and its print stay in that env, so _G and every
 -- other module see no change. Each copy is loaded as Mods\RoguelikeMode\Scripts\<file>.lua by its chunk name, so SP's
 -- own path code finds Mods\RoguelikeMode, where its state files and media stay. No file is read from that Scripts
--- folder. Every callback SP hands to UE4SS returns at once while off() (coop off or the module off), and frame() runs
--- SP's loop (its timer queue) only while on. An installed SP that UE4SS also runs, or no RoguelikeMode folder, loads
+-- folder. Every callback SP hands to UE4SS returns at once while off() (coop off or the module off). frame() runs SP's
+-- loop (its timer queue) only while on. An installed SP that UE4SS also runs, or no RoguelikeMode folder, loads
 -- nothing.
 local Host={}
 -- The copies SP's require and dofile reach by base name. spnet.lua is not one: SP's own online play needs its DLL.

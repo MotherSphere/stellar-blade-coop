@@ -5,7 +5,8 @@ to that save after the run. It pays SP's runs in Beta Seeds and sells SP's rewar
 online-session lines on SBO's Steam link. It ships SP's scripts (see
 [Legacy scripts](#legacy-scripts-port-phase-1)) and no `spnet.dll`.
 
-SBO's repository holds no SP stage, tier or reward name. They come from SP's installed files at run time.
+The module's own code holds no SP stage, tier or reward name. They come from SP's files at run time. Only SP's scripts
+in `legacy/` hold them.
 
 ## Without Survival Protocol
 
