@@ -362,6 +362,7 @@ with tempfile.TemporaryDirectory() as tmp:
                               'online/modes/sp/ui/icons', 'online/modes/sp/ui/menu', 'online/modes/sp/ui/menu_view',
                               'online/modes/sp/ui/page',
                               'online/modes/sp/xion/clerk', 'online/modes/sp/xion/spots',
+                              'online/modes/sp/audio/loops', 'online/modes/sp/audio/player',
                               'online/modes/sp/legacy/announcer', 'online/modes/sp/legacy/coop',
                               'online/modes/sp/legacy/coopmenu', 'online/modes/sp/legacy/generated',
                               'online/modes/sp/legacy/hazards', 'online/modes/sp/legacy/host',
