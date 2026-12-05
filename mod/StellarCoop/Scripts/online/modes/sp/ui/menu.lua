@@ -216,7 +216,7 @@ function Menu.new(o)
                     return false,why
                 end)
                 add(out,{id=id,label=of.name,value=value,locked=of.locked,verb=s.verb_buy,info=of.owned or nil,
-                    detail={title=of.name,desc=value,dim=of.locked,
+                    detail={title=of.name,desc=value,dim=of.locked and not of.owned, -- Owned: lit, even in a locked tier.
                         art={kind='reward',reward=of.kind,role=of.kind=='track' and role_of(of.id) or nil,
                             owned=of.owned}},
                     select=function()

@@ -407,4 +407,10 @@ f=fake({noview=true})
 local ok_nv,why_nv=f.menu.open()
 assert(not ok_nv and why_nv:find('co%-op UI') and #f.inputs==0 and not f.menu.is_open(),'open without a view')
 
+-- An offer owned in a locked tier: its art lit (not dimmed to the silhouette); one not owned there stays dim.
+f=fake(); ready(f,'rewards',2); nav(f,'right')
+assert(focused(f).label=='Vanguard Suit + Respirator' and f.s.detail.dim==true,'locked, not owned: dim')
+nav(f,'back'); f.view_state.offers[4].owned=true; nav(f,'right')
+assert(f.s.detail.dim==false and f.s.detail.art.owned==true,'owned in a locked tier: lit')
+
 print('sp_menu_test ok')
