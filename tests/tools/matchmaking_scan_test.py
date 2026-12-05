@@ -90,7 +90,7 @@ RATIONED = {'MultiplayTest_ZoneE_059': {'online/modes/nightop/recruiter.lua': 1}
                                   'story/scenes/scene.lua': 6,
                                   'world/maps/matrix13/level/boss.lua': 2, 'fight/gunmode/mode.lua': 1,
                                   'online/modes/scoreattack/run.lua': 2, 'online/modes/sp/xion/clerk.lua': 6,
-                                  'online/modes/sp/legacy/main.lua': 5},
+                                  'online/modes/sp/legacy/main.lua': 4},
             'AddRow': {'online/modes/nightop/probe.lua': 3, 'core/enemy.lua': 2, 'fight/bosses/enemy.lua': 2,
                        'fight/bosses/lion.lua': 1},
             'ServerRequest_': {'online/modes/nightop/probe.lua': 10, 'online/modes/nightop/run.lua': 1,

@@ -2,51 +2,13 @@
 -- SPDX-License-Identifier: LicenseRef-SBO-1.0-or-later
 -- SBO License 1.0 or later, in LICENSE and at github.com/MotherSphere/stellar-blade-coop; NOTICE adds a permission.
 -- Survival Protocol's spmenu.lua at sp-port-base (2e9967b), loaded by online/modes/sp/legacy/host.lua; unchanged apart from this header,
--- M.TITLE_FONT (Stellar Blade's area-banner face FRAHV_1_Font, as the announcer's headlines) and M.syncOutfits, which writes each version as OutfitDatas (mesh + materials from online/modes/sp/outfits/variants.lua)
--- for the rebuilt SurvivalProtocolOutfits_P that keeps one mesh per group of versions.
--- spmenu v75 (lua493, 12-03, night run) = v74 + the M.RAID_BOSSES comment says that sbo.arm plays kind=raid (lua491) and that the raid fights the tier's drawn final boss. No code change.
--- spmenu v74 (lua492, 12-03, night run) = v73 + a comment: RUNTRACE lines no longer follow the beta flag (main.lua lua492). No code change.
--- spmenu v73 (lua490, 12-03, desktop Claude) = v72 + sbo-catalogue.txt has a raid=<t>|<open 0/1>|<CharacterTable id>|0|0|<hp rate add>|<attack rate add>|<name> line, after the wboss= lines, for each tier in M.RAID_BOSSES (open = the tier cleared once, SBO mode or standalone). M.RAID_BOSSES is empty: no raid= line yet.
--- spmenu v72 (lua489, 12-03, desktop Claude) = v71 + sbo-catalogue.txt has SBO's world tier lines after the tier= lines: world=1, then wtier=<t>|<hp rate add>|<attack rate add>|-|<name> and wboss=<t>|... for tiers 1-3 (M.WORLD_TIERS, M.WORLD_BOSSES; names from init's tiers). Written only with SBO installed, as the rest of the catalogue.
--- spmenu v71 (lua488, 12-03, desktop Claude) = v70 + sbo-catalogue.txt says sbo=1 (SP's SBO-mode version) and one line per tier, tier=<t>|<open 0/1 by SBO mode's rule>|BC_RL_D<t>|<name> (names from main.lua's DIFFICULTIES through init's tiers, Omega = M.FINAL).
--- spmenu v70 (lua486, 12-02, desktop Claude) = v69 + SBO mode: rewards are an owned set (earned by the standalone counts or bought in SBO's shop) that the counts, menu, DekCNS list and tracks read; record(d, what, wave, sbo) puts SBO runs in sbo_* counts; a tier opens with either clear; the reward catalogue for SBO's shop is written to sbo-catalogue.txt.
--- spmenu v69 (11-13 01:50, desktop Claude, Schizo 01:31 'What about L3?') = v68 + the Tachy hint shows L3 (coopmenu v8 toggles Tachy on L3).
--- spmenu v68 (11-13 01:35, desktop Claude) = v67 + M.grabFocus(pc): the CO-OP menu puts the focus on our widget while it is up (coopmenu v7).
--- spmenu v67 (11-13 01:10, desktop Claude, Schizo active test 00:55 'there needs to be an onscreen icon showing which gamepad button brings up the co-op menu' / 'the text needs slight reformatting so the runs stays inside the box') = v66 + a CO-OP key hint (C | R3) before the Tachy hint in the bottom row + the popup's right-hand column starts 70 px further left (room for ~29 characters) and longer tags are cut.
--- spmenu v66: compact saved audio preset card above the music player.
+-- its comments (their version history, AI tool names and chat quotes removed), M.TITLE_FONT (Stellar Blade's area-banner face
+-- FRAHV_1_Font, as the announcer's headlines) and M.syncOutfits, which writes each version as OutfitDatas (mesh + materials from
+-- online/modes/sp/outfits/variants.lua) for the rebuilt SurvivalProtocolOutfits_P that keeps one mesh per group of versions.
+-- Version history: see Survival Protocol's repository at sp-port-base (2e9967b).
+-- The menu is built in stages over several frames. Switch back to a one-frame build: no_staged_menu.txt in the
+-- RoguelikeMode folder (M.STAGED = false).
 --[[
-  spmenu v65 (11-01, desktop Claude) = v64 + a T / TACHY PARTNER ON|OFF hint at the end of the key row (M.tachyHint, main lua398).
-  spmenu v64 (11-01, desktop Claude, Schizo 04:03 'a popup so you can just select a player to invite to game') = v63 +
-  M.invitePopup(list, hint): numbered friend list over the right side (keys 1-9 in main.lua).
-  spmenu v63 (11-01, desktop Claude, Schizo 03:21 'getting this error' with music playing) = v62 + M.warn(nil) clears a
-  warning and puts the co-op line / arena tag back.
-  spmenu v62 (10-31, desktop Claude, Survival Protocol co-op Phase 1) = v61 + M.coopTag(t): while Stellar Blade Online is
-  running, the header line shows the co-op keys / link state (cyan) instead of the arena tag; a warning still wins.
-  spmenu v61 (10-31, laptop Claude, grind14 run 1: v60's stages still took 27-39 ms each (icon PNG imports, ~30 ms a row), the first
-  stage 87 ms and the last 162 ms) = v60 + (1) the icon files the last build imported are remembered in menu_icons.txt and imported
-  first, one by one, in their own stages (each held by a hidden image in the menu so a garbage collection can't free it mid-build);
-  (2) the first stage only creates the widget, the header is its own stage; (3) the first full redraw runs on the frame after the
-  last stage, with the menu kept invisible until it is drawn.
-  spmenu v60 (10-31, laptop Claude, Schizo 10-30 22:58 "make the menu snappier and eliminate the freeze") = v58 + the menu
-  build runs as stages over several frames (~12 ms of work per frame) instead of 170-270 ms in one frame; icon files
-  that fail to import are remembered and not tried again; a map load drops a half-built menu (M.forget). Switch back:
-  no_staged_menu.txt in the RoguelikeMode folder (M.STAGED = false).
-]]
---[[
-  spmenu v58 (10-26 17:35, desktop Claude, 0.1.4-beta release) = v57 with every tier open by default (OPEN_MAX 6): D1 open, D2-D5 unlock by clearing the tier before, Omega when every reward is collected. open_tiers.txt can still lower it for tests.
-]]
---[[
-  spmenu v57 (10-26 15:50, desktop Claude, active test crash 15:39) = v56 + the texture caches (tex, bgTex / bgAge / bgQueue) are emptied at every map load (M.forget) and when the loading screen is built: the loading screen reused 'menu_shade_bottom.png' from the cache, imported with the menu widget the map load had just freed -> UE4SS.dll+0x71b7df at the arena load-in.
-]]
---[[
-  spmenu v56 (10-25 10:30, laptop Claude, laptop unlock grind) = v55 + the icon texture cache (tex) and the background layer cache (bgTex / bgAge / bgQueue) are emptied at every menu build. They held textures imported with the PREVIOUS menu widget as outer and referenced only from Lua; the mod's full GC after every run frees them, and the next build's valid() read a freed texture: stress73 launch 11, 10:06:25, UE4SS.dll+0x71b7df (stack +0xc6d515 / +0x13bc4 / +0x4af68b / +0x1206808 / +0x4adbbf / +0xc62de4) in setupDifficultyList right after "menu: signature icon outfit_sig on row 5", 5 s after "WORLDCENSUS: full garbage collection requested". Cost: icons / background layers are imported again on each open (as on the first open).
-  spmenu v55 (10-25 04:00) = v54 + test switch open_tiers.txt "6 all": every reward counts as collected (read only; progress.txt untouched).
-  spmenu v54 (10-25 03:30) = v53 without the "(IN CNS AFTER A GAME RESTART)" tail on mid-run outfit unlock banners.
-  spmenu v53 (10-25 03:15) = v52 + test unlock: open_tiers.txt "4 unlock" makes the open tiers selectable without clears (progress untouched) + music stop = silence.
-  spmenu v52 (10-25 03:15) = v51 + pad play / stop shown as L2 + R2 together (Square opened the game's Boss Rush screen).
-  spmenu v51 (10-25 03:05) = v50 + gamepad glyphs in the music box: L2 / R2 change the track, Square (X on Xbox) plays / stops.
-  spmenu v47 (10-24 07:45) = v46b + M.loading (per-tier NOW LOADING screen for the arena load-in).
-  spmenu v46b (10-24) = v46 with a tighter background texture cache (at most 3 tiers). spmenu v46 (10-24, desktop Claude, 0.1.3 full build) = v45_d2 + per-difficulty parallax backgrounds (art v02) + per-tier arena tag.
   Survival Protocol menu (v25): our own full-screen menu drawn OVER the game's Boss Challenge screen.
 
   The game's list still does the real work underneath (it is the only thing that can start a run), but it is
@@ -65,14 +27,14 @@ local M = {}
 local log, try, valid, safe
 local env = {}                               -- (v26) from main: log, sfx, ...
 local DIR                                  -- Mods\RoguelikeMode
-local FONT_PATHS = { "/Game/Art/Font/Mideum.Mideum", "/Game/Art/Font/Rajdhani-BoldM_Font.Rajdhani-BoldM_Font",   -- (v36, user 10-17 04:21) all body text in the row-subtitle font
+local FONT_PATHS = { "/Game/Art/Font/Mideum.Mideum", "/Game/Art/Font/Rajdhani-BoldM_Font.Rajdhani-BoldM_Font",   -- (v36) all body text in the row-subtitle font
     "/Game/Art/Font/AGENCYB.AGENCYB" }   -- (v27) Rajdhani = the title menu font
 local fontObj
 local K = 1.0                              -- layout scale (set by measure() when the menu is built)
 
--- (user 10-12 17:14 / 17:24) each wave-10 (sub-boss) win unlocks ONE music track, each wave-20 (final boss) win ONE
+-- each wave-10 (sub-boss) win unlocks ONE music track, each wave-20 (final boss) win ONE
 -- outfit variant.
--- (user 10-13 03:57, v25) 18 tracks: 2 stage tracks x 5 difficulties + 2 sub-boss + 2 final-boss + 2 mission-success
+-- (v25) 18 tracks: 2 stage tracks x 5 difficulties + 2 sub-boss + 2 final-boss + 2 mission-success
 -- + 2 mission-fail, spread 4/4/3/4/3, plus two TITLE VIDEOS: one on difficulty 3 (unlocks once everything else on
 -- difficulty 3 is unlocked) and the "?" mystery on difficulty 5 (video + jukebox, unlocks once EVERYTHING is
 -- unlocked). = 9 unlockables on every difficulty (5 outfits + 4 others). Track order per difficulty: see M.TRACKS.
@@ -85,7 +47,7 @@ M.TRACKS = {
     { "d5_a", "d5_b", "final_b", "d5_c" },
     { "omega_a" },                            -- (v27) unlocks with the OMEGA PROTOCOL clear (alongside the ???)
 }
--- (v30, user 10-14 03:35) per outfit: 4 COLOURWAYS (Default, 2 colourways, the signature finish), one per SUB-BOSS
+-- (v30) per outfit: 4 COLOURWAYS (Default, 2 colourways, the signature finish), one per SUB-BOSS
 -- win, and the ACCESSORY version of each colourway (same order), one per FINAL-BOSS win - which also unlocks the row's
 -- next music track. Omega: its 5th final-boss win adds Omega Prime. DekCNS versions: v1-v4 colourways, v5-v8 (v9)
 -- accessory versions.
@@ -109,7 +71,7 @@ M.TITLES = { d1_a = "Sector One Combat", d1_b = "Vector Surge", d2_a = "Arena Pr
     sub_b = "Subzero Matrix Combat", win_a = "Mission Accomplished", win_b = "Mission Accomplished II",
     d5_c = "Nightmare Overdrive", omega_a = "Final Boss Overdrive" }
 -- (v29) version names = the DekCNS version names (v1..v5); the menu shows "<outfit>: <version>"
-M.OUTFIT_BASE = { "Obsidian Catsuit", "Vanguard Suit", "Misa Harness", "Lily Sport Set", "Royal Gown", "Starlight Valkyrie" }   -- (user 10-14 02:38) Misa and Lily swapped
+M.OUTFIT_BASE = { "Obsidian Catsuit", "Vanguard Suit", "Misa Harness", "Lily Sport Set", "Royal Gown", "Starlight Valkyrie" }   -- Misa and Lily swapped
 M.OUTFIT_VERSIONS = {        -- DekCNS order: colourways 1-4, then their accessory versions
     { "Default", "Midnight Sapphire", "Rose Quartz", "Black Gold", "Default + Cat Ears", "Midnight Sapphire + Cat Ears", "Rose Quartz + Cat Ears", "Black Gold + Cat Ears" },
     { "Default", "Crimson Ops", "Arctic Cobalt", "Neon Runner", "Default + Respirator", "Crimson Ops + Respirator", "Arctic Cobalt + Respirator", "Neon Runner + Respirator" },
@@ -131,13 +93,13 @@ M.P = {}
 -- (lua486) rewards bought in SBO's shop: main.lua sets M.bought (sbo.lua's reader); M.load reads it into boughtSet
 M.bought = function() return {} end
 local boughtSet = {}
--- (v38, user 10-17 05:10) BETA build: Mods\RoguelikeMode\beta.txt (first line "beta") = only Difficulty 1 is playable;
+-- (v38) BETA build: Mods\RoguelikeMode\beta.txt (first line "beta") = only Difficulty 1 is playable;
 -- rows 2-6 are shown as "full release" teasers, and only Difficulty 1 rewards exist
 M.BETA = false
-M.BETA_MAX = 2          -- (lua281 menu, 10-23 Schizo 16:40) the beta opens Difficulty 2 (Great Desert arena) too: rows above this are teasers
+M.BETA_MAX = 2          -- (lua281 menu, 10-23) the beta opens Difficulty 2 (Great Desert arena) too: rows above this are teasers
 -- (v46, Schizo 10-24) the release ships the WHOLE mod and gates the top four tiers (D3, D4, D5, Omega) here, beta.txt or not.
 -- Dev / test override: Mods\RoguelikeMode\open_tiers.txt with a number on its first line (e.g. 6 = everything selectable).
-M.OPEN_MAX = 6          -- (v58, Schizo 10-26 17:26 "entire mode is technically playable") 0.1.4 opens every tier; each still unlocks by play
+M.OPEN_MAX = 6          -- (v58, the whole mode is playable) 0.1.4 opens every tier; each still unlocks by play
 local function readOpenMax()
     M.OPEN_MAX = 6
     local f = DIR and io.open(DIR .. "\\open_tiers.txt", "r")
@@ -145,10 +107,10 @@ local function readOpenMax()
     if f then
         local l = f:read("*l") or ""; f:close()
         local n = tonumber(l:match("%d+")); if n and n >= 1 and n <= 6 then M.OPEN_MAX = n end
-        -- (v53, Schizo 10-25 03:10 "unlock it for me please, we are testing"): "4 unlock" = the open tiers are selectable
+        -- (v53, unlock for testing): "4 unlock" = the open tiers are selectable
         -- without the previous tier's clear; progress.txt is not touched (no fake clears, no reward unlocks)
         M.TEST_UNLOCK = l:lower():find("unlock") ~= nil
-        -- (v55, Schizo 10-25 03:53 "open up everything as if all rewards are fully unlocked"): "6 all" = every reward counts as
+        -- (v55, everything open as if all rewards were unlocked): "6 all" = every reward counts as
         -- collected (tiers, Omega, outfits in CNS, tracks, videos, Jukebox) for reading only; progress.txt keeps the real
         -- numbers, no fanfares, no "seen" marks. Remove the word to go back.
         M.TEST_ALL = l:lower():find("all") ~= nil
@@ -298,7 +260,7 @@ function M.record(d, what, wave, sbo)
     end
     local t, c, a = gained("t", #(M.TRACKS[d] or {})), gained("c", nOut(d)), gained("a", nAcc(d))
     if t then new[#new + 1] = "TRACK UNLOCKED: " .. string.upper(M.TITLES[M.TRACKS[d][t]] or "") end
-    local later = ""     -- (v54, Schizo 10-25 03:24: the "(IN CNS AFTER A GAME RESTART)" tail was on screen too briefly to read - removed)
+    local later = ""     -- (v54: the "(IN CNS AFTER A GAME RESTART)" tail was on screen too briefly to read - removed)
     if c then new[#new + 1] = "OUTFIT UNLOCKED: " .. string.upper((M.OUTFIT_NAMES[d] or {})[c] or "") .. later end
     if a then new[#new + 1] = "OUTFIT UNLOCKED: " .. string.upper((M.OUTFIT_NAMES[d] or {})[nOut(d) + a] or "") .. later end
     if d < 5 and not before.nextOpen and M.unlocked(d + 1) then new[#new + 1] = "NEXT DIFFICULTY UNLOCKED" end
@@ -519,10 +481,10 @@ function M.toggleGallery()
     if ui and ui.dLines then for _, x in ipairs(ui.dLines) do pcall(function() x:SetRenderOpacity(M.galleryOn and 0 or 1) end) end end
 end
 
--- (v43, user 20:34 "I would rather have buttons and symbols for all the control information"): control hints as key /
+-- (v43, buttons and symbols for all control hints): control hints as key /
 -- button glyphs (Icons\kb_*.png, pad_*.png, ps_*.png, 128 px tall) followed by a short label
--- (v45, user 10-18 02:23 "the buttons look kind of cheesy ... make them look more stylish, in terms of layout and
--- cohesive design with the rest of the menu"): HUD-style frames (Icons\hud_*.png, white, tinted here): thin outlines,
+-- (v45, the button hints restyled to match the rest of the menu):
+-- HUD-style frames (Icons\hud_*.png, white, tinted here): thin outlines,
 -- the selected row's corner brackets, cut corners, one colour. The key / button letters are menu-font text on top, not
 -- baked into the images. Each control: keyboard keys | pad buttons, then the label.
 local GLYPH_W = { hud_key_w15 = 1.5, hud_key_w24 = 2.4, hud_bumper = 1.5, hud_trigger = 1.25 }
@@ -575,16 +537,16 @@ M.HINT_GROUPS = {
     { kb = { { "hud_key", "C" } },                      pad = { { "hud_ring", "R3" } },                              label = "CO-OP" },   -- (v67) opens the CO-OP menu
     { kb = { { "hud_key", "T" } },                      pad = { { "hud_ring", "L3" } },                              label = "TACHY PARTNER  OFF" },   -- (v65) stays LAST (M.tachyHint); (v69) + L3
 }
--- (v46, user 02:55 "there doesn't need to be two sets of music control buttons"): the music controls live in the music
+-- (v46, one set of music control buttons only): the music controls live in the music
 -- box only; the bottom row keeps select / start / back
--- (v47, playtest 10-18 03:05): L1/R1 switch the game's hidden Story/Normal/Hard tab and Triangle opens its rewards,
+-- (v47, playtest 10-18): L1/R1 switch the game's hidden Story/Normal/Hard tab and Triangle opens its rewards,
 -- so the pad music controls moved to the triggers (L2 / R2 = LT / RT) and Square (X on Xbox)
 M.MUSIC_KEY_GROUPS = {
-    -- (v48, user 10-18 07:37 "shelve the gamepad buttons for 1.1"): keyboard only for the music controls in 0.1.1
-    -- (v51, user 10-25 02:47 "change the tracks for the SP menu jukebox using the gamepad"): pad glyphs back -
+    -- (v48, gamepad buttons shelved for 1.1): keyboard only for the music controls in 0.1.1
+    -- (v51, the jukebox changes tracks from the gamepad): pad glyphs back -
     -- L2 / R2 (LT / RT) change the track, Square (X on Xbox) plays / stops; read by the voice helper (pad.txt)
     { kb = { { "hud_key", "A" }, { "hud_key", "D" } },   pad = { { "hud_trigger", "L2" }, { "hud_trigger", "R2" } },      label = "TRACK" },     -- (v52) shorter: the row has to fit the 620 px box
-    -- (v52, Schizo 02:57: Square opened the game's Boss Rush screen) play / stop on the pad = L2 + R2 together
+    -- (v52: Square opened the game's Boss Rush screen) play / stop on the pad = L2 + R2 together
     { kb = { { "hud_key", "M" } },                      pad = { { "hud_trigger", "L2" }, { "hud_trigger", "R2" } },      label = "BOTH PLAY/STOP" },
 }
 
@@ -597,7 +559,7 @@ M.MUSIC_KEY_GROUPS = {
 -------------------------------------------------------------------------------
 M.BG_TIERS = { "d1", "d2", "d3", "d4", "d5", "omega" }
 M.BG_LAYERS = { { "L0_sky", 0.03 }, { "L1_far", 0.08 }, { "L2_mid", 0.18 }, { "L3_near", 0.40 }, { "L4_fx", 0.70 } }
--- (v50, Schizo 10-25 01:43 "the parallax effect needs to be much stronger, it's hardly noticeable"): amplitude 24 -> 90 (the
+-- (v50, the parallax effect was hardly noticeable): amplitude 24 -> 90 (the
 -- near layer now travels ~125 px instead of ~6), every layer is oversized by its own travel (no edge can show), a faster drift
 -- and the row change glides the layers over instead of jumping
 M.BG_VER, M.BG_AMP, M.BG_FADE = "v02", 90, 0.4
@@ -762,7 +724,7 @@ local function buildStages(D, TIERS)        -- (v60) the menu build split into s
         end
     end
     local u = { w = w, rows = {}, tree = tree, canvas = canvas }   -- (v64) tree / canvas kept for the invite popup
-    -- (v49, user 10-18 14:20 "the SP menu is still translucent or influenced by the menu below": Hard mode tints the
+    -- (v49, the SP menu looked translucent: Hard mode tints the
     -- game's backdrop red, and it showed through on the right) our own opaque backdrop, back-most: nothing of the Boss
     -- Challenge screen underneath shows any more
     u.base = fill(tree, canvas, "SP_Base")
@@ -811,12 +773,12 @@ local function buildStages(D, TIERS)        -- (v60) the menu build split into s
         r.name:SetText(FText(D[d].name:upper()))
         r.sub = text(tree, canvas, "SP_RowSub" .. d, 142, y + 58, 17, 0, { spacing = 110, font = M.LIGHT_FONT })
         r.icons = {}
-        -- icon slots (user 17:48): the 5 outfit variants first, a gap, then the music tracks, and the "?" mystery
+        -- icon slots: the 5 outfit variants first, a gap, then the music tracks, and the "?" mystery
         -- reward last on the far right. Columns line up across all rows.
         local slots = {}
         -- (v30) top line: the 4 colourways (the 4th = the signature finish: gold double frame + star), then music;
         -- second line, right under each colourway: its accessory version (Omega: + Omega Prime)
-        -- (v32, user 10-17 02:12) top line = the 4 standard colourways, all alike; second line = the 4 SPECIAL
+        -- (v32) top line = the 4 standard colourways, all alike; second line = the 4 SPECIAL
         -- (accessory) versions, all drawn with the special artwork (double frame + star) in the row's colour
         for k = 1, nOut(d) do slots[#slots + 1] = { kind = "outfit", col = k - 1, gap = 0 } end
         for k = 1, nAcc(d) do
@@ -832,9 +794,9 @@ local function buildStages(D, TIERS)        -- (v60) the menu build split into s
         for k, sl in ipairs(slots) do
             local x = ICON_X + sl.col * ICON_GAP + sl.gap * 18
             local sz = sl.kind == "mystery" and ICON_S + 8 or (sl.sig and ICON_S + 4 or ICON_S)
-            -- (v31, user 10-14 03:53: the accessory line touched the selection frame) both lines sit higher and the
+            -- (v31: the accessory line touched the selection frame) both lines sit higher and the
             -- accessory line is smaller: top line y+18, accessory line y+62 (ends ~y+94 of a 112 row)
-            local iy = sl.line == 2 and y + 56 or y + 12   -- (v34, user 10-17 03:26) both lines centred in the row band
+            local iy = sl.line == 2 and y + 56 or y + 12   -- (v34) both lines centred in the row band
             if sl.line == 2 then sz = sz - 8 end
             local im = image(tree, canvas, "SP_Icon" .. d .. "_" .. k, x - (sz - ICON_S) / 2, iy - (sz - ICON_S) / 2, sz, sz)
             local track = sl.kind == "music" and M.TRACKS[d] and M.TRACKS[d][sl.col - nOut(d) + 1] or nil
@@ -912,7 +874,7 @@ local function buildStages(D, TIERS)        -- (v60) the menu build split into s
         u.dLines[i] = text(tree, canvas, "SP_DLine" .. i, PANEL_X + 30, PANEL_Y + 84 + (i - 1) * 34, 18, 0)
         setColor(u.dLines[i], { 0.80, 0.83, 0.90 })
     end
-    -- (v32, user 10-17 02:12) music player: pick any unlocked track (full versions) with [A] / [D], [M] plays / stops;
+    -- (v32) music player: pick any unlocked track (full versions) with [A] / [D], [M] plays / stops;
     -- the box always shows the selected track and what is playing now
     -- Compact audio card fills the gap between unlock notices and the music player.
     u.audioBox=image(tree,canvas,"SP_AudioBox",PANEL_X,350,PANEL_W,108)
@@ -935,7 +897,7 @@ local function buildStages(D, TIERS)        -- (v60) the menu build split into s
     u.mTitle = text(tree, canvas, "SP_MTitle", MX + 28, MY + 48, 22, 1, { font = M.TITLE_FONT, spacing = 0, shadowOff = 2 })
     u.mCount = text(tree, canvas, "SP_MCount", MX + 30, MY + 92, 15, 0)
     u.mNow = text(tree, canvas, "SP_MNow", MX + 30, MY + 124, 16, 0)
-    -- (v46, user 02:55 "add some kind of track playing progress bar"): thin bar + time, fed by the voice helper's
+    -- (v46, a track progress bar): thin bar + time, fed by the voice helper's
     -- Announcer\musicpos.txt ("<pos> <dur>") through M.setProgress (main.lua polls it while the menu is up)
     u.mBarX, u.mBarW = MX + 30, MW - 190
     u.mBarBg = image(tree, canvas, "SP_MBarBg", u.mBarX, MY + 163, u.mBarW, 3)
@@ -947,7 +909,7 @@ local function buildStages(D, TIERS)        -- (v60) the menu build split into s
     u.mTime = text(tree, canvas, "SP_MTime", MX + MW - 148, MY + 154, 13, 0, { spacing = 60 })
     u.mTime:SetText(FText(""))
     u.hint = text(tree, canvas, "SP_Hint", 96, 1006, 16, 0, { spacing = 40 })    -- (v40) smaller: the pad buttons made the line ~50 % longer
-    -- (v40, playtest 15:51 "gamepad controls displayed in the menu"): pad buttons next to the keys. Select / start /
+    -- (v40, playtest: show the gamepad controls in the menu): pad buttons next to the keys. Select / start /
     -- back work on a pad through the game's own list; (v42) the music picker reads LB/RB/Y through the voice helper.
     u.hint:SetText(FText(""))                                                       -- (v43) glyph row instead of text
     -- (v45) thin fade line over the control row, in the selected tier's colour (like the line under the title)
@@ -1079,7 +1041,7 @@ function M.update(sel, D, TIERS, bossInfo)
             if not ok then log("menu: build failed: " .. tostring(u)); return end
             ui = u
         else
-            -- (v60, Schizo 10-30 22:58 "make the menu snappier and eliminate the freeze"): the build (170-270 ms in one
+            -- (v60, a snappier menu without the freeze): the build (170-270 ms in one
             -- frame) runs as stages, ~12 ms of work per frame; the next frame carries on by itself
             if not M.bld then
                 local okS, st, S = pcall(buildStages, D, TIERS)
@@ -1410,7 +1372,7 @@ function M.fanfare()
     setColor(ui.newBig, { 1.0, 0.85, 0.25 }); setColor(ui.newSmall, { 1, 1, 1 })
     for _, it in ipairs(items) do if it.ic then it.ic.revealing = true; iconLit(it.ic, false); setImg(it.ic.im, it.ic.sil and { 1, 1, 1 } or { 0.16, 0.17, 0.20 }, 0.95) end end
     local t0, gen = os.clock(), animGen
-    -- (v30, user 10-14 03:42) one icon at a time: each reveal finishes before the next starts, and the banner's
+    -- (v30) one icon at a time: each reveal finishes before the next starts, and the banner's
     -- second line names the reward being revealed ("2 / 5  -  Outfit: ...")
     local STAGGER = #items <= 12 and 2.5 or math.max(1.2, 28.0 / #items)     -- (v32) slow enough to read each name
     local DUR, HOLD = math.min(0.9, STAGGER - 0.1), 3.0
@@ -1496,7 +1458,7 @@ function M.musicStep(delta)              -- [A] / [D]: select the previous / nex
     return M.playingId
 end
 function M.musicToggle()                 -- [M]: play the selected track, or stop
-    -- (v53, Schizo 03:11 "L2/R2 together do not pause the track"): stop is SILENCE now (was: back to the menu theme,
+    -- (v53, L2/R2 together did not pause the track): stop is SILENCE now (was: back to the menu theme,
     -- which sounded like nothing happened); playing again starts the selected track over (the helper has no pause)
     local list = M.unlockedTracks()
     if M.playingId or #list == 0 then M.playingId = nil; M.musicSilent = true; lastFull = -100; return nil end
@@ -1520,7 +1482,7 @@ function M.warn(t)
         pcall(function() ui.tag:SetText(FText(t)); setColor(ui.tag, { 1.0, 0.32, 0.25 }, 1.0) end)
     end
 end
--- (v64, Schizo 11-01 04:03 'a popup so you can just select a player to invite') the co-op invite popup over the right
+-- (v64, a popup to pick a player to invite) the co-op invite popup over the right
 -- side: M.invitePopup(list, hint) shows it, list = { { name =, tag = (e.g. "IN STELLAR BLADE"), lit = true/false }, ... }
 -- (9 at most, numbered 1-9), hint = the key line at its foot; M.invitePopup(nil) hides it. Built on first use into the
 -- menu's own canvas (keyboard only: the menu lets mouse clicks through to the game's screen).
@@ -1575,7 +1537,7 @@ function M.invitePopup(list, hint, title)
     M.popupOn = true
     return true
 end
--- (v65, Schizo 11-01 'optional cpu controlled co-op partner ... toggle on the SP menu') the T hint's label shows the Tachy
+-- (v65, the optional AI co-op partner is toggled on the SP menu) the T hint's label shows the Tachy
 -- partner's state; main.lua calls this while the menu is up (the label is the hint row's last text)
 -- (online) a guest following a host sees the label TACHY PARTNER  SET BY HOST
 function M.tachyHint(on, guest)
@@ -1604,7 +1566,7 @@ function M.hide()
     if ui and valid(ui.w) then safe("menu hide", function() ui.w:SetVisibility(1) end) end
 end
 function M.visible() return shown end
--- (v68, Schizo 01:20 / 01:27: A on the CO-OP menu reached the game's list underneath and opened its start popup) the CO-OP
+-- (v68: A on the CO-OP menu reached the game's list underneath and opened its start popup) the CO-OP
 -- menu takes the pad / keyboard focus onto our own widget while it is up, so the game's list can't hear A / Cross
 function M.grabFocus(pc)
     if not (ui and ui.w and valid(ui.w)) then return false end
@@ -1636,7 +1598,7 @@ function M.setProgress(pos, dur)
 end
 
 -------------------------------------------------------------------------------
--- (v47, Schizo 10-24 06:55) LOADING SCREEN for the arena load-in: the tier's background (sky, far and mid layers, darkened), a
+-- (v47) LOADING SCREEN for the arena load-in: the tier's background (sky, far and mid layers, darkened), a
 -- tier-coloured NOW LOADING title, the difficulty and arena name and a thin progress bar. Built fresh after each map load
 -- (viewport widgets don't survive a load), above everything (z 950). main.lua raises it at the map load and lowers it once
 -- Eve stands on the arena floor; a 20 s safety timer lowers it in any case.
@@ -1645,7 +1607,7 @@ local ld, ldGen = nil, 0
 function M.loading(on, info)
     ldGen = ldGen + 1; local gen = ldGen
     if on then
-        -- (v57, active test 10-26 15:39 crash UE4SS+0x71b7df at the arena load-in, last crumb "loading bg" inside ClientRestart): the
+        -- (v57, active test 10-26 crash UE4SS+0x71b7df at the arena load-in, last crumb "loading bg" inside ClientRestart): the
         -- loading screen's shade went through the icon cache, which still held "menu_shade_bottom.png" imported with the menu widget
         -- (built 7 s earlier) as its outer; the map load freed it with the menu, and valid() read the freed texture. Start clean.
         tex = {}
@@ -1669,7 +1631,7 @@ function M.loading(on, info)
                 local im = StaticConstructObject(cls("/Script/UMG.Image"), tree, FName("SP_LdBg" .. i))
                 place(canvas:AddChildToCanvas(im), -38, -22, 1997, 1124)
                 safe("loading bg", function() im:SetBrushFromTexture(tx, false) end)
-                setImg(im, { 0.62, 0.62, 0.66 }, 1.0)      -- (v48) brighter: Schizo saw 'just a black screen'
+                setImg(im, { 0.62, 0.62, 0.66 }, 1.0)      -- (v48) brighter: it looked like a plain black screen
             end
         end
         local shade = fill(tree, canvas, "SP_LdShade")
@@ -1788,7 +1750,7 @@ function M.syncOutfits()
         return
     end
     local body = "[\n" .. table.concat(entries, ",\n") .. "\n]\n"
-    -- (v48, Schizo 10-24 "Vanguard suit only shows one entry in the CNS menu even though I've unlocked several"): DekCNS reads
+    -- (v48, 10-24: the Vanguard suit showed one CNS entry with several unlocked): DekCNS reads
     -- each .dekcns.json ONCE per game session (its outfit cache, UseOutfitCache - its own setting, not ours to change), so a
     -- list rewritten after a win only shows after a game restart. The first list of the session is remembered; a later,
     -- different list marks the rewards "stale" and the unlock splash says so.
@@ -1821,7 +1783,7 @@ function M.init(e)
     end)
     pcall(function() local f = io.open(DIR .. "\\no_staged_menu.txt", "r"); if f then f:close(); M.STAGED = false; log("menu: no_staged_menu.txt -> one-frame build") end end)
     M.load()
-    -- (v49, Schizo 10-24 "a nexus zip that starts with progress reset") the 0.1.3 release carries reset_progress_013.txt:
+    -- (v49, 10-24: a Nexus zip that starts with progress reset) the 0.1.3 release carries reset_progress_013.txt:
     -- on its first start the old progress and run history are moved aside (progress_before_013.txt, sp_state_before_013.*)
     -- and the player starts fresh. Done once: the new progress records progress_reset_013=1, the marker file is removed.
     pcall(function()

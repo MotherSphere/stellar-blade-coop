@@ -1,21 +1,13 @@
 -- Copyright (C) 2026 MotherSphere and the Stellar Blade Online contributors
 -- SPDX-License-Identifier: LicenseRef-SBO-1.0-or-later
 -- SBO License 1.0 or later, in LICENSE and at github.com/MotherSphere/stellar-blade-coop; NOTICE adds a permission.
--- Survival Protocol's announcer.lua at sp-port-base (2e9967b), loaded by online/modes/sp/legacy/host.lua; unchanged apart from this header
--- and its fonts: Stellar Blade's own HUD faces (Bold for text, the area banner's FRAHV_1_Font for headlines).
--- announcer v13: Tachy DOWN / BACK notices slam in at the centre (scale punch, hard strobe, shake, sound sting), red / green-gold.
--- announcer v12: separate saved SP music and added-sound volume presets.
--- announcer v11: quieter SP music and brief partner-notice flash/shake.
--- announcer v10: larger hazard-area partner notices that slide into a side countdown.
--- announcer v9: persistent recovery countdown in small left-side notice.
--- announcer v8: small left-side Tachy notices below modifiers.
--- announcer v7: compact partner notices above the combat view.
+-- Survival Protocol's announcer.lua at sp-port-base (2e9967b), loaded by online/modes/sp/legacy/host.lua; unchanged apart from this header,
+-- its comments (their version history, AI tool names and chat quotes removed) and its fonts: Stellar Blade's own HUD faces (Bold for
+-- text, the area banner's FRAHV_1_Font for headlines).
+-- Version history: see Survival Protocol's repository at sp-port-base (2e9967b).
 --[[
-  announcer v6 (10-31, laptop Claude; Schizo 10-30 23:20 passing on a player's Nexus suggestion: "the status modifier widgets are
-  positioned too low, which obstructs Eve's view ... place it up there", "make sure they don't get in the way of the boss bar"):
-  the run-modifier panel moves from the middle-left (y 640) to a compact card in the top-left corner (y 36), kept left of
-  x ~1000 of 3840 so it never reaches the boss bar (top centre); smaller type (name 26, lines 22), a smaller icon (84) and a
-  faint dark plate behind each modifier so it reads over bright floors. The old place: mods_midleft.txt in the RoguelikeMode folder.
+  The run-modifier panel is a compact card in the top-left corner. The old middle-left place: mods_midleft.txt in the
+  RoguelikeMode folder.
 
   RoguelikeMode announcer: on-screen splash text + wave counter + announcer voice.
 
@@ -512,7 +504,7 @@ function A.tachyNotice(title, detail, persistent)
     h.tachyTitle:SetRenderOpacity(title=="" and 0 or 1)
     h.tachyDetail:SetRenderOpacity(title=="" and 0 or 1)
     if title=="" then return end
-    -- (v13, Schizo 11-11 'needs to be flashier and more attention grabbing'): the notice slams in at the centre - 2.6x
+    -- (v13, the notice made flashier): the notice slams in at the centre - 2.6x
     -- scale punching down to 1.5x with an overshoot, a hard white / colour strobe, a strong decaying shake and a sound
     -- sting - holds there, then shrinks back to 1x on its way to the side (down) or fades (back). DOWN is red, BACK green-gold.
     local down = title:find("DOWN") ~= nil
@@ -590,7 +582,7 @@ function A.splash(big, small, color, dur, hold, frantic)
     animateSplash(dur or 2.4, hold, frantic)
 end
 
--- (v4, user 10-18 13:19 "the arena entry splash looks bizarre, shaky and unfinished - needs to be sleeker and exciting")
+-- (v4, the arena entry splash looked shaky and unfinished: it must be sleeker)
 -- A.intro: a cinematic stinger with no random shake. A dark strip opens from the centre line, two gold rules draw outwards,
 -- the headline glides in from the left and locks with one glow flash, the subtitle rises in under it, a light sweep
 -- crosses the strip; on the way out the headline glides on to the right and the strip closes.

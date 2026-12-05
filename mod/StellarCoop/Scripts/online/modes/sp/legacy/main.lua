@@ -1,338 +1,8 @@
 -- Copyright (C) 2026 MotherSphere and the Stellar Blade Online contributors
 -- SPDX-License-Identifier: LicenseRef-SBO-1.0-or-later
 -- SBO License 1.0 or later, in LICENSE and at github.com/MotherSphere/stellar-blade-coop; NOTICE adds a permission.
--- Survival Protocol's main.lua at sp-port-base (2e9967b), loaded by online/modes/sp/legacy/host.lua; unchanged apart from this header, the RL_ONELOOP line and the edits marked (SBO port): the UE4SS 3.x timer branch removed, zone events sent through RL_ZONE.allowed and one guarded zone_event, SP's comment that named the blueprint library's zone event function with a dot reworded.
--- main lua493 (12-03, night run, SP tidy) = lua492 + a raid's end names the raid boss fight, not a wave: a lost raid logs 'RAID boss fight lost (<why>)' instead of 'Eve died on wave 19' and its fail screen says 'Raid boss fight lost' instead of 'Reached wave 19 / 20'; a won raid's splash says 'Raid boss defeated' instead of '<tier> survived - 20 waves'. sbo-result.txt is unchanged (waves=19 or 20, kind=raid).
--- main lua492 (12-03, night run, SP tidy) = lua491 + TITLETRACE and RUNTRACE lines are written only with debugflag 'trace' (debugflags.txt). Without it they filled UE4SS.log at about 20 lines a second. AUTOTEST and beta builds no longer turn RUNTRACE on. The crash crumbs (crumbs.txt) are unchanged.
--- main lua491 (12-03, desktop Claude, SBO milestone 4 step 11) = lua490 + a raid runs: sbo v4 arms a kind=raid request like any run of its tier (the same stage, the same lock rule). At GET READY (EVE in the arena) rlRaidBegin moves the counter to the gate wave 19 and starts the final boss phase alone (PB2 of the boss rlChooseBosses drew for the tier, rlStartBossPhase through CreateSBZoneEvent; log 'RAID: tier <t> final boss <key> alone'). The stage's waves start natively only when the starter enemy dies (its EventOnDead runs RL<n>_ZE_StartWaves, a 3 s ZonePhaseEvent of RL<n>_Phase_001). While the raid runs SP's own wave phase starts are refused ('RAID: wave phase <alias> not started'), RL_AE_KillMobs is not sent because it would kill the starter (the boss bodies are force-killed instead; 'RAID: RL_AE_KillMobs not sent') and the stall guard is off. A wave phase notice during the raid means the starter died: the raid ends as a loss (log 'RAID LOST: wave phase notice <signal>'), its result says ended=fail, final=0, kind=raid and why=waves. The final boss's kill is the run's win: its result says final=1 and kind=raid. A raid records nothing in SP's menu (log 'SBO mode: raid, not counted (<kind>)'). Without kind=raid nothing changes.
--- main lua490 (12-03, desktop Claude, SBO milestone 4 step 11) = lua489 + sbo v3 reads kind= in coop-sp-request.txt (none or raid; any other value refuses the request) and writes kind=raid into sbo-result.txt for a raid request. A raid (the tier's final boss alone) is refused at the pre-hook and at ClientRestart with why=raid (log 'SBO mode: result <run> quit (raid)'): the stage's waves start natively from SP's pak and SP has no proven way to hold them, so nothing is played. spmenu v73 writes raid=<t>|<open>|<char id>|0|0|<hp>|<atk>|<name> lines for the tiers in M.RAID_BOSSES, which is empty until each raid boss's CharacterTable id is read from the game's data: no raid= line is written today. Without SBO nothing changes.
--- main lua489 (12-03, desktop Claude, SBO milestone 3 step 11) = lua488 + spmenu v72 writes SBO's world tier lines (world=1, wtier= and wboss= for tiers 1-3) into sbo-catalogue.txt. Without SBO nothing changes.
--- main lua488 (12-03, desktop Claude, SBO milestone 1 task P1) = lua487 + SBO mode arms a Boss Challenge SBO started natively from the co-op save (SP's menu never opened): the LoadMap pre-hook calls rlSboStart, which arms the run from SBO's coop-sp-request.txt (rlRunArmedBy "sbo"; tier 1-5 = that difficulty, 6 = difficulty 5 as Omega) by SBO mode's lock rule (menu.unlocked(t, true), Omega = D5 cleared, a guest on any tier), with no standalone lock (lua190) and no "collect everything" Omega gate (log 'SBO mode: start <run> tier <t> role <r>'). Refused: no request, a run with a result, a request seen at an earlier map load (rlSboSeenRun, set at every ClientRestart with SBO installed: a request left by a crash is seen at the title's ClientRestart and never arms a later load; a request left by a failed start is armed by the next load's pre-hook before that load's ClientRestart sees it, so SBO removes it after a refused start), a tier locked for a solo or a host (log 'SBO mode: start not armed (<why>)'). A refusal SBO waits for (a locked tier at the pre-hook, a stage that plays another tier at ClientRestart) writes sbo-result.txt with ended=quit and why=<locked|stage> (rlSboRefuse, sbo v2 refused_text; log 'SBO mode: result <run> quit (<word>)'). An SBO start that lands on a world outside SP's stage table (the title, a co-op save outside the stage worlds) is no run and keeps no difficulty (log 'SBO mode: map <world> is no stage world -> not a run'). Story worlds share stage names (the Xion camp's co-op save is E04, D1's stage), so SBO writes its request after its reload, right before its start. The pre-hook calls rlSboStart through pcall: an error there logs 'SBO mode: start check failed (<error>)' and the rest of the pre-hook runs. spmenu v71 writes sbo=1 and tier=<t>|<open 0/1>|BC_RL_D<t>|<name> lines into sbo-catalogue.txt (menu.init gets tiers = DIFFICULTIES). Without SBO, under AUTOTEST or with SBO's DLL off nothing changes. + task P2 (the way back to SBO): rlSboRun is true from the ClientRestart of a run map SBO's start armed until the ClientRestart of the next story map. In such a run the win sends no FinishBossChallenge zone event 32, so no results screen comes (log 'SBO mode: no finish event - SBO brings EVE back'). The death screen shows 'Returning to Stellar Blade Online', arms no 25 s auto-exit and hides the kept Exit button (its press leads to the title; the death screen hooks are off since lua99). SP's leave (ESC on the death screen) calls no FinishExistBossChallenge: it writes the quit result when the run has none yet (a death wrote fail) and waits (log 'SBO mode: leave (<why>) - waiting for SBO to bring EVE back'). The revive path fails the run (rlRunFailed, unless the death screen did) and calls no FinishExistBossChallenge. On LOBBY in passing (SBO's reload) SP's menu curtain, the Retry window and the title's census stay off. The first story map after an SBO run runs the arena census (census, full garbage collection, census): a world named like the run map, other than the loaded map's own world, is the old arena. It sets rlArenaLeaked with the RESTART REQUIRED splash (log 'SAFETY NET: the old arena (<map>) is still in memory after SBO's reload - SBO's next start is refused until a restart'). rlSboStart then refuses a fresh request with why=restart (benchflag nosafety skips it). P2 fix 1: a same-world respawn in the arena (the pawn watch's ClientRestart) is no map load: rlSboRun stays true and no census runs there. P2 fix 2: the default ClientRestart hook passes no why on every possess. The census check now compares the map load count with rlSboRunLoad (set with rlSboRun at the run map): a ClientRestart with no map load since the run map keeps rlSboRun. + task P3 (co-op over SBO's link): in SBO mode coopmenu v17 runs SP's co-op on sbonet.lua v1 (two relay files with SBO, spnet.dll never loaded). GET READY then builds no partner Eve (log 'CO-OP: partner Eve off (SBO mode)').
--- main lua487 (12-02, desktop Claude, P1 fixes of SP_FIXUP_TRIAGE Step 1) = lua486 + one mover gate (G08 fixes 1-2, G10 fix 2): rlWarpToEve gives true or false with its reason (dead, boss, skill, battle, downed, busy, move) and logs 'WARP REFUSED <tag> <class>: <why>' once per body, reason and 10 s (busy only as the crumb 'warp busy <tag>'); a busy shimmer slot (hazards v64 H.warpBusy) refuses before the move; the rim, track, gate fall, still, stray and air brings count and log only real moves; the Rusher blink goes through it (10-30 m out, 8-12 s apart, 2 s after a refusal) with a 'TIER BLINK wave <w>' count line at the next wave's count; INVISIBLE FIX logs 'kept showing' when rlRemoveAlive refuses a living enemy; sfx_warp at most once per 3.0 s (hazards v64) + Royal Guards (G15 fixes 1-4a): rlBossMatch puts RL_BOSS_EXTRA_MATCH first, so ^CH_NPC_Rael_ is RoyalGuards' pattern #1 again (lua470 keeps only pattern #1 after 20 s, which had switched off BOSS FROZEN, HP HOLD, SLIVER HOLD and the boss exemptions for the pair); every Rael of the boss batch goes into bossBodies and gets rlBossNudge; rlBiEverSkill (IsRunningSkill at any distance, never IsBattle alone) sits next to the 12 m rlBiFought (rlBiMarkFought, rlBiResetRun); on a Royal Guard wave a Rael with neither flag is nudged again at most once per 30 s with a 'BOSS ROYAL NO-ENGAGE' line instead of lua441's 40 s kill; the Royal Guard kill logs 'BOSS ROYAL FROZEN' first; BOSSDIAG shows skill=; rlBossHpProbe returns rlBossHpBar's value from one ProgressBar pass, which rlBossHpHoldTick uses on Royal Guard waves (the BOSSHP line every scan, step hold) + gate-wave counter lag (G07 cause 1, fix 1, fix 6's log): the native clear of gate wave 9 or 19 with the counter one behind moves it on through rlSkipToWave(w, why, true) (a native skip is no longer refused), which arms the boss gate through rlWatchWaveClear; a repeat start notice logs 'NATIVE PHASE START wave N again - ignored (target T)'; NATIVE WAVE COUNT tries at 2.5, 4.5 and 8.0 s through rlNativeCountable, which also counts a never-engaged unaware arrival (IS 1, not downed) and tests death with rlIsDeadNow. + STALL GUARD holders (G07 fixes 2-3): LAST STRAGGLER moves a holder only through rlWarpToEve (at most 3 accepted warps; a refused or downed body is never moved; the old 4th-try retire is gone); an accepted holder that never runs a skill 10 s after arriving as the last body gets RL_AE_KillMobs 3 times; a last body more than 12 m from Eve gets the '1 ENEMY LEFT' notice with its distance every 15 s and after 60 s the line 'LAST STRAGGLER wave <w>: <class> held the wave <s> s as the last body (<reason>)'; both kills of a living body (that far last body, an untagged holder that never fights) are an in-place rlForceKill(c, why, true) behind debugflag stragglerkill; an empty tagged scan looks again without the RL_Mob tag ('no tagged enemy, <n> untagged bodies hold the wave'); the empty-arena check runs again every 15 s instead of once per wave; the IS 1, OMEGA ZONE and FORCEKILL retire lines say 'retire refused (alive), kept' when rlRetireBody refuses a living body. + boss watchdog notices and the passive guest watchdog (G07 fixes 4 and 5b): a following guest's boss watchdog (rlCoop.follower) no longer retries or re-picks; it logs 'BOSS WATCHDOG: waiting, the host's line drives the boss (slot <n>)' once and moves its clock on; coopmenu v16 stamps rlCoopPBAt[slot] when the host's PB1 or PB2 alias comes (cleared at each run start); 60 s after that stamp with no boss (counted from the last unpause) the guest gets one 'BOSS DELAYED' notice with its log line; a boss phase held back by living wave bodies logs '<n> living wave bodies hold the arena - no retry while they live' with one 'BOSS DELAYED' notice; each rlRepickBoss give-up (re-picked twice, no pool, no other boss) shows 'BOSS DID NOT ARRIVE' (the no-pool exit now logs too). + death and gravity (G13 fixes 1-4): rlSeedEveGravBase reads Eve's real GravityScale into rlEveGravBase at run loops start (before rlFallGuard), so Moon Walker or Featherweight rolled while LOW GRAVITY is up no longer takes the lowered value as its base (x0.39 of the real gravity for the rest of the run); rlRunLastWave (set at the wave count and in rlSkipToWave, cleared by startDeathWatch) keeps the death watch on after a resetRun inside the run ('left the arena'); rlRunFailed holds the run-end half of onEveDied (record, SBO result, fail screen) with the wave from before such a reset; a same-world respawn during a run (the pawn watch passes 'respawn', rlRespawnFails) logs 'RUN FAILED: Eve respawned in the arena on wave <n>' and fails the run with no FinishExistBossChallenge; a failed ESC try no longer cancels rlDeathAutoExit's 25 s exit; 8 s after a third try with no map load rlDeathLeave frees ESC again ('death screen: 3 tries, no map load - ESC and the auto-exit work again'); the death screen puts the focus on the kept Exit button for the pad ('death screen: focus on the Exit button'). + final check: the reset 8 s after a third failed death-screen try also calls rlDeathAutoExit, so the 25 s auto-exit comes back for a pad player (gamepad parity). + polish: a confirmed run map clears rlRunLastWave; STALL GUARD keeps a far last body that ran a skill during its clock ('-> kept'); STALL GUARD's 60 s and 10 s clocks count from the last unpause; Settled 13 named constants RL_BLINK_MIN_M, RL_BLINK_MAX_M, RL_BLINK_GAP_MIN_S, RL_BLINK_GAP_MAX_S, RL_BLINK_RETRY_S, RL_NATIVE_COUNT_LATE_MS and RL_STALL_UNTAGGED_LOG_S (same values); resetRun clears the Rusher blink counts; INVISIBLE FIX logs rlRemoveAlive's error instead of '-> removed'; the death screen's Exit focus line reads HasKeyboardFocus after SetFocus ('(focus=true)'); rlBossHpHoldTick calls rlBossHpProbe through pcall; the re-pick 8 s after the 4th boss retry skips a following guest; 'BOSS DELAYED' says '1 enemy'; 'BOSS ROYAL FROZEN' says 'both Raels' only with two alive.
--- main lua486 (12-02, desktop Claude) = lua485 + SBO mode: sbo.lua (v1, next to this file) reads Stellar Blade Online's request and bought list in Mods\StellarCoop\ and writes SP's result; spmenu v70 makes the rewards an owned set (earned or bought), keeps SBO runs in their own sbo_* counts and writes the reward catalogue; with SBO installed (StellarCoop.dll there, plus "StellarCoop : 1" in mods.txt or enabled.txt in its folder with no "StellarCoop : 0" line; a BOM in mods.txt ignored) a run map arms the run SBO asked for (log 'SBO mode: armed <run> tier <t> role <r>'). The armed run's sub-boss win and clear go to the sbo_* counts (sbo_subwins_<d>, sbo_clears_<d>, sbo_final_clears; a guest's clear counts only on a tier open for them at the start); a death raises only best_<d>, as in a standalone run. The clear, the death or the next map load (a quit) writes sbo-result.txt once (log 'SBO mode: result <run> <ended>'). With SBO installed a run map SBO did not arm (a refused request, the Retry hop) records nothing (log 'SBO mode: run not armed, not counted'). SP's title entry stays hidden with SBO installed. A press on it opens nothing whichever slot has the focus (log 'SBO mode: title entry off (SBO installed)' once per map; installed() is read once per map load). SP reads SBO's <name>.tmp when <name> is missing. A failed write of SP's .tmp or a failed rename is logged with its reason ('sbo: could not write ...' or 'sbo: could not rename ...'). Without SBO nothing changes. SBO UE4SS (UE4SS v4.0.0 with SBO's UE4SS.dll: Git SHA 9a61a393, or 4c8e4f4d from SBO's tools/ue4ss_build.py) is a supported build: the log names it and the menu shows no UNKNOWN UE4SS warning (RL_UE4SS_BUILDS). The one-loop timers stay on 08a0733 only. rlBossActor is dropped with rlBoss once that boss is dead or gone: UE4SS v4 compares UObjects by address, so a body built later at the freed address matched it. A boss still alive stays. The object registry drops an invalid address and clears rlBossActor when it holds that address. The title setup reads the same per-map installed() (rlSboInstalled) with no log line.
--- main lua485 (11-13 02:35, desktop Claude, Schizo 02:28 'I want full co-op if it's busted it's busted and I'll receive bug reports') = lua484 + co-op phase 2 ON for players: the partner Eve (lua457-467 puppet, driven by the partner's 'pe' stream) is built at GET READY whenever two players are linked (debugflag coopprobe still forces it), and is hidden while no partner is linked; coopmenu v15 turns follower mode on by default (the guest's waves follow the host's phase events; debugflag nocoopfollow turns it off).
--- main lua484 (11-13 01:55, desktop Claude, Schizo 01:44 FIND GAMES closed itself) = lua483 + rlBlockedEscAt when the helper is asked for the Esc that closes a blocked start popup (coopmenu v12 ignores that Esc; it was taken as BACK).
--- main lua483 (11-13 01:40, desktop Claude, Schizo 01:36 'when I select host the boss rush menu is briefly visible before switching back') = lua482 + while a blocked start popup is being closed (Esc from the helper) the SP menu stays up (it stepped aside for ~1 s, showing the game's screen).
--- main lua482 (11-13 01:40, desktop Claude, Schizo 01:27 / 01:28: a blocked start left the game's popup up - the SP menu stepped aside and the Boss Rush warning showed) = lua481 + a blocked start popup stays invisible and is closed with a real Esc tap from the audio helper (helper v14), so the SP menu comes straight back; with coopmenu v7 the CO-OP menu's A / Cross no longer reaches the game's list at all. WAIT FOR A PLAYER says so on screen (splash + header).
--- main lua481 (11-13 01:25, desktop Claude, Schizo active test 01:20 'Selecting search for game automatically launched into the game. Likely because X/A button is bound to the same selection for the SP menu') = lua480 + the game's start popup is CANCELLED, not auto-confirmed, while the CO-OP menu is open, for 1 s after it closes, or while WAIT FOR A PLAYER holds the list (coopmenu v6 sets rlCoopPopClosedAt / rlCoopGateOn). Log 01:19:09-10: the A that picked FIND GAMES also opened the game's start popup and rlAutoStart confirmed it.
--- main lua480 (11-13 01:20, desktop Claude, Schizo active test 01:12 'Stalker is down to a sliver of health but isn't dying') = lua479 + BOSS SLIVER HOLD: a boss bar under 1.5 % (left to the game since lua476) that is still there after 45 s gets the BOSS HP STUCK kill (pulled next to Eve, RL_AE_KillMobs, 3 tries). The game finished Raven itself at 0.010 after 43 s (lua476's case), so 45 s leaves the game its chance first.
--- main lua479 (11-13 01:00, desktop Claude, Schizo active test 00:48 'The game is still dragging downed enemies toward Eve I want that disabled') = lua478 + a body counts as DOWNED (no move / warp / activate toward Eve) when it is at InteractionState 1 after it was seen standing (IS 0) in this life - before, only bodies the fight tracker had marked 'aware' counted, so a body knocked down before that mark (wave-3 Swarmer 00:42:19 moved 3.8 m at IS 1) was still pushed at Eve. Never-engaged unaware arrivals (IS 1 from the start) are still brought in. Players only; the autotest is unchanged. + hazards env.down (hazards v63: Volatile Foes blasts when an enemy goes down - Brutes never register as dead).
--- main lua478 (11-12 22:10, laptop Claude, boss cycle) = lua477 + the autotest's 4 follow-up kill pulses (250-1000 ms after 'AUTOTEST: kill wave w') stop once the wave count has moved on (D5 run 23, 21:34:10: a follow-up pulse for wave 9 landed 1 s after Tachy's boss wave 10 arrived - 'zone event w10 RL_AE_KillMobs' - and the game started phase 11 at once = the 'boss phase skipped' cases (Tachy, Royal Guards, Abaddon) were the autotest's own pulses, not a player issue).
--- main lua477 (11-12 21:45, laptop Claude, boss cycle) = lua476 + BOSS LEFT OVER leaves a boss alone when the game started the next phase within 20 s of the boss wave (D5 run 23, 21:34:10: Tachy's wave 10 and the game's phase 11 started in the same second, so she was never fought, and lua474 pooled her 30 s later - the player would have lost the boss fight; seen before with Abaddon (D1 run 1) and the Royal Guards (D4 run 20, 21:05:36)). Such a boss keeps fighting into the next waves, logged as BOSS SKIPPED BY GAME.
--- main lua476 (11-12 21:05, laptop Claude, boss cycle) = lua475 + BOSS LOW HOLD leaves a bar under 1.5 % alone (D5 run 23, 20:43:52-20:44:25: Raven sat at 0.010 for 43 s and the game finished her itself; the hold logged every 3 s because HP STUCK never acts below 1.5 %). lua475's boss pick proven 20:46:44 (Corrupter Pack: BOSS CH_M_NA_07_02, run won).
--- main lua475 (11-12 20:20, laptop Claude, boss cycle) = lua474 + the boss pick at a boss wave prefers a body of the slot's FIRST match pattern (the real boss) over its escorts (D4 boss cycle run 17, 20:00:42: the Corrupter Pack wave listed the plain CH_M_NA_07 first, it became THE boss - tier, boss look, phase test - while the real Corrupter CH_M_NA_07_02 was treated as an add; the escort then lingered as 'boss' to wave 16, BOSSPHASE STUCK 151 s).
--- main lua474 (11-12 19:15, laptop Claude, boss cycle) = lua473 with BOSS LEFT OVER reworked: RL_AE_KillMobs at the next phase start killed none of the 6 left-over bosses (18:32-19:04: Juggernaut, Karakuri x2, Stalker WL x2, Tachy); the game itself pools Juggernaut / Karakuri / Stalker WL within ~20 s (hidden at X 0 Y 0 Z 0), but Tachy fought on into wave 12 (run 23 again, 4th time). Now: a boss body still shown and in battle 30 s after the next phase started is pooled the game's way (moved to X 0 Y 0 Z 0, hidden, no collision).
--- main lua473 (11-12 18:25, laptop Claude, boss cycle) = lua472 + BOSS LEFT OVER: when the game starts the phase after a boss wave (NATIVE PHASE START w, wave w-1 a boss wave) a boss body that is still up, shown and in battle is pulled next to Eve and given RL_AE_KillMobs before the next wave spawns (Tachy as the wave-10 boss, boss cycle runs 23, 31 and its two replays: at ~5 % the game cleared her phase and started wave 11 while she fought on, unhurt by 28 pulses, into waves 11-12 until the autotest's STUCK removal at 151 s; a player would have had an unkillable Tachy alongside the next waves). Lua471's BOSS LOW HOLD proven 18:07:27 (Scarlet killed at 0.050, run went on to wave 20).
--- main lua472 (11-12 18:05, laptop Claude, boss cycle) = lua471 with BOSS LOW HOLD after 8 s in the autotest (players keep 20 s): Omega run 30 replay 17:48:13-26, Scarlet reached 0.050 and the autotest Eve was dead 13 s later although the phase test keeps her bCanBeDamaged false, so 20 s never came and the kill at the floor was never tried.
--- main lua471 (11-12 17:50, laptop Claude, boss cycle) = lua470 with BOSS LOW HOLD after 20 s instead of 45 s (Omega run 30, 17:34: Scarlet reached 0.050 and Eve was dead about 20-40 s later in all 6 D5 / Omega Scarlet runs, so 45 s never came).
--- main lua470 (11-12 17:45, laptop Claude, boss cycle) = lua469 + a boss's ESCORT classes (match patterns after the first, e.g. the Corrupter Pack's plain CH_M_NA_07) stop counting as the boss 20 s after its boss wave was counted (Omega boss cycle run 27, 17:10:16: a re-used NA_07 arriving for the game's wave 11 was taken for the Corrupter Pack boss: 'WAVE 11 ... BOSS (BOSS WAVE) blue tier', boss camera / music on a plain enemy, then WAVE 11 counted a second time 3 s later) + BOSS LOW HOLD: a boss bar sitting at 6 % or less for 45 s (small heal blips do not restart the clock) goes to the BOSS HP STUCK kill (Scarlet sat at 0.050 with a 0.150 blip in all 5 D5 / Omega boss cycle runs, which reset the 75 s HP STUCK clock every time).
--- main lua469 (11-12 16:30, laptop Claude, boss cycle) = lua468 + BOSS HP HOLD without a bar: a boss with a known phase trigger (Scarlet, Raven) whose HUD boss bar never shows gets its trigger after 75 s of fight (boss cycle run 17, D4 Scarlet: only a stance bar, 30 pulses, phase 2 never came, BOSSPHASE STUCK at 151 s; a player would have faced an unkillable Scarlet) + BOSS TO CENTRE (autotest only) leaves hidden / dead / earlier-wave boss bodies alone (every wave-20 arrival also moved and UN-HID the wave-10 boss's old body).
--- main lua468 (11-12 14:00, laptop Claude, Schizo 13:53 'check each difficulty with the gradual boss health depletion method ... additional bosses ... snags, faulty spawn points - it all must be ironed out') = lua467 + Mods\RoguelikeMode\autotest_plus.txt (extra autotest keywords, read after autotest.txt, not checked by the harness) + autotest keyword 'bosscycle': the loop runs D1..D5 then Omega and forces every boss of each difficulty's two pools in turn (slot 1 / slot 2 lists cycled together), one entry per run, position kept in bosscycle_state.txt across game restarts; BOSSCYCLE lines; the co-op puppet probe stays off in bosscycle runs.
--- main lua467 (11-12 13:50, laptop Claude, co-op phase 2) = lua466 + the puppet's locomotion by exact path (from ANIMNAMES): Proto_Idle / Proto_Walk / Proto_Jog / Proto_Run / Proto_Sprint_Run / proto_Fall_sprint, and a STATE word in each 'pe' message from the sender's own Eve (idle / walk / jog / run / sprint by speed, air while CharacterMovement falls); the puppet plays the partner's state (speed bands from the stream as fallback).
--- main lua466 (11-12 13:35, laptop Claude, co-op phase 2) = lua465 + ANIMNAMES: once per session every loaded Eve sequence whose name has idle / run / jog / walk / sprint is logged (in 1 KB lines) to pick the puppet's locomotion by name (lua465 picked P_Eve_Gun_Normal_Idle and Eve_WorldSliding_0_Run).
--- main lua465 (11-12 13:10, laptop Claude, co-op phase 2) = lua464 + the puppet is destroyed in the map-load pre-hook (with the mod's effects, BEFORE the old world goes) and on a won run (rlVictory) - lua463 launch 10 crashed on the map load at 12:51:20: the run was won at 12:51:14 but the puppet tick only stopped on rlRunOver, so the puppet was still alive and moved while the arena was torn down. + better idle / run picks (no Acc / Wall / Fly / Swim / Facial sequences; prefer names with 'Run_F' / 'Jog' / 'Idle').
--- main lua464 (11-12 13:00, laptop Claude, co-op phase 2) = lua463 + the puppet body ANIMATES ITSELF: no master pose on the body; the loaded Eve AnimSequences are listed once (ANIMLIST), and the body plays Eve's own sequence by name (SkeletalMeshComponent PlayAnimation, looping): a run loop while the partner moves (speed from the 'pe' stream), an idle loop when she stands; hair / face / accessories follow the PUPPET body (master pose). lua463 showed the autotest Eve plays no montages (she never attacks), so attacks wait for a player test.
--- main lua463 (11-12 12:45, laptop Claude, co-op phase 2) = lua462 + ANIMPROBE (debugflag coopprobe, read-only): once a second for the first 90 s of a run, Eve's AnimInstance class, its active montage (name + position), her speed and CharacterMovement mode are logged - what a remote puppet would need to play the partner's moves itself (lua462 proved the position stream: 1300 'pe' messages, 0-2 lost, 50-150 ms round trip).
--- main lua462 (11-12 12:30, laptop Claude, co-op phase 2) = lua461 + the puppet is driven THROUGH THE NETWORK when linked: every 100 ms Eve's mesh place + yaw goes out as an unreliable 'pe' message (rlCoop.sendFast -> spnet.dll; loopback echoes it), rlCoop.onMessage takes the partner's newest 'pe' and the puppet stands there (+3 m to the side, so the loopback copy is visible). COOPPROBE net lines: messages sent / received, newest age, round trip.
--- main lua461 (11-12 12:20, laptop Claude) = lua460 + COOPPROBE never touches part 7+: lua460 (body only) crashed exactly at part 7's line too, so READING the 7th skeletal component found under Eve.Mesh crashes the game (a stale entry in an attach list). The search stops at 6 parts and all 6 are built.
--- main lua460 (11-12 12:10, laptop Claude) = lua459 + COOPPROBE builds ONLY part 1 (the body, CharacterMesh0) and logs a line after the loop: lua459 crashed right after part 6 again (12:04:35), before part 7's line - narrowing it down one step at a time.
--- main lua459 (11-12 12:05, laptop Claude) = lua458 + COOPPROBE logs every part (mesh, class, owner) BEFORE touching it and builds only the first 6 parts (body, hairpin, hair, face, ponytail, earring); the 11:57:13 run crashed the game right after part 6 (9 parts found).
--- main lua458 (11-12 11:55, laptop Claude) = lua457 + BOSS COUNT honours rlBossPatSkip (Omega 11:44:57: a Royal Guard wave counted an NA_41 add as the boss on Scarlet's stage, where NA_41 is not the boss) + COOPPROBE finds Eve's mesh parts through Eve.Mesh and its attach children (K2_GetComponentsByClass gave 0).
--- main lua457 (11-12 10:50, laptop Claude, co-op phase 2 research) = lua456 + debugflag coopprobe: 3 s after GET READY a PUPPET EVE is built from plain SkeletalMeshActors (one per skeletal mesh component of Eve: body, suit, hair ...), each copying its mesh and following Eve's pose (SetMasterPoseComponent), moved every 50 ms to 3 m beside Eve - the loopback stand-in for a partner Eve driven by network position / facing; COOPPROBE lines say what worked. Destroyed when the run ends.
--- main lua456 (11-12 10:00, laptop Claude, 0.1.8 list 2 'bosses always spawn') = lua455 + BOSS COUNT: 3 / 6 / 9 s after a boss phase starts, a living boss body of that slot that no batch counted (a RE-USED boss body sends no spawn event: stress76o 09:35, Stalker as both bosses, the wave-20 Stalker came back on the wave-10 body, was never counted, the run sat on wave 19 for 300 s) is handed to the batch, which counts the boss wave.
--- main lua455 (11-12 09:50, laptop Claude, 0.1.8 list 4 'outfit unlocks without a restart') = lua454 + debugflag dekprobe: 15 s after each map load the DekCNS ModActor's own functions and properties are listed (DEKPROBE), read-only, to find a rescan it already has (DekCNS scans its .dekcns.json files once per session with LoadOutfitsWhenOpenUI=false and caches each file by path).
--- main lua454 (11-12 08:45, laptop Claude, 0.1.8 list 2 'every new spawn group starts a new wave') = lua453 + NATIVE WAVE COUNT: when the game starts its wave w and no batch has counted it 2.5 s later (a wave made only of RE-USED bodies sends no spawn event; a 1-body wave never reaches WAVE SYNC's 2-body group), the living uncounted bodies in the arena are counted as wave w now (laptop C3 08:29: game waves 3 / 7 / 12 / 17 of a D1 run had no banner).
--- main lua453 (11-12 08:30, laptop Claude, co-op C3) = lua452 + autotest.txt keyword 'tier<N>' (tier1..tier5): the autotest loop always opens that difficulty (C3 coopecho loopback runs D1; handoff 0750 section 2).
--- main lua452 (11-12 08:15, laptop Claude) = lua451 + desktop's coopnet1 hook: co-op on Survival Protocol's own networking (coopmenu.lua + spnet.lua + spnet.dll, no StellarCoop); the lua392-396 StellarCoop bridge block is gone.
--- main lua451 (11-12 08:10, laptop Claude, passive grind fixes) = lua450 + every run after the first in a game session gets its arena load-in again (rlRunOver from the last run stayed true until the run loops started 8 s in, so the load-in stopped on its first tick: no placement, no GET READY, Eve left on the ramp 44 m out, wave 1 missed) + WAVEGAP no longer measured from the last run + rlRescueTick passes no false to valid() + VALID non-object logs up to 5 callers.
--- main lua450 (11-12 07:15, laptop Claude, passive grind fixes) = lua449 + valid() returns false for anything that is not a UObject (TRYERR main.lua:657 'attempt to index' 150-950 times per 30 s, 7800 per session: o:IsValid() on a non-object) and logs the first caller once (VALID non-object).
--- main lua449 (11-12 06:35, laptop Claude, boss phase round) = lua448 without Elder's phase trigger: 06:15:31 RL_AE_ElderPhase2 fired during her normal 40 s hover hold (bar 0.700) and after the return she stuck at 0.610 until the kill; without it (lua438-447) she fought on down to 10 %. Scarlet: RL_AE_ScarletPhase2 WORKS (06:19:54 and 06:28:20: hold 0.600 -> 0.50 -> 0.20 -> 0.10 -> 0.05, phase 2 fought out).
--- main lua448 (11-12 06:10, laptop Claude, boss phase round) = lua447 + (1) the player path may move a boss for BOSS PHASE RETURN / BOSS FROZEN / BOSS HP HOLD (rlEnemyMoveBlocked refuses every boss move outside the autotest, so for players these pulls - and Elder's return - did nothing); (2) BOSS HP HOLD / BOSS FROZEN name and pull only the CURRENT wave's boss bodies (06:00:58 Raven's hold fired RL_AE_ScarletPhase2 because the wave-10 Scarlet body was first in the list; 05:52:24 Elder's hold was reported as CH_NPC_Rael); (3) BOSS PHASE RETURN tries Eve's side, the arena centre and the spawn point and logs whether the teleport took (05:52:30-33 four returns in 4 s did not stop Elder falling).
--- main lua447 (11-12 05:45, laptop Claude, boss phase round) = lua446 + BOSS HP HOLD actually finds the bar (its full name is ...WB_MainHUD_EnemyInfo.WidgetTree.ProgressBar_HP, lua445 looked for 'EnemyInfo.ProgressBar_HP' and never matched: 05:29-05:39 Scarlet and Raven held at 0.600 for 150 s with no HOLD line) and reads it at most every 3 s (the scan cost 26-30 ms per idle-watch tick).
--- main lua446 (11-12 05:15, laptop Claude, boss phase round, data1111g) = lua445 + BOSS FROZEN tries the boss's phase-2 trigger first (RL_AE_ScarletPhase2 / RL_AE_RavenPhase2 / RL_AE_ElderPhase2 from data1111g) and gives it 25 s before the kill: Scarlet has no big HP bar, so her freeze on her spot is the only sign of her hold (desktop 05:30).
--- main lua445 (11-12 04:55, laptop Claude, boss phase round) = lua444 + BOSS HP HOLD (native phases, player path + phase test): the boss bar (WB_MainHUD_EnemyInfo.ProgressBar_HP) is read every idle-watch tick; a boss alive in a boss wave whose bar has not moved for 30 s fires RL_AE_<boss>Phase2 if the data has it (asked of desktop; harmless if absent), and after 75 s it is pulled next to Eve and given RL_AE_KillMobs. 04:45-04:47 Raven's bar sat at 0.600 for 140 s and 25 pulses (a 60 % immortal hold waiting for M_Raven_PhaseChange) = the Nexus Raven freeze; Elder holds 40 s while hovering at her spot, so 75 s.
--- main lua444 (11-12 04:35, laptop Claude, boss phase round) = lua443 + BOSSHP logs only the HP bars (names ending ProgressBar_HP*) except Eve's PlayerInfo bar, all of them: 04:18-04:27 Scarlet / Raven have no big EnemyInfo boss bar (Scarlet is Rank_Elite) and their small EnemyStateBar HP bar was cut off by the 8-entry cap behind the shield pips.
--- main lua443 (11-12 04:15, laptop Claude, boss phase round) = lua442 + BOSSHP probe in the phase test: SBCharacter has no HP field reachable from Lua, so every BOSSPHASE step reads the HUD's progress bars (ProgressBar.Percent) whose path names Boss / HP / Gauge / Shield and logs them (desktop 04:10: does Scarlet's / Raven's HP stop at a floor (Immortal hold) or never move (effect not landing)?).
--- main lua442 (11-12 01:15, laptop Claude, boss phase round) = lua441 + phase test ENGAGE: Eve goes to the boss (4 m away) when it stands more than 15 m off, at most every 20 s, like a player walking up (01:07-01:13 with Eve standing at the spawn point Scarlet and Raven walked to their own spot near X 0 Y 1850, 25-28 m from Eve, and stood there; 30 pulses never took them down - a boss that has disengaged may reset).
--- main lua441 (11-12 01:05, laptop Claude, boss phase round) = lua440 + BOSS FROZEN for the Royal Guards no longer needs each Rael to have been seen fighting next to Eve: 40 s into the wave, out of battle + still is enough (00:59:38-01:00:58: both Rael at 0 HP and out of battle 80 s, one never came within 12 m of the standing Eve, so its 'fought' flag never set and the net never fired).
--- main lua440 (11-12 00:50, laptop Claude, boss phase round) = lua439 + the phase test also stops the autotest teleporting Eve around while a boss is up (00:43:01-00:45:25 Raven stood still 142 s at X -65 Y 1840 while Eve was jumped between the spawn point and far bodies every few seconds; a boss chasing a teleporting Eve is no test of a player fight).
--- main lua439 (11-12 00:40, laptop Claude, boss phase round) = lua438 + BOSS FROZEN for the Royal Guards no longer needs them near Eve (00:31:07-00:32:42: both Rael out of battle at 0 HP for 95 s, but one always 28-31 m from Eve, so the 25 m rule never let it fire).
--- main lua438 (11-12 00:25, laptop Claude, boss phase round) = lua437 + BOSS PHASE RETURN: a boss that left the arena after being in it is left alone while it hovers (movement mode 5 = its phase-change sequence) and brought back next to Eve the moment it starts to fall (mode 3) far out. 00:19:20-00:20:00 (lua436): Elder's phase change puts her at her home-map spot X -51055 Y -38031 Z -1067 (669 m out) hovering 40 s, then she fell through the world (Z -35107); lua435's 3 s rescue moved her mid-sequence and froze her. Autotest final-boss removal 200 s under the phase test (was 75).
--- main lua437 (11-12 00:20, laptop Claude, boss phase round) = lua436 + BOSS FROZEN for non-Royal-Guard bosses needs the boss to keep the same spot (< 1.5 m) for the whole 12 s, not only rlStillFor (00:11:01 Scarlet was killed mid-fight: 'still 16s' while dashing 12-32 m around Eve); the entrance shield's timer leaves Eve unhurtable while the phase test owns a boss wave.
--- main lua436 (11-12 00:15, laptop Claude, boss phase round) = lua435 + BOSS PHASE-CHANGE FIX: BOSS RESCUE no longer grabs a boss that was already in the arena (shown, inside the radius) this wave until it has been hidden / out for 90 s. 00:07:19 data1111f phase test: Elder Naytiba's phase change takes her to X -51055 Y -38031 (669 m out, hidden, movement mode 5); BOSS RESCUE pulled her back to the spawn point 3 s later and she froze there (InteractionState 0, never moved again, bars locked) = the Nexus phase 1->2 hang (Y0DASTICH 11-09: Elder / Scarlet always, Raven often). Arrival rescues (never in the arena yet) are unchanged.
--- main lua435 (11-12 00:05, laptop Claude, boss phase round) = lua434 + the phase test leaves the boss alone: no autotest pull of boss bodies and no phase-test pull (RL_AE_Dmg10 targets every RL_Mob, near or far). 23:47-23:49 Scarlet 'froze' for 30 pulses at the autotest's pull spot (55 autotest pulls, 'fought after NEVER', d 5 m / yaw 44 fixed) and Elder was 643 m out at pulse 5 (X -51055 Y -38031) and pulled back: a pull in the middle of a boss's phase change is the suspect - BOSS RESCUE does the same for players (hidden or > arena radius for 3 s).
--- main lua434 (11-11 23:55, laptop Claude, boss phase round on data1111f) = lua433 + (1) BOSS FROZEN for the Royal Guards only once they are out of battle (23:40:28 data1111f phase test: the Rael pair fought ~10 pulses = 100 % HP, then IsBattle false and stood 3 m from Eve for 95 s = the Nexus 'sore losers'; standing still while still fighting must not count) and the boss idle watch also runs under the autotest phase test so the grind proves BOSS FROZEN; (2) phase test keeps Eve unhurtable while it owns a boss wave (23:44:19 Elder killed the idle autotest Eve at pulse 10).
--- main lua433 (11-11 19:45, laptop Claude, Nexus round) = lua432 + VOICE HELPER AT BOOT (Schizo 19:4x 'start it at game boot'): the audio helper (io.popen start wscript launch.vbs) starts 4 s after the mod loads instead of when the Survival Protocol entry is used. Its console window took focus from the fullscreen game at the SP menu (Y0DASTICH 11-09: screen grey, game minimised, menu input half dead). debugflag 'helperondemand' = old behaviour.
--- main lua432 (11-11 20:00, laptop Claude, Nexus round) = lua431 + (1) BOSS FROZEN (native phases): a boss that fought and then stands still next to Eve (Royal Guards 4 s - Y0DASTICH 11-09 'sore losers' at 0 HP; other bosses 12 s - Elder / Scarlet / Raven freezing at the phase change with locked bars) is pulled next to Eve and given RL_AE_KillMobs (the kill the victory clear uses; at 19:19:21 it took the Rael pair and the native clear came at once); up to 3 tries 6 s apart, never cloakers (NA_13 / NA_39); (2) BOSS ENTRANCE SHIELD: Eve can't be hurt for 6 s after a boss arrives (Karakuri / Scarlet firing their biggest attack during the entrance); (3) the autotest boss phase test only with keyword 'phase' (RL_AE_Dmg10 did nothing to the Rael pair: 29 pulses, 151 s).
--- main lua431 (11-11 16:50, laptop Claude, Omega grind round 2: boss phases) = lua430 + AUTOTEST BOSS PHASE TEST: under 'omega' (unless 'nophase') a boss wave is no longer killed at once by RL_AE_KillMobs - the boss is worn down with RL_AE_Dmg10 pulses (10 %, every 3 s, pulled next to Eve when >12 m away) so its phase 1->2 change really happens; BOSSPHASE lines log every step; a boss still up 150 s after its first pulse = 'BOSSPHASE STUCK' (Nexus Y0DASTICH 11-09: Elder Naytiba / Scarlet always, Raven often freeze at the phase change, Royal Guards stand at 0 HP), then the old kill pulse takes over so the grind goes on; autotest give-up 300 s under the phase test.
--- main lua430 (11-11 16:10, laptop Claude, Omega grind) = lua429 + OMEGA ROYAL GUARDS: on Omega (arena nk) the Royal Guard Pair is only its CH_NPC_Rael bodies; the generated match ^CH_M_NA_41_Blueprint is skipped there (Omega's wave rows carry NA_41 Revenants: at 15:58:57 re-used NA_41s arriving with the boss phase were counted as WAVE 10 + 'BOSS', the real pair came 4 s later as WAVE 11 and wave 11 was counted 4 times).
--- main lua429 (11-11 16:00, laptop Claude, Omega grind) = lua428 + SPAWNPOINT PROBE: once per game session, 12 s into an Omega run, every actor whose name or class says 'spawn' / 'zone' / starts 'NK_' is logged with X/Y/Z and its distance from the Omega centre (desktop 15:50: look for a named spawn point inside the arena = the clean fix for the far stage-point spawns); Tachy stateOf() IsSimulatingPhysics gets its bone-name argument (TRYERR main.lua:10508 ~36/min).
--- main lua428 (11-11 15:36, laptop Claude, Omega grind) = lua427 + the 'omega' autotest never ends the grind as 'ALL UNLOCKS COLLECTED' (open_tiers '6 all' made launch 1 finish at the title in 79 s).
--- main lua427 (11-11, laptop Claude, Omega grind per HANDOFF_CLAUDE_LAPTOP_2026-11-11_1525_SP_omega_grind.md) = lua426b + autotest.txt keyword 'omega': the autotest loop always opens Omega (row 6) instead of the lowest unfinished difficulty; the autotest now runs the PLAYER native-phase path (rlATOld() = AUTOTEST and not RL_NATIVE_PHASES replaces the AUTOTEST exemptions on the native gates, stall/still/stray watches, insist track, OMEGA ZONE, rlRetireBody) and its stall census no longer kicks phases or resyncs under native phases (handoff: the harness and autotest must not start phases).
--- main lua426b: the stall guard no longer starts the next phase itself (it doubled waves); hidden pooled bodies (parked at the Omega stage spawn point) are never counted, pulled in or warped.
--- main lua425b: a pooled body that is up again (IS 0 + AI) after a zero-HP notice counts as alive (it was hidden / shown every 2 s: the invisible enemy).
--- main lua425: LAST STRAGGLERS - with 2 or fewer enemies left, one 12 m+ out and still 4 s is teleported to Eve (3 tries, then retired).
--- main lua424: no 'surge' - a new batch after a cleared wave is always the next wave (missed phase notices are filled in).
--- main lua423 (e): Omega arrivals left at the stage entrance are pulled in after 1 s; a second spawn group inside a wave is announced (WAVE n - SURGE k); Omega enemies standing 20 m+ out (stage entrance / Scarlet trigger zone) are moved in with a shimmer; the stall guard never drags a body (IS 1 for 20 s -> vanishes in a shimmer); an empty arena moves on after 4 s (was 10).
--- main lua422: round-1 fixes - STALL GUARD (alive enemies stuck unaware are brought to Eve and woken, retired after 45 s;
---   an empty arena the game still waits on moves the run on), arena intro replays (Scarlet's entrance trigger) put Eve back,
---   Tachy rises inside a light pillar + warp shimmer.
--- main lua421: round-1 test kit - testboss.txt forces the boss picks; debugflag bosstrace logs boss state every second,
---   the boss's own show events, zone events and mod moves during boss waves (BOSSTRACE lines). No gameplay change.
--- main lua420: saved SP music and added-sound presets, menu-only V/B controls.
--- main lua419: eliminate recurring music scans, isolate audio and start arena music early.
--- main lua418: music-only bus ownership and retryable inactivity recovery.
--- main lua417: native corpse notices, protected rescue, recovery countdown and audio isolation.
--- main lua416: engaged regular enemies cannot be rescue-warped.
--- main lua415: native boss completion, compact Tachy notices and wandering enemy wake.
--- main lua414: bound inactive rescues to active wave enemies and suppress failed warp effects.
--- main lua413 (2026-11-04): fast inactive-enemy rescue, dead-body cleanup, native final-boss completion.
--- main lua412 (2026-11-04): native wave phase signals; no live retirement; D2 spawn placement; boss gate waits for native clear.
--- main lua411 (2026-11-04): native zero-health knockdown, 20-second recovery, full heal and explicit down/back animation notices; no respawn.
--- main lua410 (2026-11-04): both Tachy AI target markers; roster tentacles hold wave/boss clear; phase arrays fixed in data1104b; D2 dig variant replaced.
--- main lua409 (2026-11-04): proactive Tachy combat; safer wave clear/reuse; earlier arrival sync; manual results exit; frame-locked boss camera.
--- main lua408 (11-01 19:30, desktop Claude, Schizo 19:13 'down and back back to back ... went down during the boss, wasn't getting up,
--- sliding around') = lua407 + Tachy is never killed (data 1101x keeps Immortal_Infinite: a killed Tachy can't be told apart or brought
--- back); TACHY IS DOWN / BACK follow the game's own knockdown (movement off 3 s+ / on again); no hide / respawn / revive timer.
--- main lua407 (11-01 19:10, desktop Claude, Schizo 18:49 'Stalker went invisible before it was defeated and next wave triggered') =
--- lua406 + BOSS DEFEATED-IDLE never for the cloakers (Stalker CH_M_NA_13, Abaddon CH_M_NA_39) + Tachy: collision is no down signal
--- and a revive never hides / respawns her (she gets up where she is once her movement is back).
--- main lua406 (11-01 19:00, desktop Claude, Schizo 18:48 'it said Tachy was down but she didn't go down') = lua405 + a down signal
--- (dead test / movement off / collision off) must hold 4 s without a break (they flip for a moment during her moves).
--- main lua405 (11-01 18:55, desktop Claude, Schizo 18:45 'the waves aren't triggering correctly and taking way too long') = lua404 +
--- 'engaged with Tachy' only for ACTIVE enemies (InteractionState 0) or a boss: lua402 also shielded limbo bodies (IS 1, in battle) that
--- Tachy had been walked up to, so the limbo rules never cleared them (wave 2 held 65 s).
--- main lua404 (11-01 12:45, desktop Claude, Schizo 12:35 'it said Tachy is down when she got hit and then she disappeared even though she
--- wasn't down') = lua403 without the stillness down test (it fired next to a limbo enemy): down = dead test, movement mode 0 or capsule
--- collision off; TACHYSTATE line every 5 s (IS / os / battle / controller / movement / collision / speed / physics).
--- main lua403 (11-01 10:50, desktop Claude, Schizo 10:37 'tachy gets downed way too easy. doesn't get back up. and slides around the
--- ground in a downed state') = lua402 + Tachy DOWN also = not moved 1 m for 5 s with an enemy within 5 m (a fallen Tachy keeps IS 1 and
--- her controller) + no idle walk while an enemy is within 5 m of her (it dragged the fallen body) + pairs with data 1101w (HP 12000).
--- main lua402 (11-01 10:30, desktop Claude, Schizo 10:13 'so just fix the problems') = lua401 + ENGAGED WITH TACHY: enemies in battle
--- within 8 m of Tachy are not still / limbo / defeated-idle and aren't pushed at Eve (Abaddon was hidden as 'beaten' while he fought
--- her) + BOSS FIRST CONTACT: no Tachy mark and no idle walk to the boss until it has gone for Eve (or 12 s), so the boss bar comes.
--- main lua401 (11-01 10:20, desktop Claude, Schizo 10:07 'she should be waking up and actively seeking targets on her own') = lua400
--- + the idle nudge searches the whole arena (90 m, bosses too) after 2.5 s still, every 3 s.
--- main lua400 (11-01 10:15, desktop Claude, Schizo 10:04 'start of wave 4 tachy is just standing there' + 10:05 'her health seems much
--- too high') = lua399 + Tachy IDLE NUDGE (still 4 s with a wave enemy within 30 m -> focus + walk to it) + pairs with data 1101v
--- (RL_N_TachyAlly HP 4500 / shield 800 / attack 900, was 102362 / 5860 / 2600).
--- main lua399 (11-01 10:05, desktop Claude, Schizo 09:58 'it immediately said she was down and she disappeared' + 'she was attacking
--- but she was invisible') = lua398 + Tachy's down test is the enemies' dead test only (a living Tachy stands at InteractionState 1;
--- lua398 called that down after 3 s and hid her live body) + if no fresh body comes after a revive, the old body stands back up.
--- main lua398 (11-01 10:20, desktop Claude, Schizo 09:46 'ok go ahead and build it') = lua397 + TACHY PARTNER downed / revive
--- (25 s alone, 6 s with Eve within 4 m) + T on the SP menu turns her on / off (tachy.txt) + data 1101u (RL_N_TachyAlly: no
--- Immortal_Infinite, no Off_HUD). Needs spmenu v65 (menu.tachyHint).
--- main lua397 (11-01 10:00, desktop Claude, Schizo 06:26 'Optional cpu controlled co-op partner. Let's make it Tachy') = lua396 +
--- TACHY PARTNER test 1 (end of this file): the game's ally Tachy (N_TachyNPC, data 1101t row {prefix}TACHY_E_CharS_001) joins at
--- wave 1 when Mods\RoguelikeMode\tachy.txt says "on"; RL_TA_Tag marks the enemies for her brain; 25 m leash.
--- main lua396 (11-01 04:15, desktop Claude, Schizo 04:03 'a popup so you can just select a player to invite to game rather than
--- having to type in and search for them') = lua395 + H on the SP menu opens an invite popup (spmenu v64): Steam friends in
--- Stellar Blade first, then online ones, numbered; 1-9 sends Steam's invite straight to that friend through Online's new
--- 'invite <SteamID>' (Online hosts first when there is no lobby). Needs Online's DLL with the online lines (stellar-blade-coop
--- branch sp-friend-invite); an older DLL keeps the old H (host + Steam's overlay invite dialog). coop v3.
--- main lua395 (11-01 03:50, desktop Claude, Schizo 03:21 'getting this error' + 03:43 'still playing the music after I left the game') =
--- lua394 + the AUDIO HELPER NOT RUNNING warning clears once musicpos.txt moves (the helper had started after the 12 s check);
--- spmenu v63 (M.warn(nil)); announcer helper v10 stops the music within ~1 s of the game closing.
--- main lua394 (10-31 21:45, desktop Claude, Schizo 21:29 'it should automatically detect friends that own stellar blade') = lua393 +
--- the menu's co-op line lists the Steam friends playing Stellar Blade now (hosts first; Steam does not tell who owns it) from
--- Online's new ingame status lines; J joins the hosting friend shown (join <lobby>), K picks the next host. Older Online DLL:
--- the old H / J line.
--- main lua393 (10-31 21:35, desktop Claude, Schizo 21:28 'J doesn't seem to do anything': J worked - Online answered 'no friend
--- is in a Stellar Blade lobby' - but nothing showed: co-op messages and Online's notices now show on our menu's header line
--- for 5-6 s; the splash was hidden under the menu) = lua392.
--- main lua392 (10-31 16:40, desktop Claude, Schizo 16:18 'let's work on adding the survival protocol co-op mode') = lua391 + CO-OP
--- PHASE 1 (coop.lua, end of this file): H / J / L on our menu host / join / leave a Stellar Blade Online session; linked, the
--- host's Start moves the guest's menu onto the same difficulty, both runs use the host's bosses, PARTNER READY when both are
--- in the arena; debugflag coopfollow = Phase 2 follower test (the guest starts only the host's phase events); nocoop = off.
--- main lua387 (10-31, desktop Claude, Schizo 15:16 '12 seconds is way too long') = lua386 + BOSS DEFEATED-IDLE after 4 s still (was 12 s).
--- main lua386 (10-31, desktop Claude, Schizo active test 15:12 'it just hangs after the royal guard pair are defeated - they both stand there doing nothing') = lua385 + BOSS DEFEATED-IDLE: on a boss wave 20 s+ old, boss bodies that all stood still 12 s+ within 25 m of Eve count as beaten (warp out; wave 10: next phase started; final: victory); BOSSDIAG every 10 s; debugflag nobossidle.
--- main lua385 (10-31, desktop Claude, Schizo active test 15:00 'downed enemies were being sucked towards Eve') = lua384 + downed enemies (were fighting, now IS 1) are never warped or limbo-woken in player runs, wherever they lie (debugflag bringdowned = old).
--- main lua384 (10-31, desktop Claude, Schizo active test 14:54 'D4 drops Eve in already hurt') = lua383 + Eve gets the game's full-HP event when the arena load-in puts her on the floor and again 4.3 s later (after the damage shield).
--- main lua383 (10-31, desktop Claude, Schizo active test 14:49 'lag between waves reduced further', 'took too long to trigger the complete screen') = lua382 + next wave after 0.5 s empty (was 1.5-2 s), from 4 s after the count (was 6 s), EARLY KICK from 8 s (was 12 s); finish event 1.5 s after PROTOCOL COMPLETE (was 3.5 s).
--- main lua382 (10-31, desktop Claude, Schizo active test 14:20-14:22 on UE4SS 1.3: invisible stuck enemies waves 3-4, an invisible enemy held wave 6; pad X did nothing on the title) = lua381 + removed living enemies are killed instead of hidden alive (carryover, leftover clear, zombie, resync, hold release); INVISIBLE FIX checks the mesh too and kills a body it cannot show after 3 tries; HOLD WATCH from 30 s, release after 45 s incl. holders not drawn for 8 s; title press hook on by default on 1.3 (debugflag noslothook).
--- main lua381 (10-31, laptop Claude, loop grind 18 check 20:16 UTC: 5/5 wins, 0 give-ups; dead time 4-6 s via fast kick = 1.5 s empty + ~3 s for the kicked phase to spawn) = lua380 + EARLY KICK: when one live body is left in the arena (none outside the wave) and the wave was counted 12 s+ ago, the next phase is started as if the arena were empty (its wave lands as the last one falls; the straggler is swept with the new count). debugflag noearlykick switches it off.
--- main lua380 (10-31, laptop Claude, grind 17 check 19:41 UTC on lua379: 0 give-ups, the second-kick resync worked; wave 8 -> boss 1 still took ~20 s (kick, 12 s hold, resync, boss) and the pre-boss wave 9 got WAVE FLOOR top-ups after the boss phase had already started) = lua379 + re-kick / resync hold 8 s (was 12 s; a kick that works brings its wave in 2-6 s); no WAVE FLOOR on the wave before a boss.
--- main lua379 (10-31, laptop Claude, grind 17 launch 9 GIVE-UP at wave 8: every fast kick re-ran phase 008, which only handed back recycled wave-8 bodies (never counted as a new wave); their arrival reset rlLastBatchAt, so the 8 s FAST RESYNC was cancelled each time and the kick repeated every 30 s until the 150 s give-up) = lua378 + a wave already kicked once that still has no new count is resynced (skipped ahead) instead of kicked again, and the re-kick hold is 12 s (was 30 s).
--- main lua378 (10-31, laptop Claude, grind 17 launch 7 GIVE-UP: wave 1's two NA_03 (InteractionState 1) were 'retired unkillable' by the autotest after 3 pulls; retiring only hides a body, the game still counted them alive, its phases never advanced - 9 stall resyncs brought nothing, 362 s to the give-up) = lua377 + FORCE KILL: before the autotest retires an unkillable body it is given lethal damage the engine's own way (GameplayStatics ApplyDamage) and only retired if it is still alive 1 s later (FORCEKILL log line); the stall census does the same for live bodies outside the counted wave; AUTOTEST GIVE-UP after 150 s (was 360 s).
--- main lua377 (10-31, laptop Claude, grind 17 check 18:31 UTC on lua376: one 9 s dead time - after the fast kick at wave 7, 3 live outsiders 4 m from Eve held the game's next wave; the leftover clear sat behind the 30 s 'kicked recently' return and never ran) = lua376 + the leftover clear runs before that return and may clear again later in the same wave.
--- main lua376 (10-31, laptop Claude, Schizo 10:52 'get the wait time down to almost nothing'; grind 17 lua374/375: dead time after a wave went down still 7-8 s via fast kick and 7-11 s via stall kick - the autotest's kick rules waited up to 20 s after the count for unknown / timer phases) = lua375 + one rule for players and the autotest: the next phase starts once the arena has been empty 1.5 s and the wave was counted 6 s+ ago (was players 4 s / 10 s, autotest up to 20 s); debugflag autokick = the old autotest rules.
--- main lua375 (10-31, laptop Claude, Schizo 10:54 'every wave 1 always starts with a single enemy ... Wave 1 should be an actual wave, same as the rest'; the data's early waves are 1-2 bodies: average counted size wave 1 = 1.0, 2 = 1.1, 3 = 1.9, 4 = 1.4) = lua374 + WAVE FLOOR: 3 s after a non-boss wave is counted, if fewer than RL_WAVE_FLOOR_EARLY (4, waves 1-3) / RL_WAVE_FLOOR (3, later) of its bodies are up, fresh enemies are added (the Splitter's spawn rows) at the arena gates in the warp shimmer and join the wave. debugflag nofloor switches it off.
--- main lua374 (10-31, laptop Claude, Schizo 10:47 'Crawlers are still surviving between waves' + photo wave 8: the game's timer sends a wave every ~10 s, the autotest kill fired every 5 s, leftovers piled next to Eve until the carryover sweep 1.5 s after the next count) = lua373 + carryover sweep 0.3 s after a count (was 1.5 s); leftover clear as soon as the counted wave is down (0.5 s, was 3 s); boss gate holds an outsider at most 3 s (was 8 s); autotest kill pulse every 2.5 s (was 5 s).
--- main lua373 (10-31, laptop Claude, grind 17 check 17:06 UTC: 16 zombie swaps fired, but every replacement (and every Splitter child on a re-used body) stayed on the spawn point - the batch's reserve used up the job's one slot, so the placement found no job) = lua372 + a split / swap job keeps a separate placement count (a child is still moved to its spot after the batch reserved it), and a placed child is sent at Eve at once.
--- main lua372 (10-31, laptop Claude, Schizo 09:51 'make the mode work however we can ... deleting zombie enemies and swapping them for new ones') = lua371 + ZOMBIE SWAP: an enemy the zombie watch removes is replaced by a fresh one that arrives next to Eve in the warp shimmer (the Splitter's spawn rows; at most 3 per wave, none on boss waves); the unused enemy-ID / targeting experiments of lua359-369 removed.
--- main lua371 (10-31, laptop Claude, grind 16 launch 11 title crash 3 s after the post-run full garbage collection) = lua370 + after that GC request every cached title / menu widget is dropped and the title setup waits 2 s.
--- main lua370 (10-31, laptop Claude, grind 16: 25 s / 13 s stalls - the next wave came as recycled bodies the batch never received) = lua369 + a recycled body is handed to the wave batch itself.
--- main lua368 (10-31, laptop Claude, grind 16: boss gate held 26 s by an enemy outside the counted wave) = lua367 + BOSS GATE: such an enemy holds the boss at most 8 s, then fades out.
--- main lua367 (10-31, laptop Claude, grind 16: wave 8 down, 2 outsiders held the next wave 25 s) = lua366 + LEFTOVER CLEAR: wave down + outsiders still up 3 s later -> faded out.
--- main lua365 (10-31, laptop Claude, Schizo 07:27 crawlers surviving between waves / wave-20 hang / teleport spam) = lua364 + CARRYOVER SWEEP (earlier-wave enemies fade out 1.5 s after a new wave is counted), the final boss is a visible in-arena body, BOSS RESCUE (a hidden / far boss is brought next to the spawn point, 3 tries then removed), autotest final-boss failsafe at 75 s.
--- main lua364 (10-31, laptop Claude) = lua363 + diagnostic probes only with debugflag diag (they raised script errors).
--- main lua363 (10-31, laptop Claude, grind 16 wave 15 -> 17 gap 61 s) = lua362 + the zombie watch covers every wave body wherever it stands; a resync removes idle bodies instead of being refused by them; a refused merge resync is retried every second; a known merge phase resyncs at once on a stall; players: next phase after the arena is empty 4 s (was 6 s).
--- main lua362 (10-31, laptop Claude, grind 16 run 4) = lua358 + in the AUTOTEST a half-down body no longer holds off the zombie watch (players keep the finisher window). (lua359-361: read-only diagnostics, removed in lua372.)
--- main lua358 (10-31, laptop Claude, grind15 totals: the wave 19 -> final boss gap was still 12-45 s in D4/D5/Omega - the boss gate waited on an uncounted crawler (NA_29) that the autotest's kill can't kill, and its pull only starts 15 s after the count) = lua357 + AUTOTEST ONLY: on the wave right before a boss the pull / retire of what the autotest can't kill starts 5 s after the count (was 15 s). Players unaffected.
--- main lua355 (10-31, laptop Claude, grind15 run 1: the grind-14 AI probes still ran once per launch and threw 10 TRYERRs inside UE4SS calls (nullptr UFunction / property method) - a suspected crash path on 1.3, and nothing left to learn from them) = lua354 + every AI probe (AIPROBE2/3/5, STEALTHCMP, STANCE) only with debugflag diag; LIMBO WAKE lines no longer read the MetaAI stance.
--- main lua354 (10-31, laptop Claude, Schizo 02:48 "no more jank ... premium quality ... polished to a professional sheen") = lua353 + a zombie never just blinks out: it phases out inside the warp shimmer (hazards warpFx, capped like every warp) and is retired 0.3 s later, inside the effect - the same look as an enemy warping in.
--- main lua353 (10-31, laptop Claude, Schizo 02:43 "All enemies must be woken up almost immediately or removed. No stalled/zombie enemies on any wave ever") = lua352 + ZOMBIE WATCH (players and autotest): every 1 s, a live non-boss enemy in the arena that is IDLE (never engaged and unaware 4 s+, or force-activated and still not moving / not in battle) for RL_ZOMBIE_S (6 s) more is removed (the mod's retire: hidden, no collision, AI off); ACTIVATE (2 s) gets it moving first in ~40 % of cases. Downed bodies Eve fought keep their finisher window. A ZOMBIE line per removal; debugflag nozombie switches it off.
--- main lua352 (10-31, laptop Claude, grind14 final Omega runs: with the character's behaviour tree restarted, ACTIVATE brought only 7 of 52 into battle - worse than without it (lua345-350: 23 of 55)) = lua351 with the brain restart OFF by default (debugflag brain turns it on). Recommended build after grind 14.
--- main lua351 (10-31, laptop Claude, AIPROBE5: the behaviour tree lives on the CHARACTER (SBCharacter.BrainComponent = SBBehaviorTreeComponent), not on the controller - lua339/340 looked on the controller) = lua350 + ACTIVATE also restarts the enemy's own behaviour tree (BrainComponent:RestartLogic, else RestartTree); the ACTIVATE result line says whether the restart ran. debugflag nobrain switches the restart off.
--- main lua349 (10-31, laptop Claude, grind14 D5: wave 10 gap now 4 s, but wave 19 -> final boss still 39-40 s: the boss gate waits on uncounted crawlers (NA_29_Var2, InteractionState 0) that the autotest's kill effect can't kill and its pull never reached) = lua348 + AUTOTEST ONLY: the autotest pull / retire also takes uncounted live enemies in the arena (not only counted / adopted bodies). Players are unaffected (they kill crawlers themselves).
--- main lua347 (10-31, laptop Claude, grind14 D4 launch 7: 39-42 s before each boss - BOSS GATE waited on crawlers (NA_29_Var2) that never fight; under the autotest a limbo body held the gate with no time cap, and a force-activated body (InteractionState 0, standing still) counted as a fighter) = lua346 + the boss gate skips idle unaware / force-activated-but-still bodies (rlLimboIdle) and the RL_GATE_LIMBO_S (5 s) cap on limbo bodies applies under the autotest too.
--- main lua346 (10-31, laptop Claude, Schizo 01:20 "I don't like how under enemies sighted it only lists size/speed variations. These types should each be distinct in other ways and given a more interesting, distinct description for each") = lua345 + (1) ENEMIES SIGHTED shows what each tier DOES (its ability), not its size / speed numbers; (2) Swarmers get their own ability, PACK FRENZY: when a Swarmer falls, the other Swarmers within 20 m surge 35% faster for 6 s (each tier now has one: Swarmer frenzy, Rusher blink-dash, Brute ground-pound, Splitter split, Juggernaut quake, Revenant phase-blink).
--- main lua345 (10-31, laptop Claude, grind14 D4 launch 6: ACTIVATE brought 13 of 31 unaware arrivals into battle; several dropped back to InteractionState 1 within 3 s) = lua344 + ACTIVATE is repeated at the 3rd and 5th wake (up to 3 tries per body, each logged) while the body is still idle.
--- main lua344 (10-31, laptop Claude, grind14 00:39: armed as difficulty 4 but the game loaded Matrix_XI = difficulty 3's stage; D4's phases never spawn there -> no wave for 22 min) = lua343 + STAGE MISMATCH: at ClientRestart the stage the game really loaded decides the difficulty (E04 = 1, E05_GreatDesert_P = 2, Matrix_XI = 3, B07 = 4, C05 = 5, NK_P = 5 / Omega); a mismatch is logged and the run plays as the loaded stage's difficulty (the lua337 Omega rule, for every stage).
--- main lua343 (10-31, laptop Claude, Schizo 00:47 "whatever path is necessary to get the enemies activated ... long stalls between waves are to be eliminated completely") = lua342 + (1) ACTIVATE: an unaware arrival that was never engaged (InteractionState 1, not downed) gets, at its first wake (2 s), InteractionState set to 0 + the game's battle state + focus + move; 3 s later an ACTIVATE result line says whether it is moving / fighting; (2) the fast kick no longer waits for idle unaware bodies: a never-engaged body in limbo 4 s+, or an activated one that has not moved for 4 s, does not hold the 'arena empty' check (it stays in the arena and keeps being woken / brought to Eve; the next wave starts on time). Switch off: debugflag noforce (1) / limbohold (2).
--- main lua342 (10-31, laptop Claude, grind14 AIPROBE: SB's AI is MetaAI - SBCharacter has GetMetaAIBehaviorStance / IsMetaAITiredState / GetArriveMetaAIBehaviorNode, SBAIController has nothing of its own) = lua341 + every LIMBO WAKE line carries the body's MetaAI stance and tired flag, and a STANCE line compares them with a fighting enemy of the same wave; AIPROBE2 lists SBCharacter / SBAIController PROPERTY names about MetaAI / stance / tired / awareness once (read only).
--- main lua341 (10-31, laptop Claude, grind14 runs 2-3: every brain restart failed - SB's SBAIController has no BrainComponent and no BehaviorTreeComponent) = lua340 with the restart off (debugflag brain turns it back on) + AIPROBE: once per launch, at the first limbo wake, the function names of the stuck enemy's controller class and character class that look like awareness / target / battle / perception switches are logged (names only, nothing called), to pick the next lever.
--- main lua340 (10-31, laptop Claude, grind14 run 1: all 19 LIMBO BRAIN restarts FAILED, reason not logged) = lua339 + the brain restart also tries the controller's BehaviorTreeComponent (GetComponentByClass -> RestartTree) and the AI's own StopLogic/StartLogic pair; the failure reason is logged.
--- main lua339 (10-31, laptop Claude, Schizo 10-30 22:58 "fix the problem of any unaware enemies") = lua338 + limbo (unaware, InteractionState 1) bodies that are not downed get their first wake at 2 s (was 5 s), and the first and fourth wake also restart the AI's brain (AIController.BrainComponent:RestartLogic, the behaviour tree starts over and re-reads what it perceives); LIMBO BRAIN lines count how many came back active within 6 s of a restart. Switch off: debugflag nobrain.
--- main lua338 (10-30 20:30, laptop Claude, grind13 Omega run 20:01: 'no wave counted for 361 s at wave 8', a hang for players too) = lua337 + (1) the fast kick may kick the same wave again 30 s after its last kick (before: once a resync/kick had marked wave w, the fast kick never fired for w again, so a kicked phase whose wave never came held the run for ever); + (2) HOLD WATCH: no new wave for 75 s on a normal wave -> one line every 30 s naming what holds the arena (alive wave bodies / live enemies with InteractionState, CharacterObjectState, battle, distance); after 90 s, enemies that are still out of battle the whole time (Omega's burrowers parked under Scarlet's floor, state 3, never surfacing) are retired so the fast kick can start the next phase.
--- main lua337 (10-30 19:55, laptop Claude, grind13 1.3 Omega run 19:33) = lua336 + Omega is checked against the map the game actually loaded: OMEGA PROTOCOL only on Omega's stage (NK_*); a run armed as Omega that lands on another stage plays as plain difficulty 5 with that stage's profile (19:33: the game started the D5 list entry (Nest, C05) while the mod's Omega flag was still set from its own focus -> Eve placed at Scarlet's coordinates 646 m from the Nest arena, 0 waves counted for 12 min), and a run that lands on NK_* is Omega. + the selection watch logs the list index whenever it changes (to see why the list sat on D5).
--- main lua336 (10-30 19:25, laptop Claude, grind13 1.3 crash 5 at 19:12) = lua335 + the death watch does not look for the death screen (FindAllOf WB_MainHUD_Master_C + reading its WB_MainHUD_Dead) during the first 20 s after a map load: the 16th arena load of one session crashed inside UE4SS reading 0xFFFFFFFFFFFFFFFF from that search 14 s after the load (crumbs end '> gt' death watch, LOADTRACE on), i.e. a HUD widget of the map being torn down. Eve cannot die that early; the search simply waits.
--- main lua335 (10-30 18:35, laptop Claude, grind13 1.3) = lua334 + diagnostics only: HITCH also names nested blocks of 40 ms+ ('HITCH in <outer>: <inner> N ms') and the Boss Challenge menu draw / skin / icon pass run as named blocks, to find the 180-450 ms Boss Challenge menu freeze (selection watch).
--- main lua334 (10-30 18:20, laptop Claude, grind13 1.3) = lua333 with the autotest back on its own learned kick rules (lua333 launch 3: the autotest 'kills' by hiding bodies, so the game's phase never sees AllDie and EVERY wave needed a kick - the players' 6 s rule made every autotest wave 8-10 s late and doubled up with the stall kicks; debugflag 'playerkick' = lua333 behaviour) + the learned 'merge phase' direct resync is never used on a BOSS wave (D2 17:51: after Gigas the shortcut resynced 10 -> 11 before the boss phase's own next wave came, 80 s lost).
--- main lua333 (10-30 18:05, laptop Claude, grind13 1.3) = lua332 + (1) the 1.3 NotifyOnNewObject thread gate is pcall'd (IsInGameThread errors before the engine tick exists: 'GetGameThreadId called too early' at start-up) + (2) the autotest uses the PLAYERS' wave-kick rules (arena empty 6 s and 10 s+ after the count -> next phase; 8 s fast resync): no learned 'merge phase' direct resyncs, no learned kill phases - so the grind exercises exactly the wave path players get (D2 run 17:51: a stale learned merge after the Gigas wave cost 80 s and skipped the counter twice). debugflag 'autokick' = the old autotest rules.
--- main lua332 (10-30 17:45, laptop Claude, Schizo 17:21 'make this mod compatible with the new version of ue4ss') = lua330 + on UE4SS 1.3 (SHA 08a0733) the mod makes NO UE4SS scheduling call after start-up: ExecuteWithDelay and ExecuteInGameThread only add to the mod's own Lua queue, and ONE LoopInGameThreadAfterFrames(1) loop (game thread, every frame) runs what is due. Every 1.3 title crash (UE4SS walking its game-thread action list, memcpy UE4SS+0x279ed3 via +0x39d72e / +0x3a715a) came right after our timers re-queued actions from inside UE4SS's own action callbacks; lua331's LoopAsync pump crashed in the Lua VM instead (Lua on the async thread). NotifyOnNewObject callbacks that arrive off the game thread return at once (no Lua work there). debugflag egtd13 = lua330 behaviour.
--- main lua330 (10-30 13:15, desktop Claude, Schizo 13:08 'port Survival Protocol to the newer UE4SS like Ultra Violence') = lua329 + UE4SS from Nexus 2952 (SB UE4SS 1.3, Git SHA 08a0733) is the supported build: no menu warning on it (an unknown build gets one); every 2952 safety branch (game-thread timers via ExecuteInGameThreadWithDelay, no slot hook, menu entry rules) stays on. #148 still runs as before.
--- main lua329 (10-26 17:25, desktop Claude, active test 10-26 17:18 Omega 'hanging after wave 2') = lua328 + FAST KICK for players: once the arena has been empty RL_PLAYER_KICK_EMPTY_S = 6 s, 10 s+ after the wave was counted, the next phase is started (and the 8 s fast resync covers a merged wave); before, players only had the 40 s stall kick.
--- main lua328 (10-26 17:20, desktop Claude, active test 10-26 17:16 Omega wave 1) = lua327 + TRACK brings an arrival that is not coming at Eve 4 s after its reveal also when it arrived unaware (InteractionState 1); before, those waited for the limbo rules (wave 1: 34 s).
--- main lua327 (10-26 17:15, desktop Claude) = lua326 + the mod's Niagara effects are destroyed before every map change and when the run loops stop (hazards v52 H.killAllFx; LEAKSCAN 16:22: the leaked Matrix 11 world kept only its skeleton + 2 NiagaraComponents, nothing pointed into it) + LEAKSCAN names every non-skeleton survivor (Niagara: asset, active, auto-destroy).
--- main lua326 (10-26 16:35, desktop Claude, active test 10-26 16:19-16:21) = lua325 + (1) DOWNED bodies get no limbo wake (focus + move to Eve) inside their 45 s downed window - the moves made them slide toward Eve almost at once; (2) SPAWN IDLERS: a never-engaged unaware body on the centre / spawn point is brought next to Eve after 5 s (was 15 s), moving or not.
--- main lua325 (10-26 16:25, desktop Claude, Schizo 16:13 'let's fix it' - the second-run crash) = lua324 + LEAKSCAN: when the old arena world survives the post-run GC (any arena), log what of it survived (count by class, RootSet / Standalone flags) and run REFSCAN for that world's package (which objects outside it still point into it) - on by default, debugflag 'noleakscan' turns it off. REFSCAN now takes any world, not only D1's E04.
--- main lua324 (10-26 16:20, desktop Claude, Schizo 16:10 'It should take 10 seconds MAX to trigger the boss wave') = lua323 + BOSS GATE for players: a body only holds the boss while it is really in the fight - released (and retired) when it stood still 10 s, was moved by the mod and 10 s have passed, or has been more than 15 m from Eve for 10 s; unaware / executable bodies hold at most 5 s (was 8). Bodies actively fighting Eve still have to die (120 s cap).
--- main lua323 (10-26 16:15, desktop Claude, Schizo 16:10 'took way too long' about the 2+ min wait for boss 1) = lua322 + BOSS GATE tighter for players: a counted body the mod moved 2+ times is released after 30 s (was 3x / 45 s), a body still 40 s is released (was 60 s), and no counted body holds the boss more than RL_GATE_CAP_S = 120 s after the wave was counted (it is retired; before, only the uncounted 'others' had a 300 s cap).
--- main lua391 (10-31 15:50, desktop Claude, 0.1.5-beta release copy) = lua390 + the enemy removals that could hide living enemies the
--- game still counts (wave floor top-up, swap, carryover sweep, leftover clear, zombie swap) are OFF by default, as in the 10-31 active test
--- (debugflags nofloor noswap nocarryover noleftover nozombie); debugflags word 'removals' turns them back on.
--- main lua390 (10-31 15:45, desktop Claude, active test 10-31 15:25-15:33 Omega) = lua389 + (1) BOSS TO CENTRE: a boss that arrives
--- more than 15 m from the arena centre (Omega's bosses came in at the stage entrance, 59 m out, Schizo 15:32 'needs to be the
--- center') is moved to the centre when its splash plays (pairs spread 4 m), then pushed at Eve (2) BOSS DEFEATED-IDLE only for a
--- boss that has fought (seen in battle within 12 m of Eve): 15:33 'boss disappeared but the bar is still there, I didn't fight it'
--- (the unaware wave-10 boss stood still 29 m out and was removed) (3) shorter waits (Schizo 15:32 'shave it down'): a body left in
--- IS 1 (downed / limbo) for RL_DOWNED_PASS_S (8 s) no longer holds the wave kick (15:28-15:30: six IS 1 crawlers held wave 8 for
--- 96 s); EARLY KICK also with 2 bodies left once the wave is 20 s old; HOLD WATCH looks at 20 s, releases at 30 s (was 30 / 45).
--- main lua389 (10-31 15:35, desktop Claude, Schizo 15:30 teleport effect flashier + sound) = lua388 + rlWarpToEve passes the
--- enemy's old spot to hazards v56 warpFx (shimmer where it left + arrival burst + Announcer\sfx_warp.wav).
--- main lua388 (10-31 15:30, desktop Claude, active test 10-31 15:19-15:21 Omega: 'first enemy wasn't moving and hard to find',
--- 'waves hanging', 'enemy stuck hanging in the air' wave 6 Juggernaut) = lua387 + (1) STRAY WATCH: a wave enemy (IS 0/1, not downed, not a boss)
--- more than RL_STRAY_M (20 m) from Eve and not coming closer on two passes in a row (~3 s) is brought next to her (every 8 s, max 5);
--- log 15:19-15:21: bodies 27-67 m out held waves 2, 5, 6 for 35-46 s (2) AIR WATCH: a visible enemy that hangs RL_AIR_CM (3.5 m)+ above
--- the floor without falling on two passes is put down next to Eve (max 3) (3) STILL WATCH wake 20 -> 8 s, bring 30 -> 12 s
--- (4) TRACK: an arrival still more than 12 m out at 4 s is brought even if it is slowly closing in. Debugflags nostray / noair.
--- main lua322 (10-26 16:12, desktop Claude, active test 10-26 16:06 D4 boss 1 never came) = lua321 + BOSS GATE: a counted body the mod already moved 3+ times (STUCK / STILL WATCH / LIMBO BRING) stops holding the boss once the gate has waited 45 s, and is retired (the moves kept resetting the 60 s stillness release).
--- main lua321 (10-26 16:05, desktop Claude, active test 10-26 15:55 D2 wave 2 -> 3 hang) = lua320 + LIMBO BRING: the lua313 'still 8 s' rule only for bodies within 15 m of Eve; an unaware (IS 1) body farther out is brought on the old timing even while it moves (a wandering Swarmer 34 m out held wave 3 forever).
--- main lua320 (10-26 16:00, desktop Claude, active test 10-26 15:53 D3) = lua319 + SUB-BOSS NEXT WAVE: during the sub-boss wave, 2+ uncounted living enemies seen on two watchdog passes 20 s+ after the boss came are the game's next wave (it only comes once the boss is dead) and are counted as wave 11 at once. The sub-boss reports InteractionState 1 the whole fight so its death is never seen, the game's wave 11 came on re-used bodies without a spawn event, and boss waves skipped the uncounted count -> wave 11 was only counted when the game's wave 12 arrived.
--- main lua319 (10-26 08:35, laptop Claude, laptop unlock grind 3) = lua318 + a 'timer' phase (one that once came by itself) is no longer barred from the fast kick for good: it is kicked once the arena has been empty 4 s and 20 s have passed since the count (the game's own timers send their wave within 18 s). stress75 launch 10, D3: phase after wave 8 / 18 came by itself once, then not -> 25 s / 16 s dead time until the old stall census.
--- main lua318 (10-26 08:05, laptop Claude, laptop unlock grind 3) = lua317 + the results screen's auto-Exit tapper and Retry guard stop as soon as a map load begins (stress75 launch 9, 07:55: D3 win -> Exit -> map load; one more auto-exit tick 0.4 s after 'pre-hook done' read Button_Exit on the torn-down results widget -> UE4SS+0x71b7df freed-object read ~1 s later). The Retry guard (every 200 ms, players) had the same shape.
--- main lua317 (10-26 06:50, laptop Claude, laptop unlock grind 3) = lua316e + MERGE PHASES: a phase whose fast kick needed a FAST RESYNC in 2 runs (the game sends that wave merged into the previous one, e.g. D1 after wave 11 every run: 37 s W11 -> W13) is resynced directly once the arena is empty 1 s, without the kick + 8 s wait (merge_phases.txt, autotest only).
--- main lua316e (10-25 20:18, laptop Claude, laptop unlock grind 2) = lua316d + autotest pulls of unkillable bodies from 15 s after the count (was 20) and retire after 2 pull + kill rounds next to Eve (was 3): D3 run 1 wave 19 -> final boss 37 s, two unkillables (NA_16, NA_46) retired only after 3 rounds.
--- main lua316d (10-25 20:05, laptop Claude, laptop unlock grind 2) = lua316c + (1) FAST RESYNC: a fast kick that brought nothing in 8 s means the next wave already came merged -> counter +1 and the next phase kicked at once (stress74b launch 2 W15 -> W17 63 s via census + 2 kicks + resync); (2) learned phases kick after 1 s empty (was 2 s); (3) autotest pulls of an unkillable body from 20 s after the count (was 30 s from the first tick) and retire after 3 pulls (was 6: W11 = one NA_03_Var01, 65 s); (4) Eve-teleport crumb carries the target (19:40 hang ended on that crumb).
--- main lua316c (10-25 19:50, laptop Claude, laptop unlock grind 2) = lua316b + Schizo 19:42 'keep testing until the lag in between waves is eliminated': WAVETIME line for every wave (count -> down -> next, and how the next came: natural / kick); autotest FAST KICK: a 1 s check, the arena empty 2 s -> the phase is kicked once, at once for a phase learned this session / earlier launches (kill_phases.txt) to never advance by itself under the autotest, otherwise 20 s after the count (the natural phase timer is <= 18 s). Phases that advanced by themselves are never fast-kicked.
--- main lua316b (10-25 19:30, laptop Claude, laptop unlock grind 2) = lua315 + WAVE GAPS (Schizo 18:39 'make sure you are logging and looking for any long gaps between waves and why they are happening. This must be fixed'): stress74 launches 1-4 = autotest gaps of 33-36 s at waves 3/4/6/8/13/15 every run (the stall census waited 20 s from the autotest's first tick + 6 s to the first kick) and one 110 s gap (wave 14's unaware arrivals were never counted under the autotest -> 3 kicks + resync). (1) WAVEGAP log line for every gap >= 20 s, players and autotest: when the last wave went down, the dead time, and what ran in the gap. (2) autotest census 20 s from the wave COUNT with the arena empty 3 s, first kick after 1 s. (3) autotest counts fresh unaware arrivals of the next wave like players do. (4) players: a never-engaged unaware enemy that is the only thing left once the wave is down is brought to Eve after RL_GAP_BRING_S (6 s) instead of 15 / 20 s. (5) autotest stall chain: 2 kicks 13 s apart + resync 12 s later (was 3 kicks 25 s apart + 25 s; launches 3 + 4 gaps of 107 / 113 s). (6) 19:30: after a stall resync the kicked phase's arrivals count as a new wave (were folded into the body-less skipped wave by the sub-batch rule: D2 121 s gap after the sub-boss).
--- main lua315 (10-25 17:42, desktop Claude) = lua314 + boss gate: an unaware / executable (InteractionState 1) body holds the boss at most RL_GATE_LIMBO_S = 8 s (was 30) - Schizo 17:37 'still a long wait between 9 and 10, needs to be way shorter' (wave 9 cleared after 42 s, three IS 1 bodies). Pairs with hazards v51 (boss darkening through the level's post-process volume).
--- main lua314 (10-25 17:35, desktop Claude, Schizo 17:27 'install crumbs on every map') = lua313 + CRUMBS EVERYWHERE: every timer / game-thread callback, engine hook, new-object notify and key bind of this mod and its modules (hazards, menu, announcer) writes '> file:line' when it starts and '<' when it ends, on every map (story, title, runs), plus '. label' for each script block - so a crash either ends inside one of ours (named) or after a clean '<' (= not our Lua: another mod or the game). The last session's crumbs are kept as crumbs_lastsession.txt (the file was wiped at every game start). 40000 lines per file. debugflag 'nocrumbs' turns it off, 'lesscrumbs' keeps only the old run crumbs.
--- main lua313 (10-25 17:30, desktop Claude, active test 2 10-25 17:15-17:23, D4 Spire 4) = lua312 + STILLNESS: every enemy's position is sampled (rlStillFor = seconds since it last moved 1.5 m). (1) LIMBO BRING only for bodies that stood still 8 s (Schizo 17:20 'enemies pulled towards Eve that didn't require it': 8 brings of moving / shooting IS 1 bodies) (2) STILL WATCH: a non-limbo wave enemy (IS 0) standing 20 s more than 12 m from Eve is woken; at 30 s it is brought next to her (max 3x) - 17:18 robot NA_29 rated 'fighting' after 1.6 s, stood ~100 s (3) GATE FALL: an enemy that fell off the floor goes next to Eve, never back to the spawn point (17:22 NA_23 fell 2 km, was put back on the Spire 4 spawn point, stuck there 4 m from Eve, held boss 1 for 100+ s = soft-lock) (4) BOSS GATE: a body that stood still 60 s no longer holds the boss and is retired (5) Brute stomps / Juggernaut quakes only from bodies that moved in the last 10 s (17:22 'random explosions').
--- main lua312 (10-25 17:15, desktop Claude, active test 10-25 16:50-17:05) = lua311 + (1) ROYAL GUARDS: the RL3_PB2_RoyalGuards phase spawns CH_NPC_Rael_Blueprint_C (2), which the class filter dropped as 'not an enemy' (only CH_M_) - no boss wave, the watchdog re-ran the phase, Eve died; the laptop's 'Royal Guards never spawn' was the same. CH_NPC_Rael_ counts as an enemy during a run and as the Royal Guard Pair boss + (2) SPLITTERS split on RL_SPLIT_CHANCE (20%) of deaths instead of every death (Schizo 17:03 'way too many enemies').
--- main lua311 (10-25 13:50, desktop Claude) = lua310 + second-run leak hunt: (1) WORLDCENSUS names each arena body still alive with hid / retired / dead / controller / boss flags; (2) debugflag 'freeleft': when a run map is left, every non-Eve enemy body of that map that is dead or hidden is destroyed (K2_DestroyActor) before the engine tears the world down - A/B test of 'a leftover enemy body keeps the old arena alive'. Default off.
--- main lua310 (10-25 09:20, laptop Claude, laptop unlock grind) = lua309 + (1) BOSS WATCHDOG re-pick: a boss that has not come 8 s after the 4th phase retry is replaced by another boss of the same tier pool (failed key excluded, family rule kept, at most 2 re-picks per slot per run) - stress73 launch 6, D3: RL3_PB2_RoyalGuards (Royal Guard Pair) never spawned, 4 retries, the run hung; also a player soft-lock + (2) the lua308 stall resync never moves the counter ONTO a boss wave (D3: it moved 19 -> 20 with no boss and kicked RL3_Phase_020) + (3) AUTOTEST give-up: no wave counted for 360 s -> one log line that asks the stress73 harness for a fresh game (the run is lost, progress is kept). All three crashes UE4SS+0x71b7df today came 8-12 min into a stuck wave.
--- main lua309 (10-25 08:15, laptop Claude, laptop unlock grind) = lua308 + second-run leak check covers EVERY arena: after the title GC any world that is not the Lobby (or /Temp/) counts as a leaked arena (was: names containing '/Level_P/', which only matches D1's E04 - stress73 launch 4: after D2 run 2 'title after GC: 2 world(s): Lobby, /Game/Art/BG/WorldMap/E05_GreatDesert_P/E05_GreatDesert_P' + a leftover CH_M_NA_11, no SAFETY NET line, the next run started and crashed 6 s into the load at SB-Win64-Shipping.exe+0x41edceb, null read 0x1f98 = the second-run crash). Affects player builds too (D2 is released).
--- main lua308 (10-25 07:20, laptop Claude, laptop unlock grind) = lua307 + AUTOTEST stall resync: when a stalled wave is still the same ~25 s after STALL kick 3/3, the counter is one behind (the game's next wave came merged into the counted one) -> rlSkipToWave(w+1) (banner, counter, boss gate at 9 / 19) and, unless the new counter is a boss / pre-boss wave, phase RL_Phase_(w+1) starts the game's next wave (stress73 launch 2: sub-boss died at once, the game's waves 11 + 12 arrived as ONE batch of 6, counted WAVE 11, kicks re-ran phase 011 for 12 min; stress72 launch 4 the same at 18) + live character list every 3 s while a wave is in a STALL census (both UE4SS+0x71b7df crashes, 06:05 and 07:05, came after 11-12 min stuck waves; last RUNTRACE boss watch / retire watch).
--- main lua307 (10-25 06:45, laptop Claude, laptop unlock grind) = lua306 + the second-run safety net stays ON while the AUTOLOOP grind runs, even with benchflag 'nosafety' (stress72 launch 5: run 2 WON, results auto-exit OK, then 'WORLDCENSUS title after GC: 2 world(s): .../Level_P/E04.E04, Lobby' + 'SAFETY NET: the old arena is still in memory - a new run would crash', the autoloop started run 3 anyway and the game crashed 6 s into the arena load at SB-Win64-Shipping.exe+0x41edceb, null read 0x1f98 = the known second-run crash). With a leaked arena the autoloop logs once 'AUTOLOOP: old arena still in memory ...', writes Mods\RoguelikeMode\restart_request.txt and starts nothing; the harness relaunches the game (a fresh process continues the grind). Runs whose arena was freed still chain in one session.
--- main lua306 (10-25 06:20, laptop Claude, laptop unlock grind) = lua305 + live character list refreshed every 10 s (was 120 s) while the current wave is older than 45 s, and at every STALL kick (stress72 launch 4: wave 18 hung 11 min, STALL kicks + autotest pulses every 5 s, then UE4SS.dll+0x71b7df - stack +0xc6d515 / +0x13bc4 / +0x4af68b / +0x1206808 / +0x4adb0f / +0xc62de4, the lua267 / lua291 freed-body signature - with the boss watch walking the registry against a list up to 2 min old).
--- main lua305 (10-25 06:10, laptop Claude, laptop unlock grind) = lua304 + WAVE RULE sub-batch join only when the batch constructed NOTHING (split children aside), as its lua280 comment says - it tested nNew == 0 ('counted new'), so a batch with 1 constructed body that was not counted fresh (not on the spawn point yet) + 1 re-used body was merged into the previous wave (stress72 launch 4, 05:53:07: the game's wave 18 joined wave 17 9.7 s after it; the game's wave 19 was then counted as WAVE 18, the STALL kicks re-ran phase 018 three times and the final boss never came).
--- main lua304 (10-25 05:50, laptop Claude, laptop unlock grind) = lua303 + (1) results-screen auto-Exit also with benchflag 'nosafety' while the AUTOLOOP grind runs (stress72 launch 1: after the first win the results screen sat 12 min - nosafety had switched the auto-Exit off, so the loop never got back to the title) + (2) the ClientRestart hook only captures the controller and runs rlOnClientRestart on the next game-thread tick (stress72 launch 2 and stress71 launch 15: UE4SS.dll+0xc6a5a0 null read inside the ProcessEvent hook dispatch right after our ClientRestart callback returned, the same dispatch in which DekCNS registers its character hooks); debugflag 'crinline' = old inline call.
--- main lua303 (10-25 05:15, desktop Claude) = lua302 + laptop unlock grind: autoloop targets Omega's entry once tiers 1-5 are complete, writes Mods\RoguelikeMode\autotest_done.txt and stops when every reward is collected; benchflags.txt 'nosafety' honoured.
--- main lua302 (10-25 05:00, desktop Claude) = lua301 + gates at the measured floor height (Omega arrivals fell through the floor: gates took the entrance spawn point's height) + a far spawn point is never the fall-back (next to Eve) + per-arena spawn radius for counting (Scarlet 10 m).
--- main lua301 (10-25 04:35, desktop Claude) = lua300 + splits use the arena's own RLn_SPLIT_ rows (data 1025s) and split children are recognised on every arena + Omega (Scarlet's arena) measured: centre at the fight area, start spot.
--- main lua300 (10-25 04:20, desktop Claude) = lua299 + Nest (D5) measured: centre, spawn, floor, start spot (Eve placed on load-in), radius 60.
--- main lua299 (10-25 04:20, desktop Claude) = lua298 + OMEGA ON ITS OWN STAGE: data entry BC_RL_D6 on Scarlet's NIKKE arena (RL6_ rows, recon profile 'nk'); the game's list entry after D5 is row 6 (keyboard + pad), locked Omega snaps back to D5, boss-mode filter removes it.
--- main lua298 (10-25 03:50, desktop Claude) = lua297 + wave of the per-tier roster rows added by data build 1025r (ids x38000-x39999 encode the wave).
--- main lua297 (10-25 03:35, desktop Claude) = lua296 + Spire 4 (D4) measured: centre, spawn, floor, start spot (Eve placed on load-in), radius 60.
--- main lua296 (10-25 03:30, desktop Claude, D4 scout) = lua295 + the 45 s downed wait only for bodies that fought Eve and lie within 15 m of her; never-engaged arrivals stuck at the spawn are brought at 15 s / 20 s again.
--- main lua295 (10-25 03:20, desktop Claude) = lua294 + jukebox stop (M / L2 + R2) is silence instead of the menu theme; a menu-music restart (popup closed) keeps the silence.
--- main lua294 (10-25 03:25, desktop Claude) = lua293 + list focus restored after a clean rewards-screen close (could not start a run after Square) + reopening the SP menu within 4 s of closing it no longer gets the game's Boss Challenge list (black screen).
--- main lua293 (10-25 03:15, desktop Claude) = lua292 + pad play / stop moved from Square (opened the game's Boss Rush screen) to L2 + R2 together; a single trigger changes the track after a 0.3 s chord window.
--- main lua292 (10-25 03:05, desktop Claude) = lua291 + gamepad music controls in the SP menu on by default (L2 / R2 previous / next track, Square / X play / stop, via the helper's pad.txt; debugflag nopad = off).
--- main lua291 (10-25 02:55, desktop Claude, D3 scout 3 exit crash) = lua290 + bodies are stamped with the map load they were tracked in; valid() never touches (IsValid / name read) a body from an earlier load, and the live list is rebuilt at every map load (exit-to-title crashes 01:57 + 02:42, identical UE4SS +0x71b7df stacks).
--- main lua290 (10-25 02:30, desktop Claude, D3 scout 2) = lua289 + counter-8 / 18 ARRIVALS read game bodies only (split children and bodies of the counted batch made a false WAVE SKIP replace real wave 9 with the boss) + RECON ignores 0,0 / hidden / far points and prints each summary once + Matrix 11 measured: centre, spawn, floor, start spot (Eve placed on load-in), radius 60, centre no longer overwritten by calibration.
--- main lua250 (10-19) = lua249 + DEATH PROBE off (crashes right after it at wave 3), BENCH only with debugflag bench.
--- main lua249 (10-19) = lua248 + results screen relabelled as soon as it appears (quick passes every 100 ms), no "Mann" flash.
--- main lua248 (10-19) = lua247 + title-entry slot hook off (debugflag slothook restores it): keyboard / pad / mouse on our entry by polling (focus signals + button press + ENTER/SPACE).
--- main lua247 (10-19) = lua246 + BossChallengeButtonAcceptAction no longer hooked (the mod calls it itself: 2952 hook frame-copy crash at "open boss challenge"); the lobby poll finds the game's own Boss Challenge screen by itself.
--- main lua246 (10-19) = lua245 + spread() timing per step + StaticFindObject cached for the mod and its modules (2952: 10-15 ms per lookup = the wave-start freeze).
--- main lua245 (10-19) = lua244 + PROF marks inside the wave batch (2952 wave-start freeze) + Boss Challenge entry hook OnListItemObjectSet off (2952 frame-copy crash).
--- main lua244 (10-19) = lua243 + BENCH also times ExecuteWithDelay / ExecuteInGameThread themselves.
--- main lua243 (10-19) = lua242 + BENCH (per-call cost of basic UE4SS calls at wave 3, 2952 perf hunt) + Boss Challenge list: entries regenerated only when a label changed (never twice within 1 s), duplicate list set-up within 3 s skipped (2952 crash after a double RegenerateAllEntries).
--- main lua242 (10-19) = lua241 + name check by FName index (cheaper), ActorDead hook off, Boss Challenge list-entry focus hooks replaced by the selection watch (2952 frame-copy crash).
--- main lua241 (10-19) = lua240 + every ExecuteWithDelay runs on the game thread when UE4SS has ExecuteInGameThreadWithDelay (2952 = UE4SS 4.0-rc1): no more Lua from two threads at once.
--- main lua240 (10-19) = lua239 + name-checked valid(): an address whose object name changed = the old object was freed and the memory re-used (2952 runs without the UObject array cache).
--- main lua239 (10-19) = lua237 + TRYERR logging (every error swallowed by try(), per call site + 30 s summary) for the 2952 crash hunt. lua238 (path-checked valid) dropped: StaticFindObject costs 10-15 ms per lookup on 2952.
--- main lua284 (10-24 07:45, desktop Claude) = lua283 + ARENA LOAD-IN behind a per-tier loading screen (Eve placed on the floor, GET READY after) + INSIST tracking (every new enemy pushed until it fights, brought to Eve at 3 s) + Rusher blink without its effect (wave-19 freeze lead) + start spots in the D1 / D2 profiles.
--- main lua283 (10-24 07:20, desktop Claude) = lua282 + ENEMY BEHAVIOUR TRACKING (EBEHAV lines: per wave, per slow / stuck enemy, per class at run end; Schizo 07:13).
--- main lua282 (10-24, desktop Claude, 0.1.3 full build) = lua281c + SP STATE FILE sp_state.lua (handoff §17: last 3 runs, bests; checksum, tmp/bak, quarantine, read-only on a newer version) + CURATED BOSS POOLS per difficulty with families and cross-run anti-repeat (§12.8) + Omega as tier 6 + BATCHIDS from wave 1 + SPAWNINFO probe (Hard spawn-id question).
--- main lua281c (10-23 17:50, D2 test 2) = lua281b + edge guard armed only once Eve is on the floor (it pulled her off the ramp at wave 1: jerky arrival, intro trigger skipped) and 40 m (the spawn point is 30 m out) + a second arena intro in the same run is only sped up (wave 5 replayed GET READY).
--- main lua281b (10-23 17:45, D2 test 1: no wave counted / no spread / no aggro / no music) = lua281 + SPAWN CALIBRATE: the desert arena learns its real spawn point from the first enemy on the floor (the recon point was the Behemoth after its entrance walk).
--- main lua281 (10-23 17:25, desktop Claude, Difficulty 2) = lua280c + ARENA PROFILES (RL_ARENAS / rlApplyArena: Difficulty 2 runs in the Great Desert Behemoth arena - centre, radius, spawn point, 19 m gate ring over 220 deg, intro match, finish event, RL2_ data rows / spawn ids 1593xxxxxx) + EDGE GUARD on the open desert floor + boss gate: COUNTED limbo bodies brought once and hold at most RL_GATE_LIMBO_S (active test 5 wave 19 -> boss 2 took 192 s).
--- main lua280c (10-23 17:00, desktop Claude) = lua280b + debugflag arenaprobe: read-only arena recon log in a plain boss challenge (Difficulty 2 arena pick).
--- main lua280b (10-23 16:45, desktop Claude, active test 5) = lua280 + smoke burst at the centre spawn point too, on every regular wave (Schizo 16:22).
--- main lua280 (10-23, Fable + Grok rounds 2-3) = lua279d + B1: a counted body is counted again only after it was seen pooled / dead / un-retired (rlRecountable; 13:16:20 "WAVE 16" was a wave-14 survivor) + a batch of only re-used bodies < 12 s after a count is the rest of that wave (13:19:03 "WAVE 19"; the 279d rule also merged constructed batches and is gone) + BATCH line per batch + players: one stall kick at 40 s after a blocker census (STALL blocker: retired-alive bodies are left to the retire watch), counter 8 / 18 with an empty arena: one kick if nothing arrived since the count, else WAVE SKIP with banner (test 4 Phase_008 re-sends) + B2: every limbo body woken (focus + move) at 5 s / every 4 s x6 (4 m grace 8 s), first bring at 15 s when far; queued aggro retries while paused instead of dropping + B3: boss gate brings limbo bodies at once, 30 s cap (BOSS GATE override); late batch after a boss phase fights (players) instead of being hidden + B4: clear watch / blink loop / tier tick hold while paused, reveal honours tombstones, all counting / gate / win clocks shifted by the pause + B5: boom independent of the warp mask, GATE FX ok line.
--- main lua279d (10-23 14:15, active test 4) = lua279c + players: a living stuck body is never hidden (brought to Eve every 15 s) + pause time doesn't age the stuck timers (13:47:58 invisible enemy right after a 2-min pause) + fresh unaware arrivals (< 15 s) count as the next wave when the current one is down (13:52-13:54 wave-8 ambush rounds never counted).
--- main lua279c (10-23 14:05) = lua279b + gate smoke bursts back on (hazards gatePuff) + one spawn boom per wave; screen mask off (Schizo 13:47).
--- main lua279b (10-23 13:55) = lua279 + BOSS PUFF at boss arrivals (Schizo 13:39).
--- main lua279 (10-23 13:45, desktop Claude, active test 3) = lua278 + body loops hold while paused / 1.5 s after + live list refreshed on unpause + death-screen widget re-found (crash on return from the pause menu, UE4SS +0x71b7df) + a batch within 20 s of a wave that still has fighters joins that wave (wave 19 counted 8 s after 18, then the real 19 uncounted) + player runs: limbo bodies brought next to Eve at 20 / 35 / 50 s, hidden only at 90 s (swept bodies stayed alive unseen: invisible enemy, 88 s wave gap) + in-battle idlers > 15 m moved (~9 s) + BOSS NUDGE always logged + wave-start WARP MASK on every arrival (hazards v44), world gate effects off + BOSS PUFF (big burst + spawn boom) at boss arrivals only (Schizo 13:39).
--- main lua278 (10-23 08:30, action plan HANDOFF_CLAUDE_LAPTOP_2026-10-23_0815 + Grok A-H, merged by hand onto lua277k) = rlBodyGone / rlLiveMobsInArena / rlNamesOf (P1); boss gate counts IS 1 bodies, no 120 s cap (300 s backstop), BOSS GATE log (P2); victory hold 15 s then retire (P3); STALL census + kicks skip with live enemies (P4); unaware arrivals aggroed / late-batch / held batch via rlBodyGone, in-battle-but-far move, boss nudge +5 / +12 s, watchdog + stuck mover in boss waves (P5); one gate burst per gate regardless of the teleport, puffAt result, GATE VFX log (P6); bench nogates + arrival path / interaction-move flags at limbo entry (P8); COMPPROBE removed.
--- main lua277k (10-23 07:00) = lua277j + benchflags.txt (laptop only; noarrivalfx) + COMPPROBE2 (full factor-set component + hit / finish / balance members).
--- main lua277j (10-23 06:40) = lua277i + COMPPROBE reads the components from the character's own properties (K2_GetComponentsByClass gave 0).
--- main lua277i (10-23 06:30, active test 2) = lua277h without the RELEASE TEST (made downed bodies look alive -> re-adopted -> WAVE SYNC extra wave) + downed bodies never adopted / counted as a wave + late batch at boss start removed / held batch aggroed incl. unaware arrivals (InteractionState 1) + centre idlers moved after ~3 s + COMPPROBE (components of a stuck body).
--- main lua277h (10-23 05:10) = lua277g with the tier A/B off again (no effect) and the KILL TEST (0 of 30) replaced by an INTERACTION RELEASE TEST on bodies stuck 18 s (log the interaction fields, end the interaction, re-aggro, check 2.5 s later).
--- main lua277g (10-23 04:15, Schizo 04:07 crawlers still surviving) = lua277f + NA_29 / NA_41 keep normal size and speed (tier A/B in code) + STUCKPROBE (death / execute names of a stuck class, once per run) + KILL TEST (ApplyDamage 1e6 on every body stuck 18 s, state logged 1.5 s later).
--- main lua277f (10-23 04:05) = lua277e + no big centre arrival burst on any wave (4 freezes ended on it).
--- main lua277e (10-23 03:00) = lua277d + limbo: removal back to 20 s (12 s took corpses), wake-ups only for unaware bodies, DIAG only for bodies stuck past the 18 s corpse window + results-screen auto-Exit keeps trying every 5 s for 5 min after its 8 quick taps + retire watch and death watch stop touching bodies after the win (launch 37: 9 min on a stuck results screen, then a UE4SS crash at +0x71b7df).
--- main lua277d (10-23, Schizo 02:04 all spawns must be active) = lua277c + LIMBO DIAG enter / exit lines (class, time since counted / arrival teleport, battle state, how it left), to find where the unaware state comes from. Removal stays only as a safety net.
--- main lua277c (10-23, Schizo 02:02 no sneak takedowns) = lua277b + limbo enemies woken and sent at Eve after 2 s (every 3 s), removed after 12 s (was 20 s).
--- main lua277 (10-23 overnight, Schizo 01:48) = lua276 + no big arrival burst on boss waves (launch 31 froze there) + LIMBO SWEEP in the wave watchdog: enemies stuck alive in InteractionState 1 (AI on) for 20 s - NA_29 crawlers / squids, NA_41 - are removed between waves instead of piling up; SPROBE shows limbo / swept counts.
--- main lua276 (10-22 overnight batch 7) = lua274 (lua275's aggro-move removal reverted: wrong suspect) + autotest hands off for 3 s after a wave is counted, breadcrumbs on its tick / Eve teleport / pull / kill pulse (the 23:21 and 23:55 freezes both ended in the autotest tick right after a big wave).
--- main lua274 (10-22 overnight batch 2) = lua273 + icon pass touches only live stamp widgets and the icon / tab caches are emptied at every map load (2 post-win crashes on "stamp back": stale widgets from the menu before the run).
--- main lua273 (10-22 overnight batch 1) = lua272 + every rlAggro call queued (max one enemy per 120 ms, all callers) + breadcrumbs inside promoteWave / resetLook / applyTier (2 freezes stopped right after the wave-batch crumb).
--- main lua272 (10-22 overnight) = lua271 + wave-arrival bursts 150 ms after the teleport in their own tick (gate reveal 0.35 -> 0.5 s) + arrival aggro staggered 120 ms per enemy + SPROBE line per wave (registry, adopted, carried, Eve, Lua heap).
--- main lua271 (10-22 laptop, from active test 1) = lua270 + WAVE SYNC (adopted groups of 2+ counted as the next wave 30 s after the last wave, survivors carried, never before a boss wave) + boss start waits for tentacles / unaware enemies (players only) + victory sweep of every living arena enemy (x3) + stuck mover also takes centre / spawn-point idlers (3 moves) + menu curtain at the LOBBY ClientRestart after a run.
--- main lua270 (10-22 laptop) = lua269 + live enemies with CharacterObjectState 3 (visible, in battle, in the arena) count as enemies, not parked spares (STALLDIAG 04:39: the stall kick's NA_18/NA_17/NA_40 were never counted); autotest stall kick up to 3x + batch re-armed 3 s / 6 s after each kick.
--- main lua269 (10-22 laptop) = lua268 + STALLDIAG: on a wave stall, the full state of every arena enemy body (hidden ones too) at once and every 10 s (8x), and the body state on every autotest pull. Diagnostics only, no behaviour change.
--- main lua268 (10-20 03:45) = lua267 + title-entry slot hook back ON on #148 (instant pad X/A + ENTER on Survival Protocol); poll kept as fallback.
--- main lua267 (10-20 03:40) = lua266 + dead-body tombstones in valid() (release active test 03:22: +0x71b7df in the wave watchdog during the wave-10 boss) + live-list refresh at boss waves.
--- main lua266 (10-20 03:10) = lua265 + aggro moves enemies with SimpleMoveToActor (MoveToActor's nil FilterClass is the suspect for the silent exits).
--- main lua265 (10-19 23:35) = lua264 + summoned floor tentacles leave the enemy list as soon as they are down (deleted-object crash during stalls).
--- main lua264 (10-19 22:20) = lua263 + UE4SS 3.x (Nexus #148): the mod's own game-thread timer queue (ExecuteWithDelay callbacks no longer run on UE4SS's async thread).
--- main lua263 (10-19 21:45) = lua262 + leftover enemies (also ones with no AI controller) hold the final boss back (up to 120 s); controller-less bodies get their default controller and are sent at Eve; stuck bodies are moved toward Eve; no enemy-list scans in the final-boss wave (post-victory crash).
--- main lua262 (10-19 21:25) = lua261 + Nexus #148 (= Build 6 SHA d3d1004) logged as the supported UE4SS; on 2952 the menu says it is not supported.
--- main lua261 (10-19 21:05) = lua258 + Boss Challenge list setup 3 s after the open (was 1.5 s), first Hard tap 1.0 s (was 0.3 s): nothing touches the screen during its build / intro. No veil (lua259/260 crashed).
--- main lua258 (10-19 20:05) = lua257 + results screen: Mann / Xion held on our names every 50 ms for 12 s (the screen re-set them during its intro).
--- main lua257 (10-19 19:25) = lua256 with the ClientRestart hook back as the default (the poll crashed 3/3 in stress51; with the hook 5/5 wins, 0 crashes in stress52). debugflag crpoll = the lua256 poll.
--- main lua256 (10-19 19:00, Fable second-opinion fix order) = lua255 + no hooks on native / screen functions (ClientRestart polled, Boss Challenge screen events polled, quit hooks off; debugflags crhook / bchook / quithook bring them back) + GetDisplayedEntryWidgets off + K2_SetActorLocation (FHitResult out param) replaced by TeleportTo + diagnostics (RETRYDUMP, results / function / audio dumps) behind diag + every timer callback in pcall + breadcrumbs (Mods\RoguelikeMode\crumbs.txt) + watchdog adopts re-used bodies (auto-test pulls them after 8 s) + pad A / Cross on the title entry via IsInputKeyDown + no actor reference across a map load.
--- main lua255 (10-19 18:00) = lua254 + straggler aggro only for living enemies seen twice (lua254 also picked dead bodies).
--- main lua254 (10-19 17:55) = lua253 + material / tag diagnostic dumps off (debugflag diag) + uncounted enemies (re-used bodies with no spawn event) sent at Eve as soon as the watchdog sees them, counted 2 s after the wave is down (was 5 s).
--- main lua253 (10-19 17:45) = lua252 + every new enemy sent at Eve 0.6 s after arriving (was 2.5 s, and none for recycled / game-spread ones), arrives facing Eve.
--- main lua252 (10-19 17:35) = lua251 + Hard tap sent ~1 s sooner when the menu opens.
--- main lua251 (10-19 17:30) = lua250 + title wait keeps looking for 10 more min (shader-compile launches) + Ctrl+F2 restarts the title setup.
--- main lua237 (10-19) = lua236 + Nexus UE4SS 2952 work (Vera pack P1-P5): liveLobby keeps its cache and never rescans once the title entry is up (2952 menu-idle crash), calmer title polls, UE4SS build logged, TITLETRACE 120 s, run difficulty cleared after a pause-quit; wave watchdog counts uncounted enemies as the next wave (stuck after 18 / 8 / 9) and no longer starts a phase on top of them; menu.record protected; death screen auto-exit after 25 s + retries; invisible-enemy safety net; low-gravity fall guard; music follows the Music slider while playing; helper-not-running warning on the menu (spmenu v50, announcer v5).
--- main lua236 (10-18 17:00) = lua235 + gate reveal can never be skipped (raw IsValid, second reveal at 1.5 s).
--- main lua235 (10-18 16:25) = lua234 + enemies hidden while moving to their gate, revealed 0.35 s after the gate burst.
--- main lua234 (10-18 15:40) = lua232 (lua233 wave rule reverted: Hard advances phases with enemies still up) + autotest retire via rlRetireBody.
--- main lua232 (10-18 15:15) = lua231 + faster auto-Exit + debugflag phaseprobe.
--- main lua231 (10-18 15:05) = lua230 + results screen auto-Exit (helper ENTER tap; announcer v9).
--- main lua230 (10-18 14:50) = lua229 + Retry slot disabled/collapsed + LoadMap target logged + results EventNotification args.
--- main lua229 (10-18 14:45) = lua228 + BATCHIDS log from wave 15 on.
--- main lua228 (10-18 14:35) = lua227 + debugflag resulttrace.
--- main lua227 (10-18 14:50) = lua226 + Hard via a real "next tab" key tap from the audio helper (announcer v8 key_request.txt).
--- main lua226 (10-18 14:45) = lua225 + debugflag rightprobe.
--- main lua225 (10-18 14:35) = lua224 + Hard via the tab bar's own EventNotification("Refresh") (refills the list with the Hard entries).
--- main lua224 (10-18 14:30) = lua223 + held batches spread + aggroed 1.5 s later.
--- main lua223 (10-18 14:20) = lua222 + debugflag evtrace.
--- main lua222 (10-18 14:15) = lua221 + safety net at the start popup too.
--- main lua221 (10-18 14:10) = lua220 + debugflag propdiff.
--- main lua220 (10-18 14:05) = lua219 + late wave batch after a boss phase start is removed (idle mobs in the centre).
--- main lua219 (10-18 14:00) = lua218 (Retry state dump RETRYDUMP) + Hard mode forced on the menu (rlForceHard: tab focus + SelectedDifficultyMode 2).
--- main lua217 (10-18 13:50) = lua216 + debugflag hardprobe (find how to switch the Boss Challenge mode to Hard).
--- main lua216 (10-18 13:30) = lua215 (Retry guard every 200 ms + Retry-press log) + debugflag tabtrace (find the Hard tab switch) + sleek intro splash (ann.intro). lua214 = pad music off; lua213 = rewards screen closed; lua212 = auto start only for the start popup.
--- main lua211 (10-18 07:35, 0.1.1 release) = lua210 + second-run safety net (old arena still in memory -> Survival Protocol entry shows RESTART REQUIRED instead of crashing; Retry hidden on the results screen) + Hard-tab forcing off (didn't work). lua210 (10-18 07:15) = lua209 + census names the arena characters still alive on the title map. lua209 (10-18 06:45) = lua208 + Hard forced through SelectedDifficultyMode + RefreshStageProperties; REFSCAN v2 (every package outside the arena, struct fields one level deep). lua208 (10-18 04:00) = lua207 + mode tab read from bFocused, Hard forced through the tab widget's right-button handler, Boss Challenge screen property dump (BCPROPS), the hidden info / rewards screen is closed again at once while our menu is up. lua207 (10-18 03:55) = lua206 + REFSCAN (debugflag refscan: when the old arena world is still in memory on the title map after the GC, find the objects outside it that point into it). lua206 (10-18 03:40) = lua205 + smooth fast enemies (speed as movement speed, time dilation capped x1.08; only Revenants keep the erratic full dilation) + boss darkness from the end of waves 9/19 + Boss Challenge tab dump / force Hard + game-tab guard. lua205 (10-18 03:10) = lua204 + music progress bar feed (Announcer\musicpos.txt -> menu.setProgress, every 240 ms while the menu is up). lua204 (10-18 03:00) = lua203 + WORLD CENSUS (old arena world still in memory? = the second-load crash theory from the 0x41edceb disassembly) + full GC on the title map after a run (debugflag nogc disables). lua203 (10-18 02:40) = lua202 + findChild only walks PanelWidgets (no Lua errors; LunnarTears/2952 crash). lua202 (10-18 02:20) = lua201 + zone-event quiesce at run end / map load (Fable+Grok H1', default on; debugflag noquiesce disables) + per-map zone-event counts + load heartbeat + LoadMap post-hook marker. lua201 (10-18 01:35) = lua200 + Retry keyboard focus for autoretry. lua200 (10-18 01:12) = lua199 + results-screen dump + debugflag autoretry. lua199 (10-18 00:47) = lua198 + debugflag resetbodies. lua198 (10-17 22:32) = lua197 + debugflag cleanwidgets. lua197 (10-17 21:47) = lua196 + debugflags noaggro / nogates / notier. lua196 (10-17 21:15) = lua195 + debugflags.txt (nohazards) for the second-run crash hunt. lua195 (10-17 20:30) = lua194 + gamepad music controls (LB/RB/Y). lua194 (10-17 20:08) = lua193 + protected print. lua193 = lua190; the lua191/192 in-script Start presses removed (they only animated the popup). The stress test presses the keys.
+-- Survival Protocol's main.lua at sp-port-base (2e9967b), loaded by online/modes/sp/legacy/host.lua; unchanged apart from this header, its comments (their version history, AI tool names and chat quotes removed), the RL_ONELOOP line and the edits marked (SBO port): the UE4SS 3.x timer branch removed, zone events sent through RL_ZONE.allowed and one guarded zone_event, SP's comment that named the blueprint library's zone event function with a dot reworded.
+-- Version history: see Survival Protocol's repository at sp-port-base (2e9967b).
 --[[
   RoguelikeMode  -  v20.0 "wave manager" (+ menu recon for the title-menu entry)
   ------------------------------------
@@ -354,7 +24,7 @@ local MOD = "[RoguelikeMode]"
 -- when ExecuteInGameThreadWithDelay exists, every ExecuteWithDelay of this mod (and of its modules) goes through it,
 -- so all of the mod's Lua runs on the game thread. Older UE4SS builds (Chrisr0 Build 6) keep the old behaviour.
 RL_TIMER_MODE = "async (ExecuteWithDelay)"
--- (lua256, Fable diagnosis) every timer / game-thread callback runs inside pcall and logs its error (a Lua error inside a
+-- (lua256, diagnosis) every timer / game-thread callback runs inside pcall and logs its error (a Lua error inside a
 -- 4.0-rc1 callback can abort mid-marshalling); at most 60 such lines per session
 RL_CB_ERRS = 0
 -- (lua314) where a callback was written: "main:1234" (file name without .lua, line of the function), found once when it is wrapped
@@ -524,7 +194,7 @@ RL_AGGRO = true                                            -- (lua175) new enemi
 local RING_RADIUS = 400.0                                   -- cm between enemies when a wave is spread
 local SPAWN = { X = 34300.0, Y = -1330.0, Z = -34660.0 }    -- the arena's one spawn point (from the log)
 local INTRO_MATCH = "Mann_Entrance"                         -- cutscene to fast-forward (lua281: set per arena by rlApplyArena)
-local INTRO_RATE = 150.0                                     -- (lua285, Schizo 10-24: "needs to be almost instant"; was 20x)
+local INTRO_RATE = 150.0                                     -- (lua285, 10-24: almost instant; was 20x)
 -- (lua285) arena cutscenes the game starts DURING a run (test 10-24 07:34:02: TheaterFadeTransit_MonsterWarp, then the
 -- Behemoth entrance at wave 1) run at RL_SKIP_RATE: a few frames, and they still end the normal way (their end events fire)
 RL_SKIP_RATE = 150.0
@@ -538,7 +208,7 @@ local INTRO_BLACKOUT_MS = 2500                              -- screen stays blac
 
 -- enemy tiers: colour, speed (animation + AI time scale), size
 local TIERS = {   -- archetypes (data-side buffs for damage / splitting come in the next data build)
-    -- (lua127, user 07:06 "rushers less of a threat than swarmers"): every tier is now a step up from the one below
+    -- (lua127, Rushers were less of a threat than Swarmers): every tier is now a step up from the one below
     { name = "green", traits = "Pack hunters: each one that falls sends the rest into a frenzy",  title = "Swarmer",    plural = "Swarmers",    role = "swift: small and quick", color = { 0.10, 1.00, 0.15 }, speed = 1.30, scale = 0.80 },
     { name = "blue", traits = "Blink-dash: close the gap to you in an instant",   title = "Rusher",     plural = "Rushers",     role = "relentless: never slows down", color = { 0.10, 0.35, 1.00 }, speed = 1.55, scale = 1.00 },
     { name = "red", traits = "Ground-pound shockwave when you get in close",    title = "Brute",      plural = "Brutes",      role = "brute: big and fast",         color = { 1.00, 0.05, 0.05 }, speed = 1.45, scale = 1.35 },
@@ -568,7 +238,7 @@ local hasBaseTint = {   -- (lua254) known from the old material dumps (28 classe
     CH_M_NA_09_Blueprint_C = true, CH_M_NA_29_Blueprint_C = true, CH_M_NA_29_Var1_Blueprint_C = true, CH_M_NA_43_Blueprint_C = true }
 
 -------------------------------------------------------------------------------
--- (lua194, overnight test 19:55: "lua state ... has no instance inside lua_instances" raised by print() inside the
+-- (lua194, overnight test: "lua state ... has no instance inside lua_instances" raised by print() inside the
 -- auto-test tick killed that loop: no more kills, wave 5 stalled for 6 min). UE4SS's print can throw from a callback;
 -- a log line must never stop a loop, so print is protected for this mod (main, hazards, spmenu share this state).
 do local rawPrint = print; print = function(...) local ok = pcall(rawPrint, ...); return ok end end
@@ -618,7 +288,7 @@ local function liveBodies()          -- (lua106) the game's live character list,
     rlLiveMs = (rlLiveMs or 0) + (liveAt - now) * 1000
     return m
 end
--- (lua279, active test 3 13:22:34 crash: UE4SS +0x71b7df the moment Schizo came back from the pause menu, retire watch
+-- (lua279, active test 3 crash: UE4SS +0x71b7df the moment Schizo came back from the pause menu, retire watch
 -- running) the live list is only rebuilt every 2 min; bodies the game freed while paused still looked valid. Unpausing
 -- forces a fresh list, and every body loop holds while paused and for 1.5 s after.
 function rlForceLiveRefresh() liveAt = -1000 end
@@ -641,7 +311,7 @@ local function valid(o)
         -- up by path with StaticFindObject, but that never finds level actors here and a failed lookup searches
         -- everything: 1-3 s of script time per wave by wave 7 (the wave-6+ lag). The list is refreshed at every wave
         -- start (when the game recycles / frees its pooled bodies) and otherwise at most every 3 s.
-        -- (lua267, release active test 10-20 03:22: UE4SS +0x71b7df crash = IsValid() on a freed body, in the wave
+        -- (lua267, release active test 10-20: UE4SS +0x71b7df crash = IsValid() on a freed body, in the wave
         -- watchdog 2 min 40 s into the wave-10 boss fight; the live list is only refreshed every 4th wave / 2 min).
         -- Tombstone: once a tracked body reads as not valid (destroyed = pending kill, before the game frees it) it is
         -- never touched again and leaves the enemy list; a NEW body built at that address clears the tombstone.
@@ -826,7 +496,7 @@ function rlOnQuit(why)
     rlQuitting = true
 end
 do
-    -- (lua256, Fable diagnosis: no hooks on native functions) QuitGame / ConsoleCommand are native: not hooked any more.
+    -- (lua256, diagnosis: no hooks on native functions) QuitGame / ConsoleCommand are native: not hooked any more.
     -- debugflag "quithook" brings them back (the lua189 exit crash guard).
     local okQ, okC = false, false
     if RL_FLAGS and RL_FLAGS.quithook then
@@ -840,7 +510,7 @@ do
     log("quit hooks: " .. ((RL_FLAGS and RL_FLAGS.quithook) and ("QuitGame " .. (okQ and "ok" or "FAILED") .. ", ConsoleCommand " .. (okC and "ok" or "FAILED")) or "off (lua256)"))
 end
 
--- (lua256, Fable diagnosis) BREADCRUMBS: Mods\RoguelikeMode\crumbs.txt gets one line before each risky engine call in
+-- (lua256, diagnosis) BREADCRUMBS: Mods\RoguelikeMode\crumbs.txt gets one line before each risky engine call in
 -- the wave path (spread, aggro, tint, blinks, watchdog), flushed at once. If the game dies without a dump, the last line
 -- names the call. 4000 lines per file, then it moves to crumbs_prev.txt. debugflag "nocrumbs" turns it off.
 RL_CRUMB_N = 0
@@ -1030,7 +700,7 @@ do
         safe("menu init", function() menu.init({ log = log, try = try, valid = valid, safe = safe, dir = ann.dir():gsub("\\Announcer$", ""), audio = RL_AUDIO,
             tiers = DIFFICULTIES,   -- (lua488) the tier names of SBO's catalogue (sbo-catalogue.txt tier= lines)
             sfx = function(c) if ann and ann.sfx then ann.sfx(c) end end,
-            -- (lua113, user 10-14 04:03) the Survival Protocol menu plays one of our tracks
+            -- (lua113) the Survival Protocol menu plays one of our tracks
             menuMusic = function(on)
                 if not (ann and ann.music) or rlRunActive then return end
                 if on and menu.musicSilent then return end                   -- (lua295) stopped by the player: stays silent
@@ -1215,7 +885,7 @@ pcall(function()
 end)
 -- (v23) wave hazards + portrait helper (hazards.lua next to this file)
 local hz = nil
--- (lua281, Difficulty 2, Schizo 16:40 "each difficulty gets its own arena") ARENA PROFILES. ARENA / SPAWN / ARENA_RADIUS_M are
+-- (lua281, Difficulty 2: each difficulty gets its own arena) ARENA PROFILES. ARENA / SPAWN / ARENA_RADIUS_M are
 -- the same upvalues every check uses; rlApplyArena(d) fills them from the difficulty's profile when a run is armed and on
 -- every map load. Data side (pak lua281 / data_d2): D2 = BC_RL_D2 on Zone_WLB_Boss_Behemoth, every wave / boss row and
 -- phase cloned as RL2_* (spawn ids 1593xxxxxx), finish event WLB_Boss_Behemoth_ZoneE_003. D1 and D3-D5 stay on Mann's stage.
@@ -1258,7 +928,7 @@ RL_ARENAS.n05 = { key = "n05", name = "Nest - Exospine stage", centre = { X = -3
     spawn = { X = -38523.0, Y = 41464.0, Z = -2554.0 }, arc = 220, gateR = 1500, intro = "ExoSuit", revive = "^%$never%$",
     finish = "Nest_Boss_ExoSuit_ZoneE_010", prefix = "RL5_", tag = "ARENA N-05", calibrate = true, recon = true, measured = true,
     floorZ = -2530.0, start = { X = -38540.0, Y = 42940.0, Z = -2430.0, yaw = -89.3 } }
--- (lua299, Schizo 03:43 "Omega needs its own arena", pick: Scarlet's NIKKE stage) Omega = data entry BC_RL_D6 on Zone_NK_Boss_Scarlet,
+-- (lua299, Omega gets its own arena; pick: Scarlet's NIKKE stage) Omega = data entry BC_RL_D6 on Zone_NK_Boss_Scarlet,
 -- RL6_ rows (ids 3191 03xxxx), finish NK_Boss_Scarlet_ZoneE_011. RECON mode until measured.
 -- (lua301) first Omega probe 10-25 04:15-04:17: Eve fought around X 104 Y -84 (floor Z ~200-580, uneven), the game's spawn point is
 -- the stage entrance (X -103 Y 5067 Z -110, ~51 m out): the measured centre keeps the gate ring around the fight area
@@ -1360,7 +1030,7 @@ rlBossPick = nil
 -- boss wave 20); the two bosses of a run never share a FAMILY; the last 3 runs' bosses (sp_state.lua) are avoided as far as
 -- the pool allows (weight x0.2, never zero, so a draw can't get stuck). Keys = generated.lua G.BOSSPOOL keys; every key has
 -- its RL_PB1_ / RL_PB2_ phases in the data for every arena. Omega (row 6): sub-boss = heavy T2 + light T3, final = any T3.
--- (lua287, Schizo 10-25 01:36 "build the boss pools"; design claude/DESIGN_SP_ROSTERS_BOSSPOOLS_2026-10-25.md) each tier has its
+-- (lua287, boss pools) each tier has its
 -- own identity: D2 final = the wasteland trio + Juggernaut (Karakuri moved to D3), D3 final = Royal Guards / Corrupter Pack,
 -- D4 sub-boss leads with the pack fights, D5 final weighted to the two giants. Every boss is a final at most two tiers apart.
 RL_BOSS_POOLS = {
@@ -1578,7 +1248,7 @@ end
 -- (v27 perf) frame-time sampler: 4 samples a second of the last frame's delta; one summary line per wave
 rlPerf = { n = 0, sum = 0, worst = 0, gen = 0 }
 -------------------------------------------------------------------------------
--- (lua283, Schizo 10-24 07:13 "add to the performance tracking an expanded section that logs and tracks enemy behaviour")
+-- (lua283, enemy behaviour added to the performance tracking)
 -- ENEMY BEHAVIOUR TRACKING. Every counted wave body gets a record: class, wave, when it first fought (InteractionState 0 and
 -- in battle), how long it stood still, closest approach to Eve, how often the mod had to push it (aggro orders, wakes,
 -- brings, blinks), how it ended (killed / retired / still up at the next wave). Sampled once a second (holds while
@@ -1879,7 +1549,7 @@ function rlRetireWatch(gen)
                             log("retire watch: a retired body is still alive (" .. className(c) .. ", wave " .. tostring(sw) .. ") - back into play")
                             rlUnretireBody(c)
                         elseif (rlRetAliveSeen[a] or 0) >= 2 then
-                            -- (lua170, playtest 15:24 invisible "Ambush" enemy on wave 5, again): the game revived a body we
+                            -- (lua170, playtest: an invisible "Ambush" enemy on wave 5, again): the game revived a body we
                             -- had hidden as a corpse straight into a new wave, without passing it through its pool, so
                             -- nothing above caught it. A hidden body that is alive and NOT in the game's pool for two checks
                             -- in a row (2-4 s) is in play: show it.
@@ -1954,7 +1624,7 @@ function rlSweepTentacles(minAge, why, keep)
         end
     end
     if n > 0 then log(string.format("LEFTOVERS: retired %d of %d (%s): %s", n, live, why or "", table.concat(names, ", "))) end
-    -- (lua169, playtest 10-17 15:09 "an invisible enemy at the end of wave 3 that I had to execute"): at a wave start
+    -- (lua169, playtest 10-17: an invisible enemy at the end of wave 3 had to be executed): at a wave start
     -- the game can hand a just-dead body to the NEW wave before it reports itself alive again; the sweep hid it and
     -- the enemy fought on invisible. Check every body retired here again 1.5 s and 4 s later: alive -> shown again.
     if n > 0 and #retiredNow > 0 then
@@ -1978,7 +1648,7 @@ end
 rlClearGen = 0
 -- (lua122) death signal found by the lua121 probe: InteractionState is 0 while an enemy lives and turns non-zero
 -- the moment it dies (the corpse becomes interactable); the body only hides 6-15 s later, and its AI controller stays
--- (lua179, playtest 16:48 "enemies stuck at the spawn point, invisible and executable"): InteractionState is NOT a
+-- (lua179, playtest: enemies stuck at the spawn point, invisible and executable): InteractionState is NOT a
 -- death flag - 1 means "can be executed" (an unaware or staggered enemy shows the takedown prompt). Every check that
 -- read "InteractionState ~= 0" as dead hid LIVE unaware enemies: the invisible, executable enemies seen all day (and
 -- on Nexus). Death now comes from CharacterObjectState, read through the game's own enum names (Dead/Die/Despawn...).
@@ -1990,7 +1660,7 @@ function rlIsDeadNow(c)          -- true only for a body that is really dead (no
     local address = try(function() return c:GetAddress() end)
     local life = address and RL_MOB_LIFE and RL_MOB_LIFE[address]
     if life and life.dead then
-        -- (lua425b, Schizo 14:58 'Tachy is fighting an invisible enemy') a pooled body the game hands out again keeps its old
+        -- (lua425b, Tachy fought an invisible enemy) a pooled body the game hands out again keeps its old
         -- "zero HP" record when no new SP_MobAlive comes. Up (IS 0) with its AI controller = alive again: the record is
         -- cleared. Before, the retire watch showed it (IS 0) and the corpse sweep hid it again (record dead) every 2 s -
         -- a live, invisible enemy that Tachy fought and the wave waited on.
@@ -2012,7 +1682,7 @@ function rlIsDeadNow(c)          -- true only for a body that is really dead (no
     if a then rlDeadSeenAt = rlDeadSeenAt or {}; rlDeadSeenAt[a] = os.clock() end
     return true
 end
--- (lua280 B1-a / F1, active test 3 13:16:14-13:16:20: a wave-14 NA_41 still alive 33 s after its pick stood on the spawn point and was
+-- (lua280 B1-a / F1, active test 3: a wave-14 NA_41 still alive 33 s after its pick stood on the spawn point and was
 -- counted as "WAVE 16"; rlWaveSet is replaced at every count, so every survivor looked "uncounted") a body counted into a wave may be
 -- counted again only if, after that pick, it was seen in the game's pool, dead, or un-retired (= the game handed it out again), and
 -- at least 20 s have passed (the old rule). Used by the batch count, the watchdog's "wave down -> next wave" and WAVE SYNC.
@@ -2052,7 +1722,7 @@ function rlWatchWaveClear(slot)
                     -- (lua119) a dying body loses its AI controller at once; it only HIDES when the corpse has dissolved
                     -- (10-15 s later) - waiting for that was the long pause before each boss
                     if valid(c) and not rlBodyGone(c) then   -- (lua278 P2) IS 1 bodies hold the boss
-                        -- (lua281, active test 5 16:29:57-16:33:10: two COUNTED wave-19 bodies, NA_29_Var1 + NA_46, stayed in limbo
+                        -- (lua281, active test 5: two COUNTED wave-19 bodies, NA_29_Var1 + NA_46, stayed in limbo
                         -- (InteractionState 1, AI on) 1-4 m from Eve for over 2 minutes and held boss 2 for 192 s) a counted limbo body
                         -- is brought next to Eve once and holds the gate at most RL_GATE_LIMBO_S, like the uncounted "others"
                         local holds = true
@@ -2083,7 +1753,7 @@ function rlWatchWaveClear(slot)
                             end
                         end
                         -- (lua313) any counted body that has stood still RL_GATE_STILL_S (stuck in the scenery, unhittable) stops holding the boss
-                        -- (lua322, active test 10-26 16:06 D4 "boss wave isn't triggering": a counted NA_44_Type_B stood around 13 m out for 2+ min;
+                        -- (lua322, active test 10-26 D4, the boss wave did not start: a counted NA_44_Type_B stood around 13 m out for 2+ min;
                         -- STUCK (3/3) and STILL WATCH (2x) kept moving it next to Eve, which reset its stillness clock, so the 60 s release never came)
                         -- a counted body the mod has already had to move 3+ times no longer holds the boss once the gate has waited 45 s
                         local movedN = 0
@@ -2102,18 +1772,18 @@ function rlWatchWaveClear(slot)
                     end
                 end
             end)
-            -- (lua216, active test 10-18 13:10 "wave 19's enemies spawned, halfway through the fight it said wave 19, and the
-            -- boss came before it was finished"): the game reused pooled bodies for wave 19, so only one late body was
+            -- (lua216, active test 10-18: wave 19's enemies spawned, the counter showed wave 19 only halfway through, and the
+            -- boss came before the wave was finished): the game reused pooled bodies for wave 19, so only one late body was
             -- counted as the wave. Once the counted bodies are down, any other live enemy still up in the arena also
             -- holds the boss back (at most 60 s, so a stuck body can't block the boss for ever).
-            -- (lua278 P2 / Grok B) the 120 s cap is gone (active test 2: boss 2 started over live enemies after 131 s); a downed
+            -- (lua278 P2) the 120 s cap is gone (active test 2: boss 2 started over live enemies after 131 s); a downed
             -- body holds the boss until it dies or the LIMBO SWEEP (20 s) retires it. A 300 s backstop stays, logged.
             if alive == 0 and sawAlive and os.clock() - t0 >= 300 and not rlGateCapLogged then rlGateCapLogged = true; log("BOSS GATE wave " .. (BOSSES[slot].wave - 1) .. ": still held after 300 s -> boss starts anyway") end
             if alive == 0 and sawAlive and os.clock() - t0 < 300 then safe("wave clear others", function()
                 local pawn = rlGetPawnG and rlGetPawnG()
                 local pa = pawn and try(function() return pawn:GetAddress() end)
                 local others = {}
-                -- (lua271, active test 10-22 16:18 "boss at wave 10 spawned in before wave 9 was completed": a floor tentacle and
+                -- (lua271, active test 10-22: the wave-10 boss spawned before wave 9 was done. A floor tentacle and
                 -- an unaware NA_17 were still up). For players, floor tentacles and living enemies the game marks as
                 -- executable (InteractionState 1) hold the boss too; the auto-test keeps the old rule (it can't kill them).
                 local deadFn = rlBodyGone   -- (lua278 P2)
@@ -2144,7 +1814,7 @@ function rlWatchWaveClear(slot)
                                 log(string.format("BOSS GATE wave %d: other %s still up %.0f s after the counted bodies went down -> removed", BOSSES[slot].wave - 1, nm, os.clock() - rlGateOtherAt[a]))
                             else others[#others + 1] = nm end
                         else
-                            -- (lua280 B3-a / C4, active test 3 13:21:18: a recycled NA_29_Var2 51 m from Eve, unaware, held the gate) a limbo
+                            -- (lua280 B3-a / C4, active test 3: a recycled NA_29_Var2 51 m from Eve, unaware, held the gate) a limbo
                             -- body (IS 1, AI on) is brought next to Eve ONCE, at once, for her to finish (downed crawlers die when attacked),
                             -- and holds the gate at most RL_GATE_LIMBO_S after the counted bodies went down; then BOSS GATE override
                             limbo[#limbo + 1] = nm
@@ -2199,7 +1869,7 @@ function rlWatchWaveClear(slot)
             if not sawAlive and os.clock() - t0 > 20 then sawAlive = true end      -- never saw it alive: fall back to the old rule
             if clearTicks >= 2 then
                 log(string.format("wave %d cleared after %.0f s", BOSSES[slot].wave - 1, os.clock() - t0))
-                -- (lua206, playtest 03:11 "the boss arena fading to dark takes too long"): the darkness starts the moment
+                -- (lua206, playtest: the boss arena took too long to fade to dark): the darkness starts the moment
                 -- the wave before the boss is cleared, so the arena is dark when the boss arrives
                 if hz and hz.bossMood then safe("boss mood early", function() hz.bossMood(true) end) end
                 rlSweepTentacles(0, "boss wave next")
@@ -2259,13 +1929,13 @@ local seenClassLog = {}
 function rlAliveWaveBodies()
     local out = {}
     for _, c in ipairs(rlWaveBodies or {}) do
-        -- (lua184, playtest 17:31 "Second Wind didn't seem to function"): corpses stay visible ~10-15 s and were still
+        -- (lua184, playtest: Second Wind did not work): corpses stay visible ~10-15 s and were still
         -- counted here, so "half the wave is down" never happened (and hazards ended late). Dead bodies are left out now.
         if valid(c) and rlHid(c) ~= true and not rlIsDeadNow(c) then out[#out + 1] = c end
     end
     return out
 end
--- (lua278, action plan P1 / Grok A) one wrong predicate: rlBodyDead counts InteractionState ~= 0 as dead, but IS 1 also
+-- (lua278, action plan P1) one wrong predicate: rlBodyDead counts InteractionState ~= 0 as dead, but IS 1 also
 -- covers living bosses (the Stalker fought 283 s at IS 1), unaware arrivals and downed crawlers. rlBodyDead stays for the
 -- act-on loops (tier abilities, stuck mover, autotest pull). rlBodyGone = hidden, or IS ~= 0 with no controller (really
 -- dead); the autotest keeps the IS rule (its kill effect leaves controllers on corpses for up to 18 s).
@@ -2293,7 +1963,7 @@ function rlNamesOf(list)
     for _, c in ipairs(list) do t[#t + 1] = (className(c):gsub("_Blueprint_C$", ""):gsub("_BP_C$", "")) .. string.format("(is=%s)", tostring(try(function() return c.InteractionState end))) end
     return table.concat(t, ", ")
 end
--- (lua278, P5 / Grok E) bosses are nudged 5 s and 12 s after their entrance: battle state, focus, move if still out of
+-- (lua278, P5) bosses are nudged 5 s and 12 s after their entrance: battle state, focus, move if still out of
 -- battle or more than 12 m from Eve (active test 2: the Stalker stood off for a long time)
 function rlBossNudge(boss)
     local loads = rlLoadCount or 0
@@ -2393,7 +2063,7 @@ rlIsMobBody = function(c) return isMob(c) and not bossDef(c) end   -- (lua237) w
 -- CreateSBZoneEvent(type, alias) of SBBlueprintLibrary runs one zone event of the given type; type 2 =
 -- AttachActorEffect, whose alias is an EventActorEffectTable row (our rows put an EffectTable effect on Eve).
 -------------------------------------------------------------------------------
--- (lua202, second-run crash, Fable/Grok H1') stop every mod zone event (effects on Eve) from the end of a run until the
+-- (lua202, second-run crash) stop every mod zone event (effects on Eve) from the end of a run until the
 -- next map's ClientRestart, so nothing is active or in flight on Eve when the arena is left. Type 32 (finish) still goes out.
 rlQuiesced, rlLoadInProgress = false, false
 rlZeCount, rlZeLastAt, rlZeSuppressed = {}, nil, 0
@@ -2538,8 +2208,8 @@ rlResetRun = resetRun
 -------------------------------------------------------------------------------
 -- run modifiers (v18): one random modifier at wave 5 and at wave 15, listed top-left for the rest of the run
 -------------------------------------------------------------------------------
--- (lua206, playtest 10-18 03:20 "the fast enemies' animations are still strange while attacking: little hiccups before
--- their attacks land"): speeding enemies up with time dilation speeds up their animations, but the game's own attack
+-- (lua206, playtest 10-18: the fast enemies' attack animations had little hiccups before
+-- their attacks landed): speeding enemies up with time dilation speeds up their animations, but the game's own attack
 -- timers (hit windows, parry flashes) run on world time, so a sped-up swing waits at the hit frame = the hiccup. Speed
 -- now comes from MOVEMENT speed (walk / run, acceleration, turning); animations run at a near-normal x1.08 at most.
 -- Only the erratic "unpredictable" type (Revenant, Omega) keeps full time dilation and its hiccups on purpose.
@@ -2579,11 +2249,11 @@ local MOD_WAVES = { [5] = true, [15] = true }
 rlMods, rlModRolled = {}, {}
 rlMobSpeedMul = 1.0
 -- (lua153) balance limits: no pair of modifiers (plus difficulty, Omega and hazards) may make a run impossible
-RL_MOB_DIL_MAX   = 1.6    -- an enemy never runs faster than x1.6 (tier x modifiers x Omega x hazard). (lua185, playtest 17:35
-                         -- "sped up enemies have jerky movements": x1.8-2.1 time dilation made animation / movement stutter; was 2.1)
+RL_MOB_DIL_MAX   = 1.6    -- an enemy never runs faster than x1.6 (tier x modifiers x Omega x hazard). (lua185, playtest:
+                         -- sped-up enemies moved jerkily: x1.8-2.1 time dilation made animation / movement stutter; was 2.1)
 RL_MODSPEED_MAX  = 1.45   -- modifiers + Omega together add at most x1.45 enemy speed
 RL_EVE_SPEED_MIN = 0.85   -- Eve is never slowed below x0.85 by modifiers
-RL_EVE_GRAV_MIN  = 0.60   -- modifier gravity never below x0.60 (lua187, playtest 17:59 "low gravity needs to drop down a bit": was 0.40;
+RL_EVE_GRAV_MIN  = 0.60   -- modifier gravity never below x0.60 (lua187, playtest: low gravity was too strong; was 0.40;
                          -- Moon Walker x Featherweight stacked to the floor)
 RL_MOB_SIZE_MAX  = 2.0    -- no regular enemy grows past x2.0 (bosses are never resized by modifiers)
 -- extra damage taken per effect row (melee, ranged; negative = reduction). Shared rows don't stack, so rows are de-duplicated.
@@ -2741,7 +2411,7 @@ function rlModMobKnobs(mobs)
         end
     end
 end
--- (lua216, active test 10-18 13:22 "Tachy Unbound is too powerful, it makes you immortal"): out of the roll until it
+-- (lua216, active test 10-18: Tachy Unbound made Eve immortal): out of the roll until it
 -- is reworked (a timed Tachy burst per wave instead of a gauge that never runs out needs a data build)
 local MOD_OFF = { ["Tachy Unbound"] = true }
 local function rollModifier(w)
@@ -2869,7 +2539,7 @@ local function applyTier(c, t, maxScale, maxSpeed)
     if RL_FLAGS and RL_FLAGS.notier then return end            -- (lua197) crash hunt: no tier speed / size / colour
     local T = TIERS[t]
     local scale = math.min(T.scale, maxScale or 99)
-    -- (lua277g, Schizo 04:07 "crawlers are still surviving"; the stuck bodies are mostly NA_29 crawlers / squids and NA_41
+    -- (lua277g, crawlers still survived; the stuck bodies are mostly NA_29 crawlers / squids and NA_41
     -- Revenants) A/B in code (the harness clears debugflags.txt): these classes keep their normal size and speed, only the
     -- tier colour is applied. If they stop getting stuck, the size / speed change is the cause.
     -- (lua277h) RESULT launch 48: with normal size / speed NA_29_Var2 5 + NA_41 2 were still stuck (= baseline) -> not the
@@ -2972,7 +2642,7 @@ end
 -- (v23) hazard Elite Escort: one tier up for this enemy
 function rlHzTierUp(c)
     local a = c:GetAddress()
-    -- (user 10-14 05:48) one tier above the cap is intended - (lua180, playtest 16:54 "I had Brutes spawn in on the run",
+    -- one tier above the cap is intended - (lua180, playtest: Brutes spawned in the run,
     -- Difficulty 1): a recycled body keeps its old tint, and Bounty Hunter's tier-up was added on top again each time it
     -- came back (Swarmer -> Rusher -> Brute). Now never past the difficulty's cap + 1.
     local cap = rlFinalChallenge and 6 or math.min(5, ((rlDifficulty and DIFFICULTIES[rlDifficulty] and DIFFICULTIES[rlDifficulty].cap) or 5) + 1)
@@ -2983,7 +2653,7 @@ function rlHzTierUp(c)
 end
 
 -------------------------------------------------------------------------------
--- (lua129, user 07:13 "set them up") tier abilities - every tier now does something, not just speed / size:
+-- (lua129) tier abilities - every tier now does something, not just speed / size:
 --   Rusher (2): every 8-12 s jumps up to 9 m toward Eve from 10-30 m out, through rlWarpToEve (shimmer and sound; never while it fights) (lua487)
 --   Brute (3): within 7 m, stomps every 6-9 s (small boom + jolt; 5% HP if Eve is within 3.5 m)
 --   Splitter (4): bursts into two small Swarmers when it dies (data v2.3 rows RL_SPLIT_nn)
@@ -3004,7 +2674,7 @@ local function taSplit(c)
     if #rows < 2 then return end
     TA.splitIdx = TA.splitIdx % math.floor(#rows / 2) + 1
     local r1, r2 = rows[TA.splitIdx * 2 - 1], rows[TA.splitIdx * 2]
-    -- (lua301, Schizo 04:21 "Splitters don't seem to be splitting"): every arena has its own split rows (data 1025s: RLn_SPLIT_nn;
+    -- (lua301, Splitters did not split): every arena has its own split rows (data 1025s: RLn_SPLIT_nn;
     -- before, the clones all kept the name RL_SPLIT_nn and only one arena's copy could spawn)
     local pre = (rlArena and rlArena.prefix) or "RL_"
     r1, r2 = r1:gsub("^RL_", pre), r2:gsub("^RL_", pre)
@@ -3197,7 +2867,7 @@ local function taTick()
                 if dead then if TA.aliveSeen[a] then pcall(TA.frenzy, c) end; TA.aliveSeen[a] = nil else TA.aliveSeen[a] = true end
             elseif dead then
                 if t == 4 and TA.aliveSeen[a] then TA.aliveSeen[a] = nil
-                    -- (lua312, Schizo 17:03 "way too many enemies ... only a low chance of splitting"): D3 run, 8 splits in waves 14-18
+                    -- (lua312, far too many enemies: only a low split chance): D3 run, 8 splits in waves 14-18
                     if math.random() < (RL_SPLIT_CHANCE or 0.2) then safe("tier split", function() taSplit(c) end)
                     else log("TIER split: " .. className(c) .. " died without splitting (chance " .. tostring(RL_SPLIT_CHANCE) .. ")") end
                 end
@@ -3338,7 +3008,7 @@ function rlAddBlinker(c)
     ExecuteWithDelay(400, tick)
 end
 
--- (lua175, user 15:42 "enemies should spawn in already aware of your location") a just-spawned enemy stood idle until
+-- (lua175, enemies spawn already aware of Eve) a just-spawned enemy stood idle until
 -- it noticed Eve (the "Ambush" takedown prompt). The engine's own AI stimuli are reported for it: a tiny damage
 -- event from Eve and a noise at Eve's position, which wake standard UE4 perception. Logged once whether the calls work.
 local aggroLogged = false
@@ -3363,15 +3033,15 @@ function rlAggro(m)
     end
     ExecuteWithDelay(math.max(1, math.floor(delay * 1000)), function() ExecuteInGameThread(fire) end)
 end
--- (lua285, Schizo 10-24 "if an enemy needs to be teleported to Eve, make sure it arrives with a strong shimmering style
--- teleportation visual effect"): WARP. Every bring next to Eve (track / limbo / stuck / boss-gate brings) hides the body,
+-- (lua285, an enemy teleported to Eve arrives with a strong shimmering
+-- teleport effect): WARP. Every bring next to Eve (track / limbo / stuck / boss-gate brings) hides the body,
 -- moves it, plays the arrival shimmer (hazards H.warpFx: capped, never force-loaded) and shows the body 0.32 s later,
 -- inside the shimmer. Bodies retired in between stay hidden. Without the effect (capped / not loaded) the reveal is quick.
 RL_WARP_REVEAL_MS = 320
--- (lua289, Schizo 10-25 02:08 "downed state enemies don't need to be dragged towards Eve unless they are stuck that way for too
--- long"): a body in InteractionState 1 (downed / executable) is only ever warped to Eve after RL_DOWNED_BRING_S in that state
+-- (lua289) downed enemies are dragged to Eve only when they stay downed for too
+-- long: a body in InteractionState 1 (downed / executable) is only ever warped to Eve after RL_DOWNED_BRING_S in that state
 RL_DOWNED_BRING_S = 45
--- (lua296, Schizo D4 scout 03:18 "some enemies were stuck at spawn and not teleport toward me"): InteractionState 1 is also
+-- (lua296, D4 scout: some enemies stuck at spawn were not teleported to Eve): InteractionState 1 is also
 -- a fresh, never-engaged arrival standing at the spawn point (D4: 30-34 m away), not only a body Eve knocked down. DOWNED =
 -- state 1 AND the enemy fought Eve at some point AND it lies within RL_DOWNED_NEAR_M of her; anything else keeps the old
 -- limbo timing (first bring at 15 s when more than 8 m away, 20 s otherwise)
@@ -3430,7 +3100,7 @@ function rlWarpToEve(c, to, yaw, tag)
     if bossDef(c) then return no("boss") end
     if try(function() return c:IsRunningSkill() end) == true then return no("skill") end
     if try(function() return c:IsBattle() end) == true and tag ~= "verified inactive rescue" then return no("battle") end
-    -- (lua385, Schizo 10-31 15:00 "downed enemies were being sucked towards Eve") a downed enemy is left where it fell
+    -- (lua385, downed enemies were pulled toward Eve) a downed enemy is left where it fell
     if not AUTOTEST and not (RL_FLAGS and RL_FLAGS.bringdowned) and rlIsDowned and rlIsDowned(c) then return no("downed") end
     local fxOn = hz and hz.warpFx and not (RL_BENCH and RL_BENCH.noarrivalfx) and not (RL_FLAGS and RL_FLAGS.nowarpfx)
     -- (lua487) Settled 8: a busy shimmer slot refuses before the move. An effect that is not loaded does not: the warp goes without it.
@@ -3469,7 +3139,7 @@ function rlBlinkReport(w)
     rlBlinkMoved, rlBlinkRefused = 0, {}
 end
 
--- (lua284, Schizo 10-24 06:56 "all enemies must immediately start tracking Eve upon entry by any means necessary"): INSIST.
+-- (lua284, every enemy must track Eve from its entry): INSIST.
 -- Every counted enemy is checked every 0.5 s from the moment it is revealed (0.6 s after the count) for 8 s: until it is in
 -- battle (InteractionState 0, IsBattle) with an AI controller it gets a controller if it has none and the full aggro push
 -- each check; still not fighting 3 s after its reveal -> moved next to Eve (once) and pushed again. Bosses are never moved
@@ -3884,7 +3554,7 @@ function rlInsistTrack(c, w)
             local bat = try(function() return c:IsBattle() end)
             local ctl = valid(try(function() return c.Controller end))
             -- (lua285, test 10-24: IsBattle alone is not "fighting" - enemies in battle stood still and others walking at Eve
-            -- were brought anyway; Schizo: "no teleporting around") fighting = in battle AND close to Eve or coming at her
+            -- were brought anyway; no needless teleports) fighting = in battle AND close to Eve or coming at her
             local p = getPawn(); local e = p and try(function() return p:K2_GetActorLocation() end)
             local l = try(function() return c:K2_GetActorLocation() end)
             local dNow = (e and l) and dist3d(e, l) or nil
@@ -3902,8 +3572,8 @@ function rlInsistTrack(c, w)
             -- (lua285) only an enemy that is NOT coming at Eve 4 s after its reveal is warped (shimmer) next to her, once
             -- is=1 (seen in battle, standing, never attacking - burrowed / entrance state) is left to the limbo rules: a warp
             -- does not wake it (test 10-24: 6 such brings, none of them fought after)
-            -- (lua328, active test 10-26 17:16 Omega "first enemy is not teleporting to my location ... it took a while": the arrival came
-            -- in unaware (is=1), TRACK skipped it, the limbo rules only brought it 34 s later) Schizo 16:21: arrivals must track or be
+            -- (lua328, active test 10-26 Omega, the first enemy took a long time to be teleported to Eve: the arrival came
+            -- in unaware (is=1), TRACK skipped it, the limbo rules only brought it 34 s later): arrivals must track or be
             -- teleported to Eve - an unaware arrival (is=1) is brought at 4 s too, and keeps getting pushed
             if el >= 4 and not brought and not boss and (closing == 0 or (dNow and dNow > 12)) and (is == 0 or is == 1) then
                 brought = true
@@ -3940,7 +3610,7 @@ function rlAggroNow(m)
         H:ReportNoiseEvent(w, e, 1.0, pawn, 0.0, FName("None"))
     end)
     if not aggroLogged then aggroLogged = true; log(string.format("AGGRO: damage stimulus %s, noise stimulus %s", okD and "sent" or "FAILED", okN and "sent" or "FAILED")) end
-    -- (lua178, playtest 16:45 "some enemies are still spawning in not aware of Eve, standing still, walking aimlessly"):
+    -- (lua178, playtest: some enemies still spawned in unaware of Eve):
     -- the perception stimuli alone don't do it. If the enemy is not in battle yet: put it into battle state (the game's
     -- own Event_ChangeBattleState), point its AI at Eve (focus) and send it towards her. Checked again 4 s later.
     local function push(tag)
@@ -3948,9 +3618,9 @@ function rlAggroNow(m)
         rlCrumb("aggro push " .. tag .. " " .. className(m))
         local inBattle = try(function() return m:IsBattle() end)
         if inBattle == true then
-            -- (lua253, user 10-19 17:31 "many enemies still don't immediately track Eve upon spawning"): in battle
+            -- (lua253, many enemies still did not track Eve at spawn): in battle
             -- already, but make sure its AI is looking at Eve
-            -- (lua278 P5 / Grok E, active test 2 "idle in the centre with IsBattle true"): in battle but more than 8 m from
+            -- (lua278 P5, active test 2 "idle in the centre with IsBattle true"): in battle but more than 8 m from
             -- Eve also gets a move (it already runs on the aggro queue, one enemy per 120 ms)
             local ctrl = try(function() return m:GetController() end)
             if ctrl and valid(ctrl) then
@@ -3995,7 +3665,7 @@ function rlAggroNow(m)
     end) end) end)
 end
 
--- (lua253, user 10-19 17:31 "many enemies still don't immediately track Eve upon spawning. They must do that"):
+-- (lua253, many enemies still did not track Eve at spawn):
 -- the only aggro was the gate check 2.5 s after arrival, and enemies that skip the gates (recycled bodies, a wave the
 -- game spread itself, the ring fallback) got none at all. Every new enemy is now sent at Eve 0.6 s after it arrives
 -- (just after the gate reveal; not in the arrival frame, lua136) and checked again 4 s later (rlAggro).
@@ -4022,10 +3692,10 @@ function rlAggroSoon(list, ms)
     ExecuteWithDelay(ms or 600, go)
 end
 
-RL_GATE_FX = true      -- (lua279c, Schizo 13:47 "puffs of smoke and boom worked better"): smoke burst at each gate used + one boom per wave (the lua279 screen mask is off in hazards v44c)
+RL_GATE_FX = true      -- (lua279c, the smoke puffs and boom worked better): smoke burst at each gate used + one boom per wave (the lua279 screen mask is off in hazards v44c)
 local function spread(newMobs)
     rlAggroSoon(newMobs, 600)
-    -- (lua279, Schizo 10-23 13:29: option 2, "a distortion effect strong enough and long enough to mask the spawn-ins"):
+    -- (lua279, option 2: a distortion effect strong and long enough to mask the spawn-ins):
     -- every arrival (counted wave, rest of a wave, held batch) runs the hazards WARP MASK - ~2 s of full-screen static +
     -- colour fringing + grain - over the hide / gate teleport / reveal (0.5 s, 1.5 s). Boss arrivals keep their own entrance.
     if #newMobs >= 1 and rlRunActive and not rlRunOver and hz then   -- (lua280 B5-a) the boom no longer hangs on hz.warpMask existing
@@ -4043,7 +3713,7 @@ local function spread(newMobs)
             end
         end
     end
-    -- (lua278 P8 / Grok H1) laptop A/B for the downed-crawler root cause: bench word "nogates" leaves every enemy where the
+    -- (lua278 P8) laptop A/B for the downed-crawler root cause: bench word "nogates" leaves every enemy where the
     -- game spawned it (no hide, no gate teleport, no arrival burst); aggro above still runs
     if RL_BENCH and RL_BENCH.nogates then
         if not rlNoGatesLogged then rlNoGatesLogged = true; log("BENCH nogates: arrivals stay where the game spawned them (no hide / gate teleport / burst)") end
@@ -4060,7 +3730,7 @@ local function spread(newMobs)
     for i = 2, #locs do if dist3d(locs[i], locs[1]) < 1.5 then stacked = true end end
     if not stacked then log("wave already spread by the game, leaving it"); return end
     local center = locs[1]
-    -- (lua171, playtest 10-17 15:27: "all coming from the same spawn point makes it too easy to camp that spot")
+    -- (lua171, playtest 10-17: one spawn point made camping it too easy)
     -- the arena has one real spawn point; enemies now arrive through RL_GATES gates spaced around the arena on the
     -- spawn point's own circle (same floor height), each enemy at a random gate, a small ring per gate.
     if RL_GATES and RL_GATES > 1 then
@@ -4073,19 +3743,19 @@ local function spread(newMobs)
         if r < 600 then r = 1000 else r = r * 0.8 end
         if rlArena and rlArena.gateR then r = rlArena.gateR end   -- (lua281) Difficulty 2: 19 m ring on the round desert floor
         local gates = {}
-        -- (lua175, user 15:42 "a little too spread out") the gates share an arc of RL_GATE_ARC degrees centred on the
+        -- (lua175, the gates were too spread out) the gates share an arc of RL_GATE_ARC degrees centred on the
         -- real spawn point (was: the whole circle)
         local arc = math.rad(RL_GATE_ARC or 110)
         for g = 1, RL_GATES do
             local ang = a0 + (RL_GATES > 1 and ((g - 1) / (RL_GATES - 1) - 0.5) * arc or 0)
-            -- (lua302, Omega 04:33 "wave 1 enemy spawned somewhere strange"): Scarlet's spawn point is the entrance, 3 m below the
+            -- (lua302, Omega: a wave 1 enemy spawned in a wrong place): Scarlet's spawn point is the entrance, 3 m below the
             -- fight floor - gates at its height were under the floor and every arrival fell 40-55 m. Measured arenas use their floor.
             local gz = center.Z
             if rlArena and rlArena.measured then gz = (rlArena.floorZ or ARENA.Z) + 60 end
             gates[g] = { X = ARENA.X + math.cos(ang) * r, Y = ARENA.Y + math.sin(ang) * r, Z = gz }
         end
         local start = math.random(RL_GATES)
-        -- (lua183, user 17:26) one BIG burst + the boom on the real spawn point, small ones at each gate used (below)
+        -- (lua183) one BIG burst + the boom on the real spawn point, small ones at each gate used (below)
         local tq = { puff = 0, tp = 0, hide = 0, timers = 0, n = 0 }          -- (lua246) where spread's time goes
         local tq0 = os.clock()
         -- (lua272, laptop overnight: 3 of 37 lua271 launches froze; the newest (19:51) froze on the first explosion of this
@@ -4103,8 +3773,8 @@ local function spread(newMobs)
         -- twice (19:51, launch 23), lightning twice (launches 31, 43)). The big burst is off for every wave now; the
         -- smaller gate bursts where the enemies appear stay.
         if not bossIn then rlCrumb("spread big puff skipped (lua277f)") end
-        -- (lua280b, Schizo 10-23 16:22 "the explosion effect isn't happening at the center spawn point as well - needs to happen
-        -- at every enemy's spawn point"): the game builds every enemy on its one real spawn point before we move it to a gate,
+        -- (lua280b) the explosion effect must also go off at the centre spawn point, as
+        -- at every enemy's spawn point: the game builds every enemy on its one real spawn point before we move it to a gate,
         -- so the same smoke burst (explosion + shimmer, hazards gatePuff) now also goes off there, 150 ms after arrival in its
         -- own tick like the gate bursts. Not on boss waves (the boss has its own burst); laptop bench word noarrivalfx: off.
         if not bossIn and RL_GATE_FX and not (RL_BENCH and RL_BENCH.noarrivalfx) and hz and hz.gatePuff then
@@ -4133,7 +3803,7 @@ local function spread(newMobs)
                 local yaw = math.deg(math.atan(ARENA.Y - dest.Y, ARENA.X - dest.X))
                 pcall(function() local ep = getPawn():K2_GetActorLocation(); yaw = math.deg(math.atan(ep.Y - dest.Y, ep.X - dest.X)) end)   -- (lua253) face Eve
                 local okTp = false
-                -- (lua235, live test 10-18 16:23 "the enemies appear before the explosion now"): the enemy is hidden
+                -- (lua235, live test 10-18: the enemies appeared before the explosion): the enemy is hidden
                 -- while it moves to its gate, the gate burst goes off first, and the enemy appears inside it 0.35 s later
                 local t1 = os.clock()
                 rlCrumb("spread hide+teleport " .. className(m))
@@ -4142,7 +3812,7 @@ local function spread(newMobs)
                 safe("spread", function() okTp = m:K2_TeleportTo(dest, { Pitch = 0.0, Yaw = yaw, Roll = 0.0 }) and true or false end)
                 pcall(function() rlSpreadTP = rlSpreadTP or {}; rlSpreadTP[m:GetAddress()] = os.clock() end)   -- (lua277d) for LIMBO DIAG
                 local t3 = os.clock()
-                -- (lua278 P6 / Grok F, active test 2 C13 "no visible arrival effect"): one burst per gate that has arrivals,
+                -- (lua278 P6, active test 2 C13 "no visible arrival effect"): one burst per gate that has arrivals,
                 -- whether or not the teleport worked (a failed teleport still leaves the enemy near the gate); if nothing
                 -- spawned, the blink effect stands in and it's logged once per wave
                 if k == 1 then
@@ -4166,7 +3836,7 @@ local function spread(newMobs)
                 local t4 = os.clock()
                 tq.hide, tq.tp, tq.puff, tq.n = tq.hide + (t2 - t1), tq.tp + (t3 - t2), tq.puff + (t4 - t3), tq.n + 1
                 local mm = m
-                -- (lua236, live test 16:52 stuck after wave 18) the reveal must never be skipped: an enemy left hidden
+                -- (lua236, live test: stuck after wave 18) the reveal must never be skipped: an enemy left hidden
                 -- but alive can't be seen or killed and the game waits for it for ever. Raw IsValid (the script's
                 -- valid() can miss a recycled body until the live list refreshes), and a second reveal at 1.5 s.
                 for _, ms in ipairs({ 500, 1500 }) do           -- (lua272) first reveal 0.35 -> 0.5 s (burst moved +150 ms)
@@ -4288,7 +3958,7 @@ function startBossWatch(seconds, anyEnemy)
                 end
                 log("spawn watch: nothing on the spawn point yet; known bodies: " .. table.concat(parts, " | "))
             end
-            -- (lua172, playtest 15:29 "stuck on wave 9 but I'm actually on wave 11, already defeated the midboss"):
+            -- (lua172, playtest: the counter was stuck on wave 9 with wave 11 and the midboss done):
             -- the Gigas body was built during the map load (the boss challenge caches boss bodies) and our list of
             -- bodies is cleared when the run starts, so the boss the phase revealed was never seen: no boss, the count
             -- held at 9 forever. While a boss phase has started and no boss is found, look through the game's own
@@ -4522,7 +4192,7 @@ local function handleBatch()
         if not hasBoss and wave >= 1 and (onlyTent or holdFor) then
             log(string.format("batch: %d enemies joined wave %d (%s)", #fresh, wave, onlyTent and "summoned tentacles only" or ("held until boss " .. holdFor)))
         end
-        -- (lua280 B1-c, active test 3 13:19:03: three un-retired bodies 8.2 s after "WAVE 18" (1 body) were counted as WAVE 19, and the
+        -- (lua280 B1-c, active test 3: three un-retired bodies 8.2 s after "WAVE 18" (1 body) were counted as WAVE 19, and the
         -- game's real wave 19 came uncounted 44 s later) the game sends a big wave in parts; a part made only of RE-USED bodies
         -- (nothing constructed this batch: nNew == 0) within RL_SUBBATCH_S of the last real count is the rest of that wave.
         -- Constructed bodies keep the 2.5 s rule. Evidence for 12 s: in two full runs no real wave followed the one before by less
@@ -4541,8 +4211,8 @@ local function handleBatch()
                 -- un-retired the same frame (teleported up from under the arena, collision back on). Held batches
                 -- are no longer moved, and their colour tier is applied half a second later.
                 local w0, held = wave, fresh
-                -- (lua220, active test 10-18 13:35 "boss wave triggered and a few mobs were bunched in the centre, not
-                -- moving or tracking Eve"): the rest of the game's wave-19 phase arrived 3 s after the boss phase
+                -- (lua220, active test 10-18: the boss wave came with a few mobs bunched in the centre, not
+                -- moving or tracking Eve): the rest of the game's wave-19 phase arrived 3 s after the boss phase
                 -- started and was held (not moved / aggroed) until the boss. Once the boss phase has started, such
                 -- a late batch is removed instead: the boss fight is the boss alone.
                 -- (lua280 B3-b / C3) players: a living body is never hidden - a late batch is promoted, spread through the gates
@@ -4554,7 +4224,7 @@ local function handleBatch()
                 if type(holdFor) == "number" and rlBossStarted and rlBossStarted[holdFor] and not onlyTent and AUTOTEST then
                     ExecuteWithDelay(500, function() ExecuteInGameThread(function() safe("late batch removal", function()
                         local n = 0
-                        for _, c in ipairs(held) do if valid(c) and rlHid(c) ~= true and not rlBodyGone(c) and not bossDef(c) then rlRetireBody(c); n = n + 1 end end   -- (lua277i) was rlBodyDead: unaware arrivals (InteractionState 1) were skipped ('0 removed', active test 2 06:00:10)
+                        for _, c in ipairs(held) do if valid(c) and rlHid(c) ~= true and not rlBodyGone(c) and not bossDef(c) then rlRetireBody(c); n = n + 1 end end   -- (lua277i) was rlBodyDead: unaware arrivals (InteractionState 1) were skipped ('0 removed', active test 2)
                         log(string.format("late batch after boss %d phase start: %d enemies removed", holdFor, n))
                     end) end) end)
                     held = {}
@@ -4750,7 +4420,7 @@ local function handleBatch()
         if w > BOSSES[1].wave and not rlRefilled then
             rlRefilled = true
             small = "SUPPLIES RESTOCKED"
-            -- (lua186, playtest 17:36 "my health didn't get restocked after the sub-boss"): the restock refilled items only;
+            -- (lua186, playtest: health was not restocked after the sub-boss): the restock refilled items only;
             -- it now also restores Eve's HP (the game's own "recover 100% HP" event)
             safe("refill", function() refillSupplies("boss 1 down", true) end)   -- (the data also does it when the boss phase ends)
             if menu and not rlBossTest and (not AUTOTEST or AUTOTEST_COUNTS) then          -- (v21) unlock progress (auto-tests don't count unless "count")
@@ -4778,8 +4448,8 @@ local function handleBatch()
                 if rlBoss then
                     ann.splash(big, small, color, 3.0, false, true)
                     if not (RL_FLAGS and RL_FLAGS.nobosscentre) then safe("boss to centre", rlBossToCentre) end   -- (lua390)
-                    -- (lua279, Schizo 13:39 "the boss needs some kind of effect to mask its spawn-in - the sound effect and large
-                    -- puff of smoke, only for the boss"): the big burst + spawn boom at the boss's spot (laptop: bench word
+                    -- (lua279) the boss's spawn-in gets its own mask (the sound effect and a large
+                    -- puff of smoke, only for the boss): the big burst + spawn boom at the boss's spot (laptop: bench word
                     -- noarrivalfx turns it off - that GPU hangs on these explosions)
                     if hz and hz.bossPuff and rlBossActor and not (RL_BENCH and RL_BENCH.noarrivalfx) then
                         safe("boss puff", function() hz.bossPuff(rlBossActor:K2_GetActorLocation()) end)
@@ -5001,7 +4671,7 @@ end
 -- (v24) arena music: stage track (random of the difficulty's two) for waves 1-9, sub-boss track at wave 10, the
 -- other stage track after it, final-boss track at wave 20, mission success / failed at the end
 rlMusic = nil
--- (lua111, user 10-14 03:34) Mann's own boss music (with vocals) played quietly under ours: the game's BGM volume
+-- (lua111) Mann's own boss music (with vocals) played quietly under ours: the game's BGM volume
 -- (SBGameUserSettings.SoundBGMVolume) is set to 0 for the run and restored afterwards. The original value is also
 -- kept in bgm_restore.txt so a crash mid-run cannot leave the player's music muted.
 local function bgmFile() local d = ann and ann.dir and ann.dir():gsub("\\Announcer$", ""); return d and (d .. "\\bgm_restore.txt") end
@@ -5258,7 +4928,7 @@ end
 
 -- (v23.1) smoke + sparks + firecracker on the spawn point as a wave appears (from wave 1 on, during a run)
 function rlSpawnPuff()
-    -- (lua182, playtest 17:13 "wave start explosion sound happening randomly for no reason"): this fired for every new
+    -- (lua182, playtest: the wave-start explosion sound played at random): this fired for every new
     -- AI controller (recycled bodies, splits, re-possessions), not just waves. The arrival burst + boom now come from
     -- spread(), at the gates the wave actually uses.
     if RL_GATES and RL_GATES > 1 then return end
@@ -5634,8 +5304,8 @@ function rlGetReady(why)
         end)
     end)
 end
--- (lua284, Schizo 10-24 06:55 "each difficulty should just load in to the arena - you shouldn't have to run there; mask the
--- transition with a full screen stylized now loading image"): ARENA LOAD-IN. From the map load a per-tier loading screen
+-- (lua284) each difficulty loads straight into the arena (no run there), the
+-- transition masked by a full-screen styled loading image: ARENA LOAD-IN. From the map load a per-tier loading screen
 -- (spmenu M.loading) covers everything; Eve is put on the arena floor at the profile's start spot (re-placed until she stays
 -- there 0.8 s - the game may still move her to its own start point), then the screen fades and GET READY plays. Arenas
 -- without a start spot (recon) only get the screen. The vanilla entrance cutscene is skipped (its trigger is on the way in);
@@ -5671,7 +5341,7 @@ function rlArenaLoadIn(lc)
         log(string.format("ARENA LOAD-IN: %s after %.1f s (%d placements)", why, os.clock() - t0, tries))
         rlCoopArenaLc = rlLoadCount                            -- (lua392) co-op: Eve is on the arena floor
         rlWave1HoldUntil = os.clock() + 30                     -- released by GET READY
-        -- (lua384, Schizo 10-31 14:54 "D4 drops Eve in already hurt"): full HP at the start of every run (on the floor, and
+        -- (lua384, D4 dropped Eve in already hurt): full HP at the start of every run (on the floor, and
         -- again just after the damage shield comes off, for a landing that hurt late)
         safe("load-in heal", function() runZoneEvent(HEAL_EVENT[1], HEAL_EVENT[2]) end)
         ExecuteWithDelay(3800, function() ExecuteInGameThread(function()
@@ -6214,8 +5884,8 @@ function rlBossRescueWatch()
     ExecuteWithDelay(1000, rlBossRescueWatch)
 end
 ExecuteWithDelay(11000, rlBossRescueWatch)
--- (lua386, Schizo 10-31 15:12 "it just hangs after the royal guard pair are defeated - they both stand there doing nothing")
-RL_BOSS_IDLE_S, RL_BOSS_IDLE_NEAR_M, RL_BOSS_IDLE_MINAGE_S = 4, 25, 20   -- (lua387, Schizo 15:16 "12 seconds is way too long") was 12 s
+-- (lua386, the run hung after the Royal Guard pair was defeated: both stood there doing nothing)
+RL_BOSS_IDLE_S, RL_BOSS_IDLE_NEAR_M, RL_BOSS_IDLE_MINAGE_S = 4, 25, 20   -- (lua387, 12 s was far too long) was 12 s
 rlBiGen, rlBiDone, rlBiDiagAt, rlBiWaveAt = -1, {}, 0, {}
 rlBiFought = {}
 function rlBossDefeatedIdle(c, e)
@@ -6297,7 +5967,7 @@ function rlBossIdleWatch()
             log(string.format("BOSSDIAG wave %d (%.0f s): %s", w, os.clock() - rlBiWaveAt[w], table.concat(t, " | ")))
         end
         if #bodies == 0 or os.clock() - rlBiWaveAt[w] < RL_BOSS_IDLE_MINAGE_S then return end
-        -- (lua407, Schizo 18:49 'Stalker went invisible before it was defeated and next wave triggered'; 10:10 the same with
+        -- (lua407, the Stalker went invisible before it was defeated and the next wave started; the same with
         -- Abaddon) the Stalker (CH_M_NA_13) and Abaddon (CH_M_NA_39) cloak and stand still while invisible - that is their attack,
         -- not a beaten boss. The rule was made for the Royal Guard Pair; cloakers are never counted as beaten by standing still.
         for _, c in ipairs(bodies) do
@@ -6375,7 +6045,7 @@ function rlForceKill(c, why, inRun)
     end) end) end)
     return ok
 end
--- (lua382, Schizo active test 10-31 14:20: invisible stuck enemies, one held wave 6) take an enemy out of play: a living
+-- (lua382: invisible stuck enemies, one held wave 6) take an enemy out of play: a living
 -- one is KILLED (hiding it left its AI running, invisible, and the game kept it in its wave); a dead one is retired as before.
 function rlRemoveAlive(c, why)
     if not AUTOTEST and rlRunActive and not rlRunOver and not rlVictory and not rlIsDeadNow(c) then return false end
@@ -6394,7 +6064,7 @@ function rlStartVictoryWatch(bossActor)
         -- (lua119) dead = no AI controller (the corpse stays visible while it dissolves: that was the long wait for
         -- PROTOCOL COMPLETE)
         local shown = valid(bossActor) and try(function() return bossActor.bCharacterHiddenInGame end) ~= true
-        -- (lua181, playtest 16:56 "took a while after the final boss before the success screen"): bosses report a
+        -- (lua181, playtest: the success screen came late after the final boss): bosses report a
         -- non-zero InteractionState while fighting, so this only fired once the corpse had dissolved. With the game's
         -- own death state (rlIsDeadNow, CharacterObjectState) the win is seen the moment the boss dies.
         local ctl
@@ -6427,7 +6097,7 @@ function rlStartVictoryWatch(bossActor)
                 end
             end
         end
-        -- (lua278 P3 / Grok C, active test 2: PROTOCOL COMPLETE with regular enemies alive) wait up to VICTORY_HOLD_S for
+        -- (lua278 P3, active test 2: PROTOCOL COMPLETE with regular enemies alive) wait up to VICTORY_HOLD_S for
         -- live non-boss enemies in the arena, then retire them (a stuck body never blocks the win)
         local live = rlLiveMobsInArena(bossActor)
         if #live > 0 then
@@ -6464,11 +6134,11 @@ function rlStartVictoryWatch(bossActor)
                         for k = 1, 3 do ExecuteWithDelay(k * 400, function() ExecuteInGameThread(function() safe("victory clear", function() rlRunZoneEvent(2, "RL_AE_KillMobs") end) end) end) end
                         rlRunZoneEvent(2, "SE_10_E_ActorEff_011")
                     end)
-                    -- (lua176, user 15:48 "it spawned in another wave after I defeated the final boss"): the game's own
+                    -- (lua176, a wave spawned after the final boss): the game's own
                     -- wave table spawned 5 more (15:47:25) while the dead boss was despawning, away from Eve where
                     -- KillMobs doesn't reach. Every other enemy in the arena is retired (hidden) now, and any batch that
                     -- arrives after the victory is retired as it appears.
-                    -- (lua271, active test 10-22 16:31 "several enemies bunched in the centre after the final boss"): the sweep
+                    -- (lua271, active test 10-22: several enemies bunched in the centre after the final boss): the sweep
                     -- skipped living enemies the game marks as executable / unaware (InteractionState 1 = rlBodyDead), i.e.
                     -- exactly the idlers. Now every enemy that is not really dead (rlIsDeadNow) goes, and the sweep runs again
                     -- 3 s and 8 s later for bodies the game was still placing.
@@ -6511,10 +6181,10 @@ function rlStartVictoryWatch(bossActor)
                         log("finish challenge event sent: " .. tostring(ok))
                         ExecuteWithDelay(2500, function() ExecuteInGameThread(function() if ann then ann.hide() end end) end)
                         -- the results screen names the stage "Mann / Xion": put our names there
-                        -- (lua249, user 12:26 "the screen showed Mann instead of Survival Protocol for half a second"): the
+                        -- (lua249, the results screen showed Mann in place of Survival Protocol for half a second): the
                         -- results screen comes up before the 1.5 s relabel; quick text-only passes every 100 ms from 0.2 s
                         -- relabel it as soon as it exists (the 1.5 s / 3.5 s passes below still do everything else)
-                        -- (lua258, user 10-19 19:57 "it still shows Mann on the completion screen momentarily"): lua249 relabelled
+                        -- (lua258, Mann still showed for a moment on the completion screen): lua249 relabelled
                         -- once (at ~300 ms) and stopped, but the results screen sets its texts again while its intro plays, so
                         -- "Mann" came back until the 3.5 s pass. Now: look for the screen every 50 ms from the finish event;
                         -- once found, keep the text blocks that said Mann / Xion and put our names back every 50 ms for 12 s
@@ -6564,7 +6234,7 @@ function rlStartVictoryWatch(bossActor)
                                             elseif t.text == "Xion" then t.tb:SetText(FText(MODE_NAME)); n = n + 1 end
                                         end
                                         if n > 0 then log("results screen relabelled (" .. n .. " texts)") end
-                                        -- (lua200, user 01:07 "prioritize Retry and see if it is a temporary fix"): list the results
+                                        -- (lua200, Retry first as a possible temporary fix): list the results
                                         -- screen's texts + Retry-ish functions once; debugflag "autoretry" presses Retry through them
                                         if not rlResultsDumped and RL_FLAGS and RL_FLAGS.diag then   -- (lua256) diag only
                                             rlResultsDumped = true
@@ -6575,7 +6245,7 @@ function rlStartVictoryWatch(bossActor)
                                             log("RESULTS funcs: " .. table.concat(fn, ", "):sub(1, 2500))
                                         end
                                         -- (lua211, 0.1.1 safety net) Retry reloads the arena = the known second-run crash: hide it
-                                        -- (lua215, active test 10-18 13:11: Retry was still pressed 6 s after "hidden" and the game
+                                        -- (lua215, active test 10-18: Retry was still pressed 6 s after "hidden" and the game
                                         -- crashed) the results screen's own animations show Retry again: keep it collapsed AND disabled
                                         -- every 200 ms while the screen exists, and say what was actually read back
                                         if ms == 1500 then pcall(rlRetryDump, "results screen") end
@@ -6820,7 +6490,7 @@ function rlRefScan(tag, token)
     end
     ExecuteWithDelay(15, function() ExecuteInGameThread(chunk) end)
 end
--- (lua256, Fable diagnosis: no hooks on native functions) ClientRestart is native: the map-loaded setup below is now
+-- (lua256, diagnosis: no hooks on native functions) ClientRestart is native: the map-loaded setup below is now
 -- called by a poll (rlRestartPoll: after every map load, the first player pawn in the NEW world) and a slow pawn watch
 -- (respawn in the same world). debugflag "crhook" brings the hook back.
 function rlOnClientRestart(self, NewPawn, why)   -- (lua487) why = "respawn" from the pawn watch
@@ -6901,7 +6571,7 @@ function rlOnClientRestart(self, NewPawn, why)   -- (lua487) why = "respawn" fro
     rlRunArmedBy = nil
     rlRunActive = runMap                    -- (lua70) the one place a run is confirmed (pre-hook set it provisionally)
     if runMap then rlSboRun = sboStart; rlSboRunLoad = rlLoadCount end  -- (lua488 P2) a run SBO's start armed: true until the next story map (fix 2: the map load it came with)
-    -- (lua143, user 10-17 02:15) camp jukebox: every Survival Protocol track unlocked on the reward sheet is also a camp
+    -- (lua143) camp jukebox: every Survival Protocol track unlocked on the reward sheet is also a camp
     -- turntable track. Each one is gated (like the game's own extra LPs) by a hidden LP item, SP_LP_<id>; on any
     -- story map the script hands over the LPs of every unlocked track (MaxAmount 1, so repeats change nothing)
     if not runMap and not isLobby and menu and menu.unlockedTracks then
@@ -6993,8 +6663,8 @@ function rlOnClientRestart(self, NewPawn, why)   -- (lua487) why = "respawn" fro
             log("DEKPROBE: " .. n .. " ModActor_C found")
         end) end) end)
     end
-    -- (lua271, active test 10-22 16:31 "returned to the SP menu, it showed the Boss Rush list with Mann icons for a few
-    -- seconds"): the list comes back ~7 s after this, the returned-list check found it only then. Back from a run: the
+    -- (lua271, active test 10-22: back on the SP menu, the Boss Rush list with Mann icons showed for a few
+    -- seconds): the list comes back ~7 s after this, the returned-list check found it only then. Back from a run: the
     -- curtain goes up right away (timed, 9 s - it drops by itself if no list comes); the check raises it again as before.
     if isLobby and rlBackFromRun and os.clock() - rlBackFromRun < 30 and not (RL_FLAGS and RL_FLAGS.bchook) then
         local lc = rlLoadCount
@@ -7054,7 +6724,7 @@ function rlOnClientRestart(self, NewPawn, why)   -- (lua487) why = "respawn" fro
                     local leaked = false
                     for _, n in ipairs(ws or {}) do if n:find("E04", 1, true) then leaked = true end end
                     if leaked and RL_FLAGS and RL_FLAGS.refscan then safe("refscan", function() rlRefScan("after run") end) end
-                    -- (lua325, Schizo 16:13 "let's fix it" - the second-run crash): every leaked arena world gets a LEAKSCAN once per map:
+                    -- (lua325 - the second-run crash): every leaked arena world gets a LEAKSCAN once per map:
                     -- (a) what of it survived the GC (object count by class, and which carry the RootSet / Standalone flags),
                     -- (b) REFSCAN: which objects OUTSIDE it still point INTO it (object / array / struct properties). Runs in chunks on the title.
                     if rlArenaLeaked and not (RL_FLAGS and RL_FLAGS.noleakscan) and rlLeakScanLoad ~= rlLoadCount then
@@ -7278,7 +6948,7 @@ end
 local function bind(key, label, fn)
     RegisterKeyBind(key, { ModifierKey.CONTROL }, function() ExecuteInGameThread(function() safe(label, fn) end) end)
 end
--- (lua144, user 10-17 02:32) CLEAN FOOTAGE MODE for recording title-video clips: [Ctrl+H] hides every on-screen UI
+-- (lua144) CLEAN FOOTAGE MODE for recording title-video clips: [Ctrl+H] hides every on-screen UI
 -- widget (the game's HUD, boss bars, markers, prompts and our own splash / counter / modifier panel), re-checked twice
 -- a second so new widgets vanish too; [Ctrl+H] again puts everything back exactly as it was
 rlClean = rlClean or { on = false, saved = {}, gen = 0 }
@@ -7550,7 +7220,7 @@ local FIRST_RL_INDEX = 21   -- where our stages sit in the list RIGHT NOW (0 onc
 rlMenuMode = nil            -- (v21) "survival" = list opened from our title entry (stock bosses removed),
                             --       "boss" = the game's own Boss Challenge (our five stages removed)
 
--- (lua190, playtest 10-17 18:33: a fast d-pad press started the locked Nightmare Descent row in the beta) move the
+-- (lua190, playtest 10-17: a fast d-pad press started the locked Nightmare Descent row in the beta) move the
 -- game's list off a locked row at once; returns the difficulty it moved to
 function rlSnapToUnlocked(d)
     if not (d and menu and menu.unlocked) or menu.unlocked(d) then return d end
@@ -7686,7 +7356,7 @@ end
 -- (v17.5) entries come from the list itself: FindAllOf scans every object in the game and, run twice a
 -- second, it was what made the menu chug
 function iconPass(list)
-    -- (lua256, Fable diagnosis: no UFunction that RETURNS a TArray) GetDisplayedEntryWidgets is off; the entry widgets come
+    -- (lua256, diagnosis: no UFunction that RETURNS a TArray) GetDisplayedEntryWidgets is off; the entry widgets come
     -- from the one-scan cache below. debugflag "entrywidgets" brings the call back.
     local entries = (RL_FLAGS and RL_FLAGS.entrywidgets) and list and try(function() return list:GetDisplayedEntryWidgets() end) or nil
     local widgets = {}
@@ -7838,7 +7508,7 @@ local function hookBossChallenge(bc, list)
         end)
     end
     rlReadSelection = readSelection   -- (lua256) polled instead: the popup watch calls it when the start popup opens
-    -- (lua256, Fable diagnosis 10-19: the hook-copy crash = UE4SS copying the params of a HOOKED function called from
+    -- (lua256, diagnosis 10-19: the hook-copy crash = UE4SS copying the params of a HOOKED function called from
     -- the Blueprint VM; it hit at Boss Challenge open / Hard tap, exactly when these screen events fire) the six
     -- Boss Challenge screen hooks are off. Everything they did is now polled (popup watch, auto start, pad Y,
     -- returned-list check). debugflag "bchook" brings them back.
@@ -7855,9 +7525,9 @@ local function hookBossChallenge(bc, list)
             local e = try(function() return ev:get():ToString() end) or "?"
             if e ~= rlLastBcEvent then rlLastBcEvent = e; log("boss challenge screen event: " .. e) end
             if e == "BattleStart" then rlBattleStartAt = os.clock() end     -- (lua70) the player confirmed a start
-            -- (lua208, playtest 03:05 "Triangle made the Boss Rush menu visible underneath"): the game's info / rewards
+            -- (lua208, playtest: Triangle made the Boss Rush menu visible underneath): the game's info / rewards
             -- screen opened under our menu (Triangle). While our menu is up it is closed again straight away
-            -- (lua212, hands-on 10-18 07:31 "pause track broke the menu"): Square / X (our music play / stop) also reaches
+            -- (lua212, hands-on 10-18: pausing the track broke the menu): Square / X (our music play / stop) also reaches
             -- the game's screen underneath and opens its rewards screen ("Reward_in"); the popup watch then took that for
             -- the start popup and started a run. While our menu is up the rewards screen is closed again straight away
             -- (lua213) Square / X (our music play / stop) also opens the game's rewards screen under our menu: never
@@ -8035,7 +7705,7 @@ function rlCloseRewards(bcw)
             pcall(function() local it = bcList:BP_GetSelectedItem(); bcw:RestoreFocusToListView(bcList, it) end)
             log("rewards screen collapsed (vis was " .. tostring(v) .. ") and list focus restored")
         else
-            -- (lua294, Schizo 02:59 "unable to start a run" after Square opened the screen): a clean close left the list
+            -- (lua294, no run could start after Square opened the screen): a clean close left the list
             -- without focus, so A / Cross did nothing - give the focus back in this case too
             pcall(function() local it = bcList:BP_GetSelectedItem(); bcw:RestoreFocusToListView(bcList, it) end)
             log("rewards screen closed by Reward_out, list focus restored")
@@ -8362,7 +8032,7 @@ local function setupDifficultyList(noFocus)
             if rlWatchN % 40 == 0 then log(string.format("selection watch cost: %.1f ms average per tick", rlWatchCost / rlWatchN * 1000)) end
             if not alive then
                 local loads = rlLoadCount or 0
-                local opens = rlOpenSeq or 0                -- (lua294, Schizo 02:59 black screen): reopened 2 s later, this reset
+                local opens = rlOpenSeq or 0                -- (lua294 black screen): reopened 2 s later, this reset
                 ExecuteWithDelay(4000, function()       -- (v21) closed back to the title (no run started): forget the mode
                     -- fired mid-open and the list was filtered as the game's Boss Challenge (our 5 difficulties removed)
                     if (rlLoadCount or 0) == loads and not rlBcSetupAddr and (rlOpenSeq or 0) == opens then rlDifficulty = nil; rlMenuMode = nil end
@@ -8654,7 +8324,7 @@ RegisterKeyBind(Key.F7, { ModifierKey.SHIFT }, function() ExecuteInGameThread(fu
     if menu and menu.visible and menu.visible() and menu.toggleGallery then menu.toggleGallery() end
 end) end) end)
 -- (v26) [M] in the Survival Protocol menu: listen to this difficulty's unlocked tracks (full versions)
--- (v32, user 10-17 02:12) music player in the menu: [A] / [D] pick the previous / next unlocked track (full version)
+-- (v32) music player in the menu: [A] / [D] pick the previous / next unlocked track (full version)
 -- and play it, [M] plays the selected track or stops it (back to the menu theme)
 local function rlMenuPlay(id)
     if id then ann.music("full\\" .. id, true, 800); log("MUSIC player -> " .. id)
@@ -8673,8 +8343,8 @@ for _, kd in ipairs({ { Key.A, -1 }, { Key.D, 1 } }) do
     end) end) end)
 end
 
--- (lua206, playtest 10-18 03:08 "somehow I ended up on Story difficulty ... it's still navigating the invisible menu
--- beneath ours" + 03:22 "difficulty should be forced to Hard"): the Boss Challenge screen under our menu has its own
+-- (lua206, playtest 10-18: the run ended up on Story difficulty, the invisible menu
+-- beneath ours still took the input; the difficulty must be forced to Hard): the Boss Challenge screen under our menu has its own
 -- Story / Normal / Hard tabs (WB_CommonManual_Tabs_C with TabButton_StoryMode / _NormalMode / _HardMode), switched by
 -- L1 / R1. While our menu is up the script keeps that tab on HARD. First launch also dumps the tab widgets' functions
 -- and properties (TABS lines) so the exact switch can be hard-coded if the generic one below doesn't take.
@@ -8754,13 +8424,13 @@ function rlForceHardTab()
         end
     end
 end
--- (lua216, active test 10-18 13:19 "the game doesn't default to Hard, that has to be implemented"): debugflag "tabtrace"
+-- (lua216, active test 10-18: the game did not default to Hard): debugflag "tabtrace"
 -- hooks every function of the Boss Challenge screen, its Story/Normal/Hard tab bar and a tab button, and logs each call
 -- (TABTRACE). Press R1 / L1 on the menu once or twice: the log shows what the game calls to switch to Hard, which is
 -- what the mod will call itself.
 local TT_SKIP = { "Tick", "Paint", "Hover", "Unhover", "Construct", "Destruct", "OnMouse", "Sound", "Anim", "GetDesired", "NativeOn" }
 local ttHooked, ttLast, ttTab = {}, {}, nil
--- (lua217, user 13:39 "switch to passive testing and get the game working on Hard as default"): debugflag "hardprobe".
+-- (lua217, Hard as the default): debugflag "hardprobe".
 -- 40 s after the menu is up (the test script presses keys first), list the tab bar's and tab buttons' functions, then
 -- try candidate calls one at a time (2 s apart) and read the tab state + SelectedDifficultyMode after each.
 RL_HP = nil
@@ -8842,7 +8512,7 @@ function rlForceHard()
         return
     end
     rlHardOk = false
-    if os.clock() - (rlHardAt or 0) < ((rlHardTries == 0) and 1.0 or 1.5) then return end   -- (lua261) first tap 1.0 s (0.3 s tapped during the screen intro)   -- (lua252) first tap after 0.3 s (was 1.5 s: audible delay, user 10-19 17:27); retries still wait 1.5 s for the last tap to land
+    if os.clock() - (rlHardAt or 0) < ((rlHardTries == 0) and 1.0 or 1.5) then return end   -- (lua261) first tap 1.0 s (0.3 s tapped during the screen intro)   -- (lua252) first tap after 0.3 s (was 1.5 s: audible delay); retries still wait 1.5 s for the last tap to land
     if rlHardTries >= 6 then
         if not rlHardGaveUp then rlHardGaveUp = true; log("HARD: gave up after 6 key taps (mode " .. tostring(mode) .. ") - is the game window in front?") end
         return
@@ -9073,7 +8743,7 @@ function rlTabTrace()
     end
 end
 
--- (lua195, playtest 10-17 18:32 / 18:43 "no gamepad controls for music or play/stop"): the voice helper reads the pad
+-- (lua195, playtest 10-17: no gamepad controls for music play / stop): the voice helper reads the pad
 -- (UE4SS key binds only see the keyboard) and writes "<n> LB|RB|Y" to Announcer\pad.txt. While our menu is on screen
 -- it is read every 120 ms: LB / RB = previous / next track (as A / D), Y / Triangle = play / stop (as M).
 RL_HELPER_WARN = "AUDIO HELPER NOT RUNNING  //  NO MUSIC OR VOICE  //  SEE README"
@@ -9105,7 +8775,7 @@ do
                 local l = ""
                 if f then l = f:read("*l") or ""; f:close() end
                 if l ~= rlHelperSeen.last then rlHelperSeen.last = l; if rlHelperSeen.n then rlHelperSeen.ok = true end; rlHelperSeen.n = (rlHelperSeen.n or 0) + 1 end
-                -- (lua395, Schizo 11-01 03:21: banner up while the music played) the helper can start after the 12 s check
+                -- (lua395: banner up while the music played) the helper can start after the 12 s check
                 -- (PowerShell + its pad code compile): once musicpos.txt moves, the warning goes away again
                 if rlHelperSeen.ok and rlHelperSeen.warned and not rlHelperSeen.cleared and menu.warnText == RL_HELPER_WARN then
                     rlHelperSeen.cleared = true
@@ -9122,9 +8792,9 @@ do
                 if p then menu.setProgress(tonumber(p), tonumber(d)) end
             end) end
         end
-        -- (lua214, user 10-18 07:37 "shelve the gamepad buttons for 1.1"): pad music controls off in 0.1.1; the pad
+        -- (lua214, gamepad buttons shelved for 1.1): pad music controls off in 0.1.1; the pad
         -- buttons also reach the game's screen under our menu (L1/R1 tabs, Square rewards). debugflag "pad" turns them on
-        -- (lua292, user 10-25 02:47 "change the tracks for the SP menu jukebox using the gamepad"): on by default again. The
+        -- (lua292, the SP menu jukebox changes tracks from the gamepad): on by default again. The
         -- helper (v6+) maps L2 / R2 -> "LB" / "RB" and Square (X on Xbox) -> "Y", away from the screen's L1/R1 tabs;
         -- debugflag "nopad" turns it off
         if shown and not (RL_FLAGS and RL_FLAGS.nopad) then
@@ -9148,7 +8818,7 @@ do
                         end) end) end)
                     end
                 end
-                -- (lua293, Schizo 02:57 "pressing square caused the Boss Rush menu to briefly appear"): Square belongs to the
+                -- (lua293, Square made the Boss Rush menu flash up): Square belongs to the
                 -- game's screen, so it does nothing here (the info close above still shuts that screen). Play / stop =
                 -- L2 + R2 together: a step waits RL_PAD_CHORD_S for the other trigger; both inside it (or two presses
                 -- read in one tick) = play / stop, else the step runs
@@ -9277,12 +8947,12 @@ local function hookLobby()
     -- RefreshMenuItem (WB_Lobby_Menu_Set) and the two slot hover hooks are no longer registered.
     -- The C++ menu navigation tells the focused button "PressAccept". Our entry is the unused ShortCut
     -- slot (no game action bound to it), so we supply the action: open Boss Challenge.
-    -- (lua248, user 10-19: "try polling first") the slot EventNotification hook is OFF by default: it fires on every
+    -- (lua248, 10-19: polling first) the slot EventNotification hook is OFF by default: it fires on every
     -- title-menu event and UE4SS 2952's hook frame copy crashes at random on such hooks (VCRUNTIME140 memcpy from
     -- UE4SS.dll+0x279ed3). Keyboard / pad / mouse on our entry are now caught by watchEntryMouse (polling).
     -- debugflag "slothook" brings the old hook back.
     local ok1, e1 = true, nil
-    -- (lua268, release active test 10-20 03:28 "considerable delay before the X button works on the title screen"): the
+    -- (lua268, release active test 10-20: a long delay before X worked on the title screen): the
     -- polled pad read (IsInputKeyDown) misses taps while the title menu owns the input. On Nexus #148 (the only
     -- supported UE4SS, the Build 6 family where this hook ran through 0.1.1) the hook is ON again; the poll stays as a
     -- fallback (openRoguelike ignores a second trigger within 2 s). Off on 2952, or with debugflag "noslothook".
@@ -9410,7 +9080,7 @@ local function watchEntryMouse(gen)
             if pressed and not wasPressed then log(string.format("title entry: button pressed (hovered %s, focus %s)", tostring(hovered), tostring(focus))) end
             if wasPressed and not pressed and (hovered or focus) then openRoguelike(hovered and "mouse" or "pad (button press)") end
             if focus and rlTitleKeyAt and os.clock() - rlTitleKeyAt < 0.5 then rlTitleKeyAt = nil; openRoguelike("keyboard (focus)") end
-            -- (lua256, Fable diagnosis) pad A / Cross: UE4SS key binds and IsPressed never see the pad, so ask the player
+            -- (lua256, diagnosis) pad A / Cross: UE4SS key binds and IsPressed never see the pad, so ask the player
             -- controller (a plain query, no hook). Fires on the press edge, only while our entry has the focus.
             if focus and not (RL_FLAGS and RL_FLAGS.nopadpoll) then
                 local down = false
@@ -9605,7 +9275,7 @@ end)
 
 -------------------------------------------------------------------------------
 -------------------------------------------------------------------------------
--- (lua167) WAVE WATCHDOG for players (user 10-17 08:03: the run stopped after wave 3 - every enemy dead, the next wave
+-- (lua167) WAVE WATCHDOG for players (the run stopped after wave 3 - every enemy dead, the next wave
 -- never came). The auto-test has had its own stall recovery since lua148; players had nothing. If a regular wave has
 -- had nothing alive in it (summoned floor tentacles don't count) for 25 s, start the next phase ourselves, up to 3x.
 -- Boss waves and the waves right before them are left to the boss logic / boss watchdog.
@@ -9613,7 +9283,7 @@ end)
 RL_WAVE_STALL_S = 40      -- (lua280 B1-e) players: was 25; one kick only, after the blocker census below (every test-3/4 kick re-sent a wave)
 RL_SUBBATCH_S = 12        -- (lua280 B1-c) a batch of only re-used bodies within this of the last count is the rest of that wave (shortest real gap seen: 15 s)
 RL_SKIP_S = 30            -- (lua280 B1-e) empty arena at counter 8 / 18 before WAVE SKIP (2x the shortest real wave spacing)
-RL_GATE_STILL_S = 10      -- (lua324, Schizo 16:10 'It should take 10 seconds MAX to trigger the boss wave': was 40 / 60) (lua313) a body that stood still this long no longer holds the boss gate (and is retired)
+RL_GATE_STILL_S = 10      -- (lua324, the boss wave must start within 10 s at most: was 40 / 60) (lua313) a body that stood still this long no longer holds the boss gate (and is retired)
 -- (lua324) a counted body that has been more than 15 m from Eve for 10 s is not fighting her: it no longer holds the boss
 rlGateFarSince = rlGateFarSince or {}
 function rlGateFar(c)
@@ -9625,11 +9295,11 @@ function rlGateFar(c)
     rlGateFarSince[a] = rlGateFarSince[a] or os.clock()
     return os.clock() - rlGateFarSince[a] >= 10
 end
-RL_GATE_CAP_S = 120       -- (lua323, Schizo 16:10 'took way too long') players: no counted body holds the boss longer than this after the wave was counted
+RL_GATE_CAP_S = 120       -- (lua323, the boss took far too long) players: no counted body holds the boss longer than this after the wave was counted
 RL_STILL_WAKE_S, RL_STILL_BRING_S, RL_STILL_FAR_M = 8, 12, 12   -- (lua388) was 20, 30
 RL_STRAY_M, RL_STRAY_EVERY_S, RL_STRAY_MAX = 20, 8, 5          -- (lua388) STRAY WATCH
 RL_AIR_CM, RL_AIR_MAX = 350, 3                                  -- (lua388) AIR WATCH   -- (lua313) STILL WATCH timings / distance
-RL_GATE_LIMBO_S = 5       -- (lua324: was 8) (lua315, Schizo 17:37 'long wait between 9 and 10, needs to be way shorter': was 30; Matrix 11 wave 9 = three IS 1 bodies, 30 s each) (lua280 B3-a) a limbo body holds the boss gate at most this long after the counted bodies went down
+RL_GATE_LIMBO_S = 5       -- (lua324: was 8) (lua315, the wait between waves 9 and 10 was far too long: was 30; Matrix 11 wave 9 = three IS 1 bodies, 30 s each) (lua280 B3-a) a limbo body holds the boss gate at most this long after the counted bodies went down
 RL_GAP_BRING_S = 6       -- (lua316, laptop grind 18:45) players: a never-engaged unaware body is brought this long after the wave went down
 RL_GAP_LOG_S = 20        -- (lua316, laptop grind 18:45) WAVEGAP line for gaps at least this long
 RL_GAP_TAGS = { "LIMBO SWEEP", "LIMBO BRING", "STALL wave", "STALL recovery: wave", "STALL kick", "STALL resync", "WAVE SKIP", "WAVE WATCHDOG", "BOSS GATE", "WAVE SYNC", "STILL WATCH", "AUTOTEST GIVE-UP", "held batch", "batch:" }
@@ -9721,7 +9391,7 @@ function rlIsBossWave(w) for _, B in ipairs(BOSSES) do if w == B.wave then retur
 function rlFastKick()
     if RL_NATIVE_PHASES and not rlATOld() then return end
     ExecuteInGameThread(function() safe("fast kick", function()
-        -- (lua329, active test 10-26 17:18 Omega "hanging after wave 2": players only had the 40 s stall kick) players get the fast kick too
+        -- (lua329, active test 10-26 Omega, the run hung after wave 2: players only had the 40 s stall kick) players get the fast kick too
         if not (rlRunActive and not rlRunOver and rlDifficulty and not rlVictory) then fkEmptyW = -1; return end
         if rlLoopsHold and rlLoopsHold() then return end
         if (rlWaveLoad or -1) ~= (rlLoadCount or 0) or (rlLoadTrace and os.clock() - rlLoadTrace < 30) then return end
@@ -9995,7 +9665,7 @@ local function rlWaveWatch()
             else rlInvisSeen[a] = nil end
         end
         local w = bossWaveNow()
-        -- (lua277, Schizo 10-23 01:48 "the crawling enemy types are not defeated and they can build up over time"; overnight
+        -- (lua277, crawling enemy types were not defeated and built up over time; overnight
         -- logs: the autotest pulled NA_29 crawlers / squids (Var1, Var2) and NA_41 Revenants 147 times, the kill effect
         -- never took them, and 14 had to be retired). They sit in a limbo state: InteractionState 1 (executable) with
         -- their AI controller still on and often in battle. rlBodyDead calls that "dead", so their wave clears, nothing
@@ -10037,7 +9707,7 @@ local function rlWaveWatch()
                 end
             end
         end) end
-        -- (lua388) STRAY WATCH + AIR WATCH (active test 10-31 15:19-15:21 Omega)
+        -- (lua388) STRAY WATCH + AIR WATCH (active test 10-31, Omega)
         if w >= 1 and not rlATOld() then safe("stray watch", function()
             local pawn = getPawn(); local e = pawn and try(function() return pawn:K2_GetActorLocation() end)
             if not e then return end
@@ -10137,7 +9807,7 @@ local function rlWaveWatch()
                         end
                         -- (lua278) COMPPROBE / COMPPROBE2 removed: they found 6 components and no script-reachable death / HP
                         -- path (stress70 launches 6 + 8); they also caused 4 harmless TRYERRs per run.
-                        -- (lua277d, Schizo 02:04 "the goal is to ensure that all spawned monsters are active"): where does the
+                        -- (lua277d, every spawned enemy must be active): where does the
                         -- unaware / executable state come from? One line per body entering it: class, seconds since it was
                         -- counted and since the arrival teleport, battle state, distance to Eve, wave, adopted / carried
                         local pk = rlPickedAt and rlPickedAt[a]; local tp = rlSpreadTP and rlSpreadTP[a]
@@ -10145,7 +9815,7 @@ local function rlWaveWatch()
                         local l = try(function() return c:K2_GetActorLocation() end)
                         rlLimboDiagN = (rlLimboDiagN or 0) + 1
                         if rlLimboDiagN <= 60 then
-                            -- (lua278 P8 / Grok H3-4) how did this body arrive, and is an interaction move pending on it?
+                            -- (lua278 P8) how did this body arrive, and is an interaction move pending on it?
                             local path = (tp and "gate teleport") or ((rlUnretiredAt and rlUnretiredAt[a]) and "recycled")
                                 or ((rlAdopted and rlAdopted[a]) and "adopted") or ((rlWaveSet and rlWaveSet[a]) and "counted, game-placed") or "uncounted, game-placed"
                             log(string.format("LIMBO DIAG arrival %s: path=%s moveToTarget=%s interactMove=%s run=%s nogates=%s", cn, path,
@@ -10170,8 +9840,8 @@ local function rlWaveWatch()
                     end
                     rlLimboSince[a] = rlLimboSince[a] or now
                     rlLimboSeenAt = rlLimboSeenAt or {}; rlLimboSeenAt[a] = now   -- (lua277i) downed recently: never adopted / counted as a new wave
-                    -- (lua277c, Schizo 02:02 "we don't want any sneaking takedowns, enemies must always be active and
-                    -- immediately tracking Eve"): an enemy in this state (unaware / executable) is woken and sent at Eve
+                    -- (lua277c) no sneaking takedowns: enemies must always be active and
+                    -- track Eve at once: an enemy in this state (unaware / executable) is woken and sent at Eve
                     -- after 2 s, again every 3 s; if it still hasn't left the state after 12 s it is removed
                     rlLimboAggroAt = rlLimboAggroAt or {}; rlLimboWakeN = rlLimboWakeN or {}
                     -- (lua280 B2-a / C5, active test 3: 5 wake-ups in a 23-sweep run) the lua277e "unaware only" test (IsBattle ~= true)
@@ -10186,7 +9856,7 @@ local function rlWaveWatch()
                     local dEveW = (lw and ew) and dist3d(lw, ew) or 99
                     -- (lua280 G6) the 4 m grace lasts only 8 s (a staggered enemy's finisher window); a crawler / ambush type that sits
                     -- next to Eve longer than that is woken too (no sneak takedowns)
-                    -- (lua326, active test 10-26 16:19 "downed enemies are sucked toward Eve almost immediately"): the wake (focus + move to Eve)
+                    -- (lua326, active test 10-26: downed enemies were pulled toward Eve almost at once): the wake (focus + move to Eve)
                     -- also hit DOWNED bodies from 5 s on, which made them slide toward her; a downed body gets no wake inside its downed window
                     local downedNow = rlIsDowned(c, dEveW) and (not AUTOTEST or now - rlLimboSince[a] < (RL_DOWNED_BRING_S or 45))   -- (lua385) players: while downed
                     if not downedNow and now - rlLimboSince[a] >= ((wn == 0 and not rlIsDowned(c, dEveW)) and 2 or 5) and (dEveW > 4 or now - rlLimboSince[a] >= 8 or not rlIsDowned(c, dEveW)) and now - (rlLimboAggroAt[a] or -100) >= (wn < 6 and 4 or 15) then
@@ -10213,17 +9883,17 @@ local function rlWaveWatch()
                     end
                     -- (lua279, active test 3: 23 sweeps in one player run; 13:08:43 -> 13:10:11 the game sent no wave for 88 s after
                     -- 3 sweeps, 13:18 an invisible squid-type enemy in the centre) a swept body is hidden but still ALIVE with its AI
-                    -- on: the game keeps waiting for it and it can still act unseen. Schizo 10:23: downed crawlers die when attacked.
+                    -- on: the game keeps waiting for it and it can still act unseen. Downed crawlers die when attacked.
                     -- So in player runs a body stuck 20 s is brought next to Eve (3 m, again at 35 s and 50 s) for her to finish;
                     -- hiding is only a last resort at 90 s. The autotest (it never attacks) keeps the 20 s sweep.
-                    -- (lua279d, active test 4 13:48 "invisible enemy for me to execute on wave 2": the 90 s hide fired right after a
+                    -- (lua279d, active test 4: an invisible enemy to execute on wave 2. The 90 s hide fired right after a
                     -- 2-min pause on two living wave-2 bodies) players: a living body is NEVER hidden; it is brought to Eve every 15 s
                     -- (lua280 B2-b) the first bring comes at 15 s when the body is more than 8 m from Eve (a far unaware arrival), 20 s otherwise
                     -- (lua289) downed / executable bodies stay where they fell for RL_DOWNED_BRING_S (45 s) before the first bring
                     -- (was 15 s far / 20 s near), then every 20 s
                     local firstBring = RL_DOWNED_BRING_S or 45
                     if not rlIsDowned(c, dEveW) then firstBring = (dEveW and dEveW > 8) and 15 or 20 end   -- (lua296) never-engaged arrival
-                    -- (lua326, Schizo 16:21 "No enemies stuck at spawn! They must activate and track or teleport to Eve"): a never-engaged
+                    -- (lua326, no enemy stays at spawn: each one tracks Eve or is teleported to her): a never-engaged
                     -- unaware body standing on the centre / spawn point is brought next to Eve after 5 s (was 15 s), and again every 20 s
                     local lsp = lw or try(function() return c:K2_GetActorLocation() end)
                     local atSpawn = lsp and (dist3d(lsp, ARENA) < 8 or dist3d(lsp, SPAWN) < 6)
@@ -10232,7 +9902,7 @@ local function rlWaveWatch()
                     -- (lua316, laptop grind 18:45) the wave is down and this never-engaged unaware body is what's left: bring it after RL_GAP_BRING_S
                     local early = not AUTOTEST and rlWaveDownWave == w and rlWaveDownAt ~= nil and now - rlWaveDownAt >= RL_GAP_BRING_S
                         and now - rlLimboSince[a] >= 5 and still >= 4 and not rlIsDowned(c, dEveW) and #rlAliveWaveBodies() == 0
-                    -- (lua313) a moving body is never pulled; (lua321, active test 10-26 15:55 D2 "hanging after wave 2, 3 isn't triggering":
+                    -- (lua313) a moving body is never pulled; (lua321, active test 10-26 D2, the run hung after wave 2 and wave 3 did not start:
                     -- wave 2's last Swarmer wandered 34 m out in IS 1, never stood still 8 s, so it was never brought and the game waited for it)
                     -- the stillness rule only covers bodies within 15 m (fighting / closing in); an unaware body farther out is brought anyway
                     local bring = not AUTOTEST and not recent and (early or (now - rlLimboSince[a] >= firstBring and (still >= 8 or dEveW > 15 or atSpawn)))
@@ -10283,14 +9953,14 @@ local function rlWaveWatch()
         if rlWaveDownWave ~= w then rlWaveDownWave, rlWaveDownAt = w, nil end   -- (lua316, laptop grind 18:45) when this wave's counted bodies were all down
         if w >= 1 and not rlWaveDownAt and #rlAliveWaveBodies() == 0 then rlWaveDownAt = os.clock() end
         if w < 1 then return end      -- (lua278 P5) was w >= WAVES_TO_WIN too (boss waves now get the stuck mover; adoption / strag stay off there)
-        -- (lua237, Hard 10-18 16:48 "stuck after wave 18, then another wave of enemies and still no 19"; players stuck at
+        -- (lua237, Hard 10-18: stuck after wave 18, then another wave of enemies and still no wave 19; players stuck at
         -- 8 / 9 / 18): the game re-used bodies for the next wave and they ran off the spawn point before any batch
         -- looked, so they were never counted - and the watchdog then started yet another phase on top of them.
         -- Living, visible enemies that were not counted since the current wave began, while the current wave itself
         -- is down, are counted as the next wave (5 s grace). The phase restart below never fires while they stand.
         local isBossWave = false
         for _, B in ipairs(BOSSES) do if w == B.wave then isBossWave = true end end
-        -- (lua254, active test 10-19 17:37-17:38 "spawning errors and oddities after wave 18"): the game brought 3
+        -- (lua254, active test 10-19: spawn errors after wave 18): the game brought 3
         -- re-used bodies into wave 18 without any spawn event; they stood uncounted, never sent at Eve, for ~1.5 min
         -- until wave 18 was down. Now any uncounted living enemy is sent at Eve (and shown) as soon as the watchdog
         -- sees it, while the current wave is still up; counting still waits for the wave to be down (below).
@@ -10310,7 +9980,7 @@ local function rlWaveWatch()
                    and (function()
                         local ctl = try(function() return c.Controller end)
                         if ctl and valid(ctl) then return true end
-                        -- (lua263, hands-on 21:33 "enemies stuck at spawn that don't track Eve"): a living, visible body
+                        -- (lua263, hands-on: enemies stuck at spawn did not track Eve): a living, visible body
                         -- without an AI controller never moves; it gets its default controller back here
                         if try(function() return c.InteractionState end) ~= 0 then return false end
                         local ok = pcall(function() c:SpawnDefaultController() end)
@@ -10322,7 +9992,7 @@ local function rlWaveWatch()
                    and not (rlPickedAt and rlPickedAt[a] and rlPickedAt[a] > since) and not (rlBossActor == c) and not bossDef(c)
                    and rlIsMobBody and rlIsMobBody(c) and not className(c):find("^CH_M_NA_14_")
                    and (try(function() return dist3d(c:K2_GetActorLocation(), ARENA) end) or 1e9) <= ARENA_RADIUS_M then
-                    -- (lua256, Fable diagnosis: "adopt" re-used bodies) stamped with the wave it was adopted in (never
+                    -- (lua256, diagnosis: "adopt" re-used bodies) stamped with the wave it was adopted in (never
                     -- adopted twice), shown, sent at Eve, and handed to the auto-test's pull / retire like a counted body.
                     -- Counting stays as before (counted as the next wave 2 s after the current wave is down): counting
                     -- them into the CURRENT wave would end it later than the game's own phase and shift the boss waves.
@@ -10336,7 +10006,7 @@ local function rlWaveWatch()
             end
             rlStragSeen = seenNow
             if n > 0 then log(string.format("WAVE WATCHDOG: %d uncounted enemies up during wave %d (%s) -> adopted (sent at Eve)", n, w, table.concat(names, ", "))) end
-            -- (lua271, active test 10-22 16:25-16:28: from wave 16 the game re-used bodies for its next phases without spawn
+            -- (lua271, active test 10-22: from wave 16 the game re-used bodies for its next phases without spawn
             -- events; adopted groups were counted only once the current wave was down, so the count fell behind the game:
             -- wave 17 banner 80 s late, 17/18 and 19/20 back to back, boss 2 early, an extra wave during the final boss).
             -- WAVE SYNC: a group of 2+ living adopted enemies of this wave, seen on 2 passes in a row, 30 s or more after
@@ -10369,7 +10039,7 @@ local function rlWaveWatch()
             end
         end
         -- (lua278 P5) the stuck mover now runs in boss waves too (it was inside the not-boss-wave block)
-            -- (lua263, hands-on 21:33 "enemies getting stuck at spawn that don't track Eve"): a living enemy of this wave
+            -- (lua263, hands-on: enemies stuck at spawn did not track Eve): a living enemy of this wave
             -- (counted or adopted) that hasn't moved 1.5 m in two checks (~6 s) while more than 10 m from Eve is moved
             -- to 7 m from her (with the blink effect) and sent at her again; at most twice per body per wave
             safe("stuck enemies", function()
@@ -10390,7 +10060,7 @@ local function rlWaveWatch()
                             -- (lua271, active test 10-22 "enemies not tracking Eve, particularly when they spawn in the centre"): an
                             -- enemy idling on the centre / the game's spawn point counts as stuck even if it reports battle state
                             local idleSpot = dist3d(l, ARENA) < 8 or dist3d(l, SPAWN) < 6
-                            -- (lua279, active test 3 13:09 "one enemy didn't immediately track Eve at wave 8": NA_09 in battle state, standing
+                            -- (lua279, active test 3: one enemy did not track Eve at wave 8; NA_09 in battle state, standing
                             -- 15 m away for 17 s) an enemy in battle that stands still more than 15 m from Eve counts too (3 checks, ~9 s)
                             local batS = try(function() return c:IsBattle() end)
                             if st.l and dist3d(l, st.l) < 1.5 and dist3d(l, e) > 10 and (idleSpot or batS ~= true or dist3d(l, e) > 15) then st.n = st.n + 1 else st.n = 0 end
@@ -10409,8 +10079,8 @@ local function rlWaveWatch()
                     end
                 end
             end)
-        -- (lua320, active test 10-26 15:50-15:53 D3 + 10-25 17:36 D3: "after the sub-boss was defeated a wave of new enemies spawned in
-        -- but wave 11 didn't trigger until after these were defeated"): the sub-boss reports InteractionState 1 nearly the whole fight,
+        -- (lua320, active test 10-26 D3 + 10-25 D3: after the sub-boss was defeated a wave of new enemies spawned in
+        -- but wave 11 started only once these were defeated): the sub-boss reports InteractionState 1 nearly the whole fight,
         -- so its death is never seen; the game's wave 11 came on RE-USED bodies (no spawn event), and boss waves skip the uncounted
         -- count below -> the counter stayed on 10 and the game's wave 12 was counted as "11". The game only sends its next phase
         -- once the boss is dead, so: in the SUB-boss wave, 2+ uncounted living enemies (same filter as below), seen on two passes,
@@ -10449,7 +10119,7 @@ local function rlWaveWatch()
             for a, c in pairs(rlRegistry or {}) do
                 if valid(c) and rlHid(c) ~= true and not rlIsDeadNow(c) and not (rlWaveSet and rlWaveSet[a]) and not (rlCarry and rlCarry[a])
                    and rlRecountable(a)   -- (lua280 B1-d) a survivor of the last wave standing around is not the next wave
-                   and (function()   -- (lua277i) no downed leftovers; (lua279d, active test 4 13:52-13:54 "second / third round, no wave change":
+                   and (function()   -- (lua277i) no downed leftovers; (lua279d, active test 4: no wave change in the second / third round;
                        -- the restarted phase sent the wave-8 ambush types again, arriving UNAWARE = InteractionState 1, so they were never
                        -- counted) players: a body that went unaware less than 15 s ago (a fresh arrival) counts; long-stuck / downed ones don't
                        local is = try(function() return c.InteractionState end)
@@ -10483,8 +10153,8 @@ local function rlWaveWatch()
         end
         if AUTOTEST or RL_NATIVE_PHASES then return end -- native phase events own player progression
         for _, B in ipairs(BOSSES) do if w == B.wave - 1 or w == B.wave then return end end
-        -- (lua188, playtest 18:04 / 17:19: stuck after wave 18 - "eventually enemies spawned in but it never rolled into
-        -- wave 19"): the game re-used wave 18's own (dead) bodies for wave 19 without any new-character or new-controller
+        -- (lua188, playtest: stuck after wave 18 - enemies spawned in at last but the counter never went to
+        -- wave 19): the game re-used wave 18's own (dead) bodies for wave 19 without any new-character or new-controller
         -- event, so no batch ever ran and they were never counted. Any visible living body whose spawn row belongs to a
         -- LATER wave now arms the batch (cheap: the known bodies only, every 3 s).
         local later = 0
@@ -11159,8 +10829,8 @@ if rlAggroNow and not RL_EB_WRAPPED then
     rlMoveActor = function(a, loc, yaw, tag, ...) pcall(rlEBNoteMove, a, tag); return RL_EB_ORIG_MOVE(a, loc, yaw, tag, ...) end
 end
 
--- (coopnet1, 11-12, desktop Claude, Schizo 04:59 "working co-op available through the downloading of Survival Protocol
--- only") SURVIVAL PROTOCOL CO-OP lives in coopmenu.lua, on SP's own networking (spnet.lua + spnet.dll): host a public or
+-- (coopnet1, 11-12: working online play needs only Survival Protocol
+-- installed) SURVIVAL PROTOCOL CO-OP lives in coopmenu.lua, on SP's own networking (spnet.lua + spnet.dll): host a public or
 -- friends-only game (H), find open games in every region (G), invite Steam friends, join. No other mod is needed.
 -- This hook only hands coopmenu the main.lua locals it uses. (Was lua392-396's StellarCoop bridge.)
 rlCoopInit = function()
@@ -11177,19 +10847,19 @@ end
 rlCoopInitOk, rlCoopInitErr = pcall(rlCoopInit)
 if not rlCoopInitOk then log("COOP: init failed: " .. tostring(rlCoopInitErr)) end
 
--- (lua397, Schizo 11-01 06:26 'Optional cpu controlled co-op partner. Let's make it Tachy' - REAL AI only, she can be downed,
+-- (lua397, an optional AI-controlled co-op partner: Tachy - REAL AI only, she can be downed,
 -- toggle on the SP menu) TACHY PARTNER: the game's own ally Tachy brain (N_TachyNPC_AI: detect an enemy carrying
 -- Check_AttackTachyNPC, run in, light / strong combos + slash chain) on our row RL_N_TachyAlly (data 1101u: N_TachyNPC without
 -- Immortal_Infinite and Off_HUD), spawned from {prefix}TACHY_E_CharS_001 when wave 1 starts. Every 2 s RL_TA_Tag puts
 -- Check_AttackTachyNPC on every RL_Mob. She is CH_NPC_ (never counted as an enemy). Leash: > 25 m from Eve -> next to Eve.
--- (lua397 test 1, 08:38 'It worked!': she fought from wave 1, stayed 3-12 m from Eve, waves ran normally.)
--- (lua398, Schizo 09:46 'ok go ahead and build it') DOWNED: when she falls she stays down; she gets back up after
+-- (lua397 test 1 worked: she fought from wave 1, stayed 3-12 m from Eve, waves ran normally.)
+-- (lua398) DOWNED: when she falls she stays down; she gets back up after
 -- RL_TACHY_REVIVE_S alone, or RL_TACHY_REVIVE_NEAR_S with Eve standing within RL_TACHY_REVIVE_M of her (the old body is
 -- retired inside a shimmer and a fresh Tachy stands up on the spot). T on the SP menu turns her on / off (tachy.txt).
 RL_TACHY_REVIVE_S, RL_TACHY_REVIVE_NEAR_S, RL_TACHY_REVIVE_M = 25, 6, 4.0
 RL_TACHY_DOWN_STILL_S, RL_TACHY_DOWN_NEAR_M = 5, 5
 RL_TACHY_DOWN_HOLD_S = 4
-RL_TACHY_KD_BANNER_S = 3      -- (lua408) a knockdown shorter than this gets no banner (19:13 'down and back almost back to back')
+RL_TACHY_KD_BANNER_S = 3      -- (lua408) a knockdown shorter than this gets no banner (DOWN and BACK came almost back to back)
 RL_TACHY = { on = false, row = nil, spawned = false, body = nil, seenAt = 0, tagAt = 0, logAt = 0, leashN = 0, tries = 0,
     gone = {}, downAt = nil, downLoc = nil, revN = 0, downN = 0, prog = 0, lastT = 0, isAt = nil }
 -- (online) one Tachy per match, the host's: a guest following a host spawns none and never writes tachy.txt
@@ -11271,11 +10941,11 @@ function rlTachyInit()
     log("TACHY: partner " .. (T.on and "ON" or "off") .. " (tachy.txt)")
     local function eve() local p = rlGetPawnG and rlGetPawnG(); return p and try(function() return p:K2_GetActorLocation() end) end
     local function addr(c) return try(function() return c:GetAddress() end) end
-    -- (lua399, Schizo 09:58 'it immediately said she was down and she disappeared' / 'she was attacking but she was invisible'):
+    -- (lua399, Tachy was called down at once, then disappeared or fought invisible):
     -- a living Tachy stands at InteractionState 1 (enemies stand at 0), so "IS != 0 for 3 s" called her down 3 s in and her
     -- live body was hidden. Down now = the enemies' proven dead test only: InteractionState != 0 AND no AI controller.
-    -- (lua403, Schizo 10:37 'tachy gets downed way too easy. doesn't get back up. and slides around the ground in a downed
-    -- state'): a fallen Tachy keeps InteractionState 1 and her controller (log 09:36:54-09:37:24), so the enemies' dead test
+    -- (lua403, Tachy went down too easily, did not get back up and slid around the ground in a downed
+    -- state): a fallen Tachy keeps InteractionState 1 and her controller (log 09:36:54-09:37:24), so the enemies' dead test
     -- never fires, and the idle walk dragged the body across the floor. Down now also = she has not moved 1 m for
     -- RL_TACHY_DOWN_STILL_S while an enemy stands within RL_TACHY_DOWN_NEAR_M of her (a standing Tachy next to an enemy fights).
     local function enemyNear(l, m)
@@ -11291,8 +10961,8 @@ function rlTachyInit()
         return nil
     end
     T.enemyNear = enemyNear
-    -- (lua404, Schizo 12:35 'at the beginning it said Tachy is down when she got hit and then she disappeared even though she wasn't
-    -- down'): lua403's "still 5 s next to an enemy" fired on a living Tachy standing by a limbo enemy her brain ignores (11:34:16,
+    -- (lua404, at the start Tachy was called down when she got hit and then she disappeared, though she was not
+    -- down): lua403's "still 5 s next to an enemy" fired on a living Tachy standing by a limbo enemy her brain ignores (11:34:16,
     -- IS 1 os 3 bat true controller true). Stillness is gone. Down = the dead test, or her movement switched off by the game
     -- (CharacterMovement mode 0 = MOVE_None) or her capsule's collision off while we have not hidden her - what a fallen
     -- character gets. Her state is logged every 5 s (TACHYSTATE) so the real fall's signature is in the log either way.
@@ -11304,7 +10974,7 @@ function rlTachyInit()
         return mm, col, v, ph
     end
     T.stateOf = stateOf
-    -- (lua406, Schizo 18:48 'it said Tachy was down but she didn't go down'): those signals also flip for a moment during her
+    -- (lua406, Tachy was called down when she was not): those signals also flip for a moment during her
     -- own moves / hit reactions; a fall keeps them. Down = one of them held without a break for RL_TACHY_DOWN_HOLD_S.
     local function isDown(c)
         local why = nil
@@ -11370,8 +11040,8 @@ function rlTachyInit()
                 spawn("wave 1")
                 return
             end
-            -- (lua408, Schizo 19:13 'tachy is down and tachy is back almost back to back ... then she went down during the boss,
-            -- wasn't getting up, and was sliding around the ground'): a Tachy the game kills can't be brought back (no signal tells a
+            -- (lua408, Tachy DOWN and BACK came almost back to back, then she went down during the boss,
+            -- did not get up and slid around the ground): a Tachy the game kills can't be brought back (no signal tells a
             -- fallen body from a standing one: 18:12-18:13 IS 1 os 3 bat true move 1 col 3, only speed 0; the row never spawns a
             -- second Tachy). Data 1101x keeps her Immortal_Infinite like the story Tachy, so she is never killed. What stays is
             -- the game's own KNOCKDOWN: her movement goes off while she is on the ground (18:11:46-18:11:56) and comes back when
@@ -11418,7 +11088,7 @@ function rlTachyInit()
                 rlRunZoneEvent(2, "RL_TA_Detect")
             end
             local e = eve(); local l = try(function() return c:K2_GetActorLocation() end)
-            -- (lua400, Schizo 10:04 'start of wave 4 tachy is just standing there': wave 4's enemies sat in the unaware / limbo
+            -- (lua400, at the start of wave 4 Tachy stood still: wave 4's enemies sat in the unaware / limbo
             -- state her brain doesn't pick) IDLE NUDGE: she moved < 1 m in 4 s while a wave enemy stands within 30 m ->
             -- focus + walk her to the nearest one, so her brain sees it close up (at most every 4 s)
             if l then
@@ -11428,7 +11098,7 @@ function rlTachyInit()
                 local o = T.trail[1]
                 local still = o and now - o.t >= 2.5 and math.sqrt((l.X - o.X) ^ 2 + (l.Y - o.Y) ^ 2) < 100
                 if still and now - (T.nudgeAt or 0) >= 3 and not enemyNear(l, RL_TACHY_DOWN_NEAR_M) then
-                    -- (lua401, Schizo 10:07 'she should be waking up and actively seeking targets on her own') the whole arena
+                    -- (lua401, she must wake up and seek targets on her own) the whole arena
                     -- (90 m), bosses too, 3 s still is enough
                     local best, bd = nil, 9000
                     local function consider(m)
@@ -11484,7 +11154,7 @@ function rlTachyInit()
         end) end)
     end)
 end
--- (lua402, Schizo 10:13 'so just fix the problems' after test 3: Abaddon fought Tachy, never Eve -> no boss bar, and the mod's
+-- (lua402, after test 3: Abaddon fought Tachy, never Eve -> no boss bar, and the mod's
 -- stuck rules counted him beaten and hid him) ENGAGED WITH TACHY: an enemy in battle within RL_TACHY_ENGAGE_M of a standing
 -- Tachy is fighting, not stuck: the stillness clock, the limbo rules, the limbo-idle boss gate, BOSS DEFEATED-IDLE and the
 -- "send it at Eve" pushes leave it alone.
@@ -11497,7 +11167,7 @@ function rlTachyEngaged(c)
     local l1 = try(function() return c:K2_GetActorLocation() end); local l2 = try(function() return tb:K2_GetActorLocation() end)
     if not (l1 and l2) then return false end
     if (l1.X - l2.X) ^ 2 + (l1.Y - l2.Y) ^ 2 > (RL_TACHY_ENGAGE_M * 100) ^ 2 then return false end
-    -- (lua405, Schizo 18:45 'the waves aren't triggering correctly and taking way too long': limbo bodies (IS 1) stand "in battle"
+    -- (lua405, the waves started late or not at all: limbo bodies (IS 1) stand "in battle"
     -- and Tachy is walked up to them, so lua402 shielded exactly the bodies the limbo rules must clear - HOLD WATCH 65 s on
     -- wave 2) only an ACTIVE enemy (InteractionState 0) counts as fighting her; a boss also at IS 1 (bosses fight at IS 1)
     local isb = c == rlBossActor or (bossBodies and bossBodies[try(function() return c:GetAddress() end) or 0])
@@ -11550,7 +11220,7 @@ function rlNativePhaseReset()
 end
 function rlNativeBatchTarget(current, target, bossArrival)
     if not bossArrival and type(target) == "number" and target > current then return target end
-    -- (lua424, Schizo 11:38 'there should never be a surge 2 - if a new wave spawns a new wave starts every time'): the
+    -- (lua424, a new wave always starts a new wave, never a surge 2): the
     -- phase notices ride an actor effect put on Eve; at 11:09:40 neither c08 nor s09 came (Eve stood at the arena's north
     -- edge) and the game's wave 9 joined wave 8. A batch that comes 15 s+ after the last count while the counted wave is
     -- down (at most 1 of it still up) IS the next wave: it is counted, and the missed notices are filled in.
@@ -12048,16 +11718,16 @@ log("TEST KIT lua421: testboss.txt " .. (io.open(RL_MOD_DIR .. "\\testboss.txt",
 --  * if no living enemy is left in the arena for 10 s (the game waits on a body nobody can see), the wave counts as cleared:
 --    the next phase starts (waves 9 / 19 hand over to the boss gate).
 RL_STALL = { w = -1 }
-RL_STALL_RETIRE_S = 20   -- (lua423, Schizo 11:03 'a downed enemy was immediately dragged toward Eve on the ground - I want this gone'): the guard
+RL_STALL_RETIRE_S = 20   -- (lua423, a downed enemy was dragged to Eve on the ground at once): the guard
 -- never moves or pushes an IS 1 body any more (a downed body can't be told from an unaware one, and the push drags it along the
 -- floor). Arrivals are woken by TRACK / LIMBO as before; an alive body still at IS 1 after 20 s vanishes in a shimmer instead.
-RL_STALL_EMPTY_S, RL_STALL_BRING_S = 4, 7      -- (lua423, Schizo 11:02 'wave 4 took too long to trigger': 12 s dead time with 10 / 15)
+RL_STALL_EMPTY_S, RL_STALL_BRING_S = 4, 7      -- (lua423, wave 4 took too long to start: 12 s dead time with 10 / 15)
 -- (lua487) G07 fixes 2-3: accepted holder's fight check, last-body pointer and kill, far distance, empty-arena re-check
 RL_STRAG_FOUGHT_S, RL_STRAG_POINTER_S, RL_STRAG_KILL_S, RL_STRAG_FAR_M, RL_STALL_RETRY_S = 10, 15, 60, 12, 15
 RL_STALL_UNTAGGED_LOG_S = 15   -- (lua487) Settled 13: the 'untagged bodies hold the wave' line at most once per 15 s
 function rlStallAlive(c)
     if not valid(c) or rlHid(c) == true or rlIsDeadNow(c) then return false end
-    -- (lua426, Schizo 15:11 'it looks like it's warping around invisible enemies') the game parks its pooled bodies, hidden,
+    -- (lua426, Tachy seemed to warp around invisible enemies) the game parks its pooled bodies, hidden,
     -- at the Omega stage spawn point (X -103 Y 5067, under the floor): those are not enemies. The stall guard, the Omega
     -- zone pull-in and the last-straggler teleport counted them and warped them about (empty shimmers, waves "held").
     if try(function() return c.bCharacterHiddenInGame end) == true then return false end
@@ -12125,7 +11795,7 @@ function rlStallTick()
                 if gate or RL_STALL_KICK then RL_NATIVE_CLEARED[w] = true end
                 log(string.format("STALL GUARD wave %d: no living enemy in the arena for %.0f s but the game still waits -> %s", w,
                     now - S.emptySince, gate and "the boss gate takes over" or (RL_STALL_KICK and "next phase started" or "logged only (no kick)")))
-                if not gate and RL_STALL_KICK then   -- (lua426b, Schizo 15:13 'a ridiculous amount of enemies suddenly spawned in'): off.
+                if not gate and RL_STALL_KICK then   -- (lua426b, far too many enemies suddenly spawned in): off.
                     -- Starting the next phase while the game's own phase still waited on a body meant that phase later ran twice
                     -- (its own completion starts the same next phase): double waves. The real cause (spawns at the far stage
                     -- point) is fixed in the data; the guard now only logs here.
@@ -12141,8 +11811,8 @@ function rlStallTick()
             return
         end
         S.emptySince = nil
-        -- (lua425, Schizo 14:51 / 14:53 'wave 4 took too long ... an enemy stuck at the same spawn point', 'same problem end of
-        -- wave 5 - the stuck at spawn thing has to be fixed') LAST STRAGGLERS: when at most 2 living enemies hold the wave, one
+        -- (lua425, wave 4 took too long with an enemy stuck at a spawn point, the same at the end of
+        -- wave 5) LAST STRAGGLERS: when at most 2 living enemies hold the wave, one
         -- that is 12 m+ from Eve and has stood still 4 s (awake and idle, or unaware but never in a fight) is teleported 3.5 m
         -- from her inside the warp shimmer - a teleport, never a push along the floor; awake ones are then sent at her. Three
         -- teleports that don't stick (blocked / under the floor) -> retired, so the wave ends.
@@ -12328,7 +11998,7 @@ function rlTachyRiseFx()
     log(string.format("TACHY: rise fx (warp shimmer %s, light pillar %d)", tostring(played), #comps))
 end
 
--- (lua423, Schizo 11:04 'enemies are getting stuck in that same spawn zone') OMEGA ENTRANCE ZONE. On Scarlet's stage the game
+-- (lua423, enemies got stuck in the same spawn zone) OMEGA ENTRANCE ZONE. On Scarlet's stage the game
 -- spawns at the stage entrance (~51 m north of the fight) and the path in passes her entrance trigger; arrivals the gate
 -- spread misses (re-used pooled bodies) stand out there. Any living, non-boss enemy that is not down and stands more than
 -- 20 m from the arena centre for 2 s is moved (warp shimmer, never dragged) to a spot 9 m from the centre on Eve's side.
@@ -12349,7 +12019,7 @@ function rlNkZoneTick()
                 if l and dc > 20 and dc < 200 then
                     seen[a] = true
                     Z.far[a] = Z.far[a] or now
-                    if now - Z.far[a] >= 1 then     -- (lua423e, Schizo 11:11 'entrance explosions triggering but displaying no enemies': arrivals left at the stage entrance come in within ~1 s, inside the warp shimmer)
+                    if now - Z.far[a] >= 1 then     -- (lua423e, entrance explosions went off with no enemies: arrivals left at the stage entrance come in within ~1 s, inside the warp shimmer)
                         Z.far[a] = now + 6                       -- at most every ~8 s per body
                         local bx, by = e.X - ARENA.X, e.Y - ARENA.Y
                         local bl = math.max(1, math.sqrt(bx * bx + by * by))

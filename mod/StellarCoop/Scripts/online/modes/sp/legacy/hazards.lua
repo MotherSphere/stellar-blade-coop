@@ -1,44 +1,10 @@
 -- Copyright (C) 2026 MotherSphere and the Stellar Blade Online contributors
 -- SPDX-License-Identifier: LicenseRef-SBO-1.0-or-later
 -- SBO License 1.0 or later, in LICENSE and at github.com/MotherSphere/stellar-blade-coop; NOTICE adds a permission.
--- Survival Protocol's hazards.lua at sp-port-base (2e9967b), loaded by online/modes/sp/legacy/host.lua; unchanged apart from this header and the edit marked (SBO port): H.shot logs a line in place of the HighResShot console command.
--- hazards v64 (12-02, desktop Claude, SP_FIXUP_TRIAGE G08 fix 2 and G17 fix 2) = v63 + H.warpBusy() (true while the shimmer slot is busy; main lua487's rlWarpToEve then refuses the warp) and H.WARP_SND_GAP: sfx_warp at most once per 3.0 s (was 0.5 s).
--- hazards v63 (11-13 01:05, desktop Claude, Schizo 00:43 'Volatile foes didn't seem to work'): VOLATILE FOES also blasts when an enemy goes DOWN (main lua479 env.down) - Brutes (NA_11) never register as dead (they keep their AI controller and lie at the down state), so on wave 4 only 1 of 5 enemies blew up. One blast per enemy per wave.
--- hazards v62: invalidate boss camera callbacks on map change.
--- hazards v61: stable boss camera position and EMP Pulse removed from random hazards.
--- hazards v60: visible Great Desert boss dim independent of exposure.
--- hazards v59 (2026-11-04): expire explosion components and cancel strikes from an ended hazard.
--- hazards v58 (2026-11-04): boss-safe stasis; fallback post-process volume; stronger D2 boss darkness.
--- hazards v57 (2026-11-04): frame-locked boss-relative entrance framing, lower angle and closer shot.
--- hazards v56 (10-31 15:35, desktop Claude, Schizo 15:30 'the effect when enemies teleport needs to be flashier and have an
--- accompanying sound effect to really sell that that's what's happening') = v55 + H.warpFx: three stacked shimmers at 2x size + a
--- wide ground shimmer, a shimmer where the enemy left (when main.lua passes it), a small smoke burst on a bring, and the warp sound
--- (Announcer\sfx_warp.wav, one per 0.5 s). Same freeze-safe effects as before (no lightning, no new explosion types).
--- Also SENSOR JAM (Schizo 15:31 'needs to be more intense'): two static layers redrawn every 90 ms, top 0.85-1.0, white-out bursts.
--- hazards v55 (10-31, desktop Claude, Schizo active test 14:49 'the hazard UI element blocks the boss bar a hair - move it down very slightly') = v54 + BANNER_Y 360 -> 400.
--- hazards v54 (10-31, laptop Claude, grind15 polish: a hazard's start hitched 52-75 ms in play - the banner widget and its plate image (Icons\\hzb_<slug>.png) were built / imported in the same frame as the banner slide-in and the hazard start) = v53 + the banner and the picked hazard's plate are prepared 1.2 s after the pick (2 s before the start), in their own frame; the plate goes straight onto the (hidden) banner so the widget holds it.
--- hazards v53 (10-31, laptop Claude, grind15 polish: the wave-1 arrival boom hitched 108-110 ms every map - the camera-shake class search (FindAllOf over 3 shake classes) ran inside the boom and found nothing until Eve had been hit) = v52 + the shake class that works is remembered (shake_class.txt, its object path) and found / loaded during the arena load-in prewarm, behind the loading screen; the in-wave search runs only while nothing is remembered yet (the very first session, at most twice).
--- hazards v52 (10-26 17:10, desktop Claude) = v51 + every Niagara effect the mod spawns is tracked (H.liveFx) and H.killAllFx(why) destroys the ones still alive (main.lua calls it before each map change): LEAKSCAN found 2 NiagaraComponents keeping the old arena world alive.
--- hazards v51 (10-25 17:40, desktop Claude, Schizo 17:37 'arena didn't appear to darken, fix this') = v50 + the boss mood makes the level's post-process volumes apply everywhere while it is on (bUnbound, blend weight 1, priority raised, enabled; all restored after): Matrix 11 has no camera component the script can reach (Eve's pawn and the view target: 0), so the darkening only lands on the volume, which did not cover the fight. One BOSS MOOD PPV line per volume says what it was.
--- hazards v50 (10-25 17:00, desktop Claude) = v49 + boss-mood camera fallback: when Eve's pawn has no camera component, use the view target's (Matrix 11 boss didn't darken: 0 cameras, PPV only); an empty camera list is looked up again at the next boss mood.
+-- Survival Protocol's hazards.lua at sp-port-base (2e9967b), loaded by online/modes/sp/legacy/host.lua; unchanged apart from this header, its comments (their version history, AI tool names and chat quotes removed) and the edit marked (SBO port): H.shot logs a line in place of the HighResShot console command.
+-- Version history: see Survival Protocol's repository at sp-port-base (2e9967b).
 --[[
-  hazards v49 (10-25 05:00, desktop Claude) = v48 + the prewarm camera scan reads only Eve's camera components (crash in prewarm 2, third run of a session).
-  Survival Protocol wave hazards (v23; hazards file v24, 10-17 playtest fixes).
-  hazards v45b (10-23 16:45, desktop Claude) = v45 + explosion burst cap 4 -> 6 per 0.5 s (centre spawn burst + every gate burst fit in one arrival).
-  hazards v45 (10-23, Fable + Grok round 2) = v44c + the hazard tick holds while paused AND for 1.5 s after (H.unpausedAt; it walks the wave's bodies through env.alive) + the logged file version says v45.
-  hazards v44c (10-23 14:05) = v44b + wave-start screen mask OFF; gate smoke bursts (H.gatePuff: explosion + shimmer per gate) + one spawn boom per wave (H.waveBoom), Schizo 13:47.
-  hazards v47 (10-24, desktop Claude) = v46 + boss entrance camera at one fixed spot with engine look-at tracking (no push-in,
-  rotation-only fallback) + fire hazards only with a real looping fire in memory (no impact-spark "fire").
-  hazards v46 (10-23 17:20, desktop Claude, Difficulty 2) = v45b + the sun / sky lights (DirectionalLight / SkyLight) always join the
-  boss mood and LIGHTS OUT dimming (no distance filter: the desert arena has no post-process volumes, its light is the sun).
-  hazards v44b (10-23 13:55) = v44 + H.bossPuff (boss arrivals only: explosions + lightning + shimmer + spawn boom).
-  hazards v44 (10-23 13:45, desktop Claude, active test 3) = v43 + arena / boss-camera colour grade off (H.ARENA_TINT, Schizo 13:12: one arena per difficulty instead; enemy tier colours stay) + boss mood ends the LIGHTS OUT darkness first (boss 1 never darkened) + BOSS PUFF for boss arrivals only (H.bossPuff: explosions + lightning + shimmer + spawn boom, Schizo 13:39) + WAVE-START WARP MASK (H.warpMask: ~2.1 s flickering full-screen static + colour fringe 5 + grain 1 on the player camera, Schizo 13:29 option 2).
-  hazards v43 (10-23 10:30) = v42 without the lightning effect in the arrival bursts (only the game's spawn shimmer) - the lightning was the last effect before every recent arrival freeze.
-  hazards v42 (10-23 08:30, action plan lua278 / Grok F-G) = v41 + arena tint 0.80 (was 0.50) + boss cam tint at the arena strength + TINT PPV log + puffAt returns whether it spawned + H.clearMiss().
-  hazards v41 (10-23 06:40) = v40 without the gate explosion (froze laptop launch 2 at once); boss cam = arena kept.
-  hazards v40 (10-23 06:30, active test 2) = v39 + small explosion back in the GATE arrival bursts (scale <= 2.5, no ring; big centre burst stays off) + boss camera without its own exposure / vignette (identical to the arena).
-  hazards v39 (10-23 laptop overnight) = v38 + the wave-arrival burst never falls back to the missile/slug/grenade explosions (2 freezes ended on its first missile explosion).
-  hazards v38 (10-22 laptop) = v37 + explosion-effect burst cap (scale <= 3.0, max 4 per 0.5 s) against the wave-start Niagara hang.
+  Survival Protocol wave hazards.
 
   Rules (user spec):
     - 2 to 5 hazards per run, on completely random waves (2..20, boss waves included), never the same hazard twice
@@ -84,7 +50,7 @@ end
 local GS = function() return StaticFindObject("/Script/Engine.Default__GameplayStatics") end
 local KSL = function() return StaticFindObject("/Script/Engine.Default__KismetSystemLibrary") end
 local function cls(p) local c = StaticFindObject(p); if not valid(c) then error("class not found: " .. p) end; return c end
--- (hazards v36, Fable second-opinion fix order 10-19) breadcrumbs before the risky engine calls (main's rlCrumb -> crumbs.txt),
+-- (hazards v36, second-opinion fix order 10-19) breadcrumbs before the risky engine calls (main's rlCrumb -> crumbs.txt),
 -- no K2_SetActorLocation (its FHitResult out parameter was filled from an empty Lua table): TeleportTo instead
 local function crumb(t) if rlCrumb then pcall(rlCrumb, "hz " .. t) end end
 local function later(ms, fn) ExecuteWithDelay(ms, function() ExecuteInGameThread(function() safe("hazard timer", fn) end) end) end
@@ -216,9 +182,9 @@ function H.isDark() return saved ~= nil end
 -------------------------------------------------------------------------------
 H.TINT_COLORS = {                     -- D1 green, D2 blue, D3 red, D4 purple, D5 gold (menu tier colours)
     { 0.10, 1.00, 0.15 }, { 0.10, 0.35, 1.00 }, { 1.00, 0.05, 0.05 }, { 0.70, 0.05, 1.00 }, { 1.00, 0.70, 0.05 },
-    { 1.00, 0.38, 0.00 } }                -- 6 = OMEGA PROTOCOL: orange (user 10-13 06:40)
+    { 1.00, 0.38, 0.00 } }                -- 6 = OMEGA PROTOCOL: orange
 H.TINT_PP, H.TINT_LIGHT = 0.50, 0.60  -- strength: 0 = none, 1 = pure colour
-H.TINT_PP = 0.80                      -- (v42, active test 2 C14 / Grok G: the arena tint was barely visible, only the boss cam showed it)
+H.TINT_PP = 0.80                      -- (v42, active test 2 C14: the arena tint was barely visible, only the boss cam showed it)
 
 -- (v26b) only the lights around the arena (the level holds ~1900): within 60 m of Eve
 -- (v27 perf) the arena's lights are found once per map (FindAllOf on light classes walks ~1900 lights) and reused
@@ -288,7 +254,7 @@ local function ppScan(part)
                 arr:ForEach(function(_, e) local c = e:get(); if c and c:IsValid() then l[#l + 1] = c end end)
             end)
         end
-        -- (v50, active test 10-25 16:55 "the screen didn't darken for the boss" on Matrix 11): v49 found 0 of Eve's cameras (the
+        -- (v50, active test 10-25: no boss darkness on Matrix 11): v49 found 0 of Eve's cameras (the
         -- boss mood then only had the level volume, which doesn't show the exposure change). Fallback, still without a global
         -- scan: the player controller's view target (the actor the game is rendering from) and its camera components.
         if #l == 0 then
@@ -318,7 +284,7 @@ local function ppTargets()
     end
     return out
 end
--- (v44, Schizo 10-23 13:12 "remove all green tint fx, we will be doing different arenas for each difficulty instead"):
+-- (v44, no green tint: each difficulty gets its own arena instead):
 -- the arena / boss-camera colour grade is off. Enemy tier colours (main.lua applyTier) are not touched by this.
 H.ARENA_TINT = false
 function H.tint(d)
@@ -333,7 +299,7 @@ function H.tint(d)
     if H.ppRescan then pcall(H.ppRescan) end          -- (hz116) wave 1: the arena's volumes are loaded by now
     for _, t in ipairs(ppTargets()) do
         if t.s then
-            -- (v42, Grok G) which post-process volumes carry the arena tint, and could another one out-prioritise them? once each
+            -- (v42) which post-process volumes carry the arena tint, and could another one out-prioritise them? once each
             if not t.cam then pcall(function()
                 local nm = t.o:GetFName():ToString(); H.ppvLogged = H.ppvLogged or {}
                 if not H.ppvLogged[nm] then H.ppvLogged[nm] = true
@@ -374,13 +340,13 @@ function H.tint(d)
     log(string.format("ARENA TINT D%d: %d post-process targets, %d lights", d, #tinted.pp, #tinted.lights))
 end
 -- (v25) boss fights: the arena gets darker (post-process exposure down ~0.9 stop, dynamic lights to 65%), eased in/out
-H.BOSS_EXPOSURE, H.BOSS_LIGHTS = -1.3, 0.5       -- (v35, user 10-19 12:41 "the darkened arena is a little too dark"): was -1.8 / 0.35 (v19), -0.9 / 0.65 before
+H.BOSS_EXPOSURE, H.BOSS_LIGHTS = -1.3, 0.5       -- (v35, the darkened arena was too dark): was -1.8 / 0.35 (v19), -0.9 / 0.65 before
 H.BOSS_VIGNETTE = 0.8        -- (v35) was 0.9
 H.BOSS_CAM_LIFT = 0.4        -- (v35) the boss camera sits this much brighter than the darkened arena
 local mood = nil
 function H.bossMood(on)
     crumb("boss mood " .. tostring(on))
-    -- (v44, active test 3 13:11 "arena didn't darken for boss entry at all"): the LIGHTS OUT hazard was still on when the boss
+    -- (v44, active test 3: the arena did not darken for the boss entry): the LIGHTS OUT hazard was still on when the boss
     -- mood started; the mood steps skip while it owns the lights, then its end ("wave cleared", same tick) put them back to full.
     -- The boss mood now ends the hazard darkness first and darkens from the real light levels.
     if on and not mood and saved then log("BOSS MOOD: ending the LIGHTS OUT darkness first"); H.dark(false) end
@@ -432,7 +398,7 @@ function H.bossMood(on)
                     local s = e.cam and e.o.PostProcessSettings or e.o.Settings
                     s.bOverride_AutoExposureBias = true; s.AutoExposureBias = e.b + mood.exposure * f
                     s.bOverride_VignetteIntensity = true; s.VignetteIntensity = e.v + (H.BOSS_VIGNETTE - e.v) * f
-                    -- (v29, playtest 03:11 "fading to dark takes too long"): the eye adaptation was the slow part
+                    -- (v29, playtest: fading to dark took too long): the eye adaptation was the slow part
                     s.bOverride_AutoExposureSpeedDown = true; s.AutoExposureSpeedDown = 8.0
                     if e.cam and (e.w or 0) < 1 then e.o.PostProcessBlendWeight = 1.0 end
                 end) end
@@ -514,7 +480,7 @@ local function findObj(path)
     missAt[path] = os.clock()
     return nil
 end
-function H.clearMiss() for k in pairs(missAt) do missAt[k] = nil end end   -- (v42, Grok F) called at wave 1: stale misses from the lobby
+function H.clearMiss() for k in pairs(missAt) do missAt[k] = nil end end   -- (v42) called at wave 1: stale misses from the lobby
 local function loadAny(path)           -- "/Game/A/B/Name.Name[_C]"
     local c = findObj(path)
     if valid(c) then return c end
@@ -619,7 +585,7 @@ local function killComp(c)
     pcall(function() c:K2_DestroyComponent(c) end)
 end
 
--- (v52, Schizo 10-26 16:13 "let's fix it" - the second-run crash) LEAKSCAN after a Matrix 11 run: the leaked arena world held only its
+-- (v52 - the second-run crash) LEAKSCAN after a Matrix 11 run: the leaked arena world held only its
 -- own skeleton plus 2 NiagaraComponents, and nothing outside pointed into it. Effects spawned at a location (outer = the world, auto-
 -- destroy only when they FINISH) that never finish (looping shimmers / fires) outlive the map and keep the world alive. Before every
 -- map change main.lua calls this: each effect the mod spawned that still exists is deactivated and destroyed.
@@ -661,7 +627,7 @@ H.FIRE_FX = "/Game/Art/FX/Enviroment/Interactive/FlameObj/NS_C_Juggernaut_PhaseS
 H.FIRE_R = 260
 RESIDENT_ONLY[H.FIRE_FX] = true      -- (v11) never force-loaded either (it was loaded mid-run before: same crash risk)
 H.fires = {}
--- (v15, playtest 16:42 "Volatile Foes didn't work"): the v13 listing showed which fire / explosion / lightning effects
+-- (v15, playtest: Volatile Foes did not work): the v13 listing showed which fire / explosion / lightning effects
 -- are ALWAYS in memory during a run (Eve's own skill + gun effects, the common hit effects). Each look now takes the
 -- first effect of its list that is loaded - nothing is ever force-loaded.
 H.FIRE_LIST = { H.FIRE_FX,
@@ -705,7 +671,7 @@ function H.refreshFire()
     end
 end
 local function clearFire() for _, f in ipairs(H.fires) do killComp(f.comp) end; H.fires = {} end
--- (v47, Schizo 10-24 07:08 "burning floor spawns electrical sparks"): the only fire in memory in the desert arena was the
+-- (v47, the burning floor spawned electrical sparks): the only fire in memory in the desert arena was the
 -- incendiary IMPACT burst (NS_A_ImpactExo_Fire), which reads as sparks. Fire hazards now need a real looping fire in memory;
 -- otherwise another hazard is rolled. (Loading one behind the loading screen was considered: loading assets while the map
 -- streams crashed the async loader in v4 / v11, so nothing is force-loaded.)
@@ -730,7 +696,7 @@ local SHAKES = {
 for _, p in ipairs(SHAKES) do RESIDENT_ONLY[p] = true end
 local shakeCls = nil
 local shakeScanAt = -100
--- (v27, user 20:29 "the screen shake at wave start still doesn't work"): no shake class is in memory early in a run and
+-- (v27, the wave-start screen shake still did not work): no shake class is in memory early in a run and
 -- the control-rotation nudge is smoothed away by the game camera. Shake the camera COMPONENT itself: quick decaying
 -- offsets of its relative location / roll, put back exactly afterwards. Runs on every shake, with or without a class.
 local camCls, camComp, camPawn = nil, nil, nil
@@ -803,7 +769,7 @@ local function shake(scale)
     if not (shakeCls and valid(shakeCls)) then        -- (v4) looked up again until the arena has it loaded
         shakeCls = false
         for _, p in ipairs(SHAKES) do local c = loadAny(p); if valid(c) then shakeCls = c; log("HAZARD camera shake: " .. p); break end end
-        -- (v25, playtest 19:43 "still no screen shake at the wave start explosion"): the barrel shake is never in memory
+        -- (v25, playtest: still no screen shake at the wave-start explosion): the barrel shake is never in memory
         -- and the hand jolt is smoothed away by the game camera. Use ANY camera-shake class the game already has
         -- loaded (Eve's own hit / skill shakes): their default objects are found once per minute at most.
         -- (v53) a remembered class is only looked up (cheap); the full search runs in the prewarm (H.shakeFind) or, with
@@ -830,7 +796,7 @@ local function shake(scale)
         end
     end
     local pc = getPC()
-    -- (v21, playtest 17:51 "make it with a screen shake"): the barrel camera shake is never loaded, so the camera is
+    -- (v21, playtest: the explosion needs a screen shake): the barrel camera shake is never loaded, so the camera is
     -- jolted by hand: a few quick pitch/yaw nudges of the player's view that cancel out (net zero), decaying over ~0.4 s
     if pc and not shakeCls then
         local amp = 4.0 * (scale or 1.0)            -- (v25) was 1.6: too small to see through the camera smoothing
@@ -905,7 +871,7 @@ end
 -- (v6, playtest 10-17) explosions, camera shake, barrels and the fire patch are loaded ONCE the arena has settled
 -- (wave 1 running for 15 s, or any later wave) - never while the map is streaming in, which crashed the async loader
 -- (v4). One asset per 400 ms. Before this, a fresh session had no explosion at all: Ion Storm "did nothing".
--- (v7, playtest 15:08 "Powder Kegs didn't do anything": the barrel was 5th in line and the hazard started first)
+-- (v7, playtest: Powder Kegs did nothing. The barrel was 5th in line and the hazard started first)
 -- barrel + explosion first; each asset is tried ONCE per map (the camera shake never loads: retrying it every 30 s
 -- cost two 105 ms hitches per wave)
 H.FX_PRELOAD = { H.BOOM_FX, H.BARREL, H.FIRE_FX, SHAKES[1], SHAKES[2] }
@@ -950,7 +916,7 @@ end
 -------------------------------------------------------------------------------
 H.BLINK_FX = "/Game/Art/FX/Char/Monster/Common/TrainRoom/NS_A_TrainRoomSpawn.NS_A_TrainRoomSpawn"
 RESIDENT_ONLY[H.BLINK_FX] = true
-H.PUFF_FX = {     -- (user 19:30: "looks awesome" - keep exactly this)
+H.PUFF_FX = {     -- approved in a test: keep exactly this
     { path = H.BOOM_FX, scale = 1.4 },
 }
 -- other effects loaded in the arena that could join it later: NS_A_TrainRoomSpawn (Char/Monster/Common/TrainRoom),
@@ -998,8 +964,8 @@ function H.blinkFx(loc)
     local comp = niagara(H.BLINK_FX, { X = loc.X, Y = loc.Y, Z = loc.Z + 20 }, 0.8)
     if comp then blinkHold({ comp }, 1400) end
 end
--- (v48, Schizo 10-24 "if an enemy needs to be teleported to Eve, make sure it arrives with a strong shimmering style
--- teleportation visual effect"): the arrival shimmer for an enemy warped next to Eve - two stacked, larger warp-in
+-- (v48, an enemy teleported to Eve arrives with a strong shimmering
+-- teleport effect): the arrival shimmer for an enemy warped next to Eve - two stacked, larger warp-in
 -- shimmers (feet and chest height) held 1.6 s. Returns true when it played (main.lua then waits for it before the reveal).
 local warpSndAt = -100
 H.WARP_SND_GAP = 3.0          -- (v64) G17 fix 2: sfx_warp at most once per 3 s across all warps (was 0.5 s)
@@ -1039,15 +1005,15 @@ function H.puff(loc)
     shake(H.SPAWN_SHAKE or 0.35)                  -- (v26) a light jolt as the wave bursts in
 end
 
--- (v17, playtest 17:13 "entry explosion smoke and electricity aren't showing"): the arrival burst at a spawn gate uses
+-- (v17, playtest: the entry explosion smoke and electricity did not show): the arrival burst at a spawn gate uses
 -- the always-loaded explosion + ground lightning (the barrel explosion it used is never loaded any more)
--- (v18, user 17:26: "a big puff of smoke/electricity in the center and smaller ones at every other spawn point")
+-- (v18, a big puff in the centre, smaller ones at every other spawn point)
 -- k scales the whole burst: main.lua calls it big (k 1.8, with the boom) on the real spawn point, small (k 0.8) per gate
 function H.puffAt(loc, withSound, k)
-    -- (v21, user 17:51 "all the puffs seem the same size ... should be much bigger, like 3 times") the effects ignore
+    -- (v21, all puffs looked the same size: they must be about 3 times bigger) the effects ignore
     -- most of their component scale, so size comes from x3 scale AND from extra bursts around the point
     k = (k or 1.0) * 3.0
-    local spawned = false     -- (v42, Grok F) returned: did any effect actually spawn?
+    local spawned = false     -- (v42) returned: did any effect actually spawn?
     -- (v39, laptop overnight 10-23: two mid-run freezes ended on the FIRST missile explosion of this burst - one of
     -- them after v38's cap and lua272's 150 ms delay; the engine also reported a render-thread timeout on this GPU)
     -- the arrival burst no longer falls back to the missile / slug / grenade explosions: only the barrel explosion,
@@ -1082,8 +1048,8 @@ function H.puffAt(loc, withSound, k)
     return spawned
 end
 
--- (v44, Schizo 10-23 13:39 "the boss needs some kind of effect to mask its spawn-in as well - bring the sound effect and
--- large puff of smoke for only the boss"): the old big arrival burst, for boss arrivals only - explosions (the arena's
+-- (v44) the boss's spawn-in gets its own mask (the sound effect and a large puff of smoke):
+-- the old big arrival burst, for boss arrivals only - explosions (the arena's
 -- missile explosion: fire + smoke) at the boss's spot and on a ring around it, the ground lightning, the warp-in
 -- shimmer and the spawn boom (Announcer\sfx_spawn.wav). Regular waves keep the screen mask. The v38 explosion cap
 -- (scale <= 3, 4 per 0.5 s) still applies, so the burst is centre + 3 ring blasts.
@@ -1109,7 +1075,7 @@ function H.bossPuff(loc)
     return #got > 0
 end
 
--- (v44c, Schizo 13:47 "the puffs of smoke and boom worked better") regular waves: a smoke burst at every gate an enemy
+-- (v44c, the smoke puffs and boom worked better than the warp mask) regular waves: a smoke burst at every gate an enemy
 -- arrives through - the arena's explosion (fire + smoke) + the warp shimmer, the enemy appears inside it. The boom is
 -- played once per wave by main.lua (H.waveBoom). The v38 explosion cap (scale <= 3, 4 per 0.5 s) still applies.
 function H.gatePuff(loc)
@@ -1152,7 +1118,7 @@ end
 local function mobScale(c, k)
     local a = c:GetAddress(); local m = mobMul[a] or { c = c, speed = 1.0 }; mobMul[a] = m
     if m.scale then
-        -- (v10, playtest 15:12 "Giants didn't seem to make the enemies bigger") if something put the size back, set it again
+        -- (v10, playtest: Giants did not make the enemies bigger) if something put the size back, set it again
         if m.target then safe("hz mob size keep", function()
             local s = c:GetActorScale3D()
             if math.abs(s.X - m.target) > 0.05 then
@@ -1217,10 +1183,10 @@ end
 -------------------------------------------------------------------------------
 -- banner
 -------------------------------------------------------------------------------
--- (v20, playtest 17:40 "the hazard banner is now too low, it blocks vision - needs a different place"): the banner is a
+-- (v20, playtest: the hazard banner sat too low and blocked the view): the banner is a
 -- smaller card on the RIGHT side, under the enemy roster: the whole banner widget is scaled by BANNER_SCALE around the
 -- screen's top-right corner, shifted right by BANNER_SHIFT_X; BANNER_Y is in unscaled units (930 x 0.6 = ~26 % down)
--- (v22, user 17:55 "keep it that size and place it underneath the boss bar"): 60 % size, top centre, just under the
+-- (v22, the same size under the boss bar): 60 % size, top centre, just under the
 -- boss bar: scaled around the top-CENTRE of the screen, no sideways shift, 360 x 0.6 = ~216 of 2160 (10 %) down
 H.BANNER_SCALE, H.BANNER_SHIFT_X, H.BANNER_PIVOT_X = 0.6, 0, 0.5
 H.BANNER_Y = 400           -- (v6) 4K slate units from the top; the banner is 1280 x 150. Was 70: it covered the
@@ -1344,9 +1310,9 @@ end
 -- (v26) boss entrance camera: a temporary CameraActor between Eve and the boss, looking at the boss; the view
 -- blends over, holds ~2.4 s, then blends back to Eve's own camera. Input stays live (the player is never stuck).
 H.BOSS_CAM = true
--- (v35c, user 10-19 17:31 "boss camera should drift over to the boss, not immediately snap there"): a 1.8 s eased
+-- (v35c, the boss camera drifts over to the boss instead of snapping there): a 1.8 s eased
 -- glide from Eve's camera to the boss shot (was 0.55 s), the shot held a little longer to make room, and a 1.2 s glide back
-H.BOSS_CAM_BLEND, H.BOSS_CAM_BACK, H.BOSS_CAM_S = 0.6, 0.6, 2.5   -- (v37, user 10-19 21:29 "stays on the boss too long"): 5.0 -> 3.8 s
+H.BOSS_CAM_BLEND, H.BOSS_CAM_BACK, H.BOSS_CAM_S = 0.6, 0.6, 2.5   -- (v37, the camera stayed on the boss too long): 5.0 -> 3.8 s
 H.BOSS_CAM_TRACK = true        -- (v48) true = the v47 per-frame rotation
 local camGen = 0
 function H.bossCam(boss)
@@ -1358,14 +1324,14 @@ function H.bossCam(boss)
     if not (valid(camCls) and valid(kml)) then log("BOSS CAM: classes missing"); return end
     local b = boss:K2_GetActorLocation(); local e = pawn:K2_GetActorLocation()
     local dx, dy = e.X - b.X, e.Y - b.Y; local len = math.max(1, math.sqrt(dx * dx + dy * dy))
-    -- (lua111, user 10-14: "boss was out of frame") pulled back, scaled to the boss's size, wider lens
+    -- (lua111, 10-14: the boss was out of frame) pulled back, scaled to the boss's size, wider lens
     local hh = 120
     pcall(function() hh = boss.CapsuleComponent:GetScaledCapsuleHalfHeight() end)
     hh = math.max(80, math.min(hh, 600))
-    -- (v35, user 10-19 12:40 "the camera could be pulled in a little closer to the boss, really sell the entrance"):
+    -- (v35, the camera closer to the boss):
     -- about 30 % closer (hh x 4.2 instead of x 5, no "60 % of Eve's distance" term), tighter lens (70), lower angle,
     -- and a slow push-in during the shot (see track below)
-    local dist = math.max(500, hh * 3.8)   -- (v37, user 21:29 "zoomed out a hair"): x4.2 -> x4.7
+    local dist = math.max(500, hh * 3.8)   -- (v37, zoomed out a little): x4.2 -> x4.7
     -- from the boss toward Eve, a bit to the side, raised: a low heroic angle on the boss
     local sx, sy = -dy / len, dx / len
     local cam = { X = b.X + dx / len * dist + sx * 180, Y = b.Y + dy / len * dist + sy * 180, Z = b.Z - hh * 0.15 }
@@ -1378,7 +1344,7 @@ function H.bossCam(boss)
     local rot = kml:FindLookAtRotation(cam, look)
     -- (v26b) one camera actor per map, spawned at Eve (always a free spot) and then moved: spawning straight at the
     -- shot position sometimes failed (blocked spot)
-    -- (v47, Schizo 10-24 07:03 "the boss entrance cam is choppy - snap to a fixed location and only rotate to track the boss"):
+    -- (v47, the boss entrance cam was choppy. It now stays at a fixed spot and only turns to track the boss):
     -- the camera sits at ONE spot for the whole shot (no push-in) and turns with the boss. Preferred: a CineCameraActor with the
     -- engine's own look-at tracking (smooth at the frame rate). Fallback: the old camera actor, rotated (not moved) every frame.
     local cine = nil
@@ -1416,14 +1382,14 @@ function H.bossCam(boss)
         pcall(function() cc.FocusSettings.FocusMethod = 3 end)      -- ECameraFocusMethod::Disable
         pcall(function() cc.bConstrainAspectRatio = false end)
     end) end
-    -- (v34, live test 10-18 16:40 "when the boss cam focuses on the boss the lighting returns to normal, then goes dark
-    -- again; it should be darker the whole time"): the boss darkness and the arena tint lived only on Eve's camera.
+    -- (v34, live test 10-18: the lighting went back to normal when the boss cam focused on the boss, then dark
+    -- again; it must stay dark the whole time): the boss darkness and the arena tint lived only on Eve's camera.
     -- The boss camera now carries the same exposure, vignette and tint (and adapts instantly, so no brighten-up).
     safe("boss cam mood", function()
         local cc = a.CameraComponent; if not cc then return end
         local s2 = cc.PostProcessSettings
         cc.PostProcessBlendWeight = 1.0
-        -- (v35, user 10-19 12:40 "the boss camera is now too dark, darker than the arena"): the arena's own
+        -- (v35, the boss camera was darker than the arena): the arena's own
         -- post-process volume already carries the boss darkness, and the camera's override REPLACED its base exposure
         -- with an absolute -1.8. The camera now uses the arena's darkened value (its base + the boss darkness) plus a
         -- small lift so the boss reads clearly, and a lighter vignette.
@@ -1439,7 +1405,7 @@ function H.bossCam(boss)
         end
         s2.bOverride_AutoExposureSpeedDown = true; s2.AutoExposureSpeedDown = 20.0
         s2.bOverride_AutoExposureSpeedUp = true; s2.AutoExposureSpeedUp = 20.0
-        -- (v42, Grok G / active test 2 C15) the same tint strength as the arena (was the pure colour = twice as strong)
+        -- (v42, active test 2 C15) the same tint strength as the arena (was the pure colour = twice as strong)
         if tinted and tinted.d and H.TINT_COLORS[tinted.d] then
             setTint(s2, mix(H.TINT_COLORS[tinted.d], H.TINT_PP)); s2.bOverride_SceneColorTint = true
         end
@@ -1506,7 +1472,7 @@ H.LIST = {
     { slug = "fog_bank", name = "FOG BANK", desc = "Thick fog - visibility reduced",
       start = function() fade(overlay("fog", "hazard_fog.png", 0), 0, 0.95, 1500) end },
     { slug = "sensor_jam", name = "SENSOR JAM", desc = "Visual interference",
-      -- (v56, Schizo 15:31 "sensor jam visual effect needs to be more intense, it's too easy to see when it's occurring"):
+      -- (v56, Sensor Jam made more intense):
       -- was one static layer at 0.55-0.95 changing every 0.5 s. Now two static layers (different frames) redrawn every
       -- 90 ms, the top one at 0.85-1.0, with a full white-out burst ~12% of the time.
       start = function(st)
@@ -1523,7 +1489,7 @@ H.LIST = {
       end,
       stop = function(st) st.off = true end },
     { slug = "radiation", name = "RADIATION LEAK", desc = "Constant damage over time",
-      -- (v29, playtest 10-18 03:11 "Radiation Leak isn't working"): 5 % HP every 6 s was lost under kill heals and
+      -- (v29, playtest 10-18: Radiation Leak did not work): 5 % HP every 6 s was lost under kill heals and
       -- the overlay was faint. Now 5 % every 2.5 s (~2 % HP a second) and every dose pulses the screen green.
       start = function(st) fade(overlay("rad", "hazard_rad.png", 0), 0, 0.9, 600); st.pulse = 0 end,
       tick = function(st)
@@ -1533,7 +1499,7 @@ H.LIST = {
           if im and valid(im) then im:SetRenderOpacity(math.min(1.0, 0.7 + 0.15 * math.sin(st.t * 3.0) + 0.3 * st.pulse)) end
       end },
     { slug = "burning_floor", name = "BURNING FLOOR", desc = "Fire spreads across the floor", needsFire = true,
-      -- (v13, playtest 15:39 "didn't do anything that I can tell"): patches were scattered around the arena centre, not
+      -- (v13, playtest: no visible effect): patches were scattered around the arena centre, not
       -- where the fight is. Now 6 patches around EVE (1-6 m), re-laid every 7 s where she is
       tick = function(st)
           if every(st, "move", 7) or (#H.fires == 0 and every(st, "retry", 2)) then
@@ -1621,7 +1587,7 @@ H.LIST = {
           end
       end },
     { slug = "earthquake", name = "EARTHQUAKE", desc = "Tremors knock you off balance",
-      -- (v23, playtest 17:57 "Earthquake doesn't seem to do anything"): the shake never played (asset not loaded, fixed
+      -- (v23, playtest: Earthquake did nothing): the shake never played (asset not loaded, fixed
       -- in v21) and a tremor came only every 11 s. Now: first tremor after 3 s, then every 7 s - three hard jolts, bursts
       -- cracking the floor around Eve, the slow, and a small hit
       tick = function(st)
@@ -1654,7 +1620,7 @@ H.LIST = {
           local k = 1.0 + 0.8 * (1 - #list / math.max(1, st.n0))
           for _, c in ipairs(list) do mobSpeed(c, k) end
       end },
-    -- (v16, playtest 16:53: at x2.2 you basically can't jump) x1.6: jumps about half as high, falls faster
+    -- (v16, playtest: at x2.2 you basically can't jump) x1.6: jumps about half as high, falls faster
     { slug = "heavy_gravity", name = "HEAVY GRAVITY", desc = "Half-height jumps, fast falls",
       start = function() eveGravity(1.6) end },
     { slug = "low_gravity", name = "LOW GRAVITY", desc = "Floaty jumps",
@@ -1679,8 +1645,8 @@ H.LIST = {
               log("HAZARD second wind: healed")
           end
       end },
-    -- (v48, Schizo 10-24 "bullet time needs an edge of screen distortion type visual effect to sell that a slowdown is
-    -- occurring"): an edge warp overlay (radial streaks + soft ripple bands, clear centre) that ripples in (scale 1.14 -> 1),
+    -- (v48, bullet time gets an edge-of-screen distortion effect to show that a slowdown is
+    -- happening): an edge warp overlay (radial streaks + soft ripple bands, clear centre) that ripples in (scale 1.14 -> 1),
     -- breathes while the hazard runs (scale / opacity pulse each tick) and fades with the hazard (H.stop fades overlays)
     { slug = "bullet_time", name = "BULLET TIME", desc = "Enemies move 25% slower", boon = true,
       start = function(st)
@@ -1751,7 +1717,7 @@ function H.start(def, w)
     local t0, emptyTicks = os.clock(), 0
     local function tick()
         if gen ~= runGen or not H.active then return end
-        -- (v13, user 15:39 "going into the pause menu might break things"): hazards kept ticking while the game was
+        -- (v13, the pause menu could break things): hazards kept ticking while the game was
         -- paused (stuns, burns, strikes, Time Warp's time scale, Time Bomb's clock). Paused time is skipped now.
         if H.paused or (H.unpausedAt and os.clock() - H.unpausedAt < 1.5) then t0 = t0 + 0.5; later(500, tick); return end   -- (v45) + the 1.5 s tail after a pause (main.lua rlLoopsHold)
         st.t = os.clock() - t0
@@ -1911,13 +1877,13 @@ function H.prewarm()
     nxt()
 end
 -------------------------------------------------------------------------------
--- (v44, Schizo 10-23 13:29 "let's try #2 with a distortion effect strong enough and long enough to mask the spawn-ins")
+-- (v44, option 2: a distortion strong and long enough to mask the spawn-ins)
 -- WAVE-START DISTORTION: a screen-space mask over the whole arrival (hide -> gate teleport -> reveal at 0.5 s and 1.5 s):
 -- flickering full-screen static (the Sensor Jam frames, own overlay slot) + strong colour fringing and film grain on the
 -- player camera. Nothing is spawned in the world (no Niagara: every laptop arrival freeze was a world effect).
 -- A wave arriving while a mask runs extends it. Restored on end, on pause, and on map change.
 -------------------------------------------------------------------------------
-H.WARP_MASK = false          -- (v44c, Schizo 13:47 "the wave start visual is not enough, we need a new angle - the puffs of smoke and boom worked better"): off; gate smoke bursts instead (H.gatePuff)
+H.WARP_MASK = false          -- (v44c, the warp mask was not enough at wave start. The smoke puffs and boom worked better): off; gate smoke bursts instead (H.gatePuff)
 H.WARP_MS = 2100             -- ramp 0.12 s, hold, fade over the last 0.45 s
 H.WARP_PEAK = 0.82           -- static opacity at full strength (+ up to 0.15 random flicker)
 H.WARP_FRINGE, H.WARP_GRAIN = 5.0, 1.0
