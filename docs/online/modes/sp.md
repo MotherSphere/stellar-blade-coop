@@ -365,7 +365,8 @@ them except `spnet.lua`. Each copy has SBO's license lines and one line that nam
   With it on, or without a `Mods\RoguelikeMode` folder, nothing loads and `UE4SS.log` gets one line that says why.
 - SP's timers run from `main/frame.lua` through the `sp_frame` export, once a frame.
 - `coop off`, or this module off in SBO's settings, pauses SP: its hooks, keys, map hooks and timers return at once.
-- SP's own online play stays off (`spnet.lua` is not shipped). SBO's relay replaces it.
+- `spnet.lua` is not shipped. SP's `dofile` and `require` of it get a stand-in whose net is never available. With SBO
+  installed SP's co-op then runs on `sbonet.lua`, whose files SBO's relay carries over the link.
 - A raise while SP loads stops the load there. `UE4SS.log` gets one line with the message.
 
 `tests/lua/online/modes/sp/legacy/host_test.lua` checks the host with the real copies and fake UE4SS functions.

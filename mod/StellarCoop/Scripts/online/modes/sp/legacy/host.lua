@@ -12,7 +12,12 @@ local Host={}
 -- The copies SP's require and dofile reach by base name. spnet.lua is not one: SP's own online play needs its DLL.
 local FILES={announcer=true,coop=true,coopmenu=true,generated=true,hazards=true,main=true,sbo=true,sbonet=true,
     spaudio=true,spmenu=true}
-local NO_SPNET='spnet.lua is not shipped in SBO'
+-- SP's spnet.lua as it is without spnet.dll: its net is never available. coopmenu.lua then goes on. With SBO installed
+-- it runs SP's co-op on sbonet.lua (SBO's link) and never calls this new().
+local SPNET={new=function()
+    return {why='spnet.lua is not shipped in SBO',available=function() return false end,
+        tick=function() return {loaded=false} end,take=function() return {} end,cmd=function() end}
+end}
 
 local function read(path)
     local f=path and io.open(path,'rb')
@@ -90,13 +95,13 @@ function Host.start(o)
         return table.unpack(done[name],1,done[name].n)
     end
     env.require=function(name)
-        if name=='spnet' then error(NO_SPNET,2) end
+        if name=='spnet' then return SPNET end
         if FILES[name] then return copy(name) end
         return require(name)
     end
     env.dofile=function(path)
         local name=tostring(path):match('([^/\\]+)%.lua$')
-        if name=='spnet' then error(NO_SPNET,2) end
+        if name=='spnet' then return SPNET end
         if FILES[name] then return copy(name) end
         return assert(loadfile(path,'t',env))()
     end

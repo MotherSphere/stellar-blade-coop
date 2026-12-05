@@ -5,13 +5,16 @@
 -- _G keeps its keys and UE4SS functions; SP's folder is RoguelikeMode; SP's files come from legacy/ and never from
 -- RoguelikeMode\Scripts; SP's timer runs from frame() and not while off; every callback handed to UE4SS through the
 -- env stops at off; mods.txt with RoguelikeMode : 1, enabled.txt or no RoguelikeMode folder loads nothing; spnet.lua
--- raises.
+-- is a stand-in that is never available, so SP's co-op runs on sbonet.lua with SBO installed.
 package.path='mod/StellarCoop/Scripts/?.lua;'..package.path
 local say=print
 local SEP=package.config:sub(1,1)
 local io_open,lua_loadfile=io.open,loadfile
 local NAMES={'announcer','coop','coopmenu','generated','hazards','main','sbo','sbonet','spaudio','spmenu','spnet'}
 
+local function mkdir(path)
+    os.execute(SEP=='\\' and ('mkdir "'..path..'"') or ("mkdir -p '"..path.."'"))
+end
 local function write(path,text)
     local f=assert(io_open(path,'wb'))
     f:write(text)
@@ -24,12 +27,12 @@ local function mods(line,has_sp)
     os.remove(root)
     local sp=root..SEP..'RoguelikeMode'
     if has_sp~=false then
-        os.execute(SEP=='\\' and ('mkdir "'..sp..SEP..'Scripts"') or ("mkdir -p '"..sp..'/Scripts'.."'"))
+        mkdir(sp..SEP..'Scripts')
         for _,name in ipairs(NAMES) do
             write(sp..SEP..'Scripts'..SEP..name..'.lua',"error('read from RoguelikeMode\\\\Scripts')")
         end
     else
-        os.execute(SEP=='\\' and ('mkdir "'..root..'"') or ("mkdir -p '"..root.."'"))
+        mkdir(root)
     end
     write(root..SEP..'mods.txt','Keybinds : 1\n'..line..'\nBPModLoaderMod : 1\n')
     return root..SEP..'StellarCoop',sp
@@ -167,12 +170,24 @@ for _,case in ipairs({{'RoguelikeMode : 1','RoguelikeMode : 0'},{'RoguelikeMode:
         'registered with '..case[1])
 end
 
--- f. spnet.lua is not shipped: SP's dofile and require of it raise; nothing came from RoguelikeMode\Scripts.
-local ok,e=pcall(env.dofile,sp..'\\Scripts\\spnet.lua')
-assert(not ok and tostring(e):find('spnet.lua is not shipped in SBO',1,true),tostring(e))
-ok,e=pcall(env.require,'spnet')
-assert(not ok and tostring(e):find('spnet.lua is not shipped in SBO',1,true),tostring(e))
+-- f. spnet.lua is not shipped: SP's dofile and require of it give a stand-in whose net is never available, so
+-- coopmenu.lua goes on and sets SP's co-op up; nothing came from RoguelikeMode\Scripts.
+for _,N in ipairs({env.dofile(sp..'\\Scripts\\spnet.lua'),env.require('spnet')}) do
+    local net=N.new({dir=sp,log=function() end})
+    assert(net.available()==false and tostring(net.why):find('spnet.lua is not shipped in SBO',1,true),tostring(net.why))
+    assert(#net.take()==0 and net.tick().loaded==false,'the stand-in net has a state')
+    net.cmd('host public')
+end
+assert(env.rlCoop~=nil and env.rlCoopSbo==false,'SP\'s co-op not set up without SBO')
 assert(not from_sp_scripts(sp),'read from RoguelikeMode\\Scripts: '..tostring(from_sp_scripts(sp)))
+
+-- g. With SBO installed (StellarCoop.dll and StellarCoop : 1), SP's co-op runs on sbonet.lua over SBO's link.
+local sbo_folder=mods('RoguelikeMode : 0\nStellarCoop : 1')
+mkdir(sbo_folder)
+write(sbo_folder..SEP..'StellarCoop.dll','')
+local sbo_legacy=start(sbo_folder)
+assert(sbo_legacy.loaded==true,tostring(sbo_legacy.why))
+assert(sbo_legacy.env.rlCoopSbo==true and sbo_legacy.env.rlCoop~=nil,'SP\'s co-op is not on sbonet.lua with SBO')
 
 io.open,loadfile=io_open,lua_loadfile
 say('online.modes.sp.legacy.host_test ok')
