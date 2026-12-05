@@ -37,6 +37,7 @@ local Wear=require('characters.wear')
 local valid,text=U.valid,U.text
 local UE=require('UEHelpers')
 local Doro=require('core.actors')
+local Skel=require('core.skeleton_size')
 local Stage={}
 Stage.CLASS='BP_Studio_GameMenu_C'
 -- FUN_141cab890 fires it on the studio its tag finds: the FName at 0x146f7e050 (read at 0x141cac3e9; FUN_1408ff0e0
@@ -147,6 +148,10 @@ end
 -- -2, yaw -3, FOV 37.8, from the studio at -34765 19951 -492 in E04 and SBO Xion). The shows' own camera moves closer
 -- and to the right, so a camera actor (core/actors.lua) holds this view from the first pose to the leave.
 Stage.VIEW={X=-304,Y=18,Z=541,Pitch=-2,Yaw=-3,FOV=37.8}
+-- The stage body is on the skeleton the worn EVE shares (CH_P_EVE_01_Skeleton). A row with resize=true holds its own
+-- claim on core/skeleton_size.lua under this name while it shows, so it shows at its own size whatever row the pawn
+-- wears. A row without resize, EVE's entry, a failed swap, off and a new stage drop that claim.
+Stage.WHO='characters.stage'
 
 -- o: log (the [CH] lines), hook(path, callback) registers a post-hook on path and raises when it cannot, native(name)
 -- loads a DLL export (package.loadlib's answers; nil without the native part).
@@ -196,7 +201,26 @@ function Stage.new(o)
         hooked=ok
         if not ok then log('stage: no rebuild hook in this map: '..tostring(e)) end
     end
-    local function forget() at,kept,put,shown=nil,nil,nil,nil end
+    -- The stage's claim on the real size dropped, when it holds one.
+    local function unsize()
+        for _,who in ipairs(Skel.claims()) do
+            if who==Stage.WHO then
+                local ok,line=Skel.release(Stage.WHO)
+                if not ok then log('stage: '..line) end
+                return
+            end
+        end
+    end
+    local function forget()
+        at,kept,put,shown=nil,nil,nil,nil
+        unsize()
+    end
+    -- The real size for row shown on p: claimed with resize=true, else dropped.
+    local function size(row,p)
+        if not row.resize then return unsize() end
+        local ok,line=Skel.claim(Stage.WHO,valid(p.body.SkeletalMesh))
+        log('stage '..row.id..': '..(ok and line or 'real size not on: '..line))
+    end
     -- row on p over kept. Every asset is checked first. A failing call writes kept back on what the swap writes.
     local function swap(p,row)
         local t=target(row,kept)
@@ -296,6 +320,7 @@ function Stage.new(o)
             return false,why
         end
         shown=id
+        size(row,p)
         log('stage: '..id..' shown')
         return true,row.name..' is on the menu stage. coop character stage off gives EVE back.'
     end

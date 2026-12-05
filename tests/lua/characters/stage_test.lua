@@ -642,4 +642,60 @@ assert(wired.character('stage','tachy'))
 ok,line=wired.character('stage','eve')
 assert(ok and line=='EVE is on the menu stage.' and path(s.MeshBody)==EVE_BODY,line)
 assert(size_reads==0,'Nothing reached characters/size.lua through the wiring')
+-- Real size on the stage (core/skeleton_size.lua over tests/lua/core/skeleton_fake.lua): a row with resize=true holds
+-- the claim characters.stage while it shows; a row without resize, EVE's entry, close and a stage gone with its map
+-- drop it. The worn row's claim (characters) is another claimant: the bytes stay on while it holds one.
+local Skel=require('core.skeleton_size')
+local fake=dofile('tests/lua/core/skeleton_fake.lua')
+local f=fake()
+local bones_table=Skel.BONES
+Skel.BONES=f.table
+local unscaled=f.modes()
+local function scaled()
+    for i,b in ipairs(f.bones) do
+        if f.picked[i-1] and b.mode~=2 then return false end
+        if not f.picked[i-1] and b.mode~=unscaled[i] then return false end
+    end
+    return true
+end
+local function as_before()
+    for i,b in ipairs(f.bones) do if b.mode~=unscaled[i] then return false end end
+    return true
+end
+local function claims() return table.concat(Skel.claims(),',') end
+w=world()
+for _,id in ipairs({'roxanne','kaya','raven','tachy'}) do LoadAsset(Roster.get(id).body).Skeleton=f.skeleton end
+assert(w.Stage.WHO=='characters.stage')
+-- Raven worn (no resize: nothing claims), then the stage shows Raven, Roxanne, Tachy.
+assert(w.st.show('raven') and claims()=='' and as_before(),'Raven: no claim')
+assert(w.st.show('roxanne') and claims()=='characters.stage' and scaled(),'Roxanne at her size: '..claims())
+assert(w.st.show('kaya') and claims()=='characters.stage' and scaled(),'Kaya: the claim held')
+assert(w.st.show('tachy') and claims()=='' and as_before(),'Tachy: released')
+assert(w.st.show('roxanne') and scaled())
+assert(w.st.show('eve') and claims()=='' and as_before(),"EVE's entry: released")
+assert(w.st.show('roxanne') and scaled())
+w.st.close() -- No DLL here: the leave refuses after off.
+assert(claims()=='' and as_before(),'Close: released')
+-- Kaya worn (the wear's claim) while the stage shows Roxanne: the close keeps the bytes for the worn row.
+assert(Skel.claim('characters',f.body))
+assert(w.st.show('roxanne') and claims()=='characters,characters.stage' and scaled())
+assert(w.st.show('tachy') and claims()=='characters' and scaled(),'Tachy on the stage: the worn claim stays')
+assert(w.st.show('roxanne'))
+w.st.close()
+assert(claims()=='characters' and scaled(),'Close: the worn claim stays')
+assert(Skel.release('characters') and claims()=='' and as_before())
+-- The stage goes with its map while Roxanne shows: off drops the claim.
+assert(w.st.show('roxanne') and scaled())
+w.studio.alive=false
+assert(w.st.off() and claims()=='' and as_before(),'The stage gone: released')
+-- A body the claim refuses (not on EVE's skeleton): shown at EVE's scaling, the refusal logged, nothing held.
+w=world()
+local other=fake('/Game/Art/Character/NPC/CH_NPC_Kaya/CH_NPC_Kaya_Skeleton.CH_NPC_Kaya_Skeleton')
+LoadAsset(Roster.get('roxanne').body).Skeleton=other.skeleton
+assert(w.st.show('roxanne') and claims()=='' and as_before())
+local refused=false
+local why="roxanne: real size not on: the body is not on EVE's skeleton"
+for _,l in ipairs(w.log) do refused=refused or l:find(why,1,true)~=nil end
+assert(refused,'The refusal is logged')
+Skel.BONES=bones_table
 print('characters_stage_test ok')
