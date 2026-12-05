@@ -54,7 +54,11 @@ local FIELDS={'mesh','anim','physics','mats','rotation','location','hidden'}
 -- IsPlayingShow(FName inShowTag) -> bool (thunk 0x1427be0c0, native FUN_1424c0d10: the tag in the playing map +0x650).
 -- PlayShow(FName inShowTag, SBStudioSequenceParameter inLevelSeqParam {bool bBlendCamera}, bool bSamePlayThenStop)
 -- -> bool (thunk 0x1427be2b0, native FUN_1424c0460: false when the stage's show data +0x648 has no such tag).
--- SB passes bBlendCamera false and bSamePlayThenStop true at both call sites.
+-- SB passes bBlendCamera false and bSamePlayThenStop true at both call sites: a show still in the playing map is
+-- stopped (FUN_1424c0910) and played again from its start. The studio Tick (FUN_1424ba860, call at 0x1424ba8a4 to
+-- FUN_1424c0dd0) takes a show out of the map once each of its players is done, so IsPlayingShow answers false after one
+-- pass of Menu_Loop (about 1.55 s) while EVE's idle goes on. SB plays one show per equip page start (FUN_141dbdec0 from
+-- the page's tick FUN_141db2960) and never plays Menu_Loop again while the page stays: so does pose.
 Stage.SHOWS={'Menu_Start','Menu_Loop'}
 -- The DLL's answers (native/src/characters/stage.h Answer): how many of eight arguments it hands back.
 Stage.ANSWERS={'on','entering','busy','missing','off','leaving','wait','idle'}
@@ -144,7 +148,8 @@ function Stage.new(o)
     local at -- The address of the stage the kept values belong to.
     local kept,put,shown -- EVE's values before the first row, the values the last swap left, the id shown.
     local hooked,tried=false,nil
-    local posed,started,refused -- The stage pose works on (its address), Menu_Start played on it, PlayShow refused.
+    -- The stage pose works on (its address), Menu_Start played on it, Menu_Loop played or seen on it, PlayShow refused.
+    local posed,started,looped,refused
     local last,last_at -- The full name (class left out) and address of the stage the last walk found.
     local pin,unpinned -- The camera actor holding the view; a pin refused on this entry (its why).
     -- The player's world's address, or nil (no player: no filter).
@@ -295,20 +300,25 @@ function Stage.new(o)
         if not ok then log('stage: view not given back: '..tostring(why)) end
         pcall(Doro.remove,d)
     end
-    -- After our entry, which runs no SB menu page: Menu_Start, then Menu_Loop each time no show of the two plays.
-    -- Called again while the stage is entered. A refused PlayShow is logged once and not tried again on that stage.
+    -- After our entry, which runs no SB menu page: Menu_Start, then Menu_Loop once Start is over, then nothing more on
+    -- that stage until the next entry: Menu_Loop goes on by itself, a new PlayShow would start it again. Called again
+    -- while the stage is entered. A refused PlayShow is logged once and not tried again on that stage.
     function self.pose()
         local s,none=find()
         if not s then return false,none end
         local addr=U.address(s)
         if posed~=addr then
             unpin()
-            posed,started,refused=addr,false,nil
+            posed,started,looped,refused=addr,false,false,nil
         end
         if refused then return false,refused end
         pin_view(s)
+        if looped then return true end
         for _,tag in ipairs(Stage.SHOWS) do
-            if s:IsPlayingShow(FName(tag)) then return true end
+            if s:IsPlayingShow(FName(tag)) then
+                looped=tag==Stage.SHOWS[2]
+                return true
+            end
         end
         local tag=Stage.SHOWS[started and 2 or 1]
         if not s:PlayShow(FName(tag),{bBlendCamera=false},true) then
@@ -316,7 +326,7 @@ function Stage.new(o)
             log('stage: '..refused)
             return false,refused
         end
-        started=true
+        started,looped=true,started
         log('stage: '..tag..' played')
         return true
     end
@@ -361,10 +371,11 @@ function Stage.new(o)
         if Stage.ANSWERS[n] then return Stage.ANSWERS[n] end
         return nil,name..' answered '..n
     end
-    -- coop character stage on: SB's menu stage entered from the DLL.
+    -- coop character stage on: SB's menu stage entered from the DLL. A new entry plays the menu show from its start.
     function self.enter()
         local a,why=ask('enter')
         if a=='on' or a=='entering' then
+            if not entered then posed=nil end
             entered=true
             log('stage: entered ('..a..')')
             return true,'The menu stage is on. coop character stage off closes it.'

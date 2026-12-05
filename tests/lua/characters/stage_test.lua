@@ -6,7 +6,8 @@
 -- an asset missing refuses with nothing changed; nothing reaches characters/size.lua; the rebuild hook registers once,
 -- with one log line and no retry in the same map when it fails; the hook body does nothing with no row shown; after
 -- SB rebuilt the stage EVE it keeps SB's new values and shows the row again, so off gives back the rebuilt look. The
--- menu show: Menu_Start then Menu_Loop, each only while none of the two plays. The DLL's answers: each mapped to its
+-- menu show: Menu_Start, then Menu_Loop once Start is over, then never again on that stage while our entry stays (a row
+-- swap neither); a new entry starts again with Menu_Start. The DLL's answers: each mapped to its
 -- line, missing to the notice, a leave answered wait asked again at each tick, close gives EVE back before the leave,
 -- the show played each tick while our entry is on, a first tick with the stage still entered leaves it, a missing
 -- export logged once. The stage is found again by its name, not by a walk, while it holds that address; a gone stage
@@ -328,7 +329,7 @@ assert(#w.hooks==2,'Another map: one more try')
 
 assert(size_reads==0,'Nothing reached characters/size.lua')
 
--- The menu show: Menu_Start, then Menu_Loop once Start is over, each only while IsPlayingShow answers false for both.
+-- The menu show: Menu_Start, then Menu_Loop once Start is over (IsPlayingShow false for both), then no call more.
 -- s.playing is what the studio plays; s.played the PlayShow calls with their arguments.
 local function shows(s)
     s.playing,s.played={},{}
@@ -352,15 +353,20 @@ assert(w.st.pose())
 assert(#s.played==2 and s.played[2]=='Menu_Loop blend=false same=true',tostring(s.played[2]))
 assert(w.st.pose())
 assert(#s.played==2,'Menu_Loop plays: no call')
+-- One pass of Menu_Loop is over: the studio took it out of its playing map (IsPlayingShow false) while EVE's idle goes
+-- on. A pose each second after that, and a row swap, play nothing: a new PlayShow would start the idle again.
 s.playing={}
-assert(w.st.pose())
-assert(#s.played==3 and s.played[3]=='Menu_Loop blend=false same=true','Loop over: Loop again, not Start')
--- A show already playing on the stage (SB's menu played it): no call at all.
+for _=1,5 do assert(w.st.pose()) end
+assert(w.st.show('tachy') and w.st.pose())
+assert(#s.played==2,'Menu_Loop started once: '..#s.played..' PlayShow calls')
+-- A show already playing on the stage (SB's menu played it): no call at all, then none once it is over.
 w=world()
 s=shows(w.studio)
 s.playing.Menu_Loop=true
 assert(w.st.pose())
 assert(#s.played==0,'Menu_Loop already plays: no call')
+s.playing={}
+assert(w.st.pose() and #s.played==0,'Menu_Loop seen: not started again')
 -- PlayShow refused (no such show in the stage's data): one log line, no new try on that stage.
 w=world()
 s=shows(w.studio)
@@ -445,6 +451,22 @@ w.st.tick()
 d.calls={}
 w.st.tick()
 assert(#d.calls==0 and #s.played==1,'Idle: our entry is over')
+-- A new entry on the same stage: Menu_Start, then Menu_Loop once, again.
+s.playing={}
+assert(w.st.enter())
+d.answer.state=1
+w.st.tick()
+s.playing={}
+w.st.tick()
+s.playing={}
+w.st.tick(); w.st.tick()
+assert(#s.played==3 and s.played[2]=='Menu_Start blend=false same=true'
+    and s.played[3]=='Menu_Loop blend=false same=true','A new entry: '..table.concat(s.played,', '))
+-- An ask of the entry while it is on: the show is not started again.
+assert(w.st.enter())
+s.playing={}
+w.st.tick()
+assert(#s.played==3,'The same entry asked again: no new show')
 -- A Lua reload with the stage entered (entering too): the first tick leaves it.
 w=world()
 d=dll(w)
