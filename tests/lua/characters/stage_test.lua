@@ -672,7 +672,15 @@ w=world()
 local other=fake('/Game/Art/Character/NPC/CH_NPC_Kaya/CH_NPC_Kaya_Skeleton.CH_NPC_Kaya_Skeleton')
 LoadAsset(Roster.get('roxanne').body).Skeleton=other.skeleton
 assert(w.st.show('roxanne') and claims()=='' and as_before())
-assert(w.log[#w.log]:find("roxanne: real size not on: the body is not on EVE's skeleton",1,true),w.log[#w.log])
+assert(w.log[#w.log-1]:find("roxanne: real size not on: the body is not on EVE's skeleton",1,true),w.log[#w.log-1])
+-- Each swap logs its time and how many fields it wrote; the same row again writes none and looks no asset up.
+assert(w.log[#w.log]:find('^stage: roxanne shown %(swap [%d.]+ ms, %d+ fields written; real size [%d.]+ ms%)$'),
+    w.log[#w.log])
+assert(not w.log[#w.log]:find(' 0 fields',1,true),w.log[#w.log])
+w.finds={}
+assert(w.st.show('roxanne'))
+assert(w.log[#w.log]:find(" 0 fields written",1,true),w.log[#w.log])
+assert(not w.finds[Roster.get('roxanne').body] and not w.finds[Roster.get('roxanne').face],'No asset looked up again')
 Skel.BONES=bones_table
 
 -- The view pin: once Menu_Loop starts, a camera (core/actors.lua's, faked) at Stage.VIEW from the studio actor
@@ -824,13 +832,14 @@ ok,line=wired.character('stage','eve')
 assert(ok and line=='EVE is on the menu stage.' and path(s.MeshBody)==EVE_BODY,line)
 assert(size_reads==0,'Nothing reached characters/size.lua through the wiring')
 
--- A swap looks each asset up once (StaticFindObject costs 4 ms a hit in game): the check and the writes share it.
+-- A swap looks each asset it writes up once (StaticFindObject costs 4 ms a hit in game): the check and the writes share it.
 w=world()
 LoadAsset(Roster.get('tachy').body); LoadAsset(Roster.get('tachy').face)
 w.finds={}
 assert(w.st.show('tachy'))
-assert(w.finds[Roster.get('tachy').body]==1 and w.finds[Roster.get('tachy').face]==1 and w.finds[EVE_HAIR]==1,
-    'One lookup a path a swap: body '..tostring(w.finds[Roster.get('tachy').body]))
+assert(w.finds[Roster.get('tachy').body]==1 and w.finds[Roster.get('tachy').face]==1,'One lookup a path a swap: body '..tostring(w.finds[Roster.get('tachy').body]))
+-- What stays as it is (EVE's fringe mesh) is neither looked up nor written.
+assert(not w.finds[EVE_HAIR],'EVE_HAIR looked up '..tostring(w.finds[EVE_HAIR]))
 -- Tachy's hair bodies (under Bip001-Head) go kinematic at each swap, right before and after each show start, then at
 -- each tick for Stage.HOLD s after the last of them; off resets them.
 local clock,now=os.clock,0

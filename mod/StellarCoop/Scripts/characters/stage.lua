@@ -212,6 +212,7 @@ function Stage.new(o)
     local posed,started,looped,refused
     local pin,unpinned -- Doro.spawn's camera while it holds the view; a pin refused on this entry (its why).
     local hold -- os.clock() until which each tick stills the shown row's hair again.
+    local writes -- The fields the last swap wrote.
     local last,last_at -- The full name (class left out) and address of the stage the last walk found.
     -- The player's world's address, or nil (no player: no filter).
     local function here()
@@ -283,9 +284,17 @@ function Stage.new(o)
     end
     local function swap_now(p,row)
         local t=target(row,kept)
-        local lost=missing(t)
+        -- Only the fields that change are looked up and written: each write of a mesh, an anim class or a physics
+        -- asset makes the component again (SB's own dressing passes bReinitPose true, R8B=1 before its +0x910 call at
+        -- 0x1424c1715, build 26123051, so the mesh write keeps true).
+        local now,d=read_all(p),{}
+        for _,k in ipairs(ORDER) do
+            d[k]={}
+            for f,v in pairs(t[k]) do if not same(v,now[k][f]) then d[k][f]=v; writes=writes+1 end end
+        end
+        local lost=missing(d)
         if lost then return false,name_of(lost)..' is missing on this PC' end
-        local ok,e=pcall(function() for _,k in ipairs(ORDER) do write(p[k],t[k]) end end)
+        local ok,e=pcall(function() for _,k in ipairs(ORDER) do write(p[k],d[k]) end end)
         if not ok then
             local back,missed=pcall(function()
                 for _,k in ipairs(ORDER) do
@@ -307,7 +316,7 @@ function Stage.new(o)
     -- row on p over kept. Every asset is checked first and looked up once. A failing call writes kept back on what
     -- the swap writes.
     local function swap(p,row)
-        memo={}
+        memo,writes={},0
         local ok,a,b=pcall(swap_now,p,row)
         memo=nil
         if not ok then error(a,0) end
@@ -388,6 +397,7 @@ function Stage.new(o)
         end
         local first=not kept
         if first then at,kept=addr,read_all(p) end
+        local t0=os.clock()
         local ok,why=swap(p,row)
         if not ok then
             if first then forget() end
@@ -395,8 +405,11 @@ function Stage.new(o)
             return false,why
         end
         shown=id
-        log('stage: '..id..' shown')
+        local t1=os.clock()
         size(row,p)
+        -- Her next test measures the swap hitch with this line.
+        log(string.format('stage: %s shown (swap %.1f ms, %d fields written; real size %.1f ms)',id,(t1-t0)*1000,
+            writes,(os.clock()-t1)*1000))
         return true,row.name..' is on the menu stage. coop character stage off gives EVE back.'
     end
     -- The view held by our camera at Stage.VIEW from the studio s. A refusal is logged once per entry.
