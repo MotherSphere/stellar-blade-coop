@@ -16,9 +16,12 @@ import pack  # noqa: E402
 PAKS = ['SB/Content/Paks/~mods/RoguelikeMode_P', 'SB/Content/Paks/~mods/SurvivalProtocolAudio/zSBO_SPAudio_P',
         'SB/Content/Paks/~mods/SurvivalProtocolMusic/SurvivalProtocolMusic_P',
         'SB/Content/Paks/~mods/SurvivalProtocolOutfits/SurvivalProtocolOutfits_P']
-LOOSE = ['SB/Binaries/Win64/ue4ss/Mods/RoguelikeMode/Icons/mod_fast.png',
-         'SB/Binaries/Win64/ue4ss/Mods/RoguelikeMode/Icons/sub/track_d1.png',
-         'SB/Binaries/Win64/ue4ss/Mods/RoguelikeMode/Backgrounds/d1/sp_menu_d1_1280x720.png']
+ICONS = 'SB/Binaries/Win64/ue4ss/Mods/RoguelikeMode/Icons/'
+LOOSE = [ICONS + n for n in ('sp_icon_1_green.png', 'reward_mystery.png', 'reward_mystery_sil.png',
+                             'reward_outfit.png', 'reward_outfit_sil.png', 'reward_outfit_acc.png',
+                             'reward_outfit_acc_sil.png', 'reward_outfit_omega.png', 'reward_outfit_omega_sil.png',
+                             'track_d1_a.png', 'track_d1_a_sil.png', 'mod_fast.png', 'hzb_fog.png', 'hazard_banner.png')]
+LOOSE += ['SB/Binaries/Win64/ue4ss/Mods/RoguelikeMode/Backgrounds/d1/sp_menu_d1_1280x720.png']
 FILES = sorted([p + ext for p in PAKS for ext in pack.PAK] + LOOSE)
 # Files next to the assets that the archive leaves out: the player's outfit list, SP's switches, other mods' paks,
 # SP's scripts, state and old helper.
@@ -27,7 +30,12 @@ OTHER = ['SB/Content/Paks/~mods/SurvivalProtocolOutfits/survival_protocol_outfit
          'SB/Content/Paks/~mods/zSBO_Lobby.pak', 'SB/Content/Paks/~mods/FitBase/FitBase_P.ucas',
          'SB/Binaries/Win64/ue4ss/Mods/RoguelikeMode/Scripts/main.lua',
          'SB/Binaries/Win64/ue4ss/Mods/RoguelikeMode/sp_state.lua',
-         'SB/Binaries/Win64/ue4ss/Mods/RoguelikeMode/Announcer/announcer.ps1']
+         'SB/Binaries/Win64/ue4ss/Mods/RoguelikeMode/Announcer/announcer.ps1',
+         # SP's own menu (never opens with SBO), the round hazard icons and the background layers.
+         ICONS + 'kb_esc.png', ICONS + 'pad_a.png', ICONS + 'hud_key.png', ICONS + 'ps_cross.png',
+         ICONS + 'menu_band.png', ICONS + 'reward_video.png', ICONS + 'reward_jukebox_sil.png',
+         ICONS + 'reward_outfit_sig.png', ICONS + 'hz_fog.png', ICONS + 'notes.txt',
+         'SB/Binaries/Win64/ue4ss/Mods/RoguelikeMode/Backgrounds/d1/sp_bg_d1_L0_sky_2048x1152_v02.png']
 
 
 def game_folder(root, files=FILES + OTHER):
@@ -114,10 +122,10 @@ with tempfile.TemporaryDirectory() as tmp:
     refuses(lambda: pack.collect(g2), 'Missing file')
     g3 = game_folder(Path(tmp) / 'g3', [f for f in FILES if '/Backgrounds/' not in f])
     refuses(lambda: pack.collect(g3), 'Missing folder')
-    g4 = game_folder(Path(tmp) / 'g4', [f for f in FILES if '/Backgrounds/' not in f])
-    (g4 / 'SB/Binaries/Win64/ue4ss/Mods/RoguelikeMode/Backgrounds').mkdir()
-    refuses(lambda: pack.collect(g4), 'Empty folder')
-    g5 = game_folder(Path(tmp) / 'g5', FILES + ['SB/Binaries/Win64/ue4ss/Mods/RoguelikeMode/Icons/notes.txt'])
-    refuses(lambda: pack.collect(g5), 'Not a .png file')
+    g4 = game_folder(Path(tmp) / 'g4', [f for f in FILES if '/Backgrounds/' not in f] +
+                     ['SB/Binaries/Win64/ue4ss/Mods/RoguelikeMode/Backgrounds/d1/sp_bg_d1_L0_sky_2048x1152_v02.png'])
+    refuses(lambda: pack.collect(g4), 'No file matches */sp_menu_*_1280x720.png')
+    g5 = game_folder(Path(tmp) / 'g5', [f for f in FILES if 'hzb_' not in f])
+    refuses(lambda: pack.collect(g5), 'No file matches hzb_*.png')
 
 print('sp_assets_pack_test: ok')

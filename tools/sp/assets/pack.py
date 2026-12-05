@@ -15,13 +15,17 @@ folder: then its UE4SS Combo installer copies every file to its own path. The .l
 installer, so the icons and backgrounds are installed too.
 The archive is 7z, LZMA2 at the highest level, solid, without file times: the same files give the same bytes. The
 archive's sha256 goes into <file>.sha256. 7-Zip tests the archive and its list must be the expected files.
-It reads the game folder and never writes in it. A file missing or a file of another type stops it.
-Left out on purpose: survival_protocol_outfits.dekcns.json (legacy/spmenu.lua's syncOutfits writes it from the player's
+It reads the game folder and never writes in it. A missing pak part, or a pattern that matches no file, stops it.
+Only the icons and backgrounds that SBO loads go in (MEDIA_FILES). With SBO installed, SP's own menu never opens
+(legacy/main.lua rlSboTitleOff): its key and pad glyphs, its shades and its video, jukebox, music and signature reward
+icons are left out. So are the round hz_ icons (legacy/hazards.lua shows the hzb_ plates) and the background layers
+(ui/menu_view.lua loads them only when the tier's sp_menu_<tier>_1280x720.png is missing).
+Also left out on purpose: survival_protocol_outfits.dekcns.json (legacy/spmenu.lua's syncOutfits writes it from the player's
 unlocked outfits at each start: shipping it would overwrite them), SP's own Scripts, enabled.txt and beta.txt (SBO
 runs its own copy of SP's scripts) and Announcer and Music (the audio pak plays those sounds)."""
 import argparse
+import fnmatch
 import hashlib
-import os
 import subprocess
 import sys
 import tempfile
@@ -33,36 +37,46 @@ MODS = 'SB/Content/Paks/~mods'
 MEDIA = 'SB/Binaries/Win64/ue4ss/Mods/RoguelikeMode'
 STAMP = f'{MEDIA}/sbo-assets.lua'
 PAK = ('.pak', '.ucas', '.utoc')
-# (path under the game folder, file types): a path ending in / takes every file of those types under it.
-ENTRIES = (
-    (f'{MODS}/RoguelikeMode_P', PAK),                 # SP's game tables (waves in the arena, items, strings)
-    (f'{MODS}/SurvivalProtocolAudio/zSBO_SPAudio_P', PAK),  # voice, effects, run music (audio/player.lua)
-    (f'{MODS}/SurvivalProtocolMusic/SurvivalProtocolMusic_P', PAK),  # the camp jukebox's full tracks
-    (f'{MODS}/SurvivalProtocolOutfits/SurvivalProtocolOutfits_P', PAK),  # SP's reward outfits
-    (f'{MEDIA}/Icons/', ('.png',)),                  # menu, modifier, hazard, track and reward icons
-    (f'{MEDIA}/Backgrounds/', ('.png',)),            # the menu backgrounds of each tier
+# Each pak's three IO Store files.
+PAKS = (
+    f'{MODS}/RoguelikeMode_P',                                # SP's game tables (waves in the arena, items, strings)
+    f'{MODS}/SurvivalProtocolAudio/zSBO_SPAudio_P',           # voice, effects, run music (audio/player.lua)
+    f'{MODS}/SurvivalProtocolMusic/SurvivalProtocolMusic_P',  # the camp jukebox's full tracks
+    f'{MODS}/SurvivalProtocolOutfits/SurvivalProtocolOutfits_P',  # SP's reward outfits, every version
+)
+# (folder under the game folder, file name patterns): the files SBO loads. Each pattern must match a file.
+MEDIA_FILES = (
+    (f'{MEDIA}/Icons', (
+        'sp_icon_*.png',                # tier icons: ui/menu_view.lua TIER_ICONS, legacy/main.lua ICON_FILES
+        'reward_mystery.png', 'reward_mystery_sil.png',  # Omega and unknown rewards (menu_view.lua)
+        'reward_outfit.png', 'reward_outfit_sil.png', 'reward_outfit_acc.png', 'reward_outfit_acc_sil.png',
+        'reward_outfit_omega.png', 'reward_outfit_omega_sil.png',  # menu_view.lua REWARD_ICONS and their _sil
+        'track_*.png',                  # each track and its _sil (menu_view.lua art_file)
+        'mod_*.png',                    # the run's modifier icons (legacy/announcer.lua)
+        'hzb_*.png', 'hazard_*.png',    # hazard plates, banner and screen overlays (legacy/hazards.lua)
+    )),
+    (f'{MEDIA}/Backgrounds', ('*/sp_menu_*_1280x720.png',)),  # one background per tier (menu_view.lua menu_bg_file)
 )
 # 7z: LZMA2 at level 9, a 256 MB dictionary, one solid block, no file times (the same files give the same bytes).
 ARCHIVE = ('-t7z', '-mx=9', '-m0=LZMA2', '-md=256m', '-ms=on', '-mtm=off', '-mtc=off', '-mta=off')
 
 
 def collect(game):
-    """The files of ENTRIES under game, as sorted forward-slash paths. Stops on a missing file or folder, an empty
-    folder or a file of another type in a folder."""
-    game, found = Path(game), []
-    for rel, kinds in ENTRIES:
-        if rel.endswith('/'):
-            folder = game / rel
-            if not folder.is_dir(): sys.exit(f'Missing folder: {folder}')
-            files = sorted(p for p in folder.rglob('*') if p.is_file())
-            other = [p for p in files if p.suffix.lower() not in kinds]
-            if other: sys.exit(f'Not a {"/".join(kinds)} file: {other[0]}')
-            if not files: sys.exit(f'Empty folder: {folder}')
-            found += [p.relative_to(game).as_posix() for p in files]
-        else:
-            for name in ([rel + kind for kind in kinds] or [rel]):
-                if not (game / name).is_file(): sys.exit(f'Missing file: {game / name}')
-                found.append(name)
+    """The files of PAKS and MEDIA_FILES under game, as sorted forward-slash paths. Stops on a missing pak part, a
+    missing folder or a pattern that matches no file."""
+    game, found = Path(game), set()
+    for rel in PAKS:
+        for name in (rel + kind for kind in PAK):
+            if not (game / name).is_file(): sys.exit(f'Missing file: {game / name}')
+            found.add(name)
+    for rel, patterns in MEDIA_FILES:
+        folder = game / rel
+        if not folder.is_dir(): sys.exit(f'Missing folder: {folder}')
+        files = [p.relative_to(folder).as_posix() for p in folder.rglob('*') if p.is_file()]
+        for pattern in patterns:
+            hits = [f for f in files if fnmatch.fnmatchcase(f, pattern)]
+            if not hits: sys.exit(f'No file matches {pattern} in {folder}')
+            found.update(f'{rel}/{f}' for f in hits)
     return sorted(found)
 
 
