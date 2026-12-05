@@ -105,11 +105,19 @@ ADD_ROWS = {'online/modes/nightop/probe.lua': 1}
 # looks the alias up in table id 0x13 (0x141a9ef90, FindRow 0x141aa83b0, which returns a row only for RowStruct
 # FSBZoneEventSpawnTableProperty, StaticStruct 0x1426ca510). It spawns only on SpawnType (row+0x30) 1 ZoneEvent. It
 # reads SpawnPointName (row+0x14) only as a spawn point name: an FName map lookup (0x1425ba630) and its transform
-# (0x14258eb60). It fires no event itself. One spawn command (0x141caa1a0) per CharacterAlias (row+0x20) carries the
+# (0x14258eb60). It fires no event itself. When the world flag (0x141a987d0 +0x3ef8) and row+0x281 are 1 on a
+# net client it queues the call instead (mgr+0x150, entry kind 0 with the same alias). The manager tick (0x141c9d790)
+# runs each entry again through RunEvent with kind 0. Its first use of a row calls the row's vtable+0x20 (vtable
+# 0x145d50f10, set in 0x14262e890): slot 4 is 0x140e333c0, a bare RET. One spawn command (0x141caa1a0) per CharacterAlias (row+0x20) carries the
 # row Id (row+0x10). 0x141a6a150 stores it at actor+0x47c. The actor's events all go through RunZoneEvent with names
 # from the row it finds again by that Id (0x141a9eba0): EventOnDead (row+0x70, 0x141a6efe0), EventOnBattle (row+0x80)
 # and EventFirstTimeOnBattle (row+0x90, 0x141a68440), ConditionTriggerEvent (row+0x148, set up in 0x141a6a440, run
-# from the actor tick through 0x141a4dc30). No reader of EventOnSpawning (row+0x60) was found. Data: SP's
+# from the actor tick through 0x141a4dc30). No reader of EventOnSpawning (row+0x60) was found. One more path: the
+# death handler calls SetLifeState (0x141a85f10), which calls the phase death counter (0x141fd8af0). On a match it
+# completes the phase (0x141ff6b80): its end actions run through 0x141ff6a80 and NextPhaseEvent through 0x141ca46d0.
+# The counter matches only when the actor's owner list (actor+0x440, count actor+0x448) starts with the phase name
+# (phase+0x20). Script kind 0 spawns leave that list empty: CreateSBZoneEvent queues only kind and name. Its consumer
+# (0x141abdd80) calls RunEvent with every owner argument 0. Data: SP's
 # EventSpawnTable (4485 rows) holds all 150 rows with unique Ids, SpawnType ZoneEvent and all five event arrays empty.
 # No other reference field is set. Their characters DED_M_ClriketA_01 and RL_N_TachyAlly and the 12 effect rows those
 # name (followed by name) name no ZoneEventTable or ZonePhaseEventTable row. The arena starter rows
@@ -118,7 +126,8 @@ ADD_ROWS = {'online/modes/nightop/probe.lua': 1}
 # blueprints) that name one of the four rows. Also not checked: what an actor killed by RL_AE_KillMobs or spawned by a
 # phase or by kind 0 fires from such assets (its vanilla behavior tree, its virtual methods). Also not checked: the row virtual at vtable+0x20 the phase build calls once per row,
 # and the extra table map at mgr+0x60 searched before the base map. Also not checked: whether a boss challenge finish
-# (kind 32) makes any other online upload.
+# (kind 32) makes any other online upload. Also not checked: the listener virtuals (+0x68) SetLifeState calls, the
+# character row's vtable+0x20, which flag sits at row+0x281 and that FName None has the value 0 the owner check uses.
 RATIONED = {'MultiplayTest_ZoneE_059': {'online/modes/nightop/recruiter.lua': 1},
             'CreateSBZoneEvent': {'online/modes/nightop/probe.lua': 3, 'online/modes/nightop/recruiter.lua': 4,
                                   'story/scenes/scene.lua': 6,
