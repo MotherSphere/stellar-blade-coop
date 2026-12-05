@@ -126,48 +126,133 @@ local function full(x) return U.text(x:GetFullName()) end
 local child=Widget.child -- A named widget: the BP variable.
 local function children_count(w) return tonumber(w:GetChildrenCount()) end
 local WALK_CAP=2000 -- Widgets read at most by one walk.
+-- Measured in game (5 Dec 2026, each pause: 'build of 6 tiles in 48 steps, 620.0 ms', steps of 35 to 48 ms, the
+-- slowest a tile's glyph): each walk of a tile's tree (its Images, its inner Buttons, its SizeBox_0) costs tens of ms,
+-- about 30 walks a build. A tile of a class walked once is read by place: a walk keeps, by the class's address, the
+-- place of each widget it found (child indices from the widget, -1 into a user widget's own tree) with its name. A
+-- later widget of that class is read at those places, each name checked; a place that reads another name walks again.
+-- shortcut: a widget SB adds at run time to one tile only is not found by place; walk each time if a game check
+-- shows one.
+Buttons.shapes={} -- By class address, then by what was looked for: {{path, name}, ...}.
+Buttons.walks=0 -- Tree walks of this Lua load (the build's line says its own).
+local function name_of(v)
+    local ok,n=pcall(function() return U.text(v:GetFName()) end)
+    return ok and n or nil
+end
+-- see(v, path) on each widget under w (not w): w's own tree, then w's children; panels into their children, user
+-- widgets into their own tree when nested. path is the walk's own list (copy it to keep it); a true from see ends it.
+local function walk(w,nested,see)
+    Buttons.walks=Buttons.walks+1
+    local path,seen,stop={},0,false
+    local function go(v,top)
+        v=U.valid(v)
+        if stop or not v or seen>=WALK_CAP then return end
+        seen=seen+1
+        if not top and see(v,path) then stop=true; return end
+        local sub=nil
+        if top or nested then pcall(function() sub=U.valid(v.WidgetTree) end) end
+        if sub then path[#path+1]=-1; go(sub.RootWidget); path[#path]=nil end
+        local n=0
+        pcall(function() n=tonumber(v:GetChildrenCount()) or 0 end)
+        for i=0,n-1 do
+            if stop then return end
+            path[#path+1]=i; go(v:GetChildAt(i)); path[#path]=nil
+        end
+    end
+    go(w,true)
+end
+-- The widget at path under w; root: w's own tree's root widget, read once by the caller for all its paths.
+local function at_path(w,path,root)
+    local v=w
+    for k,i in ipairs(path) do
+        local ok,x=true,root
+        if not (k==1 and i<0) then
+            ok,x=pcall(function()
+                if i<0 then return U.valid(v.WidgetTree).RootWidget end
+                return v:GetChildAt(i)
+            end)
+        end
+        v=ok and U.valid(x) or nil
+        if not v then return nil end
+    end
+    return v
+end
+local function class_of(w)
+    local ok,at=pcall(function() return U.address(w:GetClass()) end)
+    return ok and at or nil
+end
+-- The widgets kept for w's class under key, read at their places; nil (and the class) when none are kept or a place
+-- reads another name.
+local function placed(w,key)
+    local c=w and class_of(w)
+    local list=c and Buttons.shapes[c] and Buttons.shapes[c][key]
+    if not list then return nil,c end
+    local out={}
+    local ok,root=pcall(function() return U.valid(U.valid(w.WidgetTree).RootWidget) end)
+    root=ok and root or nil
+    for i,e in ipairs(list) do
+        local v=at_path(w,e.path,root)
+        if not (v and name_of(v)==e.name) then return nil,c end
+        out[i]=v
+    end
+    return out,c
+end
+local function keep(c,key,list)
+    local s=Buttons.shapes
+    if c and #list>0 then s[c]=s[c] or {}; s[c][key]=list end
+end
+local function place(v,path) return {path=table.move(path,1,#path,1,{}),name=name_of(v)} end
 -- child(w, name), else a walk of w's WidgetTree (user widgets into their own tree, panels into their children) for a
--- widget of that name.
+-- widget of that name (by place for a class walked before).
 local function find(w,name)
     local x=child(w,name)
     if x or not w then return x end
-    local seen,hit=0,nil
-    local function go(v)
-        v=U.valid(v)
-        if hit or not v or seen>=WALK_CAP then return end
-        seen=seen+1
-        local ok,n=pcall(function() return U.text(v:GetFName()) end)
-        if ok and n==name and v~=w then hit=v; return end
-        local tree=U.valid(v.WidgetTree)
-        if tree then go(tree.RootWidget) end
-        local count=0
-        pcall(function() count=tonumber(v:GetChildrenCount()) or 0 end)
-        for i=0,count-1 do go(v:GetChildAt(i)) end
-    end
-    go(w)
+    local got,c=placed(w,'='..name)
+    if got then return got[1] end
+    local s=Buttons.shapes
+    if c and s[c] and s[c]['-'..name] then return nil end -- None in this class's tree at its last walk.
+    local hit=nil
+    walk(w,true,function(v,path)
+        if name_of(v)==name then hit=v; keep(c,'='..name,{place(v,path)}); return true end
+    end)
+    if c and not hit then s[c]=s[c] or {}; s[c]['-'..name]=true end
     return hit
 end
-local images=Widget.images -- The Image widgets of w's own tree by name.
--- The UMG Buttons of w's tree and of the user widgets inside it (the game check of fc15cdc1: the mouse lit our tile
--- while hovered() read none on the copy and its own Buttons), read once at its creation.
-local function inner_buttons(w)
+-- The Image widgets of w's own tree by name (closet/equip/widget.lua's Widget.images, by place for a class walked
+-- before).
+local function images(w)
+    local got,c=placed(w,'images')
     local out={}
-    local cls=U.find(BUTTON)
-    local seen=0
-    local function go(v)
-        v=U.valid(v)
-        if not v or seen>=WALK_CAP then return end
-        seen=seen+1
-        if cls and v:IsA(cls) then out[#out+1]=v end
-        local sub=nil
-        pcall(function() sub=U.valid(v.WidgetTree) end)
-        if sub then go(sub.RootWidget) end
-        local n=0
-        pcall(function() n=tonumber(v:GetChildrenCount()) or 0 end)
-        for i=0,n-1 do go(v:GetChildAt(i)) end
+    if got then
+        for _,v in ipairs(got) do out[name_of(v)]=v end
+        return out
     end
-    local tree=U.valid(w and w.WidgetTree)
-    if tree then pcall(go,tree.RootWidget) end
+    if not w then return out end
+    local cls,at=U.find('/Script/UMG.Image'),{}
+    walk(w,false,function(v,path)
+        if v:IsA(cls) then
+            local n=name_of(v)
+            out[n]=v
+            at[n]=place(v,path)
+        end
+    end)
+    local list={}
+    for _,e in pairs(at) do list[#list+1]=e end
+    keep(c,'images',list)
+    return out
+end
+-- The UMG Buttons of w's tree and of the user widgets inside it (the game check of fc15cdc1: the mouse lit our tile
+-- while hovered() read none on the copy and its own Buttons), read once at its creation (by place for a class walked
+-- before).
+local function inner_buttons(w)
+    local got,c=placed(w,'buttons')
+    if got then return got end
+    local out,list={},{}
+    local cls=U.find(BUTTON)
+    pcall(walk,w,true,function(v,path)
+        if cls and v:IsA(cls) then out[#out+1]=v; list[#list+1]=place(v,path) end
+    end)
+    keep(c,'buttons',list)
     return out
 end
 -- An Image's brush resource by full name ('none' when it reads none).
@@ -285,6 +370,7 @@ function Buttons.new(o)
     local function controller() if o.controller then return o.controller() end return default_controller(menu) end
     local miss_at=-math.huge -- No look for a missing piece before this clock.
     local mname=nil -- The pause menu's full name at the last tick.
+    local cause='other regions' -- Why the next build runs, for its line.
     local rows={} -- {w, full}: our HorizontalBoxes.
     local kept={} -- {id, w, full}: our buttons in order.
     -- SB's tile with the keys' focus at the last look ({w, name, inside}, false: none, nil: not looked) and SB's tile
@@ -767,8 +853,10 @@ function Buttons.new(o)
         -- Running, stopped by a missing piece (its own line) or in one tick (the pass's buttons lap is its time).
         if not (b.done and Buttons.SPREAD) then return end
         -- Review of 0dacf10f: the first tick (the finds and our rows) is the first show's frame 1.
-        log(('equip buttons: build of %d tiles in %d steps, %.1f ms, first tick %.1f ms, slowest step %s %.1f ms')
-            :format(#b.ids,b.step,b.spent*1000,(b.first or 0)*1000,b.slow_what:format(b.slow_k or 0),b.slow*1000))
+        -- Why it ran (a new pause menu, our rows gone, other regions) and its tree walks (read by place: none).
+        log(('equip buttons: build of %d tiles in %d steps, %.1f ms, first tick %.1f ms, slowest step %s %.1f ms;'
+            ..' for %s, %d tree walks'):format(#b.ids,b.step,b.spent*1000,(b.first or 0)*1000,
+            b.slow_what:format(b.slow_k or 0),b.slow*1000,b.cause,Buttons.walks-b.walks))
     end
     local function same_ids(a,b)
         if #a~=#b then return false end
@@ -795,10 +883,11 @@ function Buttons.new(o)
         if not (at~=nil and at==m_named.at and now<m_named.t+Buttons.NAMED) then m_named.at,m_named.full,m_named.t=at,full(m),now end
         if m_named.full~=mname then
             mname,rows,kept,icon,sb_rules,found,nav_n,build=m_named.full,{},{},false,{},{},nil,nil
+            cause='a new pause menu'
             sbf,sb_hov=nil,nil
             m_tab.at=nil
         end
-        for _,r in ipairs(rows) do if not live(r) then rows,kept,build={},{},nil; break end end
+        for _,r in ipairs(rows) do if not live(r) then rows,kept,build,cause={},{},nil,'our rows gone'; break end end
         local ids=o.shown() or EMPTY
         if build and same_ids(build.ids,ids) then
             repeat step() until not build or Buttons.SPREAD
@@ -833,7 +922,8 @@ function Buttons.new(o)
         remove_all()
         if #ids==0 then unlock_look(main); give_back() end -- No tile of ours: SB's tiles move as before.
         if #ids==0 or clock()<miss_at then return end
-        build={ids=ids,step=0,main=main}
+        build={ids=ids,step=0,main=main,cause=cause,walks=Buttons.walks}
+        cause='other regions'
         plan(build)
         -- Measured in game (the Comrades tiles showed SB's dim slot icons once add_rows ran frames after the page's
         -- first read, c0d66a87 and de54309a): the finds and our rows (SB's Comrades rows taken out and put back) run in

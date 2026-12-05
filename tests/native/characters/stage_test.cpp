@@ -6,11 +6,15 @@
 // the view switch; enter refused after coop off while leave is not; coop off while entered leads to SB's leave once
 // the countdown is 0; a map change (a new world, no studio, or a studio at state 2) runs SB's leave wrapper and the
 // HLOD setter once, then the finalizer's scan effect count-out, never while SB's own menu holds the new stage and
-// never while the map loads (kWorld 0); after the fault latch every answer is off.
+// never while the map loads (kWorld 0); after the fault latch every answer is off. Enter hides SB's HUD with our key,
+// enters, then dresses the stage EVE the way SB's menu open does; the dress export calls it again only while entered;
+// the HUD comes back once on every way out (the leave asked, wait too; the repair; SB's own exit; coop off), and after
+// the fault latch hiding() tells the glue to take our key out.
 #include "characters/stage.h"
 
 #include <cassert>
 #include <cstdio>
+#include <string>
 
 using namespace coop::stage;
 
@@ -19,11 +23,24 @@ namespace {
 struct Fake {
   uintptr_t world_value = 0x1000;
   Studio studio{true, kIdle, 0};
-  int enters = 0, leaves = 0, hlods = 0, scans = 0;
+  int enters = 0, leaves = 0, hlods = 0, scans = 0, dresses = 0, hides = 0, shows = 0;
+  bool hidden = false; // Our key in SB's HUD set.
+  char order[16] = {};
+  int calls = 0;
+  void did(char c) {
+    if (calls < 15)
+      order[calls++] = c;
+  }
   uintptr_t world() { return world_value; }
   Studio look() { return studio; }
+  void dress() { ++dresses, did('d'); }
+  void hud(bool hide) {
+    hide ? ++hides : ++shows;
+    hidden = hide;
+    did(hide ? 'h' : 's');
+  }
   void enter() { // FUN_1424bae50 runs only at state 2.
-    ++enters;
+    ++enters, did('e');
     if (studio.found && studio.state == kIdle)
       studio.state = kEntered, studio.remain = 2;
   }
@@ -48,6 +65,7 @@ int main() {
   static_assert(kEnter == 0x1422aa200 && kLeave == 0x1422aa2a0 && kHlod == 0x142330020 && kWorld == 0x146ffef08);
   static_assert(kState == 0x40c && kRemain == 0x430 && kIdle == 2 && kEntered == 0 && kLeaving == 1);
   static_assert(kScan == 0x1425b4a40 && kScanOwner == 0x30 && kScanMode == 2);
+  static_assert(kDress == 0x141cab890 && kHud == 0x141fca0f0);
   // Lua's result counts (characters/stage.lua's Stage.ANSWERS).
   static_assert(int(Answer::on) == 1 && int(Answer::entering) == 2 && int(Answer::busy) == 3 &&
                 int(Answer::missing) == 4 && int(Answer::off) == 5 && int(Answer::leaving) == 6 &&
@@ -206,6 +224,83 @@ int main() {
     assert(m.enter(g, false) == Answer::off && m.leave(g) == Answer::off && m.state(g) == Answer::off);
     m.tick(g, true);
     assert(!m.holding() && g.enters == 1 && g.leaves == 0 && g.hlods == 0 && g.scans == 0);
+  }
+  { // Enter: the HUD hidden, SB's enter, then SB's dressing, once; the dress export only while entered.
+    Fake g;
+    Machine m;
+    assert(m.dress(g) == Answer::idle && g.dresses == 0);
+    assert(m.enter(g, false) == Answer::entering);
+    assert(std::string(g.order) == "hed" && g.hidden && m.hiding());
+    assert(m.enter(g, false) == Answer::entering && g.dresses == 1 && g.hides == 1); // A second ask: no second call.
+    assert(m.dress(g) == Answer::entering && g.dresses == 2);
+    g.tick(), g.tick();
+    assert(m.dress(g) == Answer::on && g.dresses == 3);
+    m.leave(g);
+    assert(m.dress(g) == Answer::leaving && g.dresses == 3);
+    g.tick();
+    assert(m.dress(g) == Answer::idle && g.dresses == 3);
+  }
+  { // Busy, missing and coop off: no hide, no dress.
+    Fake g;
+    Machine m;
+    g.studio.state = kEntered;
+    m.enter(g, false);
+    g.studio = Studio{};
+    m.enter(g, false);
+    g.studio = Studio{true, kIdle, 0};
+    m.enter(g, true);
+    assert(g.hides == 0 && g.dresses == 0 && !m.hiding() && m.dress(g) == Answer::idle);
+  }
+  { // The leave asked before the view switch: the HUD back at once, once; the leave itself later.
+    Fake g;
+    Machine m;
+    m.enter(g, false);
+    assert(m.leave(g) == Answer::wait && !g.hidden && g.shows == 1 && !m.hiding());
+    g.tick(), g.tick();
+    assert(m.leave(g) == Answer::leaving && g.leaves == 1 && g.shows == 1);
+    g.tick();
+    assert(m.state(g) == Answer::idle && g.shows == 1);
+  }
+  { // The repair after a map change: the HUD back once.
+    Fake g;
+    Machine m;
+    m.enter(g, false);
+    g.tick(), g.tick();
+    g.world_value = 0;
+    g.studio = Studio{};
+    m.tick(g, false);
+    assert(g.hidden && g.shows == 0); // The map loads: held as SB's, still hidden.
+    g.world_value = 0x2000;
+    g.studio = Studio{true, kIdle, 0};
+    m.tick(g, false);
+    assert(!g.hidden && g.shows == 1 && m.repairs() == 1);
+    m.tick(g, false);
+    assert(g.shows == 1);
+  }
+  { // SB's own exit on our stage: the HUD back once.
+    Fake g;
+    Machine m;
+    m.enter(g, false);
+    g.tick(), g.tick();
+    g.studio.state = kLeaving;
+    assert(m.state(g) == Answer::leaving && !g.hidden && g.shows == 1);
+    g.tick();
+    assert(m.state(g) == Answer::idle && g.shows == 1);
+  }
+  { // Coop off while entered: the HUD back with the leave.
+    Fake g;
+    Machine m;
+    m.enter(g, false);
+    g.tick(), g.tick();
+    m.tick(g, true);
+    assert(g.leaves == 1 && !g.hidden && g.shows == 1);
+  }
+  { // The fault latch while hidden: hiding() for the glue, no call of the machine's own.
+    Fake g;
+    Machine m;
+    m.enter(g, false);
+    m.fault();
+    assert(m.hiding() && m.leave(g) == Answer::off && m.dress(g) == Answer::off && g.shows == 0 && g.dresses == 1);
   }
   std::puts("characters stage ok");
   return 0;

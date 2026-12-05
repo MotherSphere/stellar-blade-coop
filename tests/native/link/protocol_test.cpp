@@ -1329,6 +1329,62 @@ int main() {
     assert(r.command == Command::realm && r.realm == RealmAsk::probe && r.on);
     r = parse_request("realm probe off");
     assert(r.command == Command::realm && r.realm == RealmAsk::probe && !r.on);
+    // realm mirror <0-18>|off: the mirror slot's look (online/mmo/bodies/feed.h), off as kRealmMirrorOff.
+    r = parse_request("realm mirror 0");
+    assert(r.command == Command::realm && r.realm == RealmAsk::mirror && r.map_hash == 0);
+    r = parse_request("realm mirror 18");
+    assert(r.command == Command::realm && r.realm == RealmAsk::mirror && r.map_hash == 18);
+    r = parse_request("realm mirror off");
+    assert(r.command == Command::realm && r.realm == RealmAsk::mirror && r.map_hash == kRealmMirrorOff);
+    for (const char *bad : {"realm mirror", "realm mirror 19", "realm mirror -1", "realm mirror x", "realm mirror on",
+                            "realm mirror 3 4", "realm mirror 4294967295"})
+      assert(parse_request(bad).command == Command::none);
+    // realm bench <0-64> [full|simple|mix] | off: the bench's body count in map_hash (off kRealmBenchOff), its kind
+    // in realm_state (0 full, 1 simple, 2 mix). realm benchset <word> <value>: the word in text, the value in map_hash
+    // (on 1, off 0, look mix kRealmBenchLookMix).
+    r = parse_request("realm bench 32 mix");
+    assert(r.command == Command::realm && r.realm == RealmAsk::bench && r.map_hash == 32 && r.realm_state == 2);
+    r = parse_request("realm bench 64");
+    assert(r.command == Command::realm && r.realm == RealmAsk::bench && r.map_hash == 64 && r.realm_state == 0);
+    r = parse_request("realm bench 0 simple");
+    assert(r.command == Command::realm && r.realm == RealmAsk::bench && r.map_hash == 0 && r.realm_state == 1);
+    r = parse_request("realm bench 8 full");
+    assert(r.command == Command::realm && r.realm == RealmAsk::bench && r.map_hash == 8 && r.realm_state == 0);
+    r = parse_request("realm bench off");
+    assert(r.command == Command::realm && r.realm == RealmAsk::bench && r.map_hash == kRealmBenchOff);
+    const struct {
+      const char *text, *word;
+      uint32_t value;
+    } sets[] = {{"realm benchset ring 1", "ring", 1},       {"realm benchset ring 300", "ring", 300},
+                {"realm benchset acts 0", "acts", 0},       {"realm benchset acts 8", "acts", 8},
+                {"realm benchset look 0", "look", 0},       {"realm benchset look 18", "look", 18},
+                {"realm benchset look mix", "look", kRealmBenchLookMix},
+                {"realm benchset post off", "post", 0},     {"realm benchset hair on", "hair", 1},
+                {"realm benchset springs off", "springs", 0}, {"realm benchset sounds off", "sounds", 0},
+                {"realm benchset cold on", "cold", 1}};
+    for (const auto &s : sets) {
+      r = parse_request(s.text);
+      assert(r.command == Command::realm && r.realm == RealmAsk::benchset && r.text == s.word && r.map_hash == s.value);
+    }
+    for (const char *bad : {"realm bench", "realm bench 65", "realm bench -1", "realm bench x", "realm bench 3 far",
+                            "realm bench off mix", "realm bench 3 mix 4", "realm benchset", "realm benchset ring",
+                            "realm benchset ring 0", "realm benchset ring 301", "realm benchset acts 9",
+                            "realm benchset look 19", "realm benchset look all", "realm benchset post 1",
+                            "realm benchset hair yes", "realm benchset speed 3", "realm benchset cold on now"})
+      assert(parse_request(bad).command == Command::none);
+    // realm display <gen>: Lua wrote coop-realm-display.txt (online/mmo/bodies/display.h); realm view <bits>: bit 0
+    // photo, 1 an SB solo area, 2 inside an interior.
+    r = parse_request("realm display 0");
+    assert(r.command == Command::realm && r.realm == RealmAsk::display && r.map_hash == 0);
+    r = parse_request("realm display 4294967295");
+    assert(r.command == Command::realm && r.realm == RealmAsk::display && r.map_hash == 4294967295u);
+    r = parse_request("realm view 7");
+    assert(r.command == Command::realm && r.realm == RealmAsk::view && r.map_hash == 7);
+    r = parse_request("realm view 0");
+    assert(r.command == Command::realm && r.realm == RealmAsk::view && r.map_hash == 0);
+    for (const char *bad : {"realm display", "realm display -1", "realm display 4294967296", "realm display x",
+                            "realm display 1 2", "realm view", "realm view 8", "realm view on", "realm view 1 2"})
+      assert(parse_request(bad).command == Command::none);
     r = parse_request("realm outfit 010100000003ffff65000000ca0000000000000000000000");
     assert(r.command == Command::realm && r.realm == RealmAsk::outfit && r.text.size() == 24 && r.text[0] == 1 &&
            r.text[1] == 1 && uint8_t(r.text[6]) == 0xff && r.text[8] == 0x65 && uint8_t(r.text[12]) == 0xca);

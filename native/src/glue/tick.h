@@ -13,6 +13,7 @@
 #include "game/boss_rows.h" // Owner
 #include "link/protocol.h"   // Request, State, Vitals, Life
 #include "online/mmo/acts/latest.h" // The realm sender's latest state (realm_latest).
+#include "online/mmo/bodies/table.h" // The realm's body slots (realm_table_write).
 #include "game/slot.h"     // Saves
 #include "game/twins.h"    // Stat
 
@@ -488,14 +489,22 @@ std::string ask_guard(const coop::Request &request);
 // The realm sender (online/mmo/acts/acts_game.inc, DESIGN 6), worker thread. realm_latest: the game thread's latest
 // state of her EVE (position, velocity, state and anim bytes, newest action record), false while it writes or before
 // the first. ask_realm_game: glue/realm.h's realm on and off (the sender runs while the realm is on or its probe
-// runs) and realm probe on|off; returns the line for the log (empty for on and off). realm_game_status: the
-// realm_acts counters line while the probe runs and the realm_outfit line once her outfit was read (outfit.h), each
-// on its own line, no newline at the end; empty for none. realm_game_lines: the probe's log lines since the last call
-// and the sender's fault once.
+// runs), realm probe on|off, realm mirror, realm at when its gun stance changed, the bodies' realm display <gen> and
+// realm view <bits> (online/mmo/bodies/bodies_game.inc); returns the line for the log (empty for on and off).
+// realm_game_status: the realm_acts counters line while the probe runs, the realm_outfit line once her outfit was read
+// (outfit.h) and the realm_bodies line while a body is drawn or asked, each on its own line, no newline at the end;
+// empty for none.
+// realm_game_lines: the probe's log lines since the last call, the sender's fault once and the bodies' fault and
+// refused notify slot once.
 bool realm_latest(coop::mmo::acts::LatestValue &out);
 std::string ask_realm_game(const coop::Request &request);
 std::string realm_game_status();
 std::vector<std::string> realm_game_lines();
+// The realm's bodies (online/mmo/bodies/bodies_game.inc, DESIGN 8.3), worker thread: realm_table_write puts the 256
+// slots of glue/steam.cpp's realm_pass into the game thread's table under its counter; realm_clock_us is the game
+// thread's clock in us, which the slots' times use.
+void realm_table_write(const coop::mmo::bodies::Slots &slots);
+uint64_t realm_clock_us();
 // A complete file: written beside it, then renamed over it (glue/steam.cpp).
 bool write_text(const std::wstring &path, const std::string &bytes);
 // At most about max bytes of a file, shared for delete; exists says whether it opened (glue/tick.cpp). Shared with

@@ -12,22 +12,30 @@
 -- Before the first row each component's mesh, AnimBP class, physics asset, materials, rotation, location and hidden
 -- state are kept. EVE's entry and off write a kept value back on each field that still holds what the swap put: a
 -- value SB wrote since stays. Nothing is kept on disk: a Lua reload leaves the row until SB rebuilds the stage EVE.
--- It never calls characters/size.lua, whose retarget bytes are on the skeleton the worn EVE shares: the stage body
--- shows the row at the scaling of the row worn on the pawn.
+-- The stage body is on the skeleton the worn EVE shares (CH_P_EVE_01_Skeleton). A row with resize=true holds its own
+-- claim on core/skeleton_size.lua (Stage.WHO) while it shows, so it shows at its own size whatever row the pawn wears.
+-- A row without resize, EVE's entry, a failed swap, off and a new stage drop that claim. The worn row's claim
+-- (characters/size.lua's) is another claimant: the bytes stay on while either holds one.
 -- SB rebuilds the stage EVE from her equipment in FUN_141cab890 (build 26123051), which ends with the Blueprint event
 -- NotifyBP_SetupTarget. Its post-hook (o.hook, registered by characters/wiring.lua) runs rebuilt: while a row shows,
 -- each field that SB changed is kept anew, then the row goes on again.
 -- The DLL enters and leaves the stage the way SB's menu does (native/src/characters/stage.h): coop_stage_enter,
--- coop_stage_leave and coop_stage_state, each loaded once through o.native. on enters it, close gives EVE's look back
--- on it then leaves it. A leave answered wait is asked again at each tick until the DLL answers otherwise. While our
--- entry is on, each tick plays the menu show (pose). At its first tick, with the DLL still holding the stage from an
--- earlier Lua load, it leaves: no creator is open in a new Lua load. A leave answered off while our entry was on
--- (the DLL's fault latch) calls o.stuck: SB's own menu, opened and closed, leaves the stage.
+-- coop_stage_leave, coop_stage_state and coop_stage_dress, each loaded once through o.native. on enters it, close
+-- gives EVE's look back on it then leaves it. The DLL's enter hides SB's HUD (and so the SBO entries that are its
+-- children: the chat's and gun mode's) and dresses the stage EVE from her equipment as SB's menu open does; its leave
+-- shows the HUD again. The dressing fires NotifyBP_SetupTarget, so a row shown before the enter is kept over it and the
+-- kept look becomes the dressed one. EVE's entry asks coop_stage_dress again while our entry is on. A leave answered
+-- wait is asked again at each tick until the DLL answers otherwise. While our entry is on, each tick plays the menu
+-- show (pose). Once Menu_Loop starts, the view is pinned on the framing of that moment (see pin). At its first tick,
+-- with the DLL still holding the stage from an earlier Lua load, it leaves: no creator is open in a new Lua load. A leave answered off while our entry was on (the DLL's fault latch) calls o.stuck: SB's
+-- own menu, opened and closed, leaves the stage.
 -- The stage is kept as data, never as an object: the address and the full name of the last one found. Each call
 -- finds it again by name (StaticFindObject, a hash find while it is in memory) and uses it only at that address. A
 -- name that misses walks the objects (FindAllOf) for the stage in the player's world. Two there refuse: the DLL enters
 -- the one SB's tag finds, which Lua cannot tell apart.
 local U=require('core.unreal')
+local Doro=require('core.actors')
+local Skel=require('core.skeleton_size')
 local Roster=require('characters.roster')
 local Wear=require('characters.wear')
 local valid,text=U.valid,U.text
@@ -53,12 +61,29 @@ local FIELDS={'mesh','anim','physics','mats','rotation','location','hidden'}
 -- IsPlayingShow(FName inShowTag) -> bool (thunk 0x1427be0c0, native FUN_1424c0d10: the tag in the playing map +0x650).
 -- PlayShow(FName inShowTag, SBStudioSequenceParameter inLevelSeqParam {bool bBlendCamera}, bool bSamePlayThenStop)
 -- -> bool (thunk 0x1427be2b0, native FUN_1424c0460: false when the stage's show data +0x648 has no such tag).
--- SB passes bBlendCamera false and bSamePlayThenStop true at both call sites.
+-- SB passes bBlendCamera false and bSamePlayThenStop true at both call sites: a show still in the playing map is
+-- stopped (FUN_1424c0910) and played again from its start. The studio Tick (FUN_1424ba860, call at 0x1424ba8a4 to
+-- FUN_1424c0dd0) takes a show out of the map once each of its players is done, so IsPlayingShow answers false after one
+-- pass of Menu_Loop (about 1.55 s) while EVE's idle goes on. SB plays one show per equip page start (FUN_141dbdec0 from
+-- the page's tick FUN_141db2960) and never plays Menu_Loop again while the page stays: so does pose.
+-- The view during the shows is the studio itself: its view switch FUN_1424c3960 keeps the controller's view target
+-- (vtable +0x700, GetViewTarget) in the studio's LastViewTarget +0x424, then calls the controller's SetViewTarget
+-- (vtable +0xdc8) with the studio and the default transition (blend 0, cubic, exponent 2). The studio's camera is its
+-- CineCamera component (BP_Studio_GameMenu pak data: FOV 37.497). Menu_Loop's camera part is the level sequence
+-- UIStudio_Menu_Loop of ResourceTag Camera (UIStudioData_Seq_New); without a new PlayShow it runs its whole path.
+-- So pin, when pose plays Menu_Loop (or first sees it play), spawns a camera actor (core/actors.lua) at the camera
+-- manager's view of that frame with its FOV and makes it the view target with blend 0: the framing of the start of
+-- Menu_Loop holds while EVE's idle goes on. unpin gives the view back to the studio with blend 0 while our camera holds
+-- it, then removes the camera. leave unpins before the DLL's leave: SB's finalizer FUN_1424c6880 then calls
+-- SetViewTarget (+0xdc8) on the studio's LastViewTarget, as after SB's own menu. Build 26123051.
 Stage.SHOWS={'Menu_Start','Menu_Loop'}
+-- The claimant of core/skeleton_size.lua for a row shown with resize=true.
+Stage.WHO='characters.stage'
 -- The DLL's answers (native/src/characters/stage.h Answer): how many of eight arguments it hands back.
 Stage.ANSWERS={'on','entering','busy','missing','off','leaving','wait','idle'}
 Stage.MISSING='no menu stage in this map: it waits for the next map'
 Stage.BUSY='the menu stage is busy: SB is entering or leaving it, try again'
+Stage.WAIT=3 -- s an open from the Online page asks a busy stage again (characters/wiring.lua).
 Stage.NONE='no stage in this map'
 Stage.TWO='two menu stages in this map: it waits for one'
 local REFUSED='the native part refused the menu stage (not the pinned game build, coop off, or after its fault)'
@@ -137,7 +162,9 @@ function Stage.new(o)
     local at -- The address of the stage the kept values belong to.
     local kept,put,shown -- EVE's values before the first row, the values the last swap left, the id shown.
     local hooked,tried=false,nil
-    local posed,started,refused -- The stage pose works on (its address), Menu_Start played on it, PlayShow refused.
+    -- The stage pose works on (its address), Menu_Start played on it, Menu_Loop played or seen on it, PlayShow refused.
+    local posed,started,looped,refused
+    local pin,unpinned -- Doro.spawn's camera while it holds the view; a pin refused on this entry (its why).
     local last,last_at -- The full name (class left out) and address of the stage the last walk found.
     -- The player's world's address, or nil (no player: no filter).
     local function here()
@@ -175,7 +202,26 @@ function Stage.new(o)
         hooked=ok
         if not ok then log('stage: no rebuild hook in this map: '..tostring(e)) end
     end
-    local function forget() at,kept,put,shown=nil,nil,nil,nil end
+    -- The stage's claim on the real size dropped, when it holds one.
+    local function unsize()
+        for _,who in ipairs(Skel.claims()) do
+            if who==Stage.WHO then
+                local ok,line=Skel.release(Stage.WHO)
+                if not ok then log('stage: '..line) end
+                return
+            end
+        end
+    end
+    local function forget()
+        at,kept,put,shown=nil,nil,nil,nil
+        unsize()
+    end
+    -- The real size for row shown on p: claimed with resize=true, else dropped.
+    local function size(row,p)
+        if not row.resize then return unsize() end
+        local ok,line=Skel.claim(Stage.WHO,valid(p.body.SkeletalMesh))
+        log('stage '..row.id..': '..(ok and line or 'real size not on: '..line))
+    end
     -- row on p over kept. Every asset is checked first. A failing call writes kept back on what the swap writes.
     local function swap(p,row)
         local t=target(row,kept)
@@ -209,6 +255,25 @@ function Stage.new(o)
             write(p[k],rec)
         end
     end
+    local exports,said={},{}
+    local entered,retry,ticked=false,false,false -- Our entry is on, a leave waits, the first tick ran.
+    -- The DLL's answer word, or nil and why. A missing export is logged once.
+    local function ask(which)
+        local name='coop_stage_'..which
+        if exports[name]==nil then
+            local f,why
+            if o.native then f,why=o.native(name) end
+            exports[name]=type(f)=='function' and f or false
+            if not exports[name] and not said[name] then
+                said[name]=true
+                log('stage: the native part has no '..name..' ('..tostring(why)..')')
+            end
+        end
+        if not exports[name] then return nil,'the native part has no '..name end
+        local n=select('#',exports[name](0,0,0,0,0,0,0,0))
+        if Stage.ANSWERS[n] then return Stage.ANSWERS[n] end
+        return nil,name..' answered '..n
+    end
     -- EVE's entry and off: her kept look back on the stage.
     function self.off()
         if not kept then return true,'EVE is on the menu stage.' end
@@ -225,9 +290,16 @@ function Stage.new(o)
         else log("stage off: EVE's own look back") end
         return true,'EVE is on the menu stage.'
     end
-    -- The row id on the stage EVE; 'eve' gives her own look back.
+    -- The row id on the stage EVE; 'eve' gives her own look back, then, while our entry is on, SB dresses her again.
     function self.show(id)
-        if id=='eve' then return self.off() end
+        if id=='eve' then
+            local ok,line=self.off()
+            if ok and entered then
+                local a,why=ask('dress')
+                if a~='on' and a~='entering' then log('stage eve: not dressed again: '..tostring(a or why)) end
+            end
+            return ok,line
+        end
         local row=Roster.get(id)
         if not row then return false,'no character '..tostring(id) end
         local s,none=find()
@@ -250,18 +322,62 @@ function Stage.new(o)
         end
         shown=id
         log('stage: '..id..' shown')
+        size(row,p)
         return true,row.name..' is on the menu stage. coop character stage off gives EVE back.'
     end
-    -- After our entry, which runs no SB menu page: Menu_Start, then Menu_Loop each time no show of the two plays.
-    -- Called again while the stage is entered. A refused PlayShow is logged once and not tried again on that stage.
+    -- The view held by our camera at the camera manager's view now (see Stage.SHOWS). A refusal is logged once per entry.
+    local function pin_view(s)
+        if pin or unpinned then return end
+        local ok,why=pcall(function()
+            local pc=assert(U.controller(),'no player controller')
+            local m=assert(valid(pc.PlayerCameraManager),'no camera manager')
+            local at,r=U.value_of(m:GetCameraLocation()),U.value_of(m:GetCameraRotation())
+            local fov=U.value_of(m:GetFOVAngle())
+            local d=Doro.spawn(s:GetWorld(),{X=at.X,Y=at.Y,Z=at.Z},{Pitch=r.Pitch,Yaw=r.Yaw,Roll=r.Roll},{camera=true})
+            pin=d
+            d.mesh:SetFieldOfView(fov)
+            pc:SetViewTargetWithBlend(d.actor,0,0,0,false)
+            log(string.format('stage: view pinned at %.0f %.0f %.0f pitch %.1f yaw %.1f, FOV %.1f',at.X,at.Y,at.Z,r.Pitch,
+                r.Yaw,fov))
+        end)
+        if ok then return end
+        unpinned=tostring(why)
+        log('stage: view not pinned: '..unpinned)
+        if pin then pcall(Doro.remove,pin); pin=nil end
+    end
+    -- Our camera gone; the view back to the stage (the pawn without one) with blend 0 while our camera holds it.
+    local function unpin()
+        local d=pin
+        if not d then return end
+        pin=nil
+        local ok,why=pcall(function()
+            local pc=U.controller()
+            local view=pc and valid(pc:GetViewTarget())
+            if not (view and Doro.same(view,d.path)) then return end
+            pc:SetViewTargetWithBlend(again() or pc:K2_GetPawn(),0,0,0,false)
+        end)
+        if not ok then log('stage: view not given back: '..tostring(why)) end
+        pcall(Doro.remove,d)
+    end
+    -- After our entry, which runs no SB menu page: Menu_Start, then Menu_Loop once Start is over, then nothing more on
+    -- that stage until the next entry: Menu_Loop goes on by itself, a new PlayShow would start it again. Called again
+    -- while the stage is entered. A refused PlayShow is logged once and not tried again on that stage.
     function self.pose()
         local s,none=find()
         if not s then return false,none end
         local addr=U.address(s)
-        if posed~=addr then posed,started,refused=addr,false,nil end
+        if posed~=addr then
+            unpin()
+            posed,started,looped,refused,unpinned=addr,false,false,nil,nil
+        end
         if refused then return false,refused end
+        if looped then return true end
         for _,tag in ipairs(Stage.SHOWS) do
-            if s:IsPlayingShow(FName(tag)) then return true end
+            if s:IsPlayingShow(FName(tag)) then
+                looped=tag==Stage.SHOWS[2]
+                if looped then pin_view(s) end
+                return true
+            end
         end
         local tag=Stage.SHOWS[started and 2 or 1]
         if not s:PlayShow(FName(tag),{bBlendCamera=false},true) then
@@ -269,8 +385,9 @@ function Stage.new(o)
             log('stage: '..refused)
             return false,refused
         end
-        started=true
+        started,looped=true,started
         log('stage: '..tag..' played')
+        if looped then pin_view(s) end
         return true
     end
     -- NotifyBP_SetupTarget's post-hook: SB has just rebuilt the stage EVE. A field that no longer holds what the swap
@@ -295,29 +412,11 @@ function Stage.new(o)
             log('stage: '..id..' not shown again after SB rebuilt the stage: '..why)
         end
     end
-    local exports,said={},{}
-    local entered,retry,ticked=false,false,false -- Our entry is on, a leave waits, the first tick ran.
-    -- The DLL's answer word, or nil and why. A missing export is logged once.
-    local function ask(which)
-        local name='coop_stage_'..which
-        if exports[name]==nil then
-            local f,why
-            if o.native then f,why=o.native(name) end
-            exports[name]=type(f)=='function' and f or false
-            if not exports[name] and not said[name] then
-                said[name]=true
-                log('stage: the native part has no '..name..' ('..tostring(why)..')')
-            end
-        end
-        if not exports[name] then return nil,'the native part has no '..name end
-        local n=select('#',exports[name](0,0,0,0,0,0,0,0))
-        if Stage.ANSWERS[n] then return Stage.ANSWERS[n] end
-        return nil,name..' answered '..n
-    end
-    -- coop character stage on: SB's menu stage entered from the DLL.
+    -- coop character stage on: SB's menu stage entered from the DLL. A new entry plays the menu show from its start.
     function self.enter()
         local a,why=ask('enter')
         if a=='on' or a=='entering' then
+            if not entered then posed=nil end
             entered=true
             log('stage: entered ('..a..')')
             return true,'The menu stage is on. coop character stage off closes it.'
@@ -333,6 +432,7 @@ function Stage.new(o)
     end
     -- The DLL's leave. wait: asked again at each tick.
     function self.leave()
+        unpin()
         local a,why=ask('leave')
         if a=='off' and entered then stuck() end
         retry=a=='wait'
@@ -367,6 +467,7 @@ function Stage.new(o)
             if a=='on' then self.pose()
             elseif a~='entering' then
                 if a=='off' then stuck() end
+                unpin() -- SB's own exit or a map change: SB moved the view itself.
                 entered=false
             end
         end

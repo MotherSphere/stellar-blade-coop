@@ -7,6 +7,7 @@ mod/StellarCoop/Scripts/online/mmo/bodies/clips.lua and shows.lua, native/src/on
 shows_table.h.
 
   python3 -I tools/realm_tables.py tables --listing <dir> [--extra <folder>...] [--skip <folder>...] [--root <dir>]
+  python3 -I tools/realm_tables.py looks [--root <dir>]
 
 The listing holds one eve-extract json file per package at <dir>/<package path>.json (/Game/Art/X/Y gives
 <dir>/Game/Art/X/Y.json). Clips: every AnimSequence under /Game/Art/Character/PC/CH_P_EVE_01/Animation/ and the extra
@@ -21,7 +22,11 @@ package.
 Ids are append-only: clip and show ids start at 16 (0 to 15 are the fixed actions). The ids of the current Lua files
 under --root (the repository by default) are kept. A name met for the first time gets the next id, new names in
 package path order. A row whose name is gone from the listing stays as it was. A name found at two paths is refused:
-exit 1, both paths on stderr. Only names, paths, times and numbers are written."""
+exit 1, both paths on stderr. Only names, paths, times and numbers are written.
+
+looks writes mod/StellarCoop/Scripts/online/mmo/bodies/looks.lua: online.mmo's copy of the drawing fields of
+characters/roster.lua's rows (read with lua5.4 from this repository), keyed by each row's look. A row's hair gives
+hair (its mesh), hair_anim, rotation and location."""
 import argparse
 import json
 import re
@@ -376,6 +381,52 @@ def tables(args):
           + f' keys in {sum(bool(r["keys"]) for r in shows)} shows, {len(assets)} asset paths, {len(sockets)} sockets')
 
 
+# lua5.4 loads the roster and prints each row's drawing fields as JSON (paths are plain ASCII).
+LOOKS_DUMP = r"""
+package.path='mod/StellarCoop/Scripts/?.lua;'..package.path
+""" + DUMP.replace("io.write(j(dofile(arg[1])))", "") + r"""
+local R=require('characters.roster')
+local out={}
+for _,id in ipairs(R.list) do
+    local r=R.get(id)
+    local h=r.hair or {}
+    out[#out+1]={look=r.look,body=r.body,face=r.face,hair=h.mesh,hair_anim=h.anim,physics=r.physics,
+        materials=r.materials,resize=r.resize==true,hide_face=r.hide_face==true,hide_hair=r.hide_hair==true,
+        rotation=h.rotation,location=h.location}
+end
+io.write(j(out))
+"""
+LOOK_FIELDS = ('body', 'face', 'hair', 'hair_anim', 'physics', 'materials', 'resize', 'hide_face', 'hide_hair',
+               'rotation', 'location')
+
+
+def lua_value(v):
+    if isinstance(v, bool): return 'true' if v else 'false'
+    if isinstance(v, (int, float)): return str(int(v)) if float(v).is_integer() else repr(float(v))
+    if isinstance(v, str): return lua_str(v)
+    if isinstance(v, list): return '{' + ','.join(lua_value(x) for x in v) + '}'
+    return '{' + ','.join(f'{k}={lua_value(v[k])}' for k in sorted(v)) + '}'
+
+
+def looks(args):
+    done = subprocess.run(['lua5.4', '-'], input=LOOKS_DUMP, cwd=ROOT, capture_output=True, text=True)
+    if done.returncode: sys.exit(f'realm_tables: the roster did not load: {done.stderr}')
+    rows = sorted(json.loads(done.stdout), key=lambda r: r['look'])
+    looks_seen = [r['look'] for r in rows]
+    if len(set(looks_seen)) != len(looks_seen): sys.exit('realm_tables: two roster rows share a look')
+    head = ''.join(f'-- {h}\n' for h in HEAD[:3])
+    body = [head, '-- Written by tools/realm_tables.py looks from characters/roster.lua. Do not edit by hand.\n',
+            "-- online.mmo's copy of the roster's drawing fields, keyed by look (DESIGN 10.2).\n", 'return {\n']
+    for r in rows:
+        fields = ','.join(f'{k}={lua_value(r[k])}' for k in LOOK_FIELDS if r.get(k) is not None)
+        body.append(f'[{r["look"]}]={{{fields}}},\n')
+    body.append('}\n')
+    out = Path(args.root) / LUA_DIR / 'looks.lua'
+    out.parent.mkdir(parents=True, exist_ok=True)
+    out.write_text(''.join(body))
+    print(f'realm_tables: {len(rows)} looks')
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__.split('\n')[0])
     sub = parser.add_subparsers(dest='command', required=True)
@@ -384,8 +435,11 @@ def main():
     t.add_argument('--extra', action='append', default=[], help='one more folder of clips or shows')
     t.add_argument('--skip', action='append', default=[], help='a folder or package left out')
     t.add_argument('--root', default=str(ROOT), help='where the tables are read and written (the repository)')
+    k = sub.add_parser('looks', help="looks.lua from characters/roster.lua")
+    k.add_argument('--root', default=str(ROOT), help='where looks.lua is written (the repository)')
     args = parser.parse_args()
     if args.command == 'tables': tables(args)
+    if args.command == 'looks': looks(args)
 
 
 if __name__ == '__main__':

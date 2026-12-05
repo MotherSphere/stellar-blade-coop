@@ -1,8 +1,8 @@
 // Copyright (C) 2026 MotherSphere and the Stellar Blade Online contributors
 // SPDX-License-Identifier: LicenseRef-SBO-1.0-or-later
 // SBO License 1.0 or later, in LICENSE and at github.com/MotherSphere/stellar-blade-coop; NOTICE adds a permission.
-// online/mmo/acts/latest.h: a reader never sees half a write while a writer thread publishes, an odd counter is
-// refused, and the velocity comes from samples at least 100 ms apart.
+// online/mmo/acts/latest.h: a reader never sees half a write while a writer thread publishes. An odd counter and a
+// block never written are refused. The velocity comes from samples at least 100 ms apart.
 #include "online/mmo/acts/latest.h"
 
 #include <cassert>
@@ -35,6 +35,12 @@ int main() {
     writer.join();
     LatestValue last;
     assert(read(l, last) && last.x == 200000 && seen > 0);
+  }
+  { // none_before_the_first: a block never written gives no read (the mirror never stands at 0, 0, 0).
+    Latest l;
+    LatestValue out;
+    out.x = 3;
+    assert(!read(l, out) && out.x == 3);
   }
   { // odd_seq_refused
     Latest l;

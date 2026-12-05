@@ -174,20 +174,62 @@ for _,bad in ipairs({-1,4294967296,1.5,'3',nil}) do
     assert(not ok and why_look==Mmo.LOOK_BAD)
 end
 assert(#asks==3)
--- coop realm spike [speed|off]: the word reaches online/mmo/bodies/spike.lua with its argument, nothing asked.
-local spiked={}
+-- coop realm spike is gone with the realm bodies (S6): the word is refused with the use line. Each tick ends with
+-- the realm bodies' pass (o.bodies).
+local passes=0
 local ms=Mmo.new({ask=function(l) asks[#asks+1]=l return true end,status=function() return '' end,
-    spike=function(arg) spiked[#spiked+1]=arg or '-' return true,'spiked' end})
+    her=function() return nil end,map_of=function() end,bodies=function() passes=passes+1 end})
 asks={}
-assert(select(2,ms.command('spike'))=='spiked' and ms.command('spike','300') and ms.command('spike','off'))
-assert(spiked[1]=='-' and spiked[2]=='300' and spiked[3]=='off' and #asks==0)
+local ok_spike,why_spike=ms.command('spike')
+assert(not ok_spike and why_spike==Mmo.USE and not ms.command('spike','300') and #asks==0)
+ms.tick()
+ms.tick()
+assert(passes==2,'the bodies pass runs at each tick: '..passes)
 
 -- The realm sender: coop realm probe on|off; each new realm_outfit gen sends one realm outfit <hex> (acts/items.lua's
--- record, the ItemTable read through o.item_rows), the same gen none; realm at's three extra words from o.at_state.
+-- record, the ItemTable read through o.item_rows), the same gen none; realm at's three extra words: the state bits and
+-- the stance from o.at_state, the newest gun shot from o.shot as <clip id>,<ms since> once, then -.
 asks={}
 assert(select(2,m.command('probe','on'))=='realm probe on' and asks[1]=='realm probe on')
 assert(m.command('probe','off') and asks[2]=='realm probe off')
 assert(not m.command('probe') and not m.command('probe','maybe') and #asks==2)
+-- coop realm mirror <0-18>|off: the mirror slot's look (online/mmo/bodies/feed.h) asked of the native part.
+asks={}
+assert(select(2,m.command('mirror','3'))=='realm mirror 3' and asks[1]=='realm mirror 3')
+assert(m.command('mirror','0') and m.command('mirror','18') and m.command('mirror','off'))
+assert(asks[2]=='realm mirror 0' and asks[3]=='realm mirror 18' and asks[4]=='realm mirror off')
+for _,bad in ipairs({'19','-1','x','on','1.5',''}) do
+    local ok,why_mirror=m.command('mirror',bad)
+    assert(not ok and why_mirror==Mmo.USE,bad)
+end
+assert(not m.command('mirror') and #asks==4)
+-- coop realm bench and benchset (DESIGN 13): through commands.lua's third word (main/input.lua passes coop and 7
+-- words) to the native part; post, hair, springs and cold to the bodies' pass (o.bench), sounds the native part's
+-- alone; bench off sets every switch back on.
+do
+    local benched={}
+    local mb=Mmo.new({ask=function(l) asks[#asks+1]=l return true end,status=function() return '' end,
+        her=function() return nil end,map_of=function() end,bench=function(s) benched[#benched+1]=s end})
+    local c=require('online.mmo.commands').new({realm=mb})
+    asks={}
+    assert(select(2,c.realm('bench','32','mix'))=='realm bench 32 mix' and asks[1]=='realm bench 32 mix')
+    assert(select(2,c.realm('benchset','ring','40'))=='realm benchset ring 40' and asks[2]=='realm benchset ring 40')
+    assert(#benched==0,'ring is the native part\'s')
+    assert(c.realm('bench','0') and asks[3]=='realm bench 0' and c.realm('bench','64','simple'))
+    assert(c.realm('benchset','look','mix') and c.realm('benchset','acts','8') and c.realm('benchset','sounds','off'))
+    assert(#benched==0 and asks[7]=='realm benchset sounds off')
+    assert(c.realm('benchset','post','off') and benched[1].post==false and benched[1].hair==nil)
+    assert(c.realm('benchset','springs','off') and benched[2].post==false and benched[2].springs==false)
+    assert(c.realm('benchset','cold','on') and benched[3].cold==true)
+    assert(c.realm('bench','off') and asks[#asks]=='realm bench off' and next(benched[4])==nil)
+    local n=#asks
+    for _,bad in ipairs({{'bench'},{'bench','65'},{'bench','-1'},{'bench','3','far'},{'bench','off','mix'},
+        {'benchset'},{'benchset','ring'},{'benchset','ring','0'},{'benchset','ring','301'},{'benchset','acts','9'},
+        {'benchset','look','19'},{'benchset','post','1'},{'benchset','speed','3'},{'mirror','3','4'}}) do
+        assert(not c.realm(bad[1],bad[2],bad[3]),table.concat(bad,' '))
+    end
+    assert(#asks==n and #benched==4)
+end
 local fl=Rule.read_outfit('realm=off signin=1\nrealm_outfit gen=3 suit=A hair=B ear=- face=- colours=0,3,-1,300 '
     ..'pony=1 player=1\n')
 assert(fl.gen==3 and fl.suit=='A' and fl.hair=='B' and fl.ear=='-' and fl.colours[3]==-1 and fl.colours[4]==300 and
@@ -197,7 +239,8 @@ local rows=0
 local f=Mmo.new({ask=function(l) asks[#asks+1]=l return true end,status=function() return status end,
     her=function() return map and eve or nil end,map_of=function() return map end,
     place=function() return 100.4,-200.6,3000,-90 end,tell=function() end,log=function() end,
-    item_rows=function() rows=rows+1 return {A=101,B=202} end,at_state=function() return 36,1,'512,700' end})
+    item_rows=function() rows=rows+1 return {A=101,B=202} end,at_state=function() return 36,1 end,
+    shot=function() return 512,1.0 end,clock=function() return 1.7 end})
 asks={}
 map=nil
 status='realm=off signin=1\nrealm_outfit gen=1 suit=A hair=B ear=- face=- colours=0,3,255,300 pony=1 player=1'
@@ -213,4 +256,20 @@ status='realm=on joined=1 map=77c240fe r=77c240fe ch=2 n=0 rtt=0 mid=0 far=0 err
 asks={}
 f.tick()
 assert(#asks==1 and asks[1]=='realm at 100 -201 3000 270 36 1 512,700') -- The native part holds this map.
+-- A shot of clip id 400 seen 120 ms before the realm at: sent once with its wait, then -; a wait past 65535 ms
+-- saturates (the native part keeps no start for it).
+local shot,clock_now={400,5.0},5.12
+local g=Mmo.new({ask=function(l) asks[#asks+1]=l return true end,status=function() return status end,
+    her=function() return eve end,map_of=function() return map end,
+    place=function() return 100.4,-200.6,3000,-90 end,tell=function() end,log=function() end,
+    item_rows=function() return {} end,at_state=function() return 0,1 end,
+    shot=function() local s=shot; shot=nil; if s then return s[1],s[2] end end,clock=function() return clock_now end})
+asks={}
+g.tick()
+assert(asks[#asks]=='realm at 100 -201 3000 270 0 1 400,120','the shot: '..tostring(asks[#asks]))
+g.tick()
+assert(asks[#asks]=='realm at 100 -201 3000 270 0 1 -','the shot is sent once: '..tostring(asks[#asks]))
+shot,clock_now={1823,1.0},80.0
+g.tick()
+assert(asks[#asks]=='realm at 100 -201 3000 270 0 1 1823,65535')
 print('online.mmo mmo_test ok')

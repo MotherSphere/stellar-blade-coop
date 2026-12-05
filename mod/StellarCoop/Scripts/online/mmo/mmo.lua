@@ -10,17 +10,28 @@
 -- line (online/mmo/character.h): the character creator's calls. look(n) gives the native part the worn character's
 -- look for the realm wire (0 for EVE; online/mmo/session.h). The join, the UDP session and the clock are
 -- native (online/mmo/, glue/realm.h). The realm sender (online/mmo/acts/): each new realm_outfit line of the native
--- part goes back as realm outfit <hex> (acts/items.lua's record), realm at carries Lua's state bits, the gun stance and
--- the newest shot when o.at_state gives them, and coop realm probe on|off asks the sender's probe log. coop realm
--- spike goes to online/mmo/bodies/spike.lua.
+-- part goes back as realm outfit <hex> (acts/items.lua's record). realm at carries Lua's state bits and the gun stance
+-- when o.at_state gives them, with the newest gun shot o.shot hands over once as <clip id>,<ms since> (- for none, a
+-- wait over 65535 ms as 65535: no shot for the native part). coop realm probe on|off asks the sender's probe log. coop
+-- realm mirror <0-18>|off asks the mirror slot (online/mmo/bodies/feed.h: her own sender drawn 3 m to her right in that
+-- look). coop realm bench <0-64> [full|simple|mix]|off and benchset <word> <value> ask the body bench (online/mmo/
+-- bodies/bench.h, DESIGN 13): ring 1-300, acts 0-8, look 0-18|mix, post, hair, springs, sounds and cold on|off, each
+-- kept until bench off; o.bench(switches) hands post, hair, springs and cold to the bodies' pass ({post=false, ...},
+-- {} at bench off). At the end of each tick o.bodies() runs the realm bodies' pass (online/mmo/bodies/bodies.lua).
 -- o: ask(line) -> ok, why; status() -> the native status text; her() -> EVE or nil; map_of(eve); place(eve) -> x, y,
 -- z (cm), yaw (degrees); tell(fn(words) -> text); log(line); item_rows() -> {ItemTable row name = Id} (raises when
--- unread); at_state() -> state bits, stance (0|1), shot ('-' or '<id>,<ms>'), or nil for the four-word realm at;
--- spike(arg) -> ok, text.
+-- unread); at_state() -> state bits, stance (0|1), or nil for the four-word realm at; shot() -> the newest shot's clip
+-- id and the clock it was seen at, or nil (online/mmo/bodies/frame.lua's take_shot); clock() -> seconds (os.clock by
+-- default); bodies() (optional); bench(switches) (optional).
 local Rule=require('online.mmo.rule')
 local Items=require('online.mmo.acts.items')
 local Mmo={}
-Mmo.USE='Use: coop realm [on|off|status|with <steamid>|with off|probe on|probe off|spike [speed|off]]'
+Mmo.USE='Use: coop realm [on|off|status|with <steamid>|with off|probe on|probe off|mirror <0-18>|mirror off|'
+    ..'bench <0-64> [full|simple|mix]|bench off|benchset <word> <value>]'
+Mmo.BENCH_USE='Use: coop realm benchset ring <1-300>|acts <0-8>|look <0-18|mix>|post|hair|springs|sounds|cold <on|off>'
+-- benchset's number words: their lowest and highest values.
+local BENCH_NUMBERS={ring={1,300},acts={0,8},look={0,18}}
+local BENCH_SWITCHES={post=true,hair=true,springs=true,sounds=true,cold=true}
 Mmo.REFUSED='realm on: the shared world needs the SBO sign-in of the local test build'
 Mmo.NAME_REFUSED='coop name: SBO names need the SBO sign-in of the local test build'
 Mmo.NAME_BYTES=48 -- api.md: at most 48 bytes of UTF-8.
@@ -62,9 +73,18 @@ function Mmo.new(o)
             if x then
                 local at=string.format('realm at %d %d %d %d',math.floor(x+0.5),math.floor(y+0.5),math.floor(z+0.5),
                     Rule.yaw(yaw))
-                local st,stance,shot
-                if o.at_state then st,stance,shot=o.at_state() end
-                if st then at=string.format('%s %d %d %s',at,st,stance,shot) end
+                local st,stance
+                if o.at_state then st,stance=o.at_state() end
+                if st then
+                    local id,seen
+                    if o.shot then id,seen=o.shot() end
+                    local shot='-'
+                    if id then
+                        local ms=math.floor(((o.clock or os.clock)()-seen)*1000+0.5)
+                        shot=string.format('%d,%d',id,math.max(0,math.min(65535,ms)))
+                    end
+                    at=string.format('%s %d %d %s',at,st,stance,shot)
+                end
                 o.ask(at)
             end
         end
@@ -86,6 +106,7 @@ function Mmo.new(o)
                 end)
             end
         end
+        if o.bodies then o.bodies() end
     end
     -- coop name: her SBO name asked; coop name <pseudo>: checked, then set. Its answer comes as a notice.
     function self.name(text)
@@ -149,8 +170,39 @@ function Mmo.new(o)
             return ok==true,nil
         end}}}
     end
-    function self.command(sub,arg)
-        if sub=='spike' then return o.spike(arg) end
+    local switches={} -- The bench's post, hair, springs and cold, false for off.
+    local function bench_switches()
+        if o.bench then o.bench({post=switches.post,hair=switches.hair,springs=switches.springs,cold=switches.cold}) end
+    end
+    function self.command(sub,arg,extra)
+        if sub=='bench' then
+            local n=arg and arg:match('^%d+$') and tonumber(arg)
+            local fine=arg=='off' and extra==nil or n and n<=64 and (extra==nil or extra=='full' or extra=='simple'
+                or extra=='mix')
+            if not fine then return false,Mmo.USE end
+            local line='realm bench '..arg..(extra and ' '..extra or '')
+            local ok,why=o.ask(line)
+            if ok and arg=='off' then
+                switches={}
+                bench_switches()
+            end
+            return ok,ok and line or why
+        end
+        if sub=='benchset' then
+            local range=BENCH_NUMBERS[arg]
+            local v=extra and extra:match('^%d+$') and tonumber(extra)
+            local fine=range and (v and v>=range[1] and v<=range[2] or arg=='look' and extra=='mix')
+                or BENCH_SWITCHES[arg] and (extra=='on' or extra=='off')
+            if not fine then return false,Mmo.BENCH_USE end
+            local line='realm benchset '..arg..' '..extra
+            local ok,why=o.ask(line)
+            if ok and BENCH_SWITCHES[arg] and arg~='sounds' then -- Sounds are the native part's alone.
+                switches[arg]=extra=='on'
+                bench_switches()
+            end
+            return ok,ok and line or why
+        end
+        if extra~=nil then return false,Mmo.USE end
         if sub=='with' then -- A member bot's SteamID listed in her join, or none: the one-PC group test.
             if arg~='off' and not (arg and arg:match('^%d+$') and #arg==17) then return false,Mmo.USE end
             local ok,why=o.ask('realm with '..arg)
@@ -160,6 +212,13 @@ function Mmo.new(o)
             if arg~='on' and arg~='off' then return false,Mmo.USE end
             local ok,why=o.ask('realm probe '..arg)
             return ok,ok and ('realm probe '..arg) or why
+        end
+        if sub=='mirror' then -- The mirror slot's look: 0 EVE in her outfit, 1 to 18 a roster body (test B).
+            local look=arg and arg:match('^%d+$') and tonumber(arg)
+            if arg~='off' and not (look and look<=18) then return false,Mmo.USE end
+            local line='realm mirror '..(arg=='off' and 'off' or string.format('%d',look))
+            local ok,why=o.ask(line)
+            return ok,ok and line or why
         end
         if arg~=nil then return false,Mmo.USE end
         if sub=='on' or sub=='off' then

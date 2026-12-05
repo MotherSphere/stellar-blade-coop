@@ -2851,12 +2851,11 @@ function EquipPage.new(o)
             -- press. Our copies carry none of SB's tile delegates (FUN_141dd08a0 binds them by name to
             -- WB_Equip_LookButton1..7 only [Ghidra 26123051]); SB acted on its focused tile: its 'OnDefocused' refill
             -- (FUN_141dd1d00, read in S5 at the reshow in pass()).
-            local sb_tile=not salon.shown() and buttons.sb_hovered and buttons.sb_hovered()
             -- SB's list that shows after this click (CLICK_FOCUS s at most) takes the focus (the pass). Not gated
             -- on sb_hovered: SB's tiles read no hover either (game check of 09586557, 12:27:47: the Esc after a click
             -- on the Nano Suit tile did nothing and no focus line was logged).
             if not salon.shown() then sb_click={at=clicked,n=0} end
-            if not sb_tile and not salon.shown() and not sb_list_shown() then click_at={at=clicked,x=px,y=py} end
+            if not salon.shown() and not sb_list_shown() then click_at={at=clicked,x=px,y=py} end
         end
         if hovered then
             -- SB's own button took the click too and opened its list: no region page over it.
@@ -3334,9 +3333,15 @@ function EquipPage.new(o)
                 local moved=ca.x and px and py and math.abs(px-ca.x)+math.abs(py-ca.y)>=require('closet.equip.camera').DRAG
                 if #stack>0 or moved or clock()-ca.at>EquipPage.CLICK_FOCUS then click_at=nil
                 elseif hov then
-                    click_at,clicked=nil,nil
-                    if sb_list_shown() then sb_took(' on '..hov)
-                    else log('equip: '..hov..' hovered after the click: opened'); open_region(hov) end
+                    click_at=nil
+                    -- SB's tile under the mouse: the click was SB's. Measured in game (5 Dec 2026, 'f_input 504.0' to
+                    -- 741 ms on each grid click on none of ours): sb_hovered walks SB's whole grid, so it is read
+                    -- here, when one of ours shows the hover, not at every click.
+                    if not (buttons.sb_hovered and buttons.sb_hovered()) then
+                        clicked=nil
+                        if sb_list_shown() then sb_took(' on '..hov)
+                        else log('equip: '..hov..' hovered after the click: opened'); open_region(hov) end
+                    end
                 end
             end
             -- Game check of 70ba5632: a click on SB's own tile opened SB's list with the keys' focus left on the

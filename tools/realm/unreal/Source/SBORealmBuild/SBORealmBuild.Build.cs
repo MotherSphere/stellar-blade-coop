@@ -10,6 +10,7 @@ public class SBORealmBuild : ModuleRules
 	{
 		PCHUsage = PCHUsageMode.UseExplicitOrSharedPCHs;
 		PrivateDependencyModuleNames.AddRange(new string[] {
-			"Core", "CoreUObject", "Engine", "UnrealEd", "BlueprintGraph", "AnimGraph", "AnimGraphRuntime" });
+			"Core", "CoreUObject", "Engine", "UnrealEd", "BlueprintGraph", "AnimGraph", "AnimGraphRuntime",
+			"KawaiiPhysics" }); // The KawaiiPhysics plugin in the work project only (tools/realm/README.md).
 	}
 }

@@ -35,7 +35,7 @@ The Lua tests (`vehicles/bike/`: `drive`, `drive_model`, `fetch`, `model`, `off`
 `frame_guide`, `hints`, `icons`, `layout`, `list`, `page`, `page_model`, `region_list`, `rows`, `salon`, `sb_tile`,
 `studio`; `cutmenus/`: `devmenu`, `mailbox`, `off`; `cutmenus/ui/`: `devmenu`; `story/scenes/`:
 `lines`, `off`, `scene`; `fight/enemies/`: `off`, `spectate`, `wiring`, `wiring_notices`;
-`online/auth/`: `auth`, `off`; `online/mmo/`: `hash`, `mmo`, `off`; `online/mmo/bodies/`: `spike`;
+`online/auth/`: `auth`, `off`; `online/mmo/`: `hash`, `mmo`, `off`; `online/mmo/bodies/`: `bodies`, `frame`, `load`, `outfit`, `ponytail`;
 `online/group/`: `group`, `off`, `region_tabs`, `travel`; `online/lobby/`: `arrival`, `commands`,
 `halls_rows`, `off`, `sbo`, `wiring`; `online/lobby/ui/`: `lobby`, `lobby_model`; `main/`: `bike`, `boot`, `collide`,
 `fishing`, `guide`, `gun`, `idle`, `input`, `keep`, `loader`, `match`, `menu`, `pass`, `photohunt`, `race_match`,
@@ -66,7 +66,7 @@ The Lua tests (`vehicles/bike/`: `drive`, `drive_model`, `fetch`, `model`, `off`
 `rows`, `shop_model`, `wheel`; `ui/text/`: `culture`;
 `world/objects/`: `off`, `wiring`; `world/teamshop/`: `off`, `shop`; `world/xionlift/`: `lift`, `off`, `spot`, `wiring`,
 `xionlift`;
-`fight/gunmode/`: `aimrot`, `cost`, `dpad`, `engine`, `g1_gates`, `helpers`, `ik_pin`, `input_memo`, `laser`, `morph`,
+`fight/gunmode/`: `aimrot`, `cost`, `dpad`, `engine`, `g1_gates`, `gunshot`, `helpers`, `ik_pin`, `input_memo`, `laser`, `morph`,
 `nikke`, `off`, `release`, `rifle_frame`, `state`, `stock`, `stop`, `texts`, `v4_rules`)
 run the scripts, with fake UE4SS objects for those that call the engine. In the capture test, any write to the fake EVE
 fails the test. The `main/` tests load `main/fixture.lua` first, with UE4SS stubbed for `main.lua`. Each module's
@@ -161,6 +161,8 @@ fails the test. The `main/` tests load `main/fixture.lua` first, with UE4SS stub
   clip by rifle pitch, the recoil, the hip-fire turn, the comeback after an interaction, the chest turn's ease back (a
   zero turn given back as the same table) and gun mode's own shots, one round each. The player's reload keeps the
   magazine's rounds and tops it up from the spares;
+- `fight/gunmode/gunshot_test` covers the `gunshot` export online.mmo reads: a round of the game's own aim, a shot of
+  gun mode's own fire and a reload each raise the count by 1 and name their clip. The count stays across rifle outs;
 - `fight/gunmode/aimrot_test`, `ik_pin_test`, `morph_test`, `rifle_frame_test`, `laser_test`, `input_memo_test` and
   `g1_gates_test` cover the chest-turn loop, the v4 left-hand pin, the rifle's arrival and departure timing, the
   rifle's frame and its morph scale, the laser's start (0.12 s on target, 0.6 s off it, the rifle not turned on the
@@ -425,7 +427,8 @@ fails the test. The `main/` tests load `main/fixture.lua` first, with UE4SS stub
   is not proven; a held object whose full name changed dropped and found again; a path missing on this PC logged once
   and never looked up again; a path asked after it settled waits again; off for the Lua load on `keep=fault`, on an
   `engine=off` line (another build, an engine fault, `coop_off`) with its reason alone in the log line and after 40
-  passes with no progress; 128 paths at most; `LoadAsset` and `StaticFindObject` never called; `main/keep_test` the
+  passes with no progress; the roots `/Game/`, `/Engine/` and `/SkyCreatorPlugin/` only; 200 paths all kept, 256 at
+  most; `LoadAsset` and `StaticFindObject` never called; `main/keep_test` the
   keep set up by `main.lua` with the link, `coop-keep.txt` written by the 250 ms pass and the pass that turns it off
   after `coop off`. It also reads `kMaxPaths` in `game/keep.h` and checks that `Keep.MAX` is the same. The paths the
   modules want while `main.lua` builds them fit in it, with no path refused. Most modules are fakes in
@@ -1412,15 +1415,20 @@ stays in memory, never the server's. Run it again only to change a vector.
 ### SBO shared world
 
 The headers of `native/src/online/mmo/` ([SBO shared world](../online/mmo.md)), written from SBO-Server's
-`docs/relay.md`, realm wire revision 1.
+`docs/relay.md`, realm wire revision 4.
 
 - `online_mmo_wire_test`: the header and nonce of `docs/relay.md`'s two test vectors, the size of each message the
   game sends, every relay message read back, each rule that drops a whole datagram, the replay window and the wrap of
-  u16 numbers (`wire.h`);
+  u16 numbers; the revision 4 byte vectors of SBO-Server's `world/tests/wire_test.cpp`, the viewer's range rules on
+  mid and far entries and on the outfit record, the batch caps 38 and 119 (`wire.h`);
 - `online_mmo_session_test`: hellos every 500 ms and the end after 10, presence 10 a second and never before a place,
   ping every 2 s, the ack of a rel, rel numbers in order only, the roster, mid and far sets by tick, chat and notice
-  lines with no full SteamID, the clock sample of the lowest rtt, 15 s of silence, the relay's bye and our leave
-  (`session.h`);
+  lines with no full SteamID, the clock sample of the lowest rtt, 15 s of silence, the relay's bye and our leave; the
+  newest aseq per slot with its wrap, its resets (another SteamID, `roster_remove`, a mid re-entry) and none for the
+  same SteamID, the elapsed math, entries the range rules drop, a malformed outfit kept as version 1 and zeros, look
+  and outfit per slot, the aseq gap count, one profile a second counted from the last one's ack, her presence from the
+  latest state with Lua's bits, the stance and gun shots under one aseq (`Mine`), a mid to far to mid flip that keeps
+  who (`session.h`);
 - `online_mmo_join_test`: the join body, every answer of `docs/relay.md`, a 200 whose seat breaks a rule, the action
   and notice of each answer, the backoff, at most 8 joins in 60 s, each end of a session, the 60 s grace, a map change
   and the status line (`join.h`);
@@ -1889,8 +1897,8 @@ vectors, a flipped tag bit, another session and the other direction refused, the
   fake action map (each state kept and put back, an absent name back as on, a name SB changed during the ride left as SB
   set it, a name the game never made skipped, a controller gone, a fault in the middle of turning it on, a fault), the
   words packed for the worker and the status line, the ride plays' clip lookups and the log lines;
-- `game_keep_test`: the keep (`game/keep.h`): the path rule (object and class paths under `/Game/` and `/Engine/`),
-  its list of paths each asked once, at most 128, the batches and the counts, the lines of `coop-keep.txt` (70 at
+- `game_keep_test`: the keep (`game/keep.h`): the path rule (object and class paths under `/Game/`, `/Engine/` and
+  `/SkyCreatorPlugin/`, nothing else), its list of paths each asked once, 200 all kept, at most 256, the batches and the counts, the lines of `coop-keep.txt` (70 at
   once, the same text again adding nothing, a bad line counted) and the status field;
 - `game_theater_test`: SB's theater read (`game/theater.h`) over fake memory: no theater, one loading its first take,
   one playing with its sequence named, another listener or none, a finished one, another image base; the field's text;
@@ -2169,7 +2177,8 @@ vectors, a flipped tag bit, another session and the other direction refused, the
   uninstall without and with the mod folder (the pak first, each into its own backup folder), all of them leaving the
   rest of `~mods` and `LogicMods` alone. Its `--realm-pak` part: the three `zSBO_Realm_P` files into
   `~mods/SBORealm` alone or beside `--pak`, the backup of the ones they replace, a folder without one of them refused
-  before the tests, `--pak` that leaves the realm set alone, `--zip` and `--uninstall` refused with it.
+  before the tests, `--pak` that leaves the realm set alone, `--uninstall` refused with it, the zip that holds the
+  three files at `SB/Content/Paks/~mods/SBORealm/` with the mod's entries unchanged.
   `--uninstall` backs up and removes the realm set too. Its `--ue4ss` part: SBO's UE4SS package over a 1.3 install (the backup, the
   signature scripts the package lacks and `Changelog.md` removed, the player's ConsoleEnablerMod replaced after its
   backup, the player's `mods.txt` and other mods kept), into

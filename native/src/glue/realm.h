@@ -25,6 +25,7 @@
 #include "glue/realm_crypt.h" // RealmCipher
 #include "glue/tick.h"        // ask_realm_game, realm_game_status, realm_game_lines (online/mmo/acts/)
 #include "online/mmo/acts/outfit.h" // OutfitRecord
+#include "online/mmo/bodies/bench.h" // BenchSettings, set
 #include "online/mmo/character.h"
 #include "online/mmo/join.h"
 #include "online/mmo/name.h"
@@ -179,15 +180,15 @@ public:
   };
 
   // realm at's extra words, as Lua last sent them (zero for the four-word line): Lua's state bits, the gun stance, the
-  // newest shot's clip id (0 for none) and its ms since.
-  struct AtExtra {
-    uint8_t state = 0;
-    bool stance = false;
-    uint16_t shot_id = 0, shot_ms = 0;
-  };
-  const AtExtra &at_extra() const { return at_extra_; }
+  // newest shot's clip id (0 for none) and its start on the game thread's clock. Merged into presence (session.h's
+  // Mine).
+  const coop::mmo::AtExtra &at_extra() const { return at_extra_; }
   // Her outfit record, as realm outfit last sent it.
   const coop::mmo::acts::OutfitRecord &outfit() const { return outfit_; }
+  // The mirror slot's look as realm mirror last sent it (online/mmo/bodies/feed.h), kRealmMirrorOff for none.
+  uint32_t mirror() const { return mirror_; }
+  // The body bench's settings as realm bench and realm benchset last set them (online/mmo/bodies/bench.h).
+  const coop::mmo::bodies::BenchSettings &bench() const { return bench_; }
 
   // Lua's realm request; the log line, "" for none.
   std::string request(const coop::Request &r, uint64_t now_ms) {
@@ -225,6 +226,7 @@ public:
                                // carries it (online/mmo/session.h).
       look_ = r.map_hash;
       session_.look(look_);
+      session_.outfit(worn());
       return "realm look " + std::to_string(look_);
     case coop::RealmAsk::probe: // The sender's probe log (online/mmo/acts/acts_game.inc).
       return coop::pose::ask_realm_game(r);
@@ -232,8 +234,33 @@ public:
       std::array<uint8_t, 24> bytes{};
       std::memcpy(bytes.data(), r.text.data(), std::min(r.text.size(), bytes.size()));
       outfit_.set(bytes);
+      session_.outfit(worn());
       return "realm outfit " + std::to_string(outfit_.gen);
     }
+    case coop::RealmAsk::mirror: // Her own sender drawn in the mirror slot, with or without a session: the sender runs.
+      mirror_ = r.map_hash;
+      if (const std::string refused = coop::pose::ask_realm_game(r); !refused.empty())
+        return refused; // After coop off nothing draws.
+      return mirror_ == coop::kRealmMirrorOff ? "realm mirror off" : "realm mirror " + std::to_string(mirror_);
+    case coop::RealmAsk::bench: // The body bench (online/mmo/bodies/bench.h): fake bodies in slots 192 to 255, drawn
+    case coop::RealmAsk::benchset: { // with or without a session; the game thread keeps its line and sounds off.
+      if (const std::string refused = coop::pose::ask_realm_game(r); !refused.empty())
+        return refused; // After coop off nothing draws.
+      if (r.realm == coop::RealmAsk::benchset) {
+        coop::mmo::bodies::set(bench_, r.text, r.map_hash); // The parse checked each word's range.
+        return "realm benchset " + r.text + " " + std::to_string(r.map_hash);
+      }
+      if (r.map_hash == coop::kRealmBenchOff) {
+        bench_ = coop::mmo::bodies::BenchSettings(); // Every setting back to its default.
+        return "realm bench off";
+      }
+      bench_.on = true, bench_.n = uint8_t(r.map_hash), bench_.kind = coop::mmo::bodies::BenchKind(r.realm_state);
+      static const char *const kinds[] = {"full", "simple", "mix"};
+      return "realm bench " + std::to_string(r.map_hash) + " " + kinds[r.realm_state % 3];
+    }
+    case coop::RealmAsk::display: // Lua's coop-realm-display.txt, read on this word (online/mmo/bodies/bodies_game.inc).
+    case coop::RealmAsk::view:    // Her side of the bodies' hide rules.
+      return coop::pose::ask_realm_game(r);
     case coop::RealmAsk::watch: // A staff member's hidden watch: her next joins carry "watch":true.
       if (r.on && role_.empty())
         return "realm watch refused: not staff";
@@ -271,7 +298,14 @@ public:
         p.vx = p.vy = p.vz = 0;
       }
       place_ = p, place_ms_ = now_ms, has_place_ = true;
-      at_extra_ = AtExtra{r.realm_state, r.realm_stance, r.shot_id, r.shot_ms}; // Merged into presence by S4.
+      if (r.realm_stance != at_extra_.stance) // The game thread's drain drops SB's NIKKE shot show while it holds.
+        coop::pose::ask_realm_game(r);
+      // The shot's start: now less its ms since; a saturated wait (65535) has no start to keep.
+      const uint64_t clock_us = coop::pose::realm_clock_us();
+      at_extra_ = coop::mmo::AtExtra{r.realm_state, r.realm_stance, r.shot_ms < 65535 ? r.shot_id : uint16_t(0),
+                                     r.shot_id && r.shot_ms < 65535 && clock_us > uint64_t(r.shot_ms) * 1000
+                                         ? clock_us - uint64_t(r.shot_ms) * 1000
+                                         : 0};
       return std::string();
     }
     }
@@ -380,9 +414,17 @@ public:
                                   realm_.err()) +
            " note=" + std::to_string(note_) + ":" + (note_word_.empty() ? "-" : note_word_) +
            " until=" + std::to_string(realm_.until()) + " signin=" + (coop::kSignIn ? "1" : "0") +
-           " watch=" + (watch_ ? "1" : "0") + "\n" + namer_.status_line() + "\n" + chooser_.status_line() + "\n" +
-           desk_.status_line(role_) +
+           " watch=" + (watch_ ? "1" : "0") + " gap=" + std::to_string(live ? session_.gaps() : 0) +
+           " bad=" + std::to_string(live ? session_.bad() : 0) + "\n" + namer_.status_line() + "\n" +
+           chooser_.status_line() + "\n" + desk_.status_line(role_) +
            (role_.empty() ? std::string() : "\n" + roster_line()) + sender_lines();
+  }
+
+  // The session's roster slots for the bodies' table (online/mmo/session.h's fill), none while no session is welcomed.
+  void bodies(coop::mmo::bodies::Slots &slots, std::array<uint64_t, coop::mmo::bodies::kSlots> &ids,
+              std::array<std::string, coop::mmo::bodies::kSlots> &names) {
+    if (socket_.is_open() && session_.welcomed())
+      session_.fill(slots, ids, names);
   }
 
   // coop off, a quit or realm off: bye three times now when a session lives.
@@ -531,10 +573,14 @@ private:
       return;
     }
     sid_ = seat.session, seq_ = 0, replay_ = coop::mmo::Replay();
-    session_.open(0, look_, std::string()); // Wire 3: sbo-api names her (n=); the hello's name is ignored.
+    // Wire 3: sbo-api names her (n=); the hello's name is ignored. mine_ keeps its aseq: a viewer that kept her slot
+    // across the new session sees the next record as newer.
+    session_.open(0, look_, worn(), std::string());
     world_fresh_ = true, world_.clear();
     event("realm session open: channel " + std::to_string(seat.channel));
   }
+  // The outfit record on the wire: hers while she plays EVE and the sender read one, else ver 1 and zeros (relay.md).
+  coop::mmo::Outfit worn() const { return look_ == 0 && outfit_.gen ? outfit_.bytes : coop::mmo::kNoOutfit; }
   void send(const std::string &plain) {
     const std::string d = cipher_.seal(sid_, ++seq_, coop::mmo::kGameDir, plain);
     if (!d.empty())
@@ -542,6 +588,7 @@ private:
   }
   void udp(uint64_t now_ms, int64_t utc_ms, const std::function<void(const std::string &)> &event) {
     const bool was = session_.welcomed();
+    const uint64_t clock_us = coop::pose::realm_clock_us();
     std::string d, plain;
     for (int i = 0; i < 64 && socket_.receive(d); ++i) { // At most 64 a pass: a flood never holds the worker.
       uint64_t seq = 0;
@@ -552,11 +599,16 @@ private:
         ++dropped_;
         continue;
       }
-      session_.take(in, now_ms, utc_ms);
+      session_.take(in, now_ms, utc_ms, clock_us);
     }
     if (!was && session_.welcomed())
       realm_.welcomed();
-    for (const std::string &plain_out : session_.due(now_ms, has_place_ ? &place_ : nullptr))
+    if (coop::mmo::acts::LatestValue v; coop::pose::realm_latest(v)) // Refused while the game thread writes: the last
+      latest_ = v, has_latest_ = true;                                // whole one stands in.
+    coop::mmo::Presence p;
+    const bool placed = mine_.make(has_latest_ ? &latest_ : nullptr, has_place_ ? &place_ : nullptr, at_extra_,
+                                   realm_.map(), clock_us, p);
+    for (const std::string &plain_out : session_.due(now_ms, placed ? &p : nullptr))
       send(plain_out);
     for (const std::string &line : session_.take_lines())
       event("realm " + line);
@@ -578,7 +630,10 @@ private:
   coop::mmo::Session session_;
   coop::mmo::Replay replay_;
   coop::mmo::Presence place_;
-  AtExtra at_extra_;
+  coop::mmo::AtExtra at_extra_;
+  coop::mmo::Mine mine_;
+  coop::mmo::acts::LatestValue latest_;
+  bool has_latest_ = false;
   coop::mmo::acts::OutfitRecord outfit_;
   RealmJob job_, name_job_, chr_job_, staff_job_;
   coop::mmo::Namer namer_;
@@ -589,6 +644,8 @@ private:
   RealmCipher cipher_;
   RealmSocket socket_;
   uint32_t sid_ = 0, look_ = 0; // look_: the worn character's, 0 for EVE, kept across sessions.
+  uint32_t mirror_ = coop::kRealmMirrorOff;
+  coop::mmo::bodies::BenchSettings bench_;
   uint64_t seq_ = 0, place_ms_ = 0, dropped_ = 0, note_ = 0;
   uint64_t with_ = 0;       // realm with's SteamID, 0 for none.
   coop::mmo::Group group_; // The group her joins name.

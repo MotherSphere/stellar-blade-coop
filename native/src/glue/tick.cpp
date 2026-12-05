@@ -361,6 +361,13 @@
 #include "online/mmo/acts/acts.h"   // The realm sender's Watch (online/mmo/acts/acts_game.inc).
 #include "online/mmo/acts/outfit.h" // Her outfit's walk and watch.
 #include "online/mmo/bodies/clips_table.h" // clip_id, show_id, show_row.
+#include "online/mmo/bodies/display.h"     // The realm bodies' game part (online/mmo/bodies/bodies_game.inc).
+#include "online/mmo/bodies/footstep.h"    // Her footstep set's sounds on audible bodies.
+#include "online/mmo/bodies/notify.h"
+#include "online/mmo/bodies/replay.h"
+#include "online/mmo/bodies/rules.h"
+#include "online/mmo/bodies/showkeys.h"    // The shows' sound, Niagara and trail keys.
+#include "online/mmo/bodies/smooth.h"
 #include "game/travel.h"
 #include "glue/tick.h"
 #include "link/protocol.h"
@@ -451,7 +458,7 @@ void set_map_hash(uint32_t hash) { map_hash_now.store(hash, std::memory_order_re
 #include "eve/debug_game.inc"
 #include "ui/pause_tab_game.inc" // After debug_game_shared.inc: its UI calls and ui_reads.
 #include "closet/pause_open_game.inc" // After the pause tab's part: pause_tab_menu, ui_reads.
-#include "characters/stage_game.inc"
+#include "characters/stage_game.inc" // After freeze_game_shared.inc: its MakeName.
 #include "online/modes/nightop/nightop_game.inc"
 #include "world/teamshop/teamshop_game.inc" // After debug_game_shared.inc and rows_game.inc: its UI calls and names.
 // After debug_game_shared.inc and fight_game_shared.inc: its UI finder and game_function.
@@ -496,6 +503,9 @@ void set_map_hash(uint32_t hash) { map_hash_now.store(hash, std::memory_order_re
 // After theater_game.inc, freeze_game_shared.inc, anim_game_shared.inc and fight_worker_shared.inc: the theater's
 // last read, the controller reach, anim_live's way and swap_slot.
 #include "online/mmo/acts/acts_game.inc"
+#include "online/mmo/bodies/notify_game.inc" // After fight_worker_shared.inc: its swap_slot and slot_value.
+// After acts_game.inc, notify_game.inc, pose_game_shared.inc and worker.inc: acts_name, the gate, clock_us and read_file.
+#include "online/mmo/bodies/bodies_game.inc"
 #include "fight/enemies/fight_worker.inc"
 #include "fight/enemies/spectate_worker.inc" // After fight_worker_shared.inc: its swap_slot, slot_value and Filter.
 // After fight_worker_shared.inc and freeze_game_shared.inc: swap_slot, slot_value, Filter and story_scene.
@@ -795,6 +805,11 @@ extern "C" __declspec(dllexport) int coop_stage_state(void *) noexcept {
   using namespace coop::pose;
   return int(game_pinned ? stage_call(StageOp::state) : coop::stage::Answer::off);
 }
+// coop_stage_dress: SB's dressing of the stage EVE (FUN_141cab890) again while our entry is on; else the state's answer.
+extern "C" __declspec(dllexport) int coop_stage_dress(void *) noexcept {
+  using namespace coop::pose;
+  return int(game_pinned ? stage_call(StageOp::dress) : coop::stage::Answer::off);
+}
 
 // Called by Lua once per frame (package.loadlib(dll, "coop_tick")), in lua_CFunction's shape: the Lua state is
 // ignored and nothing is returned to Lua. Never throws, never waits.
@@ -992,6 +1007,10 @@ extern "C" __declspec(dllexport) int coop_tick(void *) noexcept {
   // after its fault only to give the show slot back.
   if (game_pinned && (realm_hooked || (!realm_faulted && !blocked && (realm_want || realm_probe))))
     realm_tick();
+  // The realm's bodies, their own latch: each frame until coop off or their fault, then once to hide the bodies and
+  // give the notify slots back.
+  if (game_pinned && !realm_bodies_done)
+    bodies_tick();
   LARGE_INTEGER left;
   QueryPerformanceCounter(&left);
   coop_tick_us = micros_between(entry, left); // The next gap line's "that tick took".

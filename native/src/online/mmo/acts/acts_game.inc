@@ -70,11 +70,14 @@ using OptionGet = bool (*)(void *unused, uint8_t option, int32_t *out);
 using SpeedBody = float (*)(uint64_t character);
 // The worker's asks and what it reads back.
 std::atomic<bool> realm_want{false}, realm_probe{false}, realm_faulted{false}, realm_hooked{false};
+// The worker's: realm on, the mirror slot drawn, the body bench on (online/mmo/bodies/bench.h). realm_want is any.
+bool realm_on = false, realm_mirror = false, realm_bench = false;
 bool realm_hook_refused = false; // The game thread's: the slot held another value once, no second try this run.
 std::atomic<uint64_t> realm_fault_code{0}, realm_fault_rva{0}, realm_fault_address{0};
 acts::Latest realm_latest_block;
 std::atomic<uint32_t> realm_counts[6] = {}; // acts::Counters in its order, published each frame.
 std::atomic<uint32_t> realm_shows_dropped{0};
+std::atomic<bool> realm_gun_stance{false}; // realm at's stance, from the worker (ask_realm_game) when it changes.
 std::mutex realm_m;
 std::vector<std::string> realm_lines; // Under realm_m: probe lines for the worker's log.
 std::string realm_outfit_text;        // Under realm_m: outfit.h's status line, empty before the first.
@@ -101,6 +104,7 @@ __declspec(noinline) bool acts_name(int32_t index, int32_t number, char *out, si
                       len);
 }
 acts::Watch realm_watch(acts_name, coop::mmo::bodies::clip_id, coop::mmo::bodies::show_row);
+acts::GunShowFilter realm_gun_show(acts_name);
 acts::OutfitWatch realm_outfit;
 acts::Motion realm_motion;
 std::vector<std::string> realm_pending; // Probe lines not handed over yet.
@@ -220,6 +224,11 @@ __declspec(noinline) void realm_frame() {
   realm_her = her;
   for (RealmShow &e : realm_shows) // The shows the hook saw on her, in no order (a few a second).
     if (e.state.load(std::memory_order_acquire) == 1) {
+      if (realm_gun_show.drops(realm_gun_stance.load(std::memory_order_relaxed), int32_t(e.index),
+                               int32_t(e.number))) { // The gunshot record sends this one.
+        e.state.store(0, std::memory_order_release);
+        continue;
+      }
       char text[256];
       size_t len = 0;
       const uint16_t id =
@@ -290,6 +299,7 @@ __declspec(noinline) void realm_frame() {
   v.anim = acts::anim_byte(f);
   v.act = realm_watch.newest(realm_watch.newest_us());
   v.act_seen_us = realm_watch.counters().records ? realm_watch.newest_us() : 0;
+  v.at_us = now;
   acts::publish(realm_latest_block, v);
   const acts::Counters c = realm_watch.counters();
   const uint32_t counts[6] = {c.records, c.superseded, c.unknown, c.tears, c.same_frame_pairs, c.shows};
@@ -304,9 +314,11 @@ __declspec(noinline) void realm_frame() {
       if (seen.name_index && !acts_name(seen.name_index, seen.name_number, text, sizeof text, len))
         len = 0;
       char line[400];
-      std::snprintf(line, sizeof line, "realm act: aseq=%u action=%u arg=0x%02x clip=%.*s rate=%g start=%g",
+      // t: this frame's clock in us, the one bodies_game.inc's realm play line uses (the echo delay measure).
+      std::snprintf(line, sizeof line,
+                    "realm act: aseq=%u action=%u arg=0x%02x clip=%.*s rate=%g start=%g t=%llu",
                     unsigned(seen.act.aseq), unsigned(seen.act.action), unsigned(seen.act.arg), int(len), text,
-                    double(seen.rate), double(seen.start));
+                    double(seen.rate), double(seen.start), static_cast<unsigned long long>(now));
       acts_say(line);
     }
     int32_t ui = 0, un = 0;
@@ -411,6 +423,12 @@ void realm_tick() {
   }
   realm_hand_over();
 }
+
+// online/mmo/bodies/bodies_game.inc's worker side, defined there: realm display, realm view and the bench's words,
+// the realm_bodies line, its log lines (the bench line among them).
+std::string realm_bodies_ask(const coop::Request &r);
+std::string realm_bodies_status();
+void realm_bodies_lines(std::vector<std::string> &out);
 } // namespace
 
 // ---- The worker's side (glue/tick.h) ----
@@ -420,7 +438,25 @@ std::string ask_realm_game(const coop::Request &r) {
   switch (r.realm) {
   case coop::RealmAsk::on:
   case coop::RealmAsk::off:
-    realm_want = r.realm == coop::RealmAsk::on;
+    realm_on = r.realm == coop::RealmAsk::on;
+    realm_want = realm_on || realm_mirror || realm_bench;
+    return std::string();
+  case coop::RealmAsk::mirror: // online/mmo/bodies/feed.h's mirror slot reads realm_latest: the sender runs for it.
+    realm_mirror = r.map_hash != coop::kRealmMirrorOff;
+    realm_want = realm_on || realm_mirror || realm_bench;
+    return blocked && realm_mirror ? "realm mirror refused: coop off" : std::string();
+  case coop::RealmAsk::bench: // The bench's slots read realm_latest too: the sender runs for them.
+    if (blocked && r.map_hash != coop::kRealmBenchOff)
+      return "realm bench refused: coop off";
+    realm_bench = r.map_hash != coop::kRealmBenchOff;
+    realm_want = realm_on || realm_mirror || realm_bench;
+    return realm_bodies_ask(r);
+  case coop::RealmAsk::benchset:
+  case coop::RealmAsk::display:
+  case coop::RealmAsk::view:
+    return realm_bodies_ask(r);
+  case coop::RealmAsk::at: // glue/realm.h passes realm at on when its gun stance changed.
+    realm_gun_stance.store(r.realm_stance, std::memory_order_relaxed);
     return std::string();
   case coop::RealmAsk::probe:
     if (blocked)
@@ -443,9 +479,13 @@ std::string realm_game_status() {
                   unsigned(realm_counts[3]), unsigned(realm_counts[4]), unsigned(realm_counts[5]));
     out = line;
   }
-  std::lock_guard<std::mutex> lock(realm_m);
-  if (!realm_outfit_text.empty())
-    out += (out.empty() ? "" : "\n") + realm_outfit_text;
+  {
+    std::lock_guard<std::mutex> lock(realm_m);
+    if (!realm_outfit_text.empty())
+      out += (out.empty() ? "" : "\n") + realm_outfit_text;
+  }
+  if (const std::string bodies = realm_bodies_status(); !bodies.empty())
+    out += (out.empty() ? "" : "\n") + bodies;
   return out;
 }
 
@@ -465,6 +505,7 @@ std::vector<std::string> realm_game_lines() {
                   static_cast<unsigned long long>(realm_fault_address.load()));
     out.push_back(line);
   }
+  realm_bodies_lines(out);
   return out;
 }
 } // namespace coop::pose

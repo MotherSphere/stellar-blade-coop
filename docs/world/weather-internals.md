@@ -214,9 +214,11 @@ drops show in rain only. The wind `w` sets `Wind Speed` to `4 + 8w` on a change 
 The rate fades over 1 s (4 passes) when the state stops drawing or starts again. A new world or a Lua load starts at the
 current amount. Photo mode hides the screen drops. `coop off` destroys both systems.
 
-The asset keep (`core/keep.lua`, `game/keep.h`) takes only `/Game/` and `/Engine/` paths. The SkyCreator system lives
-under `/SkyCreatorPlugin/`, so this build logs one line and draws no falling rain. A keep that takes that mount point
-is a change to a shared piece.
+The asset keep (`core/keep.lua`, `game/keep.h`) takes paths under `/Game/`, `/Engine/` and `/SkyCreatorPlugin/`
+(`Keep.ROOTS`, `kRoots`), so it asks for the SkyCreator system like any other kept path. SB loads that system itself by
+the same path when it builds its SkyCreator class (build 26123051: the constructor statics `0x1414EB550` load
+`NiagaraSystem'/SkyCreatorPlugin/Effects/SC_WeatherFX_System'` by name), so the mount resolves at run time. The
+`not kept: no falling rain` line stays as the fallback when `o.asset` returns nothing.
 
 ## Lightning and thunder
 

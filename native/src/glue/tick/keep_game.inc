@@ -115,7 +115,8 @@ std::string keep_take(const std::string &text) {
   if (!refused || keep_told)
     return "";
   keep_told = true;
-  return "keep: " + std::to_string(refused) + " paths refused (not an object path, or 128 kept already); said once";
+  return "keep: " + std::to_string(refused) + " paths refused (not an object path, or " +
+         std::to_string(keep::kMaxPaths) + " kept already); said once";
 }
 // Every pass: the keep's fault once, else empty.
 std::string keep_pass() {

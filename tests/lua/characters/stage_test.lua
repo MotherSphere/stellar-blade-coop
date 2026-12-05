@@ -6,13 +6,17 @@
 -- an asset missing refuses with nothing changed; nothing reaches characters/size.lua; the rebuild hook registers once,
 -- with one log line and no retry in the same map when it fails; the hook body does nothing with no row shown; after
 -- SB rebuilt the stage EVE it keeps SB's new values and shows the row again, so off gives back the rebuilt look. The
--- menu show: Menu_Start then Menu_Loop, each only while none of the two plays. The DLL's answers: each mapped to its
+-- menu show: Menu_Start, then Menu_Loop once Start is over, then never again on that stage while our entry stays (a row
+-- swap neither); a new entry starts again with Menu_Start. The DLL's enter dresses an empty stage EVE (its
+-- NotifyBP_SetupTarget keeps a row shown before it); EVE's entry gives the dressed look back and asks the dressing
+-- again while entered. The DLL's answers: each mapped to its
 -- line, missing to the notice, a leave answered wait asked again at each tick, close gives EVE back before the leave,
 -- the show played each tick while our entry is on, a first tick with the stage still entered leaves it, a missing
 -- export logged once. The stage is found again by its name, not by a walk, while it holds that address; a gone stage
 -- is walked for anew; two stages in the player's world refuse; one in another world is passed over. The hook works on
--- its context's stage only. A leave answered off while entered calls o.stuck once. Then the wiring: coop character
--- stage, the hook's M.off_modules check.
+-- its context's stage only. A leave answered off while entered calls o.stuck once. A row with resize=true holds its own
+-- claim on core/skeleton_size.lua while it shows. Once Menu_Loop starts, a camera holds the view until the leave. Then
+-- the wiring: coop character stage, the hook's M.off_modules check.
 package.path='mod/StellarCoop/Scripts/?.lua;'..package.path
 package.loaded.UEHelpers={GetPlayer=function() return nil end}
 FName=function(x) return x end
@@ -328,7 +332,7 @@ assert(#w.hooks==2,'Another map: one more try')
 
 assert(size_reads==0,'Nothing reached characters/size.lua')
 
--- The menu show: Menu_Start, then Menu_Loop once Start is over, each only while IsPlayingShow answers false for both.
+-- The menu show: Menu_Start, then Menu_Loop once Start is over (IsPlayingShow false for both), then no call more.
 -- s.playing is what the studio plays; s.played the PlayShow calls with their arguments.
 local function shows(s)
     s.playing,s.played={},{}
@@ -352,15 +356,20 @@ assert(w.st.pose())
 assert(#s.played==2 and s.played[2]=='Menu_Loop blend=false same=true',tostring(s.played[2]))
 assert(w.st.pose())
 assert(#s.played==2,'Menu_Loop plays: no call')
+-- One pass of Menu_Loop is over: the studio took it out of its playing map (IsPlayingShow false) while EVE's idle goes
+-- on. A pose each second after that, and a row swap, play nothing: a new PlayShow would start the idle again.
 s.playing={}
-assert(w.st.pose())
-assert(#s.played==3 and s.played[3]=='Menu_Loop blend=false same=true','Loop over: Loop again, not Start')
--- A show already playing on the stage (SB's menu played it): no call at all.
+for _=1,5 do assert(w.st.pose()) end
+assert(w.st.show('tachy') and w.st.pose())
+assert(#s.played==2,'Menu_Loop started once: '..#s.played..' PlayShow calls')
+-- A show already playing on the stage (SB's menu played it): no call at all, then none once it is over.
 w=world()
 s=shows(w.studio)
 s.playing.Menu_Loop=true
 assert(w.st.pose())
 assert(#s.played==0,'Menu_Loop already plays: no call')
+s.playing={}
+assert(w.st.pose() and #s.played==0,'Menu_Loop seen: not started again')
 -- PlayShow refused (no such show in the stage's data): one log line, no new try on that stage.
 w=world()
 s=shows(w.studio)
@@ -445,6 +454,22 @@ w.st.tick()
 d.calls={}
 w.st.tick()
 assert(#d.calls==0 and #s.played==1,'Idle: our entry is over')
+-- A new entry on the same stage: Menu_Start, then Menu_Loop once, again.
+s.playing={}
+assert(w.st.enter())
+d.answer.state=1
+w.st.tick()
+s.playing={}
+w.st.tick()
+s.playing={}
+w.st.tick(); w.st.tick()
+assert(#s.played==3 and s.played[2]=='Menu_Start blend=false same=true'
+    and s.played[3]=='Menu_Loop blend=false same=true','A new entry: '..table.concat(s.played,', '))
+-- An ask of the entry while it is on: the show is not started again.
+assert(w.st.enter())
+s.playing={}
+w.st.tick()
+assert(#s.played==3,'The same entry asked again: no new show')
 -- A Lua reload with the stage entered (entering too): the first tick leaves it.
 w=world()
 d=dll(w)
@@ -465,6 +490,53 @@ assert(w.st.show('kaya'))
 ok,line=w.st.close()
 assert(ok and line=='EVE is on the menu stage. The menu stage closes.',line)
 assert(leave_saw==EVE_BODY,'EVE back before the leave')
+-- The DLL's enter on a stage whose EVE SB has not dressed (entered from the DLL, not through SB's menu: her body,
+-- face, fringe and ponytail empty). Its dressing (FUN_141cab890, faked: her suit, face and hair, then SB's
+-- NotifyBP_SetupTarget) runs inside coop_stage_enter. The creator shows its first row before the enter: the row stays
+-- over the dressing, EVE's entry gives the dressed look back, never the empty one, and asks the dressing again.
+w=world()
+s=w.studio
+for _,n in ipairs({'MeshBody','Mesh_Face_Jali','Mesh_Frindge','Mesh_Ponytail'}) do
+    s[n].SkeletalMesh,s[n].PhysicsAssetOverride,s[n].OverrideMaterials=nil,nil,{}
+end
+local dressed=0
+local function dress()
+    dressed=dressed+1
+    s.MeshBody.SkeletalMesh,s.MeshBody.PhysicsAssetOverride=LoadAsset(EVE_BODY),LoadAsset(EVE_PHYSICS)
+    s.Mesh_Face_Jali.SkeletalMesh=LoadAsset(EVE_FACE)
+    s.Mesh_Frindge.SkeletalMesh=LoadAsset(EVE_HAIR)
+    s.Mesh_Ponytail.SkeletalMesh=LoadAsset(EVE_TAIL)
+    if w.cb then w.cb(s) end
+end
+local asked={}
+w.native=function(name)
+    local which=name:match('^coop_stage_(%a+)$')
+    return function()
+        asked[#asked+1]=which
+        if which=='enter' then dress(); return 1,2 end
+        if which=='dress' then dress(); return 1 end
+        if which=='leave' then return 1,2,3,4,5,6 end
+        return 1,2,3,4,5,6,7,8
+    end
+end
+assert(w.st.show('lily'),'The creator shows its first row before the enter')
+assert(path(s.MeshBody)==Roster.get('lily').body)
+assert(w.st.enter() and dressed==1)
+assert(path(s.MeshBody)==Roster.get('lily').body,'Lily stays over the dressing')
+assert(w.st.show('kaya'))
+ok,line=w.st.show('eve')
+assert(ok and line=='EVE is on the menu stage.',line)
+assert(path(s.MeshBody)==EVE_BODY and path(s.Mesh_Frindge)==EVE_HAIR and path(s.Mesh_Ponytail)==EVE_TAIL
+    and path(s.Mesh_Face_Jali)==EVE_FACE,'EVE dressed, not empty')
+assert(dressed==2 and asked[#asked]=='dress','EVE: the dressing asked again')
+assert(w.st.show('tachy'))
+ok,line=w.st.close()
+assert(ok and path(s.MeshBody)==EVE_BODY and asked[#asked]=='leave','close: the dressed EVE back, then the leave')
+-- Not entered: EVE's entry asks no dressing.
+w=world()
+asked={}
+w.native=function(name) return function() asked[#asked+1]=name; return 1 end end
+assert(w.st.show('eve') and #asked==0,'Not entered: no call')
 -- A missing export: logged once, the call refused.
 w=world()
 d=dll(w)
@@ -530,6 +602,151 @@ w.st.tick()
 assert(w.stuck==1,'The tick finds the stage off while entered')
 w.st.tick()
 assert(w.stuck==1,'Once')
+
+-- Real size on the stage (core/skeleton_size.lua over tests/lua/core/skeleton_fake.lua): a row with resize=true holds
+-- the claim characters.stage while it shows; a row without resize, EVE's entry, close and a stage gone with its map
+-- drop it. The worn row's claim (characters) is another claimant: the bytes stay on while it holds one.
+local Skel=require('core.skeleton_size')
+local fake=dofile('tests/lua/core/skeleton_fake.lua')
+local f=fake()
+local bones_table=Skel.BONES
+Skel.BONES=f.table
+local unscaled=f.modes()
+local function scaled()
+    for i,b in ipairs(f.bones) do
+        if f.picked[i-1] and b.mode~=2 then return false end
+        if not f.picked[i-1] and b.mode~=unscaled[i] then return false end
+    end
+    return true
+end
+local function as_before()
+    for i,b in ipairs(f.bones) do if b.mode~=unscaled[i] then return false end end
+    return true
+end
+local function claims() return table.concat(Skel.claims(),',') end
+w=world()
+for _,id in ipairs({'roxanne','kaya','raven','tachy'}) do LoadAsset(Roster.get(id).body).Skeleton=f.skeleton end
+assert(w.Stage.WHO=='characters.stage')
+-- Raven worn (no resize: nothing claims), then the stage shows Raven, Roxanne, Tachy.
+assert(w.st.show('raven') and claims()=='' and as_before(),'Raven: no claim')
+assert(w.st.show('roxanne') and claims()=='characters.stage' and scaled(),'Roxanne at her size: '..claims())
+assert(w.st.show('kaya') and claims()=='characters.stage' and scaled(),'Kaya: the claim held')
+assert(w.st.show('tachy') and claims()=='' and as_before(),'Tachy: released')
+assert(w.st.show('roxanne') and scaled())
+assert(w.st.show('eve') and claims()=='' and as_before(),"EVE's entry: released")
+assert(w.st.show('roxanne') and scaled())
+w.st.close() -- No DLL here: the leave refuses after off.
+assert(claims()=='' and as_before(),'Close: released')
+-- Kaya worn (the wear's claim) while the stage shows Roxanne: the close keeps the bytes for the worn row.
+assert(Skel.claim('characters',f.body))
+assert(w.st.show('roxanne') and claims()=='characters,characters.stage' and scaled())
+assert(w.st.show('tachy') and claims()=='characters' and scaled(),'Tachy on the stage: the worn claim stays')
+assert(w.st.show('roxanne'))
+w.st.close()
+assert(claims()=='characters' and scaled(),'Close: the worn claim stays')
+assert(Skel.release('characters') and claims()=='' and as_before())
+-- The stage goes with its map while Roxanne shows: off drops the claim.
+assert(w.st.show('roxanne') and scaled())
+w.studio.alive=false
+assert(w.st.off() and claims()=='' and as_before(),'The stage gone: released')
+-- A body the claim refuses (not on EVE's skeleton): shown at EVE's scaling, the refusal logged, nothing held.
+w=world()
+local other=fake('/Game/Art/Character/NPC/CH_NPC_Kaya/CH_NPC_Kaya_Skeleton.CH_NPC_Kaya_Skeleton')
+LoadAsset(Roster.get('roxanne').body).Skeleton=other.skeleton
+assert(w.st.show('roxanne') and claims()=='' and as_before())
+assert(w.log[#w.log]:find("roxanne: real size not on: the body is not on EVE's skeleton",1,true),w.log[#w.log])
+Skel.BONES=bones_table
+
+-- The view pin: once Menu_Loop starts, a camera (core/actors.lua's, faked) at the camera manager's view with its FOV
+-- takes the view with blend 0; Menu_Start leaves the view alone. leave gives the view back to the stage with blend 0
+-- before the DLL's leave, then removes the camera. A tick that finds the stage left by SB removes the camera without a
+-- view change when the view is not ours. A refused pin is logged once per entry.
+local actors=package.loaded['core.actors']
+local cams={}
+package.loaded['core.actors']={
+    spawn=function(world,at,rot,look)
+        assert(look.camera==true)
+        local a=obj('/Game/Maps/A/A_P.A_P:PersistentLevel.Actor_'..(#cams+1))
+        local c={actor=a,path=a.path,at=at,rot=rot,world=world,mesh={}}
+        function c.mesh:SetFieldOfView(v) c.fov=v end
+        cams[#cams+1]=c
+        return c
+    end,
+    remove=function(d) d.actor.alive=false; d.removed=true end,
+    same=function(o,p) return o and o.alive and o.path==p and o or nil end}
+local PC_CLASS=obj('/Script/Engine.PlayerController')
+local function controller(w)
+    w.memory['/Script/Engine.PlayerController']=PC_CLASS
+    local pawn=obj('/Game/Maps/A/A_P.A_P:PersistentLevel.EVE')
+    local m=obj('/Game/Maps/A/A_P.A_P:PersistentLevel.PlayerCameraManager')
+    function m:GetCameraLocation() return {X=10,Y=20,Z=530} end
+    function m:GetCameraRotation() return {Pitch=-2,Yaw=177,Roll=0} end
+    function m:GetFOVAngle() return 37.5 end
+    local pc=obj('/Game/Maps/A/A_P.A_P:PersistentLevel.PlayerController')
+    pc.class,pc.PlayerCameraManager,pc.view,pc.views=PC_CLASS,m,w.studio,{}
+    function pc:GetViewTarget() return self.view end
+    function pc:K2_GetPawn() return pawn end
+    function pc:SetViewTargetWithBlend(t,blend,fn,exp,lock)
+        assert(blend==0 and fn==0 and exp==0 and lock==false)
+        self.view=t
+        self.views[#self.views+1]=t.path
+    end
+    package.loaded.UEHelpers.GetPlayerController=function() return pc end
+    return pc
+end
+w=world()
+s=shows(w.studio)
+d=dll(w)
+local pc=controller(w)
+d.answer.enter,d.answer.state=1,1
+w.st.tick()
+assert(w.st.enter())
+w.st.tick()
+assert(#s.played==1 and #cams==0 and pc.view==w.studio,'Menu_Start: the view stays on the stage')
+s.playing={}
+w.st.tick()
+assert(#s.played==2 and #cams==1,'Menu_Loop played: one camera')
+local cam=cams[1]
+assert(cam.at.X==10 and cam.at.Y==20 and cam.at.Z==530 and cam.rot.Pitch==-2 and cam.rot.Yaw==177 and cam.fov==37.5)
+assert(pc.view==cam.actor and #pc.views==1,'The view on our camera')
+s.playing={}
+w.st.tick(); w.st.tick()
+assert(#cams==1 and pc.view==cam.actor and #s.played==2,'Held: no new camera, no new show')
+d.calls={}
+assert(w.st.close())
+assert(pc.view==w.studio and pc.views[2]==w.studio.path and cam.removed,'Leave: the stage has the view back')
+assert(d.calls[#d.calls]=='leave','The DLL leave after the view went back')
+-- SB's own exit while pinned (the DLL answers leaving): the finalizer has the view; the camera only goes.
+w=world()
+s=shows(w.studio)
+d=dll(w)
+pc=controller(w)
+cams={}
+d.answer.enter,d.answer.state=1,1
+s.playing.Menu_Loop=true
+w.st.tick()
+assert(w.st.enter())
+w.st.tick()
+assert(#cams==1 and pc.view==cams[1].actor,'Menu_Loop seen playing: pinned')
+pc.view=pc:K2_GetPawn() -- SB's finalizer set its LastViewTarget.
+d.answer.state=6
+w.st.tick()
+assert(cams[1].removed and pc.view.path:find('EVE',1,true) and #pc.views==1,'SB moved the view: not taken')
+-- A pin refused (no controller): logged once on that entry, the show goes on.
+w=world()
+s=shows(w.studio)
+d=dll(w)
+package.loaded.UEHelpers.GetPlayerController=function() return nil end
+cams={}
+d.answer.enter,d.answer.state=1,1
+w.st.tick()
+assert(w.st.enter())
+w.st.tick(); s.playing={}; w.st.tick(); s.playing={}; w.st.tick()
+said=0
+for _,l in ipairs(w.log) do if l:find('view not pinned',1,true) then said=said+1 end end
+assert(said==1 and #cams==0,'One refusal line')
+package.loaded.UEHelpers.GetPlayerController=nil
+package.loaded['core.actors']=actors
 
 -- The wiring: coop character stage <id>|eve|off reaches the stage; the hook checks M.off_modules first.
 w=world()
