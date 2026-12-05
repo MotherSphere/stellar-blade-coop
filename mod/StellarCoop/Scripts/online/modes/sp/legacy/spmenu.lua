@@ -1,7 +1,9 @@
 -- Copyright (C) 2026 MotherSphere and the Stellar Blade Online contributors
 -- SPDX-License-Identifier: LicenseRef-SBO-1.0-or-later
 -- SBO License 1.0 or later, in LICENSE and at github.com/MotherSphere/stellar-blade-coop; NOTICE adds a permission.
--- Survival Protocol's spmenu.lua at sp-port-base (2e9967b), loaded by online/modes/sp/legacy/host.lua; unchanged apart from this header.
+-- Survival Protocol's spmenu.lua at sp-port-base (2e9967b), loaded by online/modes/sp/legacy/host.lua; unchanged apart from this header
+-- and M.syncOutfits, which writes each version as OutfitDatas (mesh + materials from online/modes/sp/outfits/variants.lua)
+-- for the rebuilt SurvivalProtocolOutfits_P that keeps one mesh per group of versions.
 -- spmenu v75 (lua493, 12-03, night run) = v74 + the M.RAID_BOSSES comment says that sbo.arm plays kind=raid (lua491) and that the raid fights the tier's drawn final boss. No code change.
 -- spmenu v74 (lua492, 12-03, night run) = v73 + a comment: RUNTRACE lines no longer follow the beta flag (main.lua lua492). No code change.
 -- spmenu v73 (lua490, 12-03, desktop Claude) = v72 + sbo-catalogue.txt has a raid=<t>|<open 0/1>|<CharacterTable id>|0|0|<hp rate add>|<attack rate add>|<name> line, after the wboss= lines, for each tier in M.RAID_BOSSES (open = the tier cleared once, SBO mode or standalone). M.RAID_BOSSES is empty: no raid= line yet.
@@ -1753,9 +1755,14 @@ function M.syncOutfits()
         local n = #idx
         if n > 0 then
             local vn, vp = {}, {}
+            -- SBO: the rebuilt pak shares one mesh between versions; each version is that mesh plus its own materials.
+            local V = require("online.modes.sp.outfits.variants")
             for i, k in ipairs(idx) do
                 vn[i] = jstr(M.OUTFIT_VERSIONS[d][k] or ("Version " .. k))
-                vp[i] = jstr(string.format("/Game/OutfitMods/SurvivalProtocol/%s/SK_%s_v%d.SK_%s_v%d", o.key, o.key, k, o.key, k))
+                local mats = {}
+                for j, m in ipairs(V.materials(o.key, k) or {}) do mats[j] = jstr(m) end
+                vp[i] = '{"Mesh": ' .. jstr(V.mesh(o.key, k) or "") .. ', "Materials": [' .. table.concat(mats, ", ") ..
+                    '], "PonyPhysics": ' .. jstr(PONY) .. '}'
             end
             entries[#entries + 1] = table.concat({
                 ' {',
@@ -1768,7 +1775,7 @@ function M.syncOutfits()
                 '  "OutfitTypes": [],',
                 '  "OutfitImage": "/Game/Art/UI/Texture/Item/NanoSuit/NanoSuit_Icon_BS_20.NanoSuit_Icon_BS_20",',
                 '  "OutfitNames": [' .. table.concat(vn, ", ") .. '],',
-                '  "OutfitPaths": [' .. table.concat(vp, ", ") .. '],',
+                '  "OutfitDatas": [' .. table.concat(vp, ", ") .. '],',
                 '  "PonyPhysics": ' .. jstr(PONY),
                 ' }' }, "\n")
             names[#names + 1] = o.key .. "x" .. n
