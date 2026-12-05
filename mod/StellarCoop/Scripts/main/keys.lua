@@ -91,6 +91,7 @@ if M.settings then
                 elseif M.open_screen() then M.open_screen().close()
                 elseif M.sbo.in_lobby() and not M.menu.is_open() then M.lobby_key()
                 elseif M.lift_press() then -- The Xion lift rides (main/input.lua).
+                elseif M.spot_press() then -- A module's page at its spot (main/input.lua).
                 else
                     local ok,why,shown,en=M.menu.toggle('online')
                     if why then M.report(ok,why); M.say(shown or why,en) end

@@ -19,7 +19,9 @@
 -- and only a screen that opened for us closed; another save loaded before the open, which gets no seeds, no open and
 -- no removal; coop off, also before the added seeds read; the seeds taken back
 -- through EVE's controller read again; no console buy and no run while it runs; a screen an earlier Lua load left,
--- taken over, and its seeds left after a close taken out with the wallet kept.
+-- taken over, and its seeds left after a close taken out with the wallet kept. The seeds export (points and change):
+-- the wallet read and changed, with one log line; refused below 0, while the screen runs, during a run, off a co-op
+-- save and when the write fails, with nothing written.
 package.path='mod/StellarCoop/Scripts/?.lua;'..package.path
 local W=require('online.modes.nightop.waves')
 FName=function(text) return {ToString=function() return text end} end
@@ -613,6 +615,48 @@ after.tick()
 nightshop_is('closed','40',5,'close:none')
 after.tick()
 assert(not after.busy() and #removes==2)
+
+-- 7. The seeds export (run.seeds, for other modules): the wallet's total read and changed, one log line a change.
+status_with('slot=coop index=4 marker=4',A)
+files[FILE]='40\n'
+assert(shop.points()==40)
+assert(shop.change(5)==45 and files[FILE]=='45\n')
+assert(lines[#lines]=='seeds change +5 = 45 ('..FILE..')',lines[#lines])
+before=#lines
+local mark
+got,text,mark=shop.change(-50)
+assert(got==nil and text=='not enough Beta Seeds' and mark==nil and files[FILE]=='45\n',tostring(text))
+assert(not pcall(shop.change,1.5) and files[FILE]=='45\n','A whole count only')
+write_fails='disk full'
+got,text,mark=shop.change(1)
+assert(got==nil and text=='Beta Seeds not written: disk full' and files[FILE]=='45\n',tostring(text))
+assert(mark=='unwritten','A wallet not written is marked')
+write_fails=nil
+assert(#lines==before,'No line for a refused change')
+-- While the screen runs (open): refused, the wallet as the screen left it.
+calls,removes,said_to,done_of={},{},{},{}
+nightshop_is('closed','0',6,'close:none')
+assert(screen.open())
+done_of.shop(true,'in'); done_of.lion(true,'in'); done_of.bolt(true,'in')
+screen.tick(); screen.tick()
+nightshop_is('closed','45',6,'close:none')
+screen.tick()
+nightshop_is('open','45',7,'open:none')
+screen.tick()
+assert(screen.busy())
+got,text=screen.change(1)
+assert(got==nil and text=='the Night Operation shop screen is open' and files[FILE]=='45\n',tostring(text))
+screen.stop()
+-- During a run, and off a co-op save: refused.
+busy=true
+got,text=shop.change(1)
+assert(got==nil and text=='a Night Operation run is on' and files[FILE]=='45\n',tostring(text))
+busy=false
+status_with('slot=main index=0 marker=4',A)
+got,text=shop.points(); assert(got==nil and text=='the shop opens on a co-op save only',tostring(text))
+got,text=shop.change(1); assert(got==nil and text=='the shop opens on a co-op save only',tostring(text))
+status_with('slot=coop index=4 marker=4',A)
+assert(files[FILE]=='45\n')
 -- The grant and EVE's GUID live in core/items.lua: these names are its functions, with its limit.
 local Items=require('core.items')
 assert(Shop.add==Items.add and Shop.guid==Items.guid and Shop.MOST==Items.MOST)

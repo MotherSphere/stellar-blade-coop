@@ -9,6 +9,7 @@
 -- coop off), group.photo, group.cut, booth.near, hud.marking, photo_pause, puppet.rebuild and auth_notice. Then
 -- chat.fail after a refused line and the four is_open reads of the menu's slow pass (box, code_box, approval,
 -- saves_ui). Last the frame's reads when Enter asked for the chat's box: approval.is_open, lobby.is_open and box.open.
+-- After coop off SP's relay, the world tiers and the raid flow still tick.
 dofile('tests/lua/main/fixture.lua')
 local Loader=require('main.loader')
 local M -- main.lua's state table, as main.lua hands it to the loader.
@@ -85,15 +86,22 @@ for i,c in ipairs(CASES) do
     if after then after() end
     assert(errors(name,message)==1,key..': one line under '..name)
 end
--- After coop off the pass still writes the state, with the SBO lobby read under guarded() too.
+-- After coop off the pass still writes the state, with the SBO lobby read under guarded() too. SP's relay still
+-- ticks: it tells SP that the session ended (online/modes/sp/coop.lua).
 coop('off')
 solid()
-local was=M.sbo.active
+local was,sp_tick,sp_ticks=M.sbo.active,M.sp.tick,0
+local tiers_tick,raid_tick,tiers_ticks,raid_ticks=M.tiers.tick,M.raid.tick,0,0
 M.sbo.active=function() error('sbo.active off boom',0) end
+M.sp.tick=function() sp_ticks=sp_ticks+1 end
+M.tiers.tick=function() tiers_ticks=tiers_ticks+1 end
+M.raid.tick=function() raid_ticks=raid_ticks+1 end
 states_n=#states
 quarter(); quarter()
-M.sbo.active=was
+M.sbo.active,M.sp.tick,M.tiers.tick,M.raid.tick=was,sp_tick,tiers_tick,raid_tick
 assert(#states==states_n+2 and errors('sbo','sbo.active off boom')==1,'After coop off: logged once, the state written')
+assert(sp_ticks==2,"After coop off: SP's relay ticks")
+assert(tiers_ticks==2 and raid_ticks==2,'After coop off: the world tiers and the raid flow tick')
 -- closet_off_always: D-pad Left tapped does nothing in the world (SB binds CrossKey_Left to it), so Lua asks closet
 -- off at the load's first 250 ms pass and never on, whether the kit or the closet module is up or not; nothing after
 -- coop off.

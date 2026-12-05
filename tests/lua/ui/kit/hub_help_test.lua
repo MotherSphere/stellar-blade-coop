@@ -2,7 +2,7 @@
 -- SPDX-License-Identifier: LicenseRef-SBO-1.0-or-later
 -- SBO License 1.0 or later, in LICENSE and at github.com/MotherSphere/stellar-blade-coop; NOTICE adds a permission.
 -- ui/kit/hub_help.lua over fakes: the guide, the bug report, the titled pages and their rows (select and step), back,
--- the mouse (a click, a hover that takes the focus only when the mouse moved), leave and drop.
+-- the mouse (a click, a hover that takes the focus only when the mouse moved), leave and drop; the Modes tab (plain).
 package.path='mod/StellarCoop/Scripts/?.lua;'..package.path
 local T=require('ui.text')
 local G=require('ui.text.guide')
@@ -86,4 +86,22 @@ assert(got.st=='','no version given: an empty status line')
 local help4=H.new{rows=rows,words=function() return T.en end,guide_words=function() return G.en end,actions=actions,
   pages=function() return {} end,close=function() end,version='1.2.3',log=function() end}
 help4.enter(); help4.draw(); assert(got.st=='1.2.3','the version on the status line')
+
+-- The Modes tab (o.id='modes', o.plain): no Guide and bug report rows; its word only while a page has a title; the open
+-- page's title on the status line; enter(p, pick) opens p as Select on its row does, the focus on its first row pick is
+-- true for (never a heading), Back on p's row; a page not listed opens the list.
+local page2={title=function() return 'SP' end,rows=function() return {{id='h',head=true,label='H'},
+  {id='b',label='B',value=''},{id='c',label='C',value=''}} end}
+local list={page,page2}
+local modes=H.new{id='modes',plain=true,rows=rows,words=function() return T.en end,pages=function() return list end,
+  close=function() end,log=function() end}
+assert(modes.id=='modes' and modes.title(T.en)=='Modes')
+modes.enter(); modes.draw(); assert(labels(got.s)=='Dev|SP' and got.f==1 and got.st=='','no Guide, no bug report')
+modes.enter(page2,function(r) return r.id=='c' end); modes.draw()
+assert(labels(got.s)=='H|B|C' and got.f==3 and got.st=='SP','opened on page2, its row C')
+assert(modes.nav('back')==nil); modes.draw(); assert(labels(got.s)=='Dev|SP' and got.f==2,'Back: on its row')
+modes.enter(page2,function() return true end); modes.draw(); assert(got.f==2,'pick never lands on a heading')
+modes.enter(page2); modes.draw(); assert(labels(got.s)=='H|B|C' and got.f==2,'no pick: the first row past headings')
+modes.enter(hid,function() return true end); modes.draw(); assert(labels(got.s)=='Dev|SP','not listed: the list')
+list={hid}; assert(modes.title(T.en)==nil,'no titled page: no tab')
 print('ok')

@@ -38,6 +38,28 @@ assert(ids(menu,HOST)=='head:session leave invite chat head:settings options hea
 assert(ids(menu,{mode='host'})=='head:session leave invite head:settings options head:help guide report close',
     'Hosting with no friend linked yet: no chat')
 assert(ids(menu,GUEST)=='head:session leave chat head:settings options head:help guide report close')
+-- MODES: one row a module page (ctx.modes, Survival Protocol's while SP's SBO mode is installed), in every session
+-- state (the page holds the session rows), before Options. Select opens the page; Back comes back to its row. A
+-- TEST TOOLS page beside it keeps its own row.
+local sp_menu=M.new()
+local SPP={title=function() return 'SP' end,rows=function() return {{id='t1',label='T',value=''}} end}
+local TOOL={title=function() return 'Tool' end,rows=function() return {{id='x1',label='X',value=''}} end}
+local SP={mode='none',modes={SPP},pages={TOOL}}
+assert(ids(sp_menu,SP)=='head:session host find join_code head:modes page head:settings options head:tools page '
+    ..'head:help guide report close',ids(sp_menu,SP))
+assert(ids(sp_menu,{mode='host',modes={SPP}}):find('head:modes page ',1,true),'The row stays in a session')
+assert(not ids(sp_menu,NONE):find('modes',1,true),'No row without the page')
+assert(not ids(sp_menu,{mode='none',modes={}}):find('modes',1,true),'No row without SP')
+assert(sp_menu.select(SP,0)=='host')
+sp_menu.move(SP,1); sp_menu.move(SP,1); sp_menu.move(SP,1)
+assert(sp_menu.current(SP).page==SPP and sp_menu.select(SP,0)=='page' and sp_menu.page()=='module'
+    and sp_menu.module()==SPP and sp_menu.current(SP).id=='t1')
+assert(sp_menu.select(SP,0)=='run','Its rows run as a TEST TOOLS page\'s')
+assert(sp_menu.back()==nil and sp_menu.page()=='main' and sp_menu.module()==nil and sp_menu.current(SP).page==SPP,
+    'Back: on its row')
+sp_menu.move(SP,1); sp_menu.move(SP,1)
+assert(sp_menu.current(SP).page==TOOL and sp_menu.select(SP,0)=='page' and sp_menu.module()==TOOL)
+assert(sp_menu.back()==nil and sp_menu.current(SP).page==TOOL,'Back: on the tool\'s row, not the mode\'s')
 
 -- The cursor: the first row that is not a header, then down and up over headers, wrapping both ways.
 assert(menu.current(NONE).id=='host')
@@ -238,7 +260,8 @@ assert(ids(menu,NONE)=='head:controls menu_key status_key leave_key follow_key r
     ..'head:combat '
     ..'shared_enemies '
     ..'same_place hit_reactions stagger_resist '
-    ..'aggro same_spawns enemy_extra bosses boss_finish enemy_hp_scale enemy_balance_scale boss_hp_scale kill_credit '
+    ..'aggro same_spawns enemy_extra bosses boss_finish enemy_hp_scale enemy_balance_scale enemy_damage_scale '
+    ..'boss_hp_scale kill_credit '
     ..'head:display '
     ..'status_overlay ui_scale ui_sounds ui_language daynight weather daynight_dark head:chat chat',
     ids(menu,NONE))
@@ -378,6 +401,11 @@ file=assert(SF.set(Link.DEFAULT,'enemy_hp_scale',select(3,menu.change(NONE,value
 assert(M.read(file).enemy_hp_scale=='1.4' and Link.parse_settings(file).enemy_hp_scale==1.4)
 on('enemy_balance_scale')
 assert(select(3,menu.change(NONE,values,-1))=='1.1')
+-- damage_setting_default_and_range (the menu's): enemy_damage_scale from 1.10 in 0.05 steps, held at 1.0 and 2.0.
+on('enemy_damage_scale')
+assert(select(3,menu.change(NONE,values,1))=='1.15' and select(3,menu.change(NONE,values,-1))=='1.05')
+assert(menu.change(NONE,{enemy_damage_scale='2'},1)==nil and menu.change(NONE,{enemy_damage_scale='1'},-1)==nil)
+assert(select(3,menu.change(NONE,{enemy_damage_scale='1.95'},1))=='2')
 -- The host's boss_hp_scale the same way, from its 2.0.
 on('boss_hp_scale')
 assert(select(3,menu.change(NONE,values,1))=='2.05' and select(3,menu.change(NONE,values,-1))=='1.95')

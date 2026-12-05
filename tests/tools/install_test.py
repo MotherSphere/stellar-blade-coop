@@ -354,6 +354,18 @@ with tempfile.TemporaryDirectory() as tmp:
                               'world/xionlift/commands', 'world/xionlift/data', 'world/xionlift/engine',
                               'world/xionlift/lift', 'world/xionlift/spot',
                               'online/staff/commands', 'online/staff/hash', 'online/staff/staff',
+                              'online/modes/sp/commands', 'online/modes/sp/coop',
+                              'online/modes/sp/economy/contract', 'online/modes/sp/economy/economy',
+                              'online/modes/sp/economy/ledger', 'online/modes/sp/economy/rules',
+                              'online/modes/sp/economy/shop', 'online/modes/sp/run/run', 'online/modes/sp/ui/notice',
+                              'online/modes/sp/ui/page',
+                              'online/modes/sp/xion/clerk', 'online/modes/sp/xion/spots',
+                              'fight/tiers/commands', 'fight/tiers/paint', 'fight/tiers/pay', 'fight/tiers/tiers',
+                              'fight/tiers/ui/page',
+                              'world/raids/clock', 'world/raids/commands',
+                              'world/raids/kiosk', 'world/raids/raid', 'world/raids/rules', 'world/raids/spots',
+                              'world/raids/ui/page',
+                              'fight/scaling/commands', 'fight/scaling/scaling',
                               *(f'{module}/wiring' for module in ('online/partner', 'online/modes/nightop',
                                                                   'fight/bosses', 'online/group',
                                                                    'online/modes/race', 'eve', 'story/scenes',
@@ -367,7 +379,8 @@ with tempfile.TemporaryDirectory() as tmp:
                                                                    'online/modes/fishing', 'online/modes/photohunt',
                                                                    'world/maps/sboxion', 'closet', 'characters',
                                                                    'world/xionlift', 'online/auth', 'online/mmo',
-                                                                   'online/staff')),
+                                                                   'online/staff', 'online/modes/sp', 'fight/tiers',
+                                                                   'world/raids', 'fight/scaling')),
                               'version'))}
     assert set(files) == shipped - docs, sorted(files)
     assert not [rel for rel in files

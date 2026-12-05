@@ -1365,6 +1365,15 @@ function Run.new(o)
     function self.running() return r~=nil and r.s.phase~='result' end
     -- The run's phase, nil when none: Roxanne's booking holds while a host's run is in 'ask'.
     function self.phase() return r and r.s.phase or nil end
+    -- The Beta Seeds wallet for other modules (wiring.lua's seeds export): points() and change(delta), the shop's;
+    -- busy(), the why change gives while the shop's screen is open or a run is on, else nil, so a module can refuse
+    -- before it changes anything.
+    function self.seeds()
+        return {points=shop.points,change=shop.change,busy=function()
+            return shop.busy() and 'the Night Operation shop screen is open'
+                or self.running() and 'a Night Operation run is on' or nil
+        end}
+    end
     return self
 end
 return Run

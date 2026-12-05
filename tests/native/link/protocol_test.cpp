@@ -28,7 +28,7 @@ int main() {
   assert(find_mode("scoreattack") && find_mode("scoreattack")->min == 2 &&
          std::string(find_mode("scoreattack")->map) == "lobby");
   assert(find_mode("race") && find_mode("race")->min == 2 && std::string(find_mode("race")->map) == "lobby" &&
-         std::size(kModes) == 3 && !find_mode("dr") && !find_mode("Race"));
+         std::size(kModes) == 3 && !find_mode("dr") && !find_mode("Race") && !find_mode("sp"));
 
   // The handshake envelope reads the same whatever the sender's protocol: a mismatch is answered, never ignored.
   Message m = parse_text(hello(kProtocol, "v0.2-3-gabc", 24463856));
@@ -295,6 +295,18 @@ int main() {
     for (uint32_t t = 0; t <= 7; ++t)
       assert(solo_zone(t) == (t >= 2 && t <= 6));
     assert(wire_zone(6) == 6 && wire_zone(7) == 0 && wire_zone(255) == 0 && wire_zone(0) == 0);
+  }
+  // vit_party_field_roundtrip: an SP run's party id (FNV-1a 32 of its run id) rides as a fourteenth number, only when
+  // it is not 0; a line without it reads as party 0. 0, a value over 32 bits or a fifteenth number is no vitals line.
+  {
+    const Vitals pv{1500, 1600, 30, 50, 5, 400, 1000, 0, 0, 0, 0, 1, 5};
+    assert(vit_line(pv, 0) == vit_line(pv));
+    assert(vit_line(pv, 4294967295u) == p + " vit 1500 1600 30 50 5 400 1000 0 0 0 0 1 5 4294967295");
+    const Message pm = parse_text(vit_line(pv, 4294967295u));
+    assert(pm.kind == Kind::vitals && pm.vitals == pv && pm.a == 4294967295u);
+    assert(parse_text(vit_line(pv, 77)).a == 77 && parse_text(vit_line(pv)).a == 0);
+    for (const char *tail : {" 0", " 4294967296", " 77 1", " x", " -1", " 07x"})
+      assert(parse_text(vit_line(pv) + tail).kind == Kind::invalid);
   }
   // A player's life from her vitals: life state 2 (Coma) reads coma before the HP-0 clause, since the game leaves a
   // Coma EVE at HP 0; down in 3 to 5 or at HP 0, alive in 1 or 6, unknown otherwise.
@@ -2056,6 +2068,90 @@ int main() {
         "sboxion enter 4294967296 1 2 3 4", "sboxion enter 4660 1 2 3 4 5", "sboxion leave", "sboxion leave 0",
         "sboxion leave 4660 1", "sboxion leave  4660", "sboxion status 4660", "sboxion go 4660 1 2 3 4"})
     assert(parse_request(bad).command != Command::sboxion);
+  // SP's run (online/modes/sp/run.h): list, start with a tier 1-6 and a stage word of 1 to 40 letters, digits or
+  // underscores, back. The tier goes in number, the word in stage.
+  const Request pl = parse_request("sprun list\r\n");
+  assert(pl.command == Command::sprun && pl.sprun == 1 && pl.number == 0 && pl.stage.empty());
+  const Request ps = parse_request("sprun start 3 Stage_A2\n");
+  assert(ps.command == Command::sprun && ps.sprun == 2 && ps.number == 3 && ps.stage == "Stage_A2");
+  assert(parse_request("sprun start 1 x").number == 1 && parse_request("sprun start 6 x").number == 6);
+  const std::string stage40(40, 'a');
+  assert(parse_request("sprun start 6 " + stage40).stage == stage40);
+  const Request pb = parse_request("sprun back");
+  assert(pb.command == Command::sprun && pb.sprun == 3 && pb.stage.empty());
+  for (const std::string &bad :
+       {std::string("sprun"), std::string("sprun start"), std::string("sprun start 1"), std::string("sprun start 0 x"),
+        std::string("sprun start 7 x"), std::string("sprun start x Stage_A"), std::string("sprun start -1 x"),
+        std::string("sprun start 1.5 x"), std::string("sprun start 4294967299 x"), std::string("sprun start 1 Stage-A"),
+        std::string("sprun start 1 Stage.A"), std::string("sprun start 1 Stage A"), std::string("sprun start 1  x"),
+        std::string("sprun start  1 x"), std::string("sprun start 1 \xc3\xa9"), std::string("sprun start 1 a\tb"),
+        std::string("sprun start 1 ") + stage40 + "a", std::string("sprun list 1"), std::string("sprun back 1"),
+        std::string("sprun go"), std::string("sprun stop"), std::string("sprun  list"), std::string("sprunlist")})
+    assert(parse_request(bad).command != Command::sprun);
+  // party_word_parse: sprun party <1 to 2^32-1> (our SP run's party id) or sprun party off (0), in number.
+  const Request pp = parse_request("sprun party 4294967295\r\n");
+  assert(pp.command == Command::sprun && pp.sprun == 4 && pp.number == 4294967295u && pp.stage.empty());
+  const Request po = parse_request("sprun party off");
+  assert(po.command == Command::sprun && po.sprun == 4 && po.number == 0);
+  assert(parse_request("sprun party 1").number == 1);
+  for (const char *bad : {"sprun party", "sprun party 0", "sprun party 4294967296", "sprun party -1", "sprun party x",
+                          "sprun party 1 2", "sprun party  1", "sprun party on", "sprun party 1.5",
+                          "sprun party off 1"})
+    assert(parse_request(bad).command != Command::sprun);
+  // The SP clerk's choice list (online/modes/sp/xion/clerk.h): on and off, through SP's run's dispatch as 5 and 6.
+  const Request pc = parse_request("spclerk on\r\n");
+  assert(pc.command == Command::sprun && pc.sprun == 5 && pc.stage.empty());
+  assert(parse_request("spclerk off").command == Command::sprun && parse_request("spclerk off").sprun == 6);
+  for (const char *bad : {"spclerk", "spclerk  on", "spclerk on 1", "spclerk status", "spclerkon", "sprun clerk on"})
+    assert(parse_request(bad).command != Command::sprun);
+  // World tiers (fight/tiers/tiers.h): on, off, the test word force <0-4> and a line of rates in decimal digits (0 to
+  // 10, in millionths) with three EffectTable ids. Rates take no sign, exponent, comma or seventh decimal.
+  assert(parse_request("tiers on").command == Command::tiers && parse_request("tiers on").tiers == 1);
+  assert(parse_request("tiers off\r\n").command == Command::tiers && parse_request("tiers off").tiers == 2);
+  const Request tl = parse_request("tiers set 4 1.5 0.000001 7 0 2147483647");
+  assert(tl.command == Command::tiers && tl.tiers == 3 && tl.number == 4 && tl.rate[0] == 1'500'000 &&
+         tl.rate[1] == 1 && tl.effects[0] == 7 && tl.effects[1] == 0 && tl.effects[2] == 2147483647);
+  assert(parse_request("tiers set 1 0 10 0 0 0").rate[1] == 10'000'000 &&
+         parse_request("tiers set 6 0 0 0 0 0").number == 6);
+  assert(parse_request("tiers force 0").tiers == 4 && parse_request("tiers force 4").number == 4);
+  uint32_t mil = 0;
+  assert(millionths("0.25", 10'000'000, mil) && mil == 250'000 && millionths("3", 10'000'000, mil) && mil == 3'000'000);
+  for (const std::string &bad :
+       {std::string("tiers"), std::string("tiers on 1"), std::string("tiers set 0 0 0 0 0 0"),
+        std::string("tiers set 7 0 0 0 0 0"), std::string("tiers set 1 10.000001 0 0 0 0"),
+        std::string("tiers set 1 11 0 0 0 0"), std::string("tiers set 1 -1 0 0 0 0"),
+        std::string("tiers set 1 1e1 0 0 0 0"),
+        std::string("tiers set 1 1,5 0 0 0 0"), std::string("tiers set 1 .5 0 0 0 0"), std::string("tiers set 1 5. 0 0 0 0"),
+        std::string("tiers set 1 0.0000001 0 0 0 0"), std::string("tiers set 1 nan 0 0 0 0"),
+        std::string("tiers set 1 0 0 2147483648 0 0"), std::string("tiers set 1 0 0 -1 0 0"),
+        std::string("tiers set 1 0 0 0 0"), std::string("tiers set 1 0 0 0 0 0 0"),
+        std::string("tiers set 1  0 0 0 0 0"),
+        std::string("tiers force 5"), std::string("tiers force"), std::string("tiers force boss"), std::string("tiers go")})
+    assert(parse_request(bad).command != Command::tiers);
+  // parse_scaling_set_and_off: Enemy scaling (fight/scaling/scaling.h). "scaling set <n 1-4> <hp> <bal> <atk> <boss>"
+  // takes scales 1 to 10 in millionths. "scaling off" takes no word.
+  const Request sl = parse_request("scaling set 2 1.35 1.15 1.1 2");
+  assert(sl.command == Command::scaling && sl.scaling == 1 && sl.number == 2 && sl.scales[0] == 1'350'000 &&
+         sl.scales[1] == 1'150'000 && sl.scales[2] == 1'100'000 && sl.scales[3] == 2'000'000);
+  assert(parse_request("scaling set 4 10 1 1 10").scales[3] == 10'000'000 &&
+         parse_request("scaling set 1 1 1 1 1").number == 1);
+  assert(parse_request("scaling off").command == Command::scaling && parse_request("scaling off\r\n").scaling == 2);
+  for (const char *bad : {"scaling", "scaling on", "scaling off 1", "scaling set", "scaling set 0 1 1 1 1",
+                          "scaling set 5 1 1 1 1", "scaling set 2 0.9 1 1 1", "scaling set 2 1 1 1 10.000001",
+                          "scaling set 2 1 1 1", "scaling set 2 1 1 1 1 1", "scaling set 2 -1 1 1 1",
+                          "scaling set 2 1e1 1 1 1", "scaling set 2  1 1 1 1", "scaling set x 1 1 1 1"})
+    assert(parse_request(bad).command != Command::scaling);
+  // Raid bosses (world/raids/raid.h): drop and spawn with its ten fields as text, each 1 to 24 digits, dots or minus
+  // signs; raid.h's parse_spawn reads their values.
+  assert(parse_request("raid drop").command == Command::raid && parse_request("raid drop").raid == 2);
+  const Request rs = parse_request("raid spawn 2 5004001 41 0 -1250.5 300 12.25 90 1.5 0.5");
+  assert(rs.command == Command::raid && rs.raid == 1 && rs.text == "2 5004001 41 0 -1250.5 300 12.25 90 1.5 0.5");
+  for (const std::string &bad :
+       {std::string("raid"), std::string("raid drop 1"), std::string("raid status"), std::string("raid spawn"),
+        std::string("raid spawn 1 2 3 4 5 6 7 8 9"), std::string("raid spawn 1 2 3 4 5 6 7 8 9 10 11"),
+        std::string("raid spawn 1 2 3 4 5 6 7 8 9 1e3"), std::string("raid spawn 1 2 3 4 5 6 7 8  9 10"),
+        std::string("raid spawn 1 2 3 4 5 6 7 8 9 ") + std::string(25, '1')})
+    assert(parse_request(bad).command != Command::raid);
   assert(parse_request("roxanne on").command == Command::roxanne && parse_request("roxanne on").on &&
          parse_request("roxanne off\n").command == Command::roxanne && !parse_request("roxanne off").on &&
          !parse_request("roxanne on").lily);

@@ -6,15 +6,6 @@
 namespace coop::pose {
 namespace {
 constexpr uint64_t kLogicThreadId = 0x1470683b0; // DAT_1470683b0: the logic worker's thread ID during its tick, else 0.
-using SendJob = uint8_t (*)(void *, fight::Job *job, uint8_t unlocked_queue);
-using ApplyStat = void (*)(void *la, int32_t stat, uint64_t key, float delta, uint32_t, void *cause, uint32_t,
-                           int32_t skill_guid, uint32_t, uint8_t notify, uint8_t ignore_nodamage);
-// The logic singleton, the target, the caster, the EffectTable ID, where (a zero vector: the target's place), 0 to
-// start it now, and the effect context: null (FUN_141bc6af0 then fills the effect's own with FUN_141acb6f0), or a
-// block FUN_141acb6f0 filled, whose 0x9c bytes FUN_141bc6af0 copies to effect +0x68 (its first two ints also go to
-// FUN_141ad2320, 0 after the init). The effect started, or null when its row or the target refused it.
-using ApplyEffect = void *(*)(void *logic, void *target, void *caster, int32_t id, const float *at, uint8_t deferred,
-                              const void *ctx);
 // FUN_141acb6f0, SB's effect context init (DESIGN.md fact 6, BUILD-CHECKS item g): one argument, zeroes and fills
 // 0x9c bytes; FUN_141c00f80 calls it on a stack buffer before it writes its own fields, as effect_ctx does.
 constexpr uint64_t kEffectInit = 0x141acb6f0;
@@ -168,12 +159,7 @@ void job_simulate(void *self) {
     fight_faulted = true; // Last: the worker's line about it counts the changes left.
   }
 }
-// The vtable SB's queue sees: slot 0 frees nothing (our jobs are static), slot 1 Simulate, slot 2 nothing.
-struct JobVtable {
-  void *(*release)(void *, unsigned);
-  void (*simulate)(void *);
-  void (*nothing)(void *);
-};
+// The fight job's vtable (JobVtable: glue/tick/fight_game_shared.inc).
 const JobVtable kJobVtable = {fight::job_release, job_simulate, fight::job_nothing};
 
 // The game thread, each frame while on: the engine's arm rule, under the same latch.

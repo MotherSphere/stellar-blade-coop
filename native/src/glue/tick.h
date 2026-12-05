@@ -213,7 +213,9 @@ std::string ask_rows(const coop::Request &request);
 // added=<n>/<N>, asks=<a>, spawns=<s> and that state's own fields; then the shock line (rows/shock.h's shock_line: off,
 // in, refused or fault), then the nightshop line (online/modes/nightop/shop_ui.h's), the roxanne and lily lines
 // (online/modes/nightop/roxanne.h's), on the pinned build the guardtext line (online/modes/nightop/guard_text.h's),
-// then the teamshopui line (world/teamshop/shop_ui.h's), then the sboxionwarp line (world/maps/sboxion/sboxion.h's).
+// then the teamshopui line (world/teamshop/shop_ui.h's), then the sboxionwarp line (world/maps/sboxion/sboxion.h's),
+// then the sprun line (online/modes/sp/run.h's), then the tiers line (fight/tiers/tiers.h's), then the raid line
+// (world/raids/raid.h's).
 std::string rows_status();
 // Worker thread, coop shortcut (game/shortcut.h): Lua's shortcut list request, which the game thread serves by
 // reading the cut Load Shortcut menu's 16 paths through SB's file manager, one a frame. Refused off the pinned build,
@@ -263,6 +265,21 @@ std::string ask_teamshop();
 // thread's next frame. Refused off the pinned build, after coop off and after its latch's fault. Returns the line for
 // the log; sboxion_pass logs the game thread's answer.
 std::string ask_sboxion(const coop::Request &request);
+// Worker thread, SP's run (online/modes/sp/run.h): Lua's sprun list, sprun start <tier> <stage word> (SB's save, then
+// SB's stage entry) or sprun back (SB's reload of the co-op slot), at the game thread's next frame. Refused off the
+// pinned build, after coop off and after its latch's fault. Returns the line for the log; sprun_pass logs the game
+// thread's answer.
+std::string ask_sprun(const coop::Request &request);
+// Worker thread, world tiers (fight/tiers/tiers.h): Lua's tiers on, off, set and force, for the job on SB's logic
+// thread. Refused off the pinned build, after coop off and after its latch. Returns the line for the log (empty for an
+// accepted on, off or set).
+std::string ask_tiers(const coop::Request &request);
+// Worker thread, Enemy scaling (fight/scaling/scaling.h): Lua's scaling set and scaling off, for the job on SB's logic
+// thread. Refused off the pinned build, after coop off and after its latch. Returns the line for the log.
+std::string ask_scaling(const coop::Request &request);
+// Worker thread, raid bosses (world/raids/raid.h): Lua's raid spawn (refused with why nospot until a raid spot is
+// read in game) and raid drop. Returns the line for the log.
+std::string ask_raid(const coop::Request &request);
 // Worker: coop-status.txt's shared quests lines (game/quests/engine.h's Worker::status), then the signalquest line
 // (story/quests/own.h's status_line, on the pinned build until coop off), each ending in a line break.
 std::string quest_status();
@@ -373,6 +390,12 @@ void teamshop_pass();
 // Every pass: logs each answer of SBO Xion's warp and way out (world/maps/sboxion/sboxion.h's describe) and its fault
 // once.
 void sboxion_pass();
+// Every pass: logs each answer of SP's run (online/modes/sp/run.h's describe), the stage list and its fault once.
+void sprun_pass();
+// Every pass: logs world tiers' fault once (fight/tiers/tiers_worker.inc).
+void tiers_pass();
+// Every pass: logs Enemy scaling's refused map and fault once (fight/scaling/scaling_worker.inc).
+void scaling_pass();
 // Every pass: logs the photo hunt's fault once (online/modes/photohunt/photohunt_worker.inc).
 void photohunt_pass();
 // The pause menu's Online tab (ui/pause_tab_game.inc, ui/pause_tab.h), worker thread. Lua's pausetab on or off

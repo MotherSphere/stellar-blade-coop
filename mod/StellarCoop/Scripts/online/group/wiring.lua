@@ -3,7 +3,7 @@
 -- SBO License 1.0 or later, in LICENSE and at github.com/MotherSphere/stellar-blade-coop; NOTICE adds a permission.
 -- Group play's wiring (online/group/): the teleport screen's tabs, the friend's revive and the follow.
 return {
-uses={'online.partner','online.modes.nightop','world.maps.sboxion'},
+uses={'online.partner','online.modes.nightop','world.maps.sboxion','online.modes.sp'},
 exports={'region_tabs','group','travel','camp_wheel'},
 new=function(M)
 local print,log=M.print,M.log
@@ -27,7 +27,10 @@ if M.link then
         log=function(m) print('[StellarCoop][GR] '..tostring(m)..'\n') end,
         night=function() return M.night.running() end,ghost=function(k) return M.ghost_of(k) end,
         go=function(id) return M.travel.go(id) end,paused=paused,
-        xion_wait=function() local x=xion() return x and x.friend_wait() end})
+        xion_wait=function() local x=xion() return x and x.friend_wait() end,
+        -- Survival Protocol's party view (online/modes/sp's sp_party): revive, bleed-out, next wave and all-down in
+        -- its runs. nil while that module is off.
+        sp=require('main.loader').get(M,'online.modes.sp','sp_party')})
     -- The follow waits while the game is paused, in photo mode or in the co-op menu, during a Night Operation run and
     -- during a cutscene in our game. follow=true: on since 2026-11-12 with every other mode, not yet tested in game.
     -- Its tick also gives the native part the host's place and rules words for the session list's row.

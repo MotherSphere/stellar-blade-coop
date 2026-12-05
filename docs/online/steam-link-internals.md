@@ -453,6 +453,10 @@ The 13th number is the type of the zone the sender's EVE stands in, from the gam
 as 0. A line whose type is above 6 is invalid. A vit line of 12 numbers is invalid too. A protocol-24 build sends
 12 numbers. It is refused at the hello.
 
+A 14th number, 1 to 2^32-1, is the sender's Survival Protocol party id (`sprun party`, see
+[Solo areas](group-internals.md#solo-areas)). It goes only while that id is not 0. `mate=` and `vit=` show it at
+their end. A 14th number of 0 or over 32 bits makes the line invalid.
+
 ### The pak and paks lines
 
 The pak and paks lines are sent reliable, once after each handshake. At start the native part lists the files under

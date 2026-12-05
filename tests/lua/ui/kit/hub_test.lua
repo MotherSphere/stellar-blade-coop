@@ -4,8 +4,9 @@
 -- ui/kit/hub.lua on a fake kit, a fake ui/kit/hub_view.lua and fake tabs: the refusals in their order, the open (shown,
 -- the input taken, the first tab entered and drawn), the tab switch with its wrap, a tab that refuses, a tab's own hints
 -- and body, the close and the input back 150 ms after, the last tab kept, a leave that waits and one cancelled, the
--- forced closes (combat, a map change, a kit rebuild), a tab that leaves the list, the booth, toggle, the click on a
--- strip tab, a key capture that takes every word, the forwarded actions, the booth hint, coop off and no tab at all.
+-- forced closes (combat, a map change, a kit rebuild), a tab that leaves the list, the booth, toggle, a page and row
+-- handed to the tab asked for, the click on a strip tab, a key capture that takes every word, the forwarded actions,
+-- the booth hint, a module's spot's hint, coop off and no tab at all.
 package.path='mod/StellarCoop/Scripts/?.lua;'..package.path
 local clock=0
 os.clock=function() return clock end
@@ -46,7 +47,7 @@ function actions.set(k,v) actions.last='set '..k..' '..v end
 local function tab(id,label)
     local t={id=id,entered=0,left=0,dropped=0,drawn=0,words={}}
     function t.title() if t.gone then return nil end return label end
-    function t.enter() t.entered=t.entered+1; return t.refuse end
+    function t.enter(p,pick) t.entered,t.p,t.pick=t.entered+1,p,pick; return t.refuse end
     function t.leave(done,forced)
         t.forced=forced
         t.left=t.left+1
@@ -127,6 +128,16 @@ booth=nil
 flag.fight=true; assert(select(3,menu.toggle())==T.en.hub.refused.combat,'toggle refuses as open'); flag.fight=false
 assert(menu.toggle()==true and menu.is_open()); assert(menu.toggle()==true and not menu.is_open())
 clock=clock+0.15; menu.tick(clock)
+-- open(id, p, pick) and toggle(id, p, pick): p and pick go to the enter of the tab asked for, never to another tab; an
+-- open while open switches with no page.
+local P,F={},function() return true end
+assert(menu.open('help',P,F) and menu.tab()=='help' and help.p==P and help.pick==F,'the page and row go to help')
+menu.open('online',P,F); assert(menu.tab()=='online' and online.p==nil and online.pick==nil,'open while open: no page')
+menu.close(); clock=clock+0.15; menu.tick(clock)
+menu.open('nope',P,F); assert(menu.tab()=='online' and online.p==nil and online.pick==nil,'not the tab asked: no page')
+menu.close(); clock=clock+0.15; menu.tick(clock)
+assert(menu.toggle('help',P,F) and menu.tab()=='help' and help.p==P and help.pick==F,'toggle passes them the same')
+assert(menu.toggle('help',P,F) and not menu.is_open()); clock=clock+0.15; menu.tick(clock)
 menu.toggle('settings'); assert(menu.tab()=='settings')
 menu.open('online'); assert(menu.tab()=='online','open while open switches tab')
 hovered=3; menu.nav('click'); assert(menu.tab()=='help')
@@ -151,6 +162,9 @@ keys.closet_key={name='none'}; menu.slow(true,booth); assert(views.line_hint.tex
 keys.closet_key={name='F1'}
 menu.slow(true,{word='sit'})
 assert(views.line_hint.text.s=='F5  '..T.en.sit,'a hall seat: menu_key sits, no glyph')
+-- A module's spot (main/input.lua's spot_hint): its say(words) after menu_key's name.
+menu.slow(true,{say=function(w) return w==T.en and 'Raid kiosk' or '?' end})
+assert(views.line_hint.text.s=='F5  Raid kiosk','a module spot: its own word')
 booth=nil
 menu.slow(true); assert(last_of('show line_hint')=='show line_hint false')
 

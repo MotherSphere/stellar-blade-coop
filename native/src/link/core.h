@@ -380,6 +380,7 @@ private:
   bool mode_logged_ = false;
   Window gift_window_; // Our gift lines.
   Vitals vitals_{}, mate_{}, own_{}; // own_: our last read, sent or not.
+  uint32_t party_ = 0, vitals_party_ = 0; // Our SP run's party id (set_party()); the one our last vit line sent.
   // coop mark: our marks this run (one count a game process, never reset) and the last mark's status line, or empty.
   uint32_t marks_ = 0;
   std::string mark_;

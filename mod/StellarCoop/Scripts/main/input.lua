@@ -90,7 +90,8 @@ end
 -- menu (View held 1 s, the native part's event 7):
 -- - nothing open, in a world with our HUD shown: in the lobby world near a seat SB's chairs left to menu_key, or while
 --   EVE sits, it sits her down or stands her up (lobby_key, when seat_hint has a word); in the Xion lift's cabin it
---   rides the lift (M.lift_press); elsewhere it does nothing;
+--   rides the lift (M.lift_press); at a module's spot it opens that module's page on the SBO menu's Modes tab
+--   (M.spot_press); elsewhere it does nothing;
 -- - the SBO menu open, on any tab: it closes the menu; while the menu waits for a key it does nothing;
 -- - the Sessions or Create a session screen open: it closes it; an open lobby screen (its question, C, B): it closes
 --   B or C to the room;
@@ -145,6 +146,26 @@ function M.lift_press()
     local ok,why=M.lift.press()
     M.report(ok,why)
     return ok
+end
+-- The modules' spots, in this order: Survival Protocol's cabinet and vending kiosk (online/modes/sp/xion/spots.lua)
+-- and the raid kiosk (world/raids/kiosk.lua). Each export has hint() ({say=function(words)} at the spot, else nil)
+-- and press() (true when the press was its own). An export no module set is skipped.
+M.SPOTS={'sp_spots','raid_kiosk'}
+-- The SBO menu's hint of the first spot EVE stands at, or nil.
+function M.spot_hint()
+    for _,name in ipairs(M.SPOTS) do
+        local h=M[name] and M.guarded(name,M[name].hint)
+        if h then return h end
+    end
+end
+-- menu_key or View held with the SBO menu shut: the first spot that takes the press opens its module's page on the
+-- SBO menu's Modes tab. true when one took it.
+function M.spot_press()
+    if M.menu.is_open() then return false end
+    for _,name in ipairs(M.SPOTS) do
+        if M[name] and M.guarded(name,M[name].press)==true then return true end
+    end
+    return false
 end
 -- menu_key's path with nothing open in a world: B in the lobby world, the SBO menu on its Online tab elsewhere (its
 -- Shop tab when p is 'shop'), its refusals said.
@@ -238,7 +259,7 @@ function M.pad_event(what)
     elseif what=='menu' and M.hud_shown then
         log('pad: menu') -- Logged even when the hold does nothing here: the log shows it reached Lua.
         if M.seat_hint() then return M.lobby_key() end
-        M.lift_press() -- In the Xion lift's cabin: the ride.
+        if not M.lift_press() then M.spot_press() end -- The Xion lift's ride, else a module's spot.
     elseif (what=='left' or what=='right') and M.spectate and M.spectate.watching() then
         M.spectate.switch(what)
     end

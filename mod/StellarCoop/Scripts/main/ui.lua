@@ -36,15 +36,15 @@ if M.settings then
                 or M.saves_ui.is_open() or M.open_screen()~=nil
         end})
     require('main.loader').build(M,'online.session','sessions',Ui)
-    -- The modules' TEST TOOLS pages, read at each draw: an off module's stub gives no title, so no row. The co-op menu
-    -- and the pause menu's Online page (main/input.lua) list the same.
-    function M.menu_pages()
+    -- The pages of these export names that a module set.
+    local function exported(names)
         local list={}
-        for _,name in ipairs({'eve_page','devmenu_page','viewer_page'}) do
-            if type(M[name])=='table' then list[#list+1]=M[name] end
-        end
+        for _,name in ipairs(names) do if type(M[name])=='table' then list[#list+1]=M[name] end end
         return list
     end
+    -- The modules' TEST TOOLS pages, read at each draw: an off module's stub gives no title, so no row. The co-op menu
+    -- and the pause menu's Online page (main/input.lua) list the same.
+    function M.menu_pages() return exported({'eve_page','devmenu_page','viewer_page'}) end
     -- The SBO menu's actions (ui/kit/menu.lua): a setting written, a row run in place or once the menu closed, a key
     -- taken. While the online sessions are off, Find a session's open refuses: the log says why.
     local actions=require('ui.kit.menu').new({kit=M.kit,link=M.link,settings=M.settings,look=M.look,
@@ -55,7 +55,7 @@ if M.settings then
             return M.sessions.open(...)
         end},{__index=require('main.loader').view(M,'sessions')})})
     -- The SBO menu's body (ui/kit/hub_view.lua) and its three sets of rows
-    -- (ui/kit/rows.lua): main for the Online and Help tabs, list and side for the Settings tab.
+    -- (ui/kit/rows.lua): main for the Online, Shop, Modes and Help tabs, list and side for the Settings tab.
     local HubView,Rows=require('ui.kit.hub_view'),require('ui.kit.rows')
     HubView.body{kit=M.kit,theme=Ui.THEME}
     local parts=require('ui.kit.parts').new(M.kit,log,'hub')
@@ -85,6 +85,11 @@ if M.settings then
         ctx=M.online_ctx,actions=actions,sound=sound,log=log})
     local help=require('ui.kit.hub_help').new({rows=main,words=M.words,guide_words=guide_words,actions=actions,
         pages=M.menu_pages,close=close,sound=sound,version=M.VERSION,log=log})
+    -- The Modes tab (ui/kit/hub_help.lua, plain): the modules' MODES pages, read at each draw. An off module's stub
+    -- gives no title, so no row; with no titled page no tab. Survival Protocol's, the world tiers' and the raid bosses'
+    -- have no title without SP's SBO mode.
+    local modes=require('ui.kit.hub_help').new({id='modes',plain=true,rows=main,words=M.words,
+        pages=function() return exported({'sp_page','tiers_page','raid_page'}) end,close=close,sound=sound,log=log})
     -- The Shop tab's rows: the team shop and Night Operation's shop, an off module's left out (its stub opens nothing).
     -- An open is read at call time and runs in pcall: a throw is a refusal, logged once per shop.
     function M.shops()
@@ -106,10 +111,12 @@ if M.settings then
     local shop=require('ui.kit.hub_shop').new({rows=main,words=M.words,shops=M.shops,sound=sound,
         coop_slot=function(what) return M.coop_slot(what) end,held=function() return M.kit.holding('sbo_menu') end,
         say=function(text) M.say(text) end})
-    -- The SBO menu's tabs in order. Stellar Closet has a row on the Online tab, no tab.
+    -- The SBO menu's tabs in order. Stellar Closet has a row on the Online tab, no tab. Modes shows only while one of
+    -- its pages has a title.
     function M.hub_tabs()
         local tabs={online}
         tabs[#tabs+1]=shop
+        tabs[#tabs+1]=modes
         tabs[#tabs+1]=settings
         tabs[#tabs+1]=help
         return tabs

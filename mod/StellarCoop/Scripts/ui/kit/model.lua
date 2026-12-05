@@ -16,7 +16,8 @@ local M={}
 -- lobby too), code=our join code while we host with one (link.code), stranger=a player we let in who is not our Steam
 -- friend ({id=, name=}, link.stranger), values=the settings' values (M.read), for a row shown by another one's value,
 -- members=the online session's other players past the handshake (link.members()'s), for their mute rows,
--- pages=the modules' TEST TOOLS pages (see below) whose title in these words is not nil, words=the player's words}.
+-- modes=the modules' MODES pages and pages=their TEST TOOLS pages (see below), each listed while its title in these
+-- words is not nil, words=the player's words}.
 -- A module's page: {title=function(words) -> its name or nil (off: not listed), rows=function(words) -> its rows, made
 -- anew at each draw from the module's state: {id= (unique on the page: the cursor follows it), label=, value= ('' for
 -- a button), head=true (a heading: grey, the cursor skips it), select=function() -> ok, note (Enter, Space, A, a left
@@ -37,10 +38,12 @@ M.MAIN={
     {id='find',show=none}, -- Find a session: the Sessions screen (online/session/ui/sessions.lua).
     {id='join_code',show=none},
     {id='chat',show=function(c) return c.chat end},
+    {head='modes'},
+    {pages='modes'}, -- One row a module page (ctx.modes): Select opens it, Back comes back to its row.
     {head='settings'},
     {id='options'},
     {head='tools'},
-    {pages=true}, -- One row a module page (ctx.pages): Select opens it, Back comes back to its row.
+    {pages='pages'}, -- The same for ctx.pages.
     {head='help'},
     {id='guide'}, -- The first-launch guide (ui/kit/guide.lua); its word is ui/text/guide.lua's.
     {id='report'},
@@ -124,7 +127,8 @@ M.OPTIONS={
     -- press counts on a shared boss (first: the first one on any screen; host: the host's only).
     toggle('same_spawns','on'),range('enemy_extra',0,3,1,0),toggle('bosses','on'),
     {key='boss_finish',values={'first','host'},default='first'},
-    range('enemy_hp_scale',1,4,0.05,1.35),range('enemy_balance_scale',1,4,0.05,1.15),range('boss_hp_scale',1,4,0.05,2),
+    range('enemy_hp_scale',1,4,0.05,1.35),range('enemy_balance_scale',1,4,0.05,1.15),
+    range('enemy_damage_scale',1,2,0.05,1.1),range('boss_hp_scale',1,4,0.05,2),
     {key='kill_credit',values={'together','fought'},default='together'},
     {head='display'},
     {key='status_overlay',values={'off','compact','detailed'},default='compact'}, -- At once: the HUD reads it each 250 ms.
@@ -172,7 +176,8 @@ function M.shown(w,row,v)
     if row.key=='photo_freeze_max' then
         return n==0 and w.no_limit or (n%60==0 and w.minutes:format(n//60) or w.seconds:format(n))
     end
-    if row.key=='enemy_hp_scale' or row.key=='enemy_balance_scale' or row.key=='boss_hp_scale' then -- 1.35: 135 %.
+    if row.key=='enemy_hp_scale' or row.key=='enemy_balance_scale' or row.key=='boss_hp_scale'
+            or row.key=='enemy_damage_scale' then -- 1.35: 135 %.
         return w.percent:format(math.floor(n*100+0.5))
     end
     return row.key=='ui_scale' and w.percent:format(n) or v
@@ -245,9 +250,9 @@ function M.new(start,confirm)
         for _,row in ipairs(page=='main' and M.MAIN or page=='line' and M.LINE or M.OPTIONS) do
             if row.head and rows[#rows] and rows[#rows].head then rows[#rows]=nil end
             if row.pages then
-                for n,p in ipairs(ctx.pages or {}) do
+                for n,p in ipairs(ctx[row.pages] or {}) do
                     local r=pages[p] or {id='page',page=p}
-                    r.n,pages[p]=n,r
+                    r.n,pages[p]=row.pages..n,r
                     rows[#rows+1]=r
                 end
             elseif not row.show or row.show(ctx) then rows[#rows+1]=row end

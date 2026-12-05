@@ -2526,6 +2526,31 @@ int main() {
       F.inbox.push_back({kFriend, vit_line(solo)});
       w.tick();
     }
+    // solo_pair_false_in_same_party: her vit line's party id equal to ours (set_party, not 0) makes no solo area
+    // between us, in her solo zone or ours. Ours goes at once with the field (a change), hers shows on mate= and vit=.
+    // solo_pair_true_other_party: another run's id, ours alone, or hers gone from her line keeps the pause.
+    {
+      const Vitals arena{900, 1600, 0, 50, 5, 200, 1000, 0, 0, 0, 0, 1, 5};
+      F.inbox.push_back({kFriend, vit_line(arena, 77)});
+      w.tick();
+      assert(w.link.solo_pair(1) && w.link.solo_pair(5)); // Ours is 0: no party.
+      assert(w.status().find("\nmate=900 1600 0 50 5 200 1000 0 0 0 0 1 5 77\n") != std::string::npos);
+      assert(w.status().find("\nvit=" + std::to_string(kFriend) + " 900 1600 0 50 5 200 1000 0 0 0 0 1 5 77\n") !=
+             std::string::npos);
+      w.link.set_party(77);
+      assert(!w.link.solo_pair(5) && !w.link.solo_pair(1));
+      w.tick("", 0, 0, 200);
+      w.link.vitals(mine);
+      assert(sent_to(kFriend, vit_line(mine, 77)) == 1);
+      w.link.set_party(78);
+      assert(w.link.solo_pair(5) && w.link.solo_pair(1));
+      w.link.set_party(77);
+      F.inbox.push_back({kFriend, vit_line(arena)}); // She left the run.
+      w.tick();
+      assert(w.link.solo_pair(1) &&
+             w.status().find("\nmate=900 1600 0 50 5 200 1000 0 0 0 0 1 5\n") != std::string::npos);
+      w.link.set_party(0);
+    }
     w.tick("leave");
     assert(w.status().find("\nmate=") == std::string::npos && saw("chat this session: 0 in, 0 out, 0 dropped"));
     assert(!w.link.solo_pair(1));

@@ -171,6 +171,7 @@ local function world(change,reload)
         -- The return's warp (online/group/travel.lua's go) and the follow's pause read.
         go=function(id) W.gone[#W.gone+1]=id; return true end,paused=function() return W.paused end,
         xion_wait=function() return W.xion_wait end, -- sboxion's respawn wait in an online session, or nil.
+        sp=function() return W.sp end, -- online.modes.sp's sp_party (W.sp, nil: that module is off).
         -- Ghost slot k (W.ghosts[k]: {map=, feet=}), as main.lua's ghost(k) gives it.
         ghost=function(k)
             local gh=W.ghosts and W.ghosts[k]
@@ -1060,4 +1061,106 @@ assert(W.said[#W.said]=='You revived Cara.',table.concat(W.said,'|'))
 g=world(function(w) xion(w); far(w); w.respawn=nil end); run(g,1)
 for _,said in ipairs(W.said) do assert(said~=BACK,'No return offer in SBO Xion') end
 assert(g.back()==nil)
+-- SP runs (online.modes.sp's sp_party): our party id (ours, 77 by default) while in a run, SP's wave line (W.wave) and
+-- each all_down(on) asked (W.alldown), each revived() told (W.revs).
+local function sp_run(w,ours)
+    w.sp={party=function() return ours or 77 end,wave=function() return w.wave end,
+        all_down=function(on) w.alldown[#w.alldown+1]=on end,revived=function() w.revs=w.revs+1 end}
+    w.alldown,w.revs={},0
+end
+-- sp_revive_counted: a teammate of our SP run revives us (down, then up through her revive): sp_party.revived() once.
+-- Outside an SP run (party 0) it is not told.
+for _,case in ipairs({{77,1},{0,0}}) do
+    g=world(function(w)
+        sp_run(w,case[1])
+        w.mate.party=77
+        w.respawn=function() w.life={state=1,hp=1600} end
+    end)
+    run(g,3.25)
+    run(g,2.25)
+    assert(W.said[#W.said]==REVIVED and W.revs==case[2],case[1]..': '..W.revs..' '..table.concat(W.logs,'|'))
+end
+-- sp_run_member_revivable: a member of our SP run (her vitals' party = ours) revives us with neither host nor pair,
+-- in a solo area of both sides, with boss=1 on the fight line. Another run's member does not.
+for _,case in ipairs({{77,1},{78,0}}) do
+    g=world(function(w)
+        sp_run(w)
+        w.mode,w.host,w.members='host',{id='1',pair='2'},{CARA}
+        w.vits={['3']={life=1,hp=1600,max_hp=1600,zone=6,party=case[1]}}
+        w.ghosts={[1]={map='/game/e04',feet={X=1100,Y=2000,Z=300}}}
+        w.fight,w.zonetype=GUEST..'1',6
+    end)
+    run(g,3.25)
+    assert(#W.calls==case[2],case[1]..': '..table.concat(W.logs,'|'))
+end
+-- Her down notice in our SP run, with the bleed-out's seconds left; none for another run's member.
+for _,case in ipairs({{77,'Cara is down: 20 s left. Stand next to them for 3 s to revive them.'},{78,nil}}) do
+    g=world(function(w)
+        sp_run(w)
+        w.mode,w.host,w.members,w.life='host',{id='1',pair='2'},{CARA},{state=1,hp=1600}
+        w.vits={['3']={life=3,hp=0,max_hp=1600,zone=6,party=case[1]}}
+        w.ghosts={[1]={map='/game/e04',feet={X=1100,Y=2000,Z=300}}}
+        w.fight,w.zonetype=GUEST..'1',6
+    end)
+    run(g,1)
+    local said=nil -- The down notice (another run's member gets the solo area's notice only).
+    for _,text in ipairs(W.said) do if text:find(' is down',1,true) then said=text end end
+    assert(said==case[2],case[1]..': '..table.concat(W.said,'|'))
+end
+-- bleedout_expires_at_20s: in our SP run the wait notice gives the seconds left; 20 s after the down the revive is
+-- over, with one line and one notice.
+local function sp_far(w)
+    sp_run(w)
+    w.mate.party,w.ghost,w.slot,w.wave=77,{X=5000,Y=2000,Z=300},COOP,{run='r1',wave=3,seq=4,state='run'}
+end
+g=world(sp_far)
+run(g,0.25)
+assert(W.said[1]=='Kaanta can revive you in the next 20 s.',table.concat(W.said,'|'))
+run(g,19.75) -- The down at the first tick: 19.75 s since.
+assert(not logged('bled out'),'Not before 20 s')
+run(g,0.25)
+assert(logged('revive: bled out after 20 s, down until the next wave')
+    and W.said[#W.said]=='No revive now: you get up when the next wave starts.',table.concat(W.logs,'|'))
+-- no_revive_after_bleedout: the friend next to us after it: no call. No return offer in an SP run either.
+W.ghost={X=1150,Y=2000,Z=300}
+run(g,6)
+assert(#W.calls==0,table.concat(W.logs,'|'))
+for _,said in ipairs(W.said) do assert(said~=BACK,'No return offer in an SP run') end
+-- respawn_on_next_wave_seq: SP's wave seq rises while we are down: our game's respawn call, with no revived notice.
+-- SP is told (revived(), the head's rev=<k>): the respawn keeps the same pawn, so SP would keep its down otherwise.
+W.wave.seq=5
+run(g,0.25)
+assert(#W.calls==1 and W.calls[1]==RESPAWN and logged('(next wave'),table.concat(W.logs,'|'))
+W.life={state=1,hp=1600}
+run(g,2)
+assert(#W.calls==1 and W.said[#W.said]~=REVIVED,table.concat(W.said,'|'))
+assert(W.revs==1,'The next wave stand-up must tell SP (revived): '..W.revs)
+-- The rise also counts before the bleed-out ends; a rise while we are up calls nothing.
+g=world(sp_far); run(g,1); W.wave.seq=5; run(g,0.25)
+assert(#W.calls==1 and W.calls[1]==RESPAWN,table.concat(W.logs,'|'))
+g=world(function(w) sp_far(w); w.life={state=1,hp=1600} end); run(g,1); W.wave.seq=5; run(g,1)
+assert(#W.calls==0)
+-- alldown_after_1s_host_only: on the host, we and every member of our run down for 1 s: all_down(true), then
+-- all_down(false) once one is up. Never on a guest, nor with a member of another run.
+g=world(function(w) sp_far(w); w.mode,w.mate='host',{life=3,hp=0,max_hp=1600,zone=1,party=77} end)
+run(g,1) -- Both down from the first tick: 0.75 s held.
+for _,on in ipairs(W.alldown) do assert(not on,'Not before 1 s') end
+run(g,0.25)
+assert(W.alldown[#W.alldown]==true,tostring(W.alldown[#W.alldown]))
+W.mate={life=1,hp=1600,max_hp=1600,zone=1,party=77}
+run(g,0.25)
+assert(W.alldown[#W.alldown]==false)
+for _,change in ipairs({function(w) w.mode='guest' end,function(w) w.mode='host'; w.mate.party=78 end}) do
+    g=world(function(w) sp_far(w); w.mate={life=3,hp=0,max_hp=1600,zone=1,party=77}; change(w) end)
+    run(g,3)
+    for _,on in ipairs(W.alldown) do assert(not on,'Host only, one run only') end
+end
+-- alldown_when_run_members_leave: on the host, down with a member of our run up (the bleed-out holds). She leaves
+-- the run (her party 0) while she stays linked: no alive member of our run is left, so all_down(true) after 1 s.
+g=world(function(w) sp_far(w); w.mode='host' end)
+run(g,2)
+for _,on in ipairs(W.alldown) do assert(not on,'She is up in our run') end
+W.mate.party=0
+run(g,1.25)
+assert(W.alldown[#W.alldown]==true,table.concat(W.logs,'|'))
 print('group_test ok')

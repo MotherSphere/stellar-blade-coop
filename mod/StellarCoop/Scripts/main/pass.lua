@@ -89,6 +89,17 @@ if M.link then
         -- The photo hunt's round and photo checks, after the inbox, which keeps its mode lines apart: it logs its own
         -- lines.
         if not M.off then M.guarded('photohunt',M.photohunt.tick) end
+        -- Survival Protocol's relay (online/modes/sp/coop.lua), after the inbox keeps its mode lines apart.
+        -- It logs its own lines. After coop off it only tells SP that the session ended.
+        M.guarded('sp',M.sp.tick)
+        -- World tiers (fight/tiers/tiers.lua) and the raid flow (world/raids/raid.lua), after SP's relay: both read
+        -- its exports. Each handles coop off itself. The tiers still take the kills the native ring holds into this
+        -- save's journal. The raid finishes a money step that was under way.
+        M.guarded('tiers',M.tiers.tick)
+        M.guarded('raid',M.raid.tick)
+        -- Enemy scaling (fight/scaling/scaling.lua), after SP's relay: it reads its party export. It asks nothing after
+        -- coop off.
+        M.guarded('scaling',M.scaling.tick)
         -- One of ours for the native part, two a second at most; never logged. Alone in the lobby it stays on our
         -- screen only, with one notice until someone is linked.
         local typed=M.guarded('chat',M.chat.take,M.chat_clock)
@@ -183,7 +194,8 @@ if M.link then
                 or M.guarded('join',M.code_box.is_open) or M.guarded('join',M.approval.is_open)
                 or M.guarded('saves',M.saves_ui.is_open) or M.open_screen())
                 and (M.guarded('booth',M.booth.near,require('core.where').me()) or M.guarded('sbo',M.seat_hint)
-                    or M.lift and M.guarded('lift',M.lift.hint))
+                    or M.lift and M.guarded('lift',M.lift.hint)
+                    or M.spot_hint()) -- The modules' spots (main/input.lua).
                 or nil)
             M.guarded('wheel',M.wheel.slow,shown)
             M.guarded('lobby',M.lobby.slow)
