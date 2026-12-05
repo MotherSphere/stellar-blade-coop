@@ -91,6 +91,10 @@ local function fake(opt)
         return kind=='colour' and {1} or {}
     end
     function spmenu.unlockedTracks() return {'d1_a','d1_b'} end
+    if opt.earned then
+        spmenu.MYSTERY_DIFF=2
+        function spmenu.jukeboxUnlocked() if opt.earned=='raise' then error('jukebox broke') end; return f.jukebox==true end
+    end
     local ann={}
     function ann.music(path,loop,fade) f.music[#f.music+1]=('play %s %s %d'):format(path,tostring(loop),fade) end
     function ann.musicStop(fade) f.music[#f.music+1]='stop '..fade end
@@ -428,5 +432,29 @@ f=fake(); ready(f,'rewards',2); nav(f,'right')
 assert(focused(f).label=='Vanguard Suit + Respirator' and f.s.detail.dim==true,'locked, not owned: dim')
 nav(f,'back'); f.view_state.offers[4].owned=true; nav(f,'right')
 assert(f.s.detail.dim==false and f.s.detail.art.owned==true,'owned in a locked tier: lit')
+
+-- The earned reward (SP's slot, not sold): the Jukebox under tier MYSTERY_DIFF, Owned or Locked from SP's
+-- jukeboxUnlocked; Select says how it is earned; the art is its own icon, dim until owned. No title video row.
+-- Offers keep their tier for their icon.
+f=fake({earned=true}); ready(f,'rewards')
+assert(labels(f)=='#Beta Seeds: 40|Obsidian Catsuit=Owned|Obsidian Catsuit: Midnight Sapphire=15 Beta Seeds|'
+    ..'Sector One Combat=20 Beta Seeds',labels(f))
+nav(f,'right'); assert(f.s.detail.art.tier==1,'the offer keeps its tier')
+nav(f,'back','down')
+assert(labels(f)=='#Beta Seeds: 40|Vanguard Suit + Respirator=Locked|Jukebox=Locked',labels(f))
+nav(f,'right'); go(f,'Jukebox')
+assert(f.s.detail.art.kind=='reward' and f.s.detail.art.reward=='jukebox' and f.s.detail.art.owned==false
+    and f.s.detail.dim==true and f.s.detail.desc==S.jukebox_why)
+nav(f,'select'); assert(#f.runs==0 and f.s.status.text==S.jukebox_why)
+f.jukebox=true; nav(f,'back','right'); go(f,'Jukebox')
+assert(focused(f).value==S.owned and f.s.detail.art.owned==true and f.s.detail.dim==false)
+-- No SP scripts: no Jukebox row. An error in SP's check: the row is left out, the error logged once.
+f=fake({nolegacy=true}); ready(f,'rewards',2)
+assert(labels(f)=='#Beta Seeds: 40|Vanguard Suit + Respirator=Locked',labels(f))
+f=fake({earned='raise'}); ready(f,'rewards',2)
+assert(labels(f)=='#Beta Seeds: 40|Vanguard Suit + Respirator=Locked',labels(f))
+local said=0
+for _,l in ipairs(f.logs) do if l:find('jukebox broke') then said=said+1 end end
+nav(f,'up','down'); assert(said==1,'logged once')
 
 print('sp_menu_test ok')

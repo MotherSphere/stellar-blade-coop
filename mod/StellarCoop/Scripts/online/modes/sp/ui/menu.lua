@@ -27,7 +27,7 @@
 --     s.focus ('list' or 'rows'), s.rows {{kind='option'|'rolling'|'header', label, value, locked}...},
 --     s.row_at (the focused row's index in s.rows, or nil while the list has the focus or no row can take it),
 --     s.detail {title, desc, art, dim}: art nil or {kind='tier', tier=1..6} | {kind='reward', reward='colour'|
---       'accessory'|'prime'|'track'|other, role=track role or nil, owned=bool} | {kind='track', role=}; dim: locked,
+--       'accessory'|'prime'|'track'|'jukebox'|other, tier=the offer's tier, role=track role or nil, owned=bool} | {kind='track', role=}; dim: locked,
 --     s.status {text, tone='warn'|'teal'} or nil, s.bg (the tier 1..6 whose background shows),
 --     s.hints {{label, action, action2}...} from right to left (SB's hint widget resource actions).
 --   view.hovered() -> 'tab'|'list'|'row', index (into s.tabs, s.list, s.rows) or nil: what is under the mouse.
@@ -219,13 +219,27 @@ function Menu.new(o)
                 end)
                 add(out,{id=id,label=of.name,value=value,locked=of.locked,verb=s.verb_buy,info=of.owned or nil,
                     detail={title=of.name,desc=value,dim=of.locked and not of.owned, -- Owned: lit, even in a locked tier.
-                        art={kind='reward',reward=of.kind,role=of.kind=='track' and role_of(of.id) or nil,
-                            owned=of.owned}},
+                        art={kind='reward',reward=of.kind,tier=of.tier,
+                            role=of.kind=='track' and role_of(of.id) or nil,owned=of.owned}},
                     select=function()
                         local can,no=Shop.check(of,cat.points or of.price or 0)
                         if not can then asked=nil; return false,no end
                         return buy()
                     end})
+            end
+        end
+        -- Earned, not sold (legacy/spmenu.lua's slots): the Jukebox under tier M.MYSTERY_DIFF, owned once SP's
+        -- jukeboxUnlocked says so. An error there leaves the row out.
+        local m=t and legacy('spmenu')
+        if m and m.MYSTERY_DIFF==t.tier and type(m.jukeboxUnlocked)=='function' then
+            local got=try('jukeboxUnlocked',m.jukeboxUnlocked)
+            if got~=nil then
+                got=got==true
+                add(out,{id='jukebox',label=s.jukebox,value=got and s.owned or s.locked,locked=not got,
+                    info=got or nil,
+                    detail={title=s.jukebox,desc=got and s.owned or s.jukebox_why,dim=not got,
+                        art={kind='reward',reward='jukebox',owned=got}},
+                    select=refuse(got and s.owned or s.jukebox_why)})
             end
         end
     end

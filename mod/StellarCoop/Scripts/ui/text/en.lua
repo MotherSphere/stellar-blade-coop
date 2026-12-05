@@ -761,7 +761,8 @@ return {
     -- vending: the menu's hint at SP's two spots in SBO Xion (online/modes/sp/xion/spots.lua). open_menu: the page's
     -- first row. From title on: SP's own menu (online/modes/sp/ui/menu.lua): its title and subtitle, its five tabs, its
     -- rows and values, the hint bar's verbs, the rows that say why a tab is empty, its refusals to open.
-    spmenu={runs='Runs',online='Online',shop='Shop',open='Open',locked='Locked',
+    spmenu={jukebox='Jukebox',jukebox_why='Unlocks when you own every Survival Protocol reward. It plays every track anywhere.',
+        runs='Runs',online='Online',shop='Shop',open='Open',locked='Locked',
         locked_why='This tier is locked: clear the one before it in Survival Protocol.',back='Leave the run',
         join='Join a friend',unavailable='Not available now',seeds='Beta Seeds: %d',
         tier='Tier %d',price='%d Beta Seeds',owned='Owned',no_sale='Not for sale',needs='Needs another reward',

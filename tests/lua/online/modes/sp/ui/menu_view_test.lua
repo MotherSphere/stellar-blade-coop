@@ -139,10 +139,21 @@ assert(View.art_file({kind='tier',tier=2},true,all)=='sp_icon_2_blue_sil.png','a
 assert(View.art_file({kind='tier',tier=2},true,none)=='sp_icon_2_blue.png','no silhouette file: the lit one')
 assert(View.art_file({kind='reward',reward='colour',owned=true},false,all)=='reward_outfit.png')
 assert(View.art_file({kind='reward',reward='colour',owned=false},false,all)=='reward_outfit_sil.png')
-assert(View.art_file({kind='reward',reward='accessory',owned=true},false,all)=='reward_outfit_acc.png')
-assert(View.art_file({kind='reward',reward='prime',owned=true},false,all)=='reward_outfit_omega.png')
+-- SP's old menu's icons (legacy/spmenu.lua): Omega's colourways reward_outfit_omega, the accessory versions the
+-- signature icons, a track without its own file reward_music, the earned Jukebox its own.
+assert(View.art_file({kind='reward',reward='colour',tier=6,owned=true},false,all)=='reward_outfit_omega.png')
+assert(View.art_file({kind='reward',reward='colour',tier=6,owned=false},false,all)=='reward_outfit_omega_sil.png')
+assert(View.art_file({kind='reward',reward='accessory',owned=true},false,all)=='reward_outfit_sig.png')
+assert(View.art_file({kind='reward',reward='accessory',owned=false},false,all)=='reward_outfit_sig_sil.png')
+assert(View.art_file({kind='reward',reward='prime',owned=true},false,all)=='reward_outfit_sig_omega.png')
 assert(View.art_file({kind='reward',reward='track',role='boss',owned=true},false,all)=='track_boss.png')
-assert(View.art_file({kind='reward',reward='video',owned=true},false,all)=='reward_mystery.png','unknown kind')
+assert(View.art_file({kind='reward',reward='track',role='boss',owned=true},false,none)=='reward_music.png',
+    'a track without its file: the music icon')
+assert(View.art_file({kind='reward',reward='track',owned=false},false,all)=='reward_music_sil.png')
+assert(View.art_file({kind='reward',reward='jukebox',owned=false},false,all)=='reward_jukebox_sil.png')
+assert(View.art_file({kind='reward',reward='jukebox',owned=true},false,all)=='reward_jukebox.png')
+assert(View.art_file({kind='reward',reward='other',owned=true},false,all)=='reward_mystery.png','unknown kind')
+assert(View.art_file({kind='reward',reward='video',owned=true},false,all)=='reward_mystery.png','no video icon')
 assert(View.art_file({kind='track',role='calm'},false,all)=='track_calm.png')
 assert(View.art_file(nil,false,all)==nil)
 local seen

@@ -43,7 +43,10 @@ local COLLAPSED=1 -- ESlateVisibility (ui/kit/online_page.lua's).
 -- SP's tier list icons: copy of legacy/main.lua:7595 ICON_FILES; Omega (tier 6) shows reward_mystery.png.
 View.TIER_ICONS={'sp_icon_1_green.png','sp_icon_2_blue.png','sp_icon_3_red.png','sp_icon_4_purple.png',
     'sp_icon_5_gold.png','reward_mystery.png'}
-local REWARD_ICONS={colour='reward_outfit.png',accessory='reward_outfit_acc.png',prime='reward_outfit_omega.png'}
+-- The rewards' icons as SP's old menu drew them (legacy/spmenu.lua): the accessory versions in the signature art,
+-- Omega's colourways in the Omega art.
+local REWARD_ICONS={colour='reward_outfit.png',accessory='reward_outfit_sig.png',prime='reward_outfit_sig_omega.png',
+    jukebox='reward_jukebox.png'}
 -- SP's background layers (legacy/spmenu.lua's bgFile and M.BG_LAYERS, the first three).
 local LAYERS={'L0_sky','L1_far','L2_mid'}
 local BG_TINT={R=0.55,G=0.55,B=0.55,A=1}
@@ -72,7 +75,10 @@ function View.art_file(art,dim,exists,dir)
     if art.kind=='tier' then file,owned=View.TIER_ICONS[art.tier],true
     elseif art.kind=='track' then file,owned=art.role and 'track_'..art.role..'.png' or 'reward_mystery.png',true
     elseif art.kind=='reward' then
-        if art.reward=='track' then file=art.role and 'track_'..art.role..'.png' or 'reward_mystery.png'
+        -- A track without its own file shows the music icon (as the old menu).
+        if art.reward=='track' then
+            file=art.role and exists(dir..'track_'..art.role..'.png') and 'track_'..art.role..'.png' or 'reward_music.png'
+        elseif art.reward=='colour' and art.tier==6 then file='reward_outfit_omega.png'
         else file=REWARD_ICONS[art.reward] or 'reward_mystery.png' end
         owned=art.owned==true
     end
