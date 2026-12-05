@@ -188,7 +188,7 @@ creator=function(M,Ui)
         known=function(id) return id=='eve' or Roster.get(id)~=nil end,
         -- EVE: the worn character off; nothing when none is worn (its notice would say so).
         off=function() if M.characters and M.characters.worn() then return front.character('off') end end,
-        show=stage.show,restore=stage.off,leave=stage.leave})
+        show=stage.show,restore=stage.off,leave=stage.leave,warm=stage.warm})
     M.character_creator=require('characters.ui.creator_view').new({kit=M.kit,model=model,words=M.words,log=log,
         -- The stage's tick first: before the first tick of a Lua load, a stage still entered from an earlier load is
         -- left, so that leave never ends this entry.
