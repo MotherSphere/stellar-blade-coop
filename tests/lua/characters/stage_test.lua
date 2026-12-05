@@ -12,7 +12,7 @@
 -- NotifyBP_SetupTarget keeps a row shown before it); EVE's entry gives the dressed look back and asks the dressing
 -- again while entered. The DLL's answers: each mapped to its
 -- line, missing to the notice, a leave answered wait asked again at each tick, close gives EVE back before the leave,
--- the show played each tick while our entry is on, a first tick with the stage still entered leaves it, a missing
+-- the show played each tick while our entry is on, the shown row's hair bodies held kinematic and reset at off, a first tick with the stage still entered leaves it, a missing
 -- export logged once. The stage is found again by its name, not by a walk, while it holds that address; a gone stage
 -- is walked for anew; two stages in the player's world refuse; one in another world is passed over. The hook works on
 -- its context's stage only. A leave answered off while entered calls o.stuck once. Then the wiring: coop character
@@ -47,7 +47,7 @@ local function obj(path)
 end
 local addresses=0
 local function world()
-    local w={log={},calls={},gone={},memory={},hooks={}}
+    local w={log={},calls={},gone={},memory={},hooks={},still={}}
     StaticFindObject=function(path) return w.memory[path] end
     LoadAsset=function(path)
         if w.gone[path] then return nil end
@@ -65,6 +65,10 @@ local function world()
         function c:SetPhysicsAsset(p,reinit) assert(reinit==true); did('physics'); self.PhysicsAssetOverride=p end
         function c:SetHiddenInGame(h,children) assert(children==false); did('hidden'); self.bHiddenInGame=h end
         function c:SetAnimClass(cls) did('anim'); self.AnimClass=cls end
+        function c:SetAllBodiesBelowSimulatePhysics(bone,on,me)
+            w.still[#w.still+1]=name..':'..tostring(bone)..':'..tostring(on)..':'..tostring(me)
+        end
+        function c:ResetAllBodiesSimulatePhysics() w.still[#w.still+1]=name..':reset' end
         function c:K2_SetRelativeRotation(r,sweep,hit,teleport)
             assert(sweep==false and teleport==false); did('rotation')
             self.RelativeRotation={Pitch=r.Pitch,Yaw=r.Yaw,Roll=r.Roll}
@@ -397,6 +401,34 @@ other.alive=false
 w.studios={}
 ok,line=w.st.pose()
 assert(not ok and line=='no stage in this map',tostring(line))
+-- Tachy's hair bodies (under Bip001-Head) go kinematic at each show, right before and after each show start, then at
+-- each tick for Stage.HOLD s after the last of them; off resets them.
+w=world()
+s=shows(w.studio)
+local clock,now=os.clock,0
+os.clock=function() return now end
+local STILL='MeshBody:Bip001-Head:false:true'
+assert(w.st.show('tachy'))
+assert(#w.still==1 and w.still[1]==STILL,tostring(w.still[1]))
+assert(w.st.pose())
+assert(#w.still==3 and w.still[2]==STILL and w.still[3]==STILL,'Stilled before and after Menu_Start')
+now=1.9; w.st.tick()
+assert(#w.still==4,'Stilled again at a tick inside the hold')
+now=1.95; w.st.tick()
+assert(#w.still==5,'A re-apply keeps the deadline')
+now=2.1; w.st.tick(); now=3; w.st.tick()
+assert(#w.still==5,'Nothing once the hold is over')
+assert(w.st.show('tachy'))
+assert(w.st.off())
+assert(w.still[#w.still]=='MeshBody:reset','Off gives each body its physics asset setting back')
+local n=#w.still
+now=3.5; w.st.tick()
+assert(#w.still==n,'After off: no row, nothing stilled')
+os.clock=clock
+-- EVE's own look on the stage: a show start leaves her physics alone.
+w=world()
+s=shows(w.studio)
+assert(w.st.pose() and #w.still==0,'No row shown: nothing stilled')
 
 -- The DLL's answers. dll.answer[which] is the result count each export gives (characters/stage.h Answer: 1 on,
 -- 2 entering, 3 busy, 4 missing, 5 off, 6 leaving, 7 wait, 8 idle); dll.calls lists the calls in order.
