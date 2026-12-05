@@ -201,5 +201,12 @@ local busy=start(busy_folder)
 os.rename=rename
 assert(busy.loaded==true,'not loaded with a file open in SP\'s folder: '..tostring(busy.why))
 
+-- i. mods.txt saved with a UTF-8 BOM and RoguelikeMode : 1 on its first line: nothing loads.
+local bom_folder=mods('')
+write(bom_folder:gsub('StellarCoop$','mods.txt'),'\239\187\191RoguelikeMode : 1\r\nKeybinds : 1\r\n')
+local bom,bom_said=start(bom_folder)
+assert(bom.loaded==false and #bom_said==1 and bom_said[1]:find('RoguelikeMode : 0',1,true),
+    'loaded with a BOM before RoguelikeMode : 1: '..table.concat(bom_said,' | '))
+
 io.open,loadfile=io_open,lua_loadfile
 say('online.modes.sp.legacy.host_test ok')

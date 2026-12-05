@@ -42,7 +42,7 @@ function Host.start(o)
     local there,_,code=os.rename(dir,dir)
     if not there and code~=13 then return stop(dir..' is missing: SP keeps its state files and media there') end
     local on=read(dir..sep..'enabled.txt')~=nil
-    for line in (read(mods..sep..'mods.txt') or ''):gmatch('[^\n]+') do
+    for line in (read(mods..sep..'mods.txt') or ''):gsub('^\239\187\191',''):gmatch('[^\n]+') do -- A UTF-8 BOM skipped.
         on=on or line:match('^%s*RoguelikeMode%s*:%s*1%s*$')~=nil
     end
     if on then
