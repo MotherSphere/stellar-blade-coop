@@ -57,8 +57,10 @@ MEDIA_FILES = (
     )),
     (f'{MEDIA}/Backgrounds', ('*/sp_menu_*_1280x720.png',)),  # one background per tier (menu_view.lua menu_bg_file)
 )
-# 7z: LZMA2 at level 9, a 256 MB dictionary, one solid block, no file times (the same files give the same bytes).
-ARCHIVE = ('-t7z', '-mx=9', '-m0=LZMA2', '-md=256m', '-ms=on', '-mtm=off', '-mtc=off', '-mta=off')
+# 7z: LZMA2 at level 9, a 256 MB dictionary, 273-byte words, one thread, one solid block, no file times (the same files
+# give the same bytes). On 2026-12-05 the assets packed to 219.8 MB this way: 7z LZMA 220.1, zip LZMA 221.5, 7z LZMA2 on
+# several threads 227.9, zip Deflate 277.0.
+ARCHIVE = ('-t7z', '-mx=9', '-m0=LZMA2:d=256m:fb=273', '-mmt=1', '-ms=on', '-mtm=off', '-mtc=off', '-mta=off')
 
 
 def collect(game):

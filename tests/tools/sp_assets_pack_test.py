@@ -94,7 +94,7 @@ with tempfile.TemporaryDirectory() as tmp:
     (add1, cwd1), (add2, cwd2), (test, _), (lst, _) = fake.calls
     assert add1[:2] == ['C:/7z.exe', 'a'] and add1[-1].startswith('@') and Path(cwd1) == game
     assert add2[-1] == pack.STAMP and Path(cwd2) != game, 'the stamp is never written in the game folder'
-    for switch in ('-t7z', '-mx=9', '-m0=LZMA2', '-ms=on', '-mtm=off', '-mtc=off', '-mta=off'):
+    for switch in ('-t7z', '-mx=9', '-m0=LZMA2:d=256m:fb=273', '-mmt=1', '-ms=on', '-mtm=off', '-mtc=off', '-mta=off'):
         assert switch in add1 and switch in add2, switch
     assert not [c for c in add1 + add2 if c.startswith('-spf')], 'paths stay relative to the game folder'
     assert test[1] == 't' and lst[1:3] == ['l', '-slt']
