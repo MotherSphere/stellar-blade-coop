@@ -18,7 +18,8 @@ archive's sha256 goes into <file>.sha256. 7-Zip tests the archive and its list m
 It reads the game folder and never writes in it. A missing pak part, or a pattern that matches no file, stops it.
 Only the icons and backgrounds that SBO loads go in (MEDIA_FILES). With SBO installed, SP's own menu never opens
 (legacy/main.lua rlSboTitleOff): its key and pad glyphs and its shades are left out. The title video icons are left
-out (the title videos are dropped from SP). So are the round hz_ icons (legacy/hazards.lua shows the hzb_ plates) and the background layers
+out (the title videos are dropped from SP). So is reward_outfit_acc (the new menu shows the accessory versions in the
+signature art). So are the round hz_ icons (legacy/hazards.lua shows the hzb_ plates) and the background layers
 (ui/menu_view.lua loads them only when the tier's sp_menu_<tier>_1280x720.png is missing).
 Also left out on purpose: survival_protocol_outfits.dekcns.json (legacy/spmenu.lua's syncOutfits writes it from the player's
 unlocked outfits at each start: shipping it would overwrite them), SP's own Scripts, enabled.txt and beta.txt (SBO

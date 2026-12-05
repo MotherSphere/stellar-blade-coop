@@ -264,8 +264,7 @@ function M.record(d, what, wave, sbo)
     if c then new[#new + 1] = "OUTFIT UNLOCKED: " .. string.upper((M.OUTFIT_NAMES[d] or {})[c] or "") .. later end
     if a then new[#new + 1] = "OUTFIT UNLOCKED: " .. string.upper((M.OUTFIT_NAMES[d] or {})[nOut(d) + a] or "") .. later end
     if d < 5 and not before.nextOpen and M.unlocked(d + 1) then new[#new + 1] = "NEXT DIFFICULTY UNLOCKED" end
-    if not before.video and M.videoUnlocked() then new[#new + 1] = "TITLE VIDEO UNLOCKED" end
-    if not before.video2 and M.video2Unlocked() then new[#new + 1] = "TITLE VIDEO 2 UNLOCKED" end
+    -- (SBO) the title videos are dropped from SP: no TITLE VIDEO UNLOCKED notice
     if not before.mystery and M.jukeboxUnlocked() then new[#new + 1] = "JUKEBOX UNLOCKED - EVERY TRACK" end
     if not before.all and M.allCollected() then new[#new + 1] = "OMEGA PROTOCOL UNLOCKED" end
     return new
