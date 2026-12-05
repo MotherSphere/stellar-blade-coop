@@ -65,9 +65,11 @@ f.player.sfx('tier_warn',0.2); f.player.say('pool\\boss_01',0.45)
 assert(v1.stopped,'a new line cuts the one playing')
 assert(not f.made[2].stopped and f.made[2].kind=='oneshot','an effect is not cut by the voice')
 
--- A looping run track: intro, then the loop wave at the loop start, one frame late, started that far in.
+-- A looping run track: intro, then the loop wave at the loop start, one frame late, started that far in. The loop
+-- wave is loaded only at the switch.
 f=fake()
 assert(f.player.music('d1_a',true,2500,0.3))
+for _,a in ipairs(f.assets) do assert(not a:find('_loop',1,true),'the loop wave waits for the switch') end
 local intro=f.made[1]
 assert(intro.kind=='track' and intro.wave:find('d1_a_intro') and intro.fade==2.5 and intro.start==0 and intro.vol==0.3)
 f.run(2.349); assert(#f.made==1,'nothing before the loop start')
@@ -108,6 +110,10 @@ for _,m in ipairs(f.logs) do if m:find('pool_wave_03',1,true) then n=n+1 end end
 assert(n==1,'logged once: '..n)
 assert(f.player.music('full\\d1_a',true,800,0.3)==true)
 assert(f.player.music('../x',true,800,0.3)==false)
+
+-- Prefetch loads a voice line ahead.
+f=fake()
+assert(f.player.prefetch('pool/wave_04') and f.assets[1]==R..'Voice/pool_wave_04.pool_wave_04' and #f.made==0)
 
 -- An engine call that raises is logged; the player goes on.
 f=fake()

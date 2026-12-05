@@ -9,6 +9,7 @@
 --   music(track, loop, fade_ms, vol)  one current track; the one before fades out over the same fade_ms. track
 --                    'full\<id>' is the camp jukebox's full track (SP's music pak), else a run track of this pak.
 --   volume(vol)      the current track's volume at once.  stop(fade_ms)  the track faded out.
+--   prefetch(clip)   a voice line loaded ahead of its say.
 -- Assets (tools/sp/audio/build.py builds zSBO_SPAudio_P; SP's own SurvivalProtocolMusic_P holds the jukebox tracks):
 --   Voice/pool_<pool>_NN, Voice/voice_<name>, Sfx/<name>, Music/<id>_intro + Music/<id>_loop for a looping track of
 --   loops.lua, Music/<id> for a track played once, under /Game/Sound/SBO/SurvivalProtocol/; the jukebox's
@@ -107,8 +108,9 @@ function Player.new(e,log)
             comps={c}
             return c~=nil
         end
-        local intro,body=asset(p.intro),asset(p.loop)
-        if not (intro and body) then return false end
+        -- The loop wave is loaded at the switch: two loads in one frame stalled the game for 82 ms in game on 2026-12-05.
+        local intro=asset(p.intro)
+        if not intro then return false end
         local c=call('play',e.spawn,intro,vol,fade,0)
         if not c then return false end
         comps={c}
@@ -117,17 +119,23 @@ function Player.new(e,log)
             if my~=gen then return end
             local late=e.clock()-t0-p.start
             if late<0 then return e.later(math.ceil(-late*1000),switch) end
-            local again=call('alive',e.alive,body) and body or asset(p.loop)
-            local l=again and call('play',e.spawn,again,vol,Player.SWITCH,late)
+            local body=asset(p.loop)
+            local l=body and call('play',e.spawn,body,vol,Player.SWITCH,late)
             if not l then return end
             if call('alive',e.alive,c) then call('fade out',e.fade_out,c,Player.SWITCH) end
             comps={l}
+            log(('sp audio: %s switched to its loop %.0f ms late'):format(tostring(track),late*1000))
             e.later(math.floor(Player.SWITCH*1000)+Player.CLEAN,function()
                 if call('alive',e.alive,c) then call('destroy',e.destroy,c) end
             end)
         end
         e.later(math.floor(p.start*1000),switch)
         return true
+    end
+    -- A voice line loaded ahead, on a frame of its own, so say() finds it in memory. The engine's collector may free it
+    -- before its turn: say() loads it again then.
+    function self.prefetch(clip)
+        return asset(Player.voice_path(tostring(clip)))~=nil
     end
     function self.volume(v)
         vol=v

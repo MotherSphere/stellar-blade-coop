@@ -57,10 +57,19 @@ local function play(what, fn)
     ExecuteInGameThread(function() safe(what, fn) end)
 end
 
+-- (SBO) Each pool's next line is picked when one plays and loaded 1.5 s later on a frame of its own, so its load does
+-- not land on the frame of the wave or boss start that says it.
+local nextPick = {}
 function A.say(clip)
-    if clip:sub(1, 1) == "@" then clip = pickFromPool(clip:sub(2)) or clip:sub(2) end
+    local pool = clip:sub(1, 1) == "@" and clip:sub(2) or nil
+    if pool then clip = nextPick[pool] or pickFromPool(pool) or pool end
     local v = A.audio and A.audio.soundGain("voice") or 0.45
     play("announcer voice", function() player.say(clip, v) end)
+    if pool and A.POOLS[pool] then
+        local ahead = pickFromPool(pool)
+        nextPick[pool] = ahead
+        ExecuteWithDelay(1500, function() play("announcer voice ahead", function() player.prefetch(ahead) end) end)
+    end
 end
 
 -- (v23.1) sound effects overlap the voice
