@@ -9,6 +9,8 @@
 -- rotation and location), shown. A row without hair leaves EVE's fringe, hidden under hide_hair, as Mesh_Ponytail.
 -- Mesh_Acc1, Mesh_Acc2 and Mesh_Weapon stay as SB set them, as wear.lua leaves EVE's accessories and sword alone.
 -- Hiding uses SetHiddenInGame, which SB's shows (SetVisibility on the EVE tag) do not undo.
+-- A row's swap and each show start make the body's bodies below the head kinematic (Stage.HEAD); off resets them.
+-- The creator's warm-up (warm) loads the rows' assets one a tick, so a swap finds them loaded.
 -- Before the first row each component's mesh, AnimBP class, physics asset, materials, rotation, location and hidden
 -- state are kept. EVE's entry and off write a kept value back on each field that still holds what the swap put: a
 -- value SB wrote since stays. Nothing is kept on disk: a Lua reload leaves the row until SB rebuilds the stage EVE.
@@ -89,10 +91,21 @@ Stage.TWO='two menu stages in this map: it waits for one'
 local REFUSED='the native part refused the menu stage (not the pinned game build, coop off, or after its fault)'
 local function name_of(path) return tostring(path):match('[^.]+$') end
 local function need(x,path) return assert(x,name_of(path)..' cannot be loaded') end
+-- While a swap runs: each path's object (false when not on this PC), so the check and the writes look each asset up
+-- once. A StaticFindObject hit costs about 4 ms from UE4SS Lua (core/unreal.lua), a miss 25 to 35 ms. Never kept past
+-- the swap: an object no component holds can go at the next garbage collection.
+local memo
+local function cached(key,find,path)
+    if not memo then return find(path) end
+    if memo[key]==nil then memo[key]=find(path) or false end
+    return memo[key] or nil
+end
+local function asset(path) return cached(path,Wear.load,path) end
+local function class(path) return cached('class '..path,Wear.class_of,path) end
 local WRITE={
-    mesh=function(c,v) c:SetSkeletalMesh(v~='' and need(Wear.load(v),v) or nil,true) end,
-    anim=function(c,v) c:SetAnimClass(v~='' and need(Wear.class_of(v),v) or nil) end,
-    physics=function(c,v) c:SetPhysicsAsset(v~='' and need(Wear.load(v),v) or nil,true) end,
+    mesh=function(c,v) c:SetSkeletalMesh(v~='' and need(asset(v),v) or nil,true) end,
+    anim=function(c,v) c:SetAnimClass(v~='' and need(class(v),v) or nil) end,
+    physics=function(c,v) c:SetPhysicsAsset(v~='' and need(asset(v),v) or nil,true) end,
     mats=function(c,v)
         for _,rec in ipairs(Wear.snapshot(c)) do c:SetMaterial(rec.slot,nil) end
         Wear.put_back(c,v)
@@ -146,15 +159,35 @@ local function target(row,s)
         ponytail={hidden=row.hide_hair==true or s.ponytail.hidden},
     }
 end
+-- Every asset path of row, for the warm-up (anim classes as {class=path}).
+local function paths(row)
+    local out,h={},row.hair or {}
+    for _,path in ipairs({row.body or '',row.face or '',row.physics or '',h.mesh or '',h.physics or ''}) do
+        if path~='' then out[#out+1]=path end
+    end
+    if (h.anim or '')~='' then out[#out+1]={class=h.anim} end
+    for _,m in ipairs(row.materials or {}) do out[#out+1]=m.path end
+    return out
+end
+-- The bodies of a row's hair made part of its body mesh (Tachy's Ab_Hair_* chains in CH_NPC_TachyNPC_Body_Physics)
+-- are PhysType_Default bodies under Bip001-Head. No node of CH_P_EVE_01_AnimBP_Studio names an Ab_Hair_* bone: its
+-- one KawaiiPhysics node has root Ab-TL-HairB01, its SpringBone nodes other bones (pak data); no wind reaches them. The
+-- stage's Mesh_Body simulates (BodyInstance bSimulatePhysics, bLocalSpaceSimulation and SB's bRegisterPausePhysicsScene
+-- in BP_Studio_GameMenu pak data), so on the stage that hair is left to physics and drifts off the idle (2026-12-05).
+-- The world's CharacterMesh0 simulates too and the hair falls as it should there: the stage's physics scene
+-- differs (its gravity not read). On the stage the bodies below the head go kinematic: the hair follows the head's animation. Engine
+-- UFunctions SetAllBodiesBelowSimulatePhysics (name 0x146654088) and ResetAllBodiesSimulatePhysics (0x146654580),
+-- build 26123051; the reset gives each body its physics asset's setting back.
+Stage.HEAD='Bip001-Head'
 -- The first path of t that is not on this PC, or nil.
 local function missing(t)
     for _,k in ipairs(ORDER) do
         local r=t[k]
         for _,path in ipairs({r.mesh or '',r.physics or ''}) do
-            if path~='' and not Wear.load(path) then return path end
+            if path~='' and not asset(path) then return path end
         end
-        if (r.anim or '')~='' and not Wear.class_of(r.anim) then return r.anim end
-        for _,m in ipairs(r.mats or {}) do if not Wear.load(m.path) then return m.path end end
+        if (r.anim or '')~='' and not class(r.anim) then return r.anim end
+        for _,m in ipairs(r.mats or {}) do if not asset(m.path) then return m.path end end
     end
 end
 
@@ -226,8 +259,12 @@ function Stage.new(o)
         local ok,line=Skel.claim(Stage.WHO,valid(p.body.SkeletalMesh))
         log('stage '..row.id..': '..(ok and line or 'real size not on: '..line))
     end
-    -- row on p over kept. Every asset is checked first. A failing call writes kept back on what the swap writes.
-    local function swap(p,row)
+    -- The hair bodies below the head kinematic on the body (see Stage.HEAD); a refusal is logged.
+    local function still(body,id)
+        local ok,why=pcall(function() body:SetAllBodiesBelowSimulatePhysics(FName(Stage.HEAD),false,true) end)
+        if not ok then log('stage '..id..': hair physics not stilled: '..tostring(why)) end
+    end
+    local function swap_now(p,row)
         local t=target(row,kept)
         local lost=missing(t)
         if lost then return false,name_of(lost)..' is missing on this PC' end
@@ -246,7 +283,17 @@ function Stage.new(o)
             return false,'the menu stage could not show '..row.name..': '..tostring(e)
         end
         put=read_all(p)
+        still(p.body,row.id)
         return true
+    end
+    -- row on p over kept. Every asset is checked first and looked up once. A failing call writes kept back on what
+    -- the swap writes.
+    local function swap(p,row)
+        memo={}
+        local ok,a,b=pcall(swap_now,p,row)
+        memo=nil
+        if not ok then error(a,0) end
+        return a,b
     end
     -- A kept value back on each field that the swap changed and that still holds what it put.
     local function give_back(p)
@@ -260,6 +307,7 @@ function Stage.new(o)
         end
     end
     local exports,said={},{}
+    local queue -- The warm-up's paths left (see warm).
     local entered,retry,ticked=false,false,false -- Our entry is on, a leave waits, the first tick ran.
     -- The DLL's answer word, or nil and why. A missing export is logged once.
     local function ask(which)
@@ -284,7 +332,11 @@ function Stage.new(o)
         local s=again()
         local p=s and U.address(s)==at and parts(s)
         local ok,why=true,nil
-        if p then ok,why=pcall(give_back,p) end
+        if p then
+            ok,why=pcall(give_back,p)
+            local reset,lost=pcall(function() p.body:ResetAllBodiesSimulatePhysics() end)
+            if not reset then log('stage off: hair physics not reset: '..tostring(lost)) end
+        end
         forget()
         if not p then
             log('stage off: the stage went with its map: nothing to give back')
@@ -391,6 +443,9 @@ function Stage.new(o)
         end
         started,looped=true,started
         log('stage: '..tag..' played')
+        -- A show start may put the stage's physics back: the shown row's hair bodies stilled again.
+        local body=shown and addr==at and valid(s.MeshBody)
+        if body then still(body,shown) end
         if looped then pin_view(s) end
         return true
     end
@@ -434,9 +489,24 @@ function Stage.new(o)
         log('stage: the native part stopped while the stage was entered: open and close the game menu to leave it')
         if o.stuck then o.stuck() end
     end
+    -- The creator's warm-up: the assets of the rows ids, in that order, looked up one a tick (Wear.load: LoadAsset
+    -- for one not in memory), so a swap finds them loaded instead of loading them at once.
+    -- shortcut: nothing holds them, the next garbage collection can unload one not shown; root them if swaps still load.
+    function self.warm(ids)
+        local seen={}
+        queue={}
+        for _,id in ipairs(ids) do
+            local row=Roster.get(id)
+            for _,x in ipairs(row and paths(row) or {}) do
+                local key=type(x)=='table' and 'class '..x.class or x
+                if not seen[key] then seen[key]=true; queue[#queue+1]=x end
+            end
+        end
+    end
     -- The DLL's leave. wait: asked again at each tick.
     function self.leave()
         unpin()
+        queue=nil
         local a,why=ask('leave')
         if a=='off' and entered then stuck() end
         retry=a=='wait'
@@ -466,6 +536,12 @@ function Stage.new(o)
             end
         end
         if retry then self.leave() return end
+        if queue then
+            local x=table.remove(queue,1)
+            if #queue==0 then queue=nil end
+            -- A failed load is the swap's to report (missing); it never stops this tick or an enter.
+            pcall(function() if type(x)=='table' then Wear.class_of(x.class) else Wear.load(x) end end)
+        end
         if entered then
             local a=ask('state')
             if a=='on' then self.pose()

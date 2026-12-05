@@ -48,8 +48,8 @@ local function obj(path)
 end
 local addresses=0
 local function world()
-    local w={log={},calls={},gone={},memory={},hooks={}}
-    StaticFindObject=function(path) return w.memory[path] end
+    local w={log={},calls={},gone={},memory={},hooks={},still={},finds={}}
+    StaticFindObject=function(path) w.finds[path]=(w.finds[path] or 0)+1; return w.memory[path] end
     LoadAsset=function(path)
         if w.gone[path] then return nil end
         w.memory[path]=w.memory[path] or obj(path)
@@ -66,6 +66,10 @@ local function world()
         function c:SetPhysicsAsset(p,reinit) assert(reinit==true); did('physics'); self.PhysicsAssetOverride=p end
         function c:SetHiddenInGame(h,children) assert(children==false); did('hidden'); self.bHiddenInGame=h end
         function c:SetAnimClass(cls) did('anim'); self.AnimClass=cls end
+        function c:SetAllBodiesBelowSimulatePhysics(bone,on,me)
+            w.still[#w.still+1]=name..':'..bone..':'..tostring(on)..':'..tostring(me)
+        end
+        function c:ResetAllBodiesSimulatePhysics() w.still[#w.still+1]=name..':reset' end
         function c:K2_SetRelativeRotation(r,sweep,hit,teleport)
             assert(sweep==false and teleport==false); did('rotation')
             self.RelativeRotation={Pitch=r.Pitch,Yaw=r.Yaw,Roll=r.Roll}
@@ -788,4 +792,42 @@ assert(wired.character('stage','tachy'))
 ok,line=wired.character('stage','eve')
 assert(ok and line=='EVE is on the menu stage.' and path(s.MeshBody)==EVE_BODY,line)
 assert(size_reads==0,'Nothing reached characters/size.lua through the wiring')
+
+-- A swap looks each asset up once (StaticFindObject costs 4 ms a hit in game): the check and the writes share it.
+w=world()
+LoadAsset(Roster.get('tachy').body); LoadAsset(Roster.get('tachy').face)
+w.finds={}
+assert(w.st.show('tachy'))
+assert(w.finds[Roster.get('tachy').body]==1 and w.finds[Roster.get('tachy').face]==1 and w.finds[EVE_HAIR]==1,
+    'One lookup a path a swap: body '..tostring(w.finds[Roster.get('tachy').body]))
+-- Tachy's hair bodies (under Bip001-Head) go kinematic at each swap and each show start; off resets them.
+assert(#w.still==1 and w.still[1]=='MeshBody:Bip001-Head:false:true',tostring(w.still[1]))
+s=shows(w.studio)
+assert(w.st.pose())
+assert(#w.still==2 and w.still[2]=='MeshBody:Bip001-Head:false:true','Stilled again at Menu_Start')
+assert(w.st.off())
+assert(w.still[#w.still]=='MeshBody:reset','Off gives each body its physics asset setting back')
+-- EVE's own look on the stage: a show start leaves her physics alone.
+w=world()
+s=shows(w.studio)
+assert(w.st.pose() and #w.still==0,'No row shown: nothing stilled')
+
+-- The warm-up: the rows' assets in the order given, one a tick, each once, a failed load passed over; leave drops it.
+w=world()
+local loads={}
+LoadAsset=(function(real) return function(path) loads[#loads+1]=path; return real(path) end end)(LoadAsset)
+w.st.warm({'tachy','raven','tachy'})
+local want={Roster.get('tachy').body,Roster.get('tachy').face,Roster.get('raven').body,Roster.get('raven').face,
+    Roster.get('raven').physics}
+w.gone[want[2]]=true
+for n=1,#want do
+    w.st.tick()
+    assert(loads[n]==want[n],n..': '..tostring(loads[n]))
+end
+w.st.tick()
+assert(#loads==#want,'Each asset once: '..#loads)
+w.st.warm({'kaya'})
+w.st.leave()
+w.st.tick()
+assert(#loads==#want,'Leave drops the warm-up')
 print('characters_stage_test ok')

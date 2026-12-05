@@ -15,8 +15,9 @@
 -- Retour goes one tab back. On Identity it closes with nothing saved, after "Keep this choice?" when the pick or the
 -- name changed since the open: Yes (select) confirms, No closes with nothing saved, Back stays.
 -- The guards are functions (o.guards, each answering ok, why): the open refuses on the first that fails, a tick
--- closes on it. The model holds no stage code: o.show, o.restore and o.leave are the wiring's. An open whose o.show
--- raises gives the stage EVE back and stays closed.
+-- closes on it. The model holds no stage code: o.show, o.restore, o.leave and o.warm are the wiring's. An open whose
+-- o.show raises gives the stage EVE back and stays closed. An open that shows passes o.warm (optional) the roster ids
+-- from the shown entry outwards, so the stage loads the neighbours' assets first.
 local Roster=require('characters.roster')
 local Creator={}
 Creator.ORDER={'eve','tachy','raven','kaya','scarlet','enya','mothersphere','rael','roxanne','lily','iberis','kara',
@@ -54,6 +55,15 @@ function Creator.new(o)
         if i<=top then top=i-1 elseif i>top+Creator.SHOWN then top=i-Creator.SHOWN end
     end
     local function show() keep_in_view(); o.show(id()) end
+    -- The roster's ids from the shown entry outwards (its rows, the next entry, the one before, two on, two back...).
+    local function around()
+        local ids,n={},#entries
+        for d=0,n-1 do
+            local j=(i-1+(d%2==1 and 1 or -1)*((d+1)//2))%n+1
+            for _,r in ipairs(entries[j].rows) do if r~='eve' then ids[#ids+1]=r end end
+        end
+        return ids
+    end
     local function closed()
         open=false
         o.restore()
@@ -95,6 +105,7 @@ function Creator.new(o)
             return false,'the menu stage could not show '..start..': '..tostring(e)
         end
         open=true
+        if o.warm then o.warm(around()) end
         return true
     end
     function self.is_open() return open end
