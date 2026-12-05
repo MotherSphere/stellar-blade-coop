@@ -10,8 +10,7 @@
 -- Mesh_Acc1, Mesh_Acc2 and Mesh_Weapon stay as SB set them, as wear.lua leaves EVE's accessories and sword alone.
 -- Hiding uses SetHiddenInGame, which SB's shows (SetVisibility on the EVE tag) do not undo.
 -- A row's swap and each show start make the body's bodies below the head kinematic (Stage.HEAD); off resets them.
--- The creator's warm-up (warm) loads the rows' assets over its first Stage.WARM ticks, so a swap finds them loaded.
--- From the first row to off, MeshBody does not simulate (Stage.SIM): each swap recreates its physics bodies.
+-- The creator's warm-up (warm) loads the rows' assets one a tick, so a swap finds them loaded.
 -- Before the first row each component's mesh, AnimBP class, physics asset, materials, rotation, location and hidden
 -- state are kept. EVE's entry and off write a kept value back on each field that still holds what the swap put: a
 -- value SB wrote since stays. Nothing is kept on disk: a Lua reload leaves the row until SB rebuilds the stage EVE.
@@ -189,16 +188,6 @@ Stage.HEAD='Bip001-Head'
 -- s each tick stills the shown row's hair again after a swap, an entry or a show start: SB's show start can put the
 -- bodies back to simulating for a frame or more (her test 2026-12-05: Tachy's hair wrong about 1 s).
 Stage.HOLD=2
--- A swap writes MeshBody's mesh and physics asset, which recreates its physics bodies. Her video (2026-12-05) shows
--- one or two frames of huge lit triangles meeting at one far point at swaps between Tachy, Raven and Kaya: skin
--- pulled to a body that starts far off. Kara and Hazel, whose swaps write no physics asset, showed it once.
--- shortcut: the cause is read from the video, not measured; if it stays, log the body transforms after a swap.
--- So the body stops simulating before the first row's writes and simulates again at off, when it simulated before.
--- The UFunction SetSimulatePhysics(bool): name 0x1466245b8, exec thunk 0x1448f42a0 (pair at 0x14662b4c0),
--- which calls vtable +0x5c8 with the bool. Build 26123051.
-Stage.SIM='SetSimulatePhysics'
--- The ticks (main/pass.lua: 250 ms each) the warm-up spreads its loads over: all of them in about a second.
-Stage.WARM=4
 -- The first path of t that is not on this PC, or nil.
 local function missing(t)
     for _,k in ipairs(ORDER) do
@@ -224,7 +213,6 @@ function Stage.new(o)
     local pin,unpinned -- Doro.spawn's camera while it holds the view; a pin refused on this entry (its why).
     local hold -- os.clock() until which each tick stills the shown row's hair again.
     local writes -- The fields the last swap wrote.
-    local sim -- MeshBody's bSimulatePhysics before the first row (nil: not read).
     local last,last_at -- The full name (class left out) and address of the stage the last walk found.
     -- The player's world's address, or nil (no player: no filter).
     local function here()
@@ -273,7 +261,7 @@ function Stage.new(o)
         end
     end
     local function forget()
-        at,kept,put,shown,sim=nil,nil,nil,nil,nil
+        at,kept,put,shown=nil,nil,nil,nil
         unsize()
     end
     -- The real size for row shown on p: claimed with resize=true, else dropped.
@@ -294,11 +282,6 @@ function Stage.new(o)
         still(body,shown,quiet)
         hold=os.clock()+Stage.HOLD
     end
-    -- The body's simulation on or off; a refusal is logged and the swap goes on.
-    local function simulate(body,on)
-        local ok,why=pcall(function() body[Stage.SIM](body,on) end)
-        if not ok then log('stage: '..Stage.SIM..' '..tostring(on)..' refused: '..tostring(why)) end
-    end
     local function swap_now(p,row)
         local t=target(row,kept)
         -- Only the fields that change are looked up and written: each write of a mesh, an anim class or a physics
@@ -311,7 +294,6 @@ function Stage.new(o)
         end
         local lost=missing(d)
         if lost then return false,name_of(lost)..' is missing on this PC' end
-        simulate(p.body,false) -- Before any write: the recreated bodies come up kinematic (see Stage.SIM).
         local ok,e=pcall(function() for _,k in ipairs(ORDER) do write(p[k],d[k]) end end)
         if not ok then
             local back,missed=pcall(function()
@@ -321,7 +303,6 @@ function Stage.new(o)
                     write(p[k],rec)
                 end
             end)
-            if sim then simulate(p.body,true) end
             forget()
             log(string.format('stage %s failed: %s; %s',row.id,tostring(e),back and "EVE's own look back"
                 or "EVE's own look not given back: "..tostring(missed)))
@@ -353,7 +334,7 @@ function Stage.new(o)
         end
     end
     local exports,said={},{}
-    local queue,per -- The warm-up's paths left and how many a tick (see warm).
+    local queue -- The warm-up's paths left (see warm).
     local entered,retry,ticked=false,false,false -- Our entry is on, a leave waits, the first tick ran.
     -- The DLL's answer word, or nil and why. A missing export is logged once.
     local function ask(which)
@@ -380,7 +361,6 @@ function Stage.new(o)
         local ok,why=true,nil
         if p then
             ok,why=pcall(give_back,p)
-            if sim then simulate(p.body,true) end
             local reset,lost=pcall(function() p.body:ResetAllBodiesSimulatePhysics() end)
             if not reset then log('stage off: hair physics not reset: '..tostring(lost)) end
         end
@@ -416,11 +396,7 @@ function Stage.new(o)
             log('stage: a new stage; the kept look went with the old one')
         end
         local first=not kept
-        if first then
-            at,kept=addr,read_all(p)
-            local ok,on=pcall(function() return p.body.BodyInstance.bSimulatePhysics end)
-            sim=ok and on==true or nil
-        end
+        if first then at,kept=addr,read_all(p) end
         local t0=os.clock()
         local ok,why=swap(p,row)
         if not ok then
@@ -526,7 +502,6 @@ function Stage.new(o)
         local ok,why=swap(p,Roster.get(id))
         if ok then log('stage: '..id..' shown again after SB rebuilt the stage')
         else
-            if sim then simulate(p.body,true) end
             forget()
             log('stage: '..id..' not shown again after SB rebuilt the stage: '..why)
         end
@@ -550,8 +525,8 @@ function Stage.new(o)
         log('stage: the native part stopped while the stage was entered: open and close the game menu to leave it')
         if o.stuck then o.stuck() end
     end
-    -- The creator's warm-up: the assets of the rows ids, in that order, looked up over the first Stage.WARM ticks
-    -- (Wear.load: LoadAsset for one not in memory), so a swap finds them loaded instead of loading them at once.
+    -- The creator's warm-up: the assets of the rows ids, in that order, looked up one a tick (Wear.load: LoadAsset
+    -- for one not in memory), so a swap finds them loaded instead of loading them at once.
     -- shortcut: nothing holds them, the next garbage collection can unload one not shown; root them if swaps still load.
     function self.warm(ids)
         local seen={}
@@ -563,7 +538,6 @@ function Stage.new(o)
                 if not seen[key] then seen[key]=true; queue[#queue+1]=x end
             end
         end
-        per=math.max(1,math.ceil(#queue/Stage.WARM))
     end
     -- The DLL's leave. wait: asked again at each tick.
     function self.leave()
@@ -606,12 +580,12 @@ function Stage.new(o)
                 hold=h -- The re-apply keeps the deadline: only a swap, an entry or a show starts it again.
             end
         end
-        for _=1,queue and per or 0 do
+        if queue then
             local x=table.remove(queue,1)
+            if #queue==0 then queue=nil end
             -- A failed load is the swap's to report (missing); it never stops this tick or an enter.
-            if x then pcall(function() if type(x)=='table' then Wear.class_of(x.class) else Wear.load(x) end end) end
+            pcall(function() if type(x)=='table' then Wear.class_of(x.class) else Wear.load(x) end end)
         end
-        if queue and #queue==0 then queue=nil end
         if entered then
             local a=ask('state')
             if a=='on' then self.pose()
