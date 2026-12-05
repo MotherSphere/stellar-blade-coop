@@ -18,8 +18,10 @@ PAKS = ['SB/Content/Paks/~mods/RoguelikeMode_P', 'SB/Content/Paks/~mods/Survival
         'SB/Content/Paks/~mods/SurvivalProtocolOutfits/SurvivalProtocolOutfits_P']
 ICONS = 'SB/Binaries/Win64/ue4ss/Mods/RoguelikeMode/Icons/'
 LOOSE = [ICONS + n for n in ('sp_icon_1_green.png', 'reward_mystery.png', 'reward_mystery_sil.png',
-                             'reward_outfit.png', 'reward_outfit_sil.png', 'reward_outfit_acc.png',
-                             'reward_outfit_acc_sil.png', 'reward_outfit_omega.png', 'reward_outfit_omega_sil.png',
+                             'reward_outfit.png', 'reward_outfit_sil.png', 'reward_outfit_omega.png',
+                             'reward_outfit_omega_sil.png', 'reward_outfit_sig.png', 'reward_outfit_sig_sil.png',
+                             'reward_outfit_sig_omega.png', 'reward_outfit_sig_omega_sil.png', 'reward_jukebox.png',
+                             'reward_jukebox_sil.png', 'reward_music.png', 'reward_music_sil.png',
                              'track_d1_a.png', 'track_d1_a_sil.png', 'mod_fast.png', 'hzb_fog.png', 'hazard_banner.png')]
 LOOSE += ['SB/Binaries/Win64/ue4ss/Mods/RoguelikeMode/Backgrounds/d1/sp_menu_d1_1280x720.png']
 FILES = sorted([p + ext for p in PAKS for ext in pack.PAK] + LOOSE)
@@ -31,10 +33,12 @@ OTHER = ['SB/Content/Paks/~mods/SurvivalProtocolOutfits/survival_protocol_outfit
          'SB/Binaries/Win64/ue4ss/Mods/RoguelikeMode/Scripts/main.lua',
          'SB/Binaries/Win64/ue4ss/Mods/RoguelikeMode/sp_state.lua',
          'SB/Binaries/Win64/ue4ss/Mods/RoguelikeMode/Announcer/announcer.ps1',
-         # SP's own menu (never opens with SBO), the round hazard icons and the background layers.
+         # SP's own menu (never opens with SBO), the dropped title videos, the unused accessory icon, the round
+         # hazard icons and the background layers.
          ICONS + 'kb_esc.png', ICONS + 'pad_a.png', ICONS + 'hud_key.png', ICONS + 'ps_cross.png',
-         ICONS + 'menu_band.png', ICONS + 'reward_video.png', ICONS + 'reward_jukebox_sil.png',
-         ICONS + 'reward_outfit_sig.png', ICONS + 'hz_fog.png', ICONS + 'notes.txt',
+         ICONS + 'menu_band.png', ICONS + 'reward_video.png', ICONS + 'reward_video_sil.png',
+         ICONS + 'reward_video2.png', ICONS + 'reward_outfit_acc.png', ICONS + 'reward_outfit_acc_sil.png',
+         ICONS + 'hz_fog.png', ICONS + 'notes.txt',
          'SB/Binaries/Win64/ue4ss/Mods/RoguelikeMode/Backgrounds/d1/sp_bg_d1_L0_sky_2048x1152_v02.png']
 
 

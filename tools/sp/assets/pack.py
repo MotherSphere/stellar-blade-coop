@@ -17,8 +17,8 @@ The archive is 7z, LZMA2 at the highest level, solid, without file times: the sa
 archive's sha256 goes into <file>.sha256. 7-Zip tests the archive and its list must be the expected files.
 It reads the game folder and never writes in it. A missing pak part, or a pattern that matches no file, stops it.
 Only the icons and backgrounds that SBO loads go in (MEDIA_FILES). With SBO installed, SP's own menu never opens
-(legacy/main.lua rlSboTitleOff): its key and pad glyphs, its shades and its video, jukebox, music and signature reward
-icons are left out. So are the round hz_ icons (legacy/hazards.lua shows the hzb_ plates) and the background layers
+(legacy/main.lua rlSboTitleOff): its key and pad glyphs and its shades are left out. The title video icons are left
+out (the title videos are dropped from SP). So are the round hz_ icons (legacy/hazards.lua shows the hzb_ plates) and the background layers
 (ui/menu_view.lua loads them only when the tier's sp_menu_<tier>_1280x720.png is missing).
 Also left out on purpose: survival_protocol_outfits.dekcns.json (legacy/spmenu.lua's syncOutfits writes it from the player's
 unlocked outfits at each start: shipping it would overwrite them), SP's own Scripts, enabled.txt and beta.txt (SBO
@@ -49,8 +49,10 @@ MEDIA_FILES = (
     (f'{MEDIA}/Icons', (
         'sp_icon_*.png',                # tier icons: ui/menu_view.lua TIER_ICONS, legacy/main.lua ICON_FILES
         'reward_mystery.png', 'reward_mystery_sil.png',  # Omega and unknown rewards (menu_view.lua)
-        'reward_outfit.png', 'reward_outfit_sil.png', 'reward_outfit_acc.png', 'reward_outfit_acc_sil.png',
-        'reward_outfit_omega.png', 'reward_outfit_omega_sil.png',  # menu_view.lua REWARD_ICONS and their _sil
+        'reward_outfit.png', 'reward_outfit_sil.png', 'reward_outfit_omega.png', 'reward_outfit_omega_sil.png',
+        'reward_outfit_sig.png', 'reward_outfit_sig_sil.png', 'reward_outfit_sig_omega.png',
+        'reward_outfit_sig_omega_sil.png', 'reward_jukebox.png', 'reward_jukebox_sil.png',
+        'reward_music.png', 'reward_music_sil.png',  # menu_view.lua REWARD_ICONS and art_file, with their _sil
         'track_*.png',                  # each track and its _sil (menu_view.lua art_file)
         'mod_*.png',                    # the run's modifier icons (legacy/announcer.lua)
         'hzb_*.png', 'hazard_*.png',    # hazard plates, banner and screen overlays (legacy/hazards.lua)
