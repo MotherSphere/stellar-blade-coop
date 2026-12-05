@@ -59,6 +59,9 @@ function Host.start(o)
     end
     local env=setmetatable({},{__index=_G})
     env._G=env
+    -- SP's load calls math.randomseed(os.time()): that would reseed the generator every module shares. Lua 5.4 seeds it
+    -- at random when it starts, so SP's numbers stay random.
+    env.math=setmetatable({randomseed=function() end},{__index=math})
     -- SP's UE4SS registrations, each callback behind the guard (only those this UE4SS has: SP checks their type).
     local function last(f,cb,...) return f(guard(cb),...) end
     local wrap={

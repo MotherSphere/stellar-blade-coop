@@ -64,6 +64,10 @@ Key=setmetatable({},{__index=function(_,k) return k end})
 ModifierKey=setmetatable({},{__index=function(_,k) return k end})
 print=function(...) printed[#printed+1]=table.concat({...},' ') end
 
+-- SP's load calls math.randomseed: SBO's random numbers must not be reseeded.
+local randomseed,reseeded=math.randomseed,0
+math.randomseed=function() reseeded=reseeded+1 end
+
 local Host=require('online.modes.sp.legacy.host')
 local off=false
 local function start(folder)
@@ -102,6 +106,7 @@ assert(type(env.modIcon)=='function','announcer.lua not loaded in the env')
 assert(env.RL_TIMER_MODE:find('every frame',1,true),env.RL_TIMER_MODE)
 assert(not from_sp_scripts(sp),'read from RoguelikeMode\\Scripts: '..tostring(from_sp_scripts(sp)))
 for _,line in ipairs(printed) do assert(not line:find('read from RoguelikeMode',1,true),line) end
+assert(reseeded==0,'SP reseeded SBO\'s random numbers')
 assert(#raw==0,'SP handed '..#raw..' callbacks to UE4SS\'s own timers')
 assert(#logs==1 and logs[1]:find('loaded',1,true),table.concat(logs,' | '))
 
@@ -208,5 +213,5 @@ local bom,bom_said=start(bom_folder)
 assert(bom.loaded==false and #bom_said==1 and bom_said[1]:find('RoguelikeMode : 0',1,true),
     'loaded with a BOM before RoguelikeMode : 1: '..table.concat(bom_said,' | '))
 
-io.open,loadfile=io_open,lua_loadfile
+io.open,loadfile,math.randomseed=io_open,lua_loadfile,randomseed
 say('online.modes.sp.legacy.host_test ok')
