@@ -9,6 +9,7 @@
 -- rotation and location), shown. A row without hair leaves EVE's fringe, hidden under hide_hair, as Mesh_Ponytail.
 -- Mesh_Acc1, Mesh_Acc2 and Mesh_Weapon stay as SB set them, as wear.lua leaves EVE's accessories and sword alone.
 -- Hiding uses SetHiddenInGame, which SB's shows (SetVisibility on the EVE tag) do not undo.
+-- Each show, entry and show start makes the shown row's bodies below the head kinematic (Stage.HEAD); off resets them.
 -- Before the first row each component's mesh, AnimBP class, physics asset, materials, rotation, location and hidden
 -- state are kept. EVE's entry and off write a kept value back on each field that still holds what the swap put: a
 -- value SB wrote since stays. Nothing is kept on disk: a Lua reload leaves the row until SB rebuilds the stage EVE.
@@ -152,6 +153,16 @@ Stage.VIEW={X=-304,Y=18,Z=541,Pitch=-2,Yaw=-3,FOV=37.8}
 -- claim on core/skeleton_size.lua under this name while it shows, so it shows at its own size whatever row the pawn
 -- wears. A row without resize, EVE's entry, a failed swap, off and a new stage drop that claim.
 Stage.WHO='characters.stage'
+-- The bodies of a row's hair made part of its body mesh (Tachy's Ab_Hair_* chains in CH_NPC_TachyNPC_Body_Physics)
+-- are PhysType_Default bodies under Bip001-Head. No node of CH_P_EVE_01_AnimBP_Studio names an Ab_Hair_* bone, so on
+-- the simulating stage body that hair is left to physics and drifts off the idle (2026-12-05). While a row shows, the
+-- bodies below the head are kinematic and follow the head's animation. Engine UFunctions SetAllBodiesBelowSimulatePhysics
+-- (name 0x146654088) and ResetAllBodiesSimulatePhysics (0x146654580), build 26123051; off's reset gives each body its
+-- physics asset's setting back.
+Stage.HEAD='Bip001-Head'
+-- s each tick stills the shown row's hair again after a show, an entry or a show start: SB's show start can put the
+-- bodies back to simulating for a frame or more (her test 2026-12-05: Tachy's hair wrong about 1 s).
+Stage.HOLD=2
 
 -- o: log (the [CH] lines), hook(path, callback) registers a post-hook on path and raises when it cannot, native(name)
 -- loads a DLL export (package.loadlib's answers; nil without the native part).
@@ -165,6 +176,7 @@ function Stage.new(o)
     local posed,started,looped,refused
     local last,last_at -- The full name (class left out) and address of the stage the last walk found.
     local pin,unpinned -- The camera actor holding the view; a pin refused on this entry (its why).
+    local hold -- os.clock() until which each tick stills the shown row's hair again.
     -- The player's world's address, or nil (no player: no filter).
     local function here()
         local ok,a=pcall(function() return U.address(UE.GetPlayer():GetWorld()) end)
@@ -220,6 +232,15 @@ function Stage.new(o)
         if not row.resize then return unsize() end
         local ok,line=Skel.claim(Stage.WHO,valid(p.body.SkeletalMesh))
         log('stage '..row.id..': '..(ok and line or 'real size not on: '..line))
+    end
+    -- The shown row's hair bodies below the head kinematic on s when s is the stage it shows on; the hold starts
+    -- again. A refusal is logged unless quiet.
+    local function still_on(s,quiet)
+        local body=shown and s and U.address(s)==at and valid(s.MeshBody)
+        if not body then return end
+        local ok,why=pcall(function() body:SetAllBodiesBelowSimulatePhysics(FName(Stage.HEAD),false,true) end)
+        if not ok and not quiet then log('stage '..shown..': hair physics not stilled: '..tostring(why)) end
+        hold=os.clock()+Stage.HOLD
     end
     -- row on p over kept. Every asset is checked first. A failing call writes kept back on what the swap writes.
     local function swap(p,row)
@@ -279,7 +300,12 @@ function Stage.new(o)
         local s=again()
         local p=s and U.address(s)==at and parts(s)
         local ok,why=true,nil
-        if p then ok,why=pcall(give_back,p) end
+        if p then
+            ok,why=pcall(give_back,p)
+            local reset,lost=pcall(function() p.body:ResetAllBodiesSimulatePhysics() end)
+            if not reset then log('stage off: hair physics not reset: '..tostring(lost)) end
+        end
+        hold=nil
         forget()
         if not p then
             log('stage off: the stage went with its map: nothing to give back')
@@ -320,6 +346,7 @@ function Stage.new(o)
             return false,why
         end
         shown=id
+        still_on(s)
         size(row,p)
         log('stage: '..id..' shown')
         return true,row.name..' is on the menu stage. coop character stage off gives EVE back.'
@@ -380,6 +407,7 @@ function Stage.new(o)
             end
         end
         local tag=Stage.SHOWS[started and 2 or 1]
+        still_on(s) -- A show start may put the stage's physics back: stilled before and after it, then held.
         if not s:PlayShow(FName(tag),{bBlendCamera=false},true) then
             refused='the menu stage did not play '..tag
             log('stage: '..refused)
@@ -387,6 +415,7 @@ function Stage.new(o)
         end
         started,looped=true,started
         log('stage: '..tag..' played')
+        still_on(s)
         return true
     end
     -- NotifyBP_SetupTarget's post-hook: SB has just rebuilt the stage EVE. A field that no longer holds what the swap
@@ -405,7 +434,9 @@ function Stage.new(o)
         end
         local id=shown
         local ok,why=swap(p,Roster.get(id))
-        if ok then log('stage: '..id..' shown again after SB rebuilt the stage')
+        if ok then
+            still_on(s)
+            log('stage: '..id..' shown again after SB rebuilt the stage')
         else
             forget()
             log('stage: '..id..' not shown again after SB rebuilt the stage: '..why)
@@ -417,6 +448,7 @@ function Stage.new(o)
         if a=='on' or a=='entering' then
             if not entered then posed=nil end
             entered=true
+            still_on(again())
             log('stage: entered ('..a..')')
             return true,'The menu stage is on. coop character stage off closes it.'
         end
@@ -461,6 +493,14 @@ function Stage.new(o)
             end
         end
         if retry then self.leave() return end
+        if hold then
+            if os.clock()>hold then hold=nil
+            else
+                local h=hold
+                still_on(again(),true)
+                hold=h -- The re-apply keeps the deadline: only a show, an entry or a show start starts it again.
+            end
+        end
         if entered then
             local a=ask('state')
             if a=='on' then self.pose()
