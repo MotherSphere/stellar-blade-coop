@@ -4,8 +4,8 @@
 -- online.modes.sp's copy of closet/equip/icons.lua's PNG import (budget, root-set holder).
 -- Survival Protocol menu's PNGs (SP's icons and tier backgrounds in Mods\RoguelikeMode): each file imported once into
 -- a Texture2D with the engine's ImportFileAsTexture2D and kept in the brush of a root-set UImage, so the collector
--- keeps it for the Lua load. drop(file) empties that holder's brush, so the collector may free the texture, and keeps
--- the holder for the next import (the menu holds two tiers' backgrounds at most). A texture that reads invalid (its
+-- keeps it for the Lua load. drop(file) empties that holder's brush, so the collector may free the texture. The holder
+-- stays for the next import (the menu holds two tiers' backgrounds at most). A texture that reads invalid (its
 -- full name changed) is imported again. Imports run only while this engine frame's imports took under BUDGET; a later
 -- call in the same frame answers nil with 'later' and the caller asks again at the next frame (after pass()). A missing
 -- file or a failed import is said once and answers nil from then on.
@@ -22,7 +22,7 @@ Icons.SLOW=0.05 -- s of imports in one frame that is said.
 -- KismetRenderingLibrary's ImportFileAsTexture2D(WorldContextObject, Filename) [copy of closet/equip/icons.lua: Ghidra,
 -- build 26123051, exec 0x1447fc790, native entry 0x1465a3180, body FUN_144267a10].
 local RENDER='/Script/Engine.Default__KismetRenderingLibrary'
-local IMAGE='/Script/UMG.Image' -- UImage; SetBrushFromTexture native entry 0x1461e9e70 [R closet/ui/view.lua:87].
+local IMAGE='/Script/UMG.Image' -- UImage; SetBrushFromTexture native entry 0x1461e9e70 [R closet/equip/icons.lua:52].
 local PUBLIC,ROOT_SET=0x1,0x40000000 -- RF_Public; EInternalObjectFlags::RootSet [R ui/kit/pause_tab.lua:51].
 
 local function default_import(file,spare)

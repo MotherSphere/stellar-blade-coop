@@ -72,7 +72,7 @@ or while another screen holds the input. The same reasons close it, as do a map 
 | ONLINE | none | Status, then the page's online rows: host, join, invite, leave (twice) |
 | SETTINGS | none | Music volume and SP sounds: Quieter, Normal or Louder |
 
-LB and RB on a pad, or a mouse click on a tab, change the tab. Up and down move. Right or Select goes from the left
+LB and RB on a pad, E and Q on a keyboard, or a mouse click on a tab, change the tab. Up and down move. Right or Select goes from the left
 list into the rows. Left and Back go back to the list. Back on the list closes. The mouse picks a tab, list item or row once it moves onto it.
 Every action works by pad and by keyboard and mouse.
 

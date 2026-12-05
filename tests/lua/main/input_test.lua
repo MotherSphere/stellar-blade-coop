@@ -934,6 +934,28 @@ end)()
     assert(not logged('error'),'the stub raises nothing')
 end)()
 
+-- Survival Protocol's menu (online/modes/sp/ui/menu.lua) is one of the screens open_screen hands the keys to: E and Q
+-- reach its nav as tab_right and tab_left, so a keyboard changes its tab without the mouse. F does nothing there.
+;(function()
+    local Loader=require('main.loader')
+    local M
+    local run=Loader.run
+    Loader.run=function(state,list) M=state; return run(state,list) end
+    settings_text,status_text,link_mode,in_world,photo_mode='',plain,'none',true,false
+    load_main(true)
+    Loader.run=run
+    kit_ready=true; quarter()
+    local c={words={},up=true}
+    c.is_open=function() return c.up end
+    c.nav=function(word) c.words[#c.words+1]=word end
+    c.close=function() c.up=false end
+    M.sp_menu=c
+    assert(M.open_screen()==c,'open_screen gives the SP menu while it is open')
+    for _,k in ipairs({'E','Q','F','SPACE','DOWN_ARROW'}) do key(k) end
+    assert(table.concat(c.words,' ')=='tab_right tab_left select down',table.concat(c.words,' '))
+    M.sp_menu=Loader.STUB
+end)()
+
 -- the_closet_tap_does_nothing: the pad's closet event (D-pad Left tapped, the native part's 14) opens nothing in the
 -- world (SB binds CrossKey_Left to it; main/pass.lua asks closet off, so the native part should not send it). One
 -- that still comes is logged only: no chat, no closet, nothing on screen. With the chat box open it goes to the box as

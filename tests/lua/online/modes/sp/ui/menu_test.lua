@@ -104,7 +104,7 @@ local function fake(opt)
             cycle=function(kind) f.cycles[#f.cycles+1]=kind; f.audio[kind]=f.audio[kind]%3+1; return true end}}
     f.menu=Menu.new({
         kit=function() return kit end,
-        view=function(k) assert(k==kit); f.made=(f.made or 0)+1; return view end,
+        view=function(k) assert(k==kit); f.made=(f.made or 0)+1; if opt.noview then error('no view') end; return view end,
         words=function() return W end,
         list=function()
             if f.nolist then return false,f.nolist end
@@ -398,5 +398,10 @@ pad('tab_right','right','down','left') -- SETTINGS: both presets.
 assert(f.cycles[1]=='music' and f.cycles[2]=='sounds')
 pad('tab_right','right','select') -- PROTOCOL: start.
 assert(f.runs[4]=='sp start 1' and not f.menu.is_open())
+
+-- No view (it failed at the first tick): open refuses and never takes the game's input.
+f=fake({noview=true})
+local ok_nv,why_nv=f.menu.open()
+assert(not ok_nv and why_nv:find('co%-op UI') and #f.inputs==0 and not f.menu.is_open(),'open without a view')
 
 print('sp_menu_test ok')

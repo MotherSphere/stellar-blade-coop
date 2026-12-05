@@ -34,7 +34,7 @@ function M.ui_reset(why)
     -- menu closed forced (its stop).
     M.closet_equip.forget()
     M.menu.stop(); M.box.close(); M.code_box.close(); M.approval.close(); M.saves_ui.close(why~=nil); M.wheel.close()
-    M.sessions.close(); M.create.close(); M.character_creator.close(); M.sp_menu.close()
+    M.sessions.close(); M.create.close(); M.character_creator.close(); M.sp_menu.close('coop ui reset')
     local was=M.lobby.is_open()
     M.lobby.close()
     if was and M.sbo.in_lobby() then M.sbo.to_room(); M.lobby.room(true) end

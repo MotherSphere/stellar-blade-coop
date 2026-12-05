@@ -394,6 +394,8 @@ function Menu.new(o)
             return true
         end
         local why=guard()
+        -- No view (not made yet, or it failed and said so in the log): the input would go to a menu nobody sees.
+        if not why and not view then why='off' end
         local k=kit()
         if not why and k.holding() and not k.holding(Menu.GROUP) then why='busy' end
         if why then
@@ -419,7 +421,7 @@ function Menu.new(o)
         draw()
         return true
     end
-    function self.close(why) close(why or 'coop ui reset') end
+    function self.close(why) close(why or 'closed') end
     -- coop off: the menu closed with no engine call but the track's stop (kit.stop gives the game its input back).
     function self.stop()
         stop_track()
