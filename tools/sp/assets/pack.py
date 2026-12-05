@@ -15,7 +15,10 @@ folder: then its UE4SS Combo installer copies every file to its own path. The .l
 installer, so the icons and backgrounds are installed too.
 The archive is 7z, LZMA2 at the highest level, solid, without file times: the same files give the same bytes. The
 archive's sha256 goes into <file>.sha256. 7-Zip tests the archive and its list must be the expected files.
-It reads the game folder and never writes in it. A file missing or a file of another type stops it."""
+It reads the game folder and never writes in it. A file missing or a file of another type stops it.
+Left out on purpose: survival_protocol_outfits.dekcns.json (legacy/spmenu.lua's syncOutfits writes it from the player's
+unlocked outfits at each start: shipping it would overwrite them), SP's own Scripts, enabled.txt and beta.txt (SBO
+runs its own copy of SP's scripts) and Announcer and Music (the audio pak plays those sounds)."""
 import argparse
 import hashlib
 import os
@@ -36,7 +39,6 @@ ENTRIES = (
     (f'{MODS}/SurvivalProtocolAudio/zSBO_SPAudio_P', PAK),  # voice, effects, run music (audio/player.lua)
     (f'{MODS}/SurvivalProtocolMusic/SurvivalProtocolMusic_P', PAK),  # the camp jukebox's full tracks
     (f'{MODS}/SurvivalProtocolOutfits/SurvivalProtocolOutfits_P', PAK),  # SP's reward outfits
-    (f'{MODS}/SurvivalProtocolOutfits/survival_protocol_outfits.dekcns.json', ()),  # their Custom Nanosuit System list
     (f'{MEDIA}/Icons/', ('.png',)),                  # menu, modifier, hazard, track and reward icons
     (f'{MEDIA}/Backgrounds/', ('.png',)),            # the menu backgrounds of each tier
 )

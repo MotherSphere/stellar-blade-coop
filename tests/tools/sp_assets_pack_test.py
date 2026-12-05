@@ -16,13 +16,15 @@ import pack  # noqa: E402
 PAKS = ['SB/Content/Paks/~mods/RoguelikeMode_P', 'SB/Content/Paks/~mods/SurvivalProtocolAudio/zSBO_SPAudio_P',
         'SB/Content/Paks/~mods/SurvivalProtocolMusic/SurvivalProtocolMusic_P',
         'SB/Content/Paks/~mods/SurvivalProtocolOutfits/SurvivalProtocolOutfits_P']
-LOOSE = ['SB/Content/Paks/~mods/SurvivalProtocolOutfits/survival_protocol_outfits.dekcns.json',
-         'SB/Binaries/Win64/ue4ss/Mods/RoguelikeMode/Icons/mod_fast.png',
+LOOSE = ['SB/Binaries/Win64/ue4ss/Mods/RoguelikeMode/Icons/mod_fast.png',
          'SB/Binaries/Win64/ue4ss/Mods/RoguelikeMode/Icons/sub/track_d1.png',
          'SB/Binaries/Win64/ue4ss/Mods/RoguelikeMode/Backgrounds/d1/sp_menu_d1_1280x720.png']
 FILES = sorted([p + ext for p in PAKS for ext in pack.PAK] + LOOSE)
-# Files next to the assets that the archive leaves out: other mods' paks, SP's scripts, state and old helper.
-OTHER = ['SB/Content/Paks/~mods/zSBO_Lobby.pak', 'SB/Content/Paks/~mods/FitBase/FitBase_P.ucas',
+# Files next to the assets that the archive leaves out: the player's outfit list, SP's switches, other mods' paks,
+# SP's scripts, state and old helper.
+OTHER = ['SB/Content/Paks/~mods/SurvivalProtocolOutfits/survival_protocol_outfits.dekcns.json',  # player state
+         'SB/Binaries/Win64/ue4ss/Mods/RoguelikeMode/enabled.txt', 'SB/Binaries/Win64/ue4ss/Mods/RoguelikeMode/beta.txt',
+         'SB/Content/Paks/~mods/zSBO_Lobby.pak', 'SB/Content/Paks/~mods/FitBase/FitBase_P.ucas',
          'SB/Binaries/Win64/ue4ss/Mods/RoguelikeMode/Scripts/main.lua',
          'SB/Binaries/Win64/ue4ss/Mods/RoguelikeMode/sp_state.lua',
          'SB/Binaries/Win64/ue4ss/Mods/RoguelikeMode/Announcer/announcer.ps1']
