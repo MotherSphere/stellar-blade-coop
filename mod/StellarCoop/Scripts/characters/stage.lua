@@ -28,7 +28,7 @@
 -- shows the HUD again. The dressing fires NotifyBP_SetupTarget, so a row shown before the enter is kept over it and the
 -- kept look becomes the dressed one. EVE's entry asks coop_stage_dress again while our entry is on. A leave answered
 -- wait is asked again at each tick until the DLL answers otherwise. While our entry is on, each tick plays the menu
--- show (pose). Once Menu_Loop starts, the view is pinned on the framing of that moment (see pin). At its first tick,
+-- show (pose). Once Menu_Loop starts, the view is pinned on a fixed framing of the stage (see Stage.VIEW). At its first tick,
 -- with the DLL still holding the stage from an earlier Lua load, it leaves: no creator is open in a new Lua load. A leave answered off while our entry was on (the DLL's fault latch) calls o.stuck: SB's
 -- own menu, opened and closed, leaves the stage.
 -- The stage is kept as data, never as an object: the address and the full name of the last one found. Each call
@@ -73,12 +73,18 @@ local FIELDS={'mesh','anim','physics','mats','rotation','location','hidden'}
 -- (vtable +0xdc8) with the studio and the default transition (blend 0, cubic, exponent 2). The studio's camera is its
 -- CineCamera component (BP_Studio_GameMenu pak data: FOV 37.497). Menu_Loop's camera part is the level sequence
 -- UIStudio_Menu_Loop of ResourceTag Camera (UIStudioData_Seq_New); without a new PlayShow it runs its whole path.
--- So pin, when pose plays Menu_Loop (or first sees it play), spawns a camera actor (core/actors.lua) at the camera
--- manager's view of that frame with its FOV and makes it the view target with blend 0: the framing of the start of
--- Menu_Loop holds while EVE's idle goes on. unpin gives the view back to the studio with blend 0 while our camera holds
+-- So pin, when pose plays Menu_Loop (or first sees it play), spawns a camera actor (core/actors.lua) at Stage.VIEW
+-- from the studio actor and makes it the view target with blend 0: one framing holds while EVE's idle goes on, the
+-- same at each open and in each map. unpin gives the view back to the studio with blend 0 while our camera holds
 -- it, then removes the camera. leave unpins before the DLL's leave: SB's finalizer FUN_1424c6880 then calls
 -- SetViewTarget (+0xdc8) on the studio's LastViewTarget, as after SB's own menu. Build 26123051.
 Stage.SHOWS={'Menu_Start','Menu_Loop'}
+-- The pinned view in the studio actor's frame (cm, degrees): the first frame of Menu_Loop she chose (2026-12-05 01:07,
+-- logged at -35069 19969 49, pitch -2.0, yaw -3.0, FOV 37.8) less the studio root of E04 and SBO Xion
+-- (-34765.0, 19951.0, -492.2, no rotation stored: MAPS.md pak recon). The camera manager's view at Menu_Loop's start
+-- moved between opens (FOV 29.9, pitch -10.6 to -3.0 on 2026-12-05): never read again.
+-- shortcut: the studio's yaw turns the offset, its pitch and roll are left out (no studio root stores a rotation).
+Stage.VIEW={X=-304,Y=18,Z=541,Pitch=-2,Yaw=-3,FOV=37.8}
 -- The claimant of core/skeleton_size.lua for a row shown with resize=true.
 Stage.WHO='characters.stage'
 -- The DLL's answers (native/src/characters/stage.h Answer): how many of eight arguments it hands back.
@@ -179,6 +185,9 @@ end
 -- UFunctions SetAllBodiesBelowSimulatePhysics (name 0x146654088) and ResetAllBodiesSimulatePhysics (0x146654580),
 -- build 26123051; the reset gives each body its physics asset's setting back.
 Stage.HEAD='Bip001-Head'
+-- s each tick stills the shown row's hair again after a swap, an entry or a show start: SB's show start can put the
+-- bodies back to simulating for a frame or more (her test 2026-12-05: Tachy's hair wrong about 1 s).
+Stage.HOLD=2
 -- The first path of t that is not on this PC, or nil.
 local function missing(t)
     for _,k in ipairs(ORDER) do
@@ -202,6 +211,7 @@ function Stage.new(o)
     -- The stage pose works on (its address), Menu_Start played on it, Menu_Loop played or seen on it, PlayShow refused.
     local posed,started,looped,refused
     local pin,unpinned -- Doro.spawn's camera while it holds the view; a pin refused on this entry (its why).
+    local hold -- os.clock() until which each tick stills the shown row's hair again.
     local last,last_at -- The full name (class left out) and address of the stage the last walk found.
     -- The player's world's address, or nil (no player: no filter).
     local function here()
@@ -259,10 +269,17 @@ function Stage.new(o)
         local ok,line=Skel.claim(Stage.WHO,valid(p.body.SkeletalMesh))
         log('stage '..row.id..': '..(ok and line or 'real size not on: '..line))
     end
-    -- The hair bodies below the head kinematic on the body (see Stage.HEAD); a refusal is logged.
-    local function still(body,id)
+    -- The hair bodies below the head kinematic on the body (see Stage.HEAD); a refusal is logged unless quiet.
+    local function still(body,id,quiet)
         local ok,why=pcall(function() body:SetAllBodiesBelowSimulatePhysics(FName(Stage.HEAD),false,true) end)
-        if not ok then log('stage '..id..': hair physics not stilled: '..tostring(why)) end
+        if not ok and not quiet then log('stage '..id..': hair physics not stilled: '..tostring(why)) end
+    end
+    -- The shown row's hair stilled on s when s is the stage it shows on; the hold starts again.
+    local function still_on(s,quiet)
+        local body=shown and s and U.address(s)==at and valid(s.MeshBody)
+        if not body then return end
+        still(body,shown,quiet)
+        hold=os.clock()+Stage.HOLD
     end
     local function swap_now(p,row)
         local t=target(row,kept)
@@ -284,6 +301,7 @@ function Stage.new(o)
         end
         put=read_all(p)
         still(p.body,row.id)
+        hold=os.clock()+Stage.HOLD
         return true
     end
     -- row on p over kept. Every asset is checked first and looked up once. A failing call writes kept back on what
@@ -381,20 +399,22 @@ function Stage.new(o)
         size(row,p)
         return true,row.name..' is on the menu stage. coop character stage off gives EVE back.'
     end
-    -- The view held by our camera at the camera manager's view now (see Stage.SHOWS). A refusal is logged once per entry.
+    -- The view held by our camera at Stage.VIEW from the studio s. A refusal is logged once per entry.
     local function pin_view(s)
         if pin or unpinned then return end
         local ok,why=pcall(function()
             local pc=assert(U.controller(),'no player controller')
-            local m=assert(valid(pc.PlayerCameraManager),'no camera manager')
-            local at,r=U.value_of(m:GetCameraLocation()),U.value_of(m:GetCameraRotation())
-            local fov=U.value_of(m:GetFOVAngle())
-            local d=Doro.spawn(s:GetWorld(),{X=at.X,Y=at.Y,Z=at.Z},{Pitch=r.Pitch,Yaw=r.Yaw,Roll=r.Roll},{camera=true})
+            local o,turn=U.value_of(s:K2_GetActorLocation()),U.value_of(s:K2_GetActorRotation()).Yaw
+            local v,a=Stage.VIEW,math.rad(turn)
+            local c,n=math.cos(a),math.sin(a)
+            local at={X=o.X+v.X*c-v.Y*n,Y=o.Y+v.X*n+v.Y*c,Z=o.Z+v.Z}
+            local r={Pitch=v.Pitch,Yaw=v.Yaw+turn,Roll=0}
+            local d=Doro.spawn(s:GetWorld(),at,r,{camera=true})
             pin=d
-            d.mesh:SetFieldOfView(fov)
+            d.mesh:SetFieldOfView(v.FOV)
             pc:SetViewTargetWithBlend(d.actor,0,0,0,false)
-            log(string.format('stage: view pinned at %.0f %.0f %.0f pitch %.1f yaw %.1f, FOV %.1f',at.X,at.Y,at.Z,r.Pitch,
-                r.Yaw,fov))
+            log(string.format('stage: view pinned at %.0f %.0f %.0f pitch %.1f yaw %.1f, FOV %.1f (studio at %.0f %.0f %.0f)',
+                at.X,at.Y,at.Z,r.Pitch,r.Yaw,v.FOV,o.X,o.Y,o.Z))
         end)
         if ok then return end
         unpinned=tostring(why)
@@ -436,6 +456,8 @@ function Stage.new(o)
             end
         end
         local tag=Stage.SHOWS[started and 2 or 1]
+        -- A show start may put the stage's physics back: the shown row's hair stilled before and after it, then held.
+        still_on(s)
         if not s:PlayShow(FName(tag),{bBlendCamera=false},true) then
             refused='the menu stage did not play '..tag
             log('stage: '..refused)
@@ -443,9 +465,7 @@ function Stage.new(o)
         end
         started,looped=true,started
         log('stage: '..tag..' played')
-        -- A show start may put the stage's physics back: the shown row's hair bodies stilled again.
-        local body=shown and addr==at and valid(s.MeshBody)
-        if body then still(body,shown) end
+        still_on(s)
         if looped then pin_view(s) end
         return true
     end
@@ -477,6 +497,7 @@ function Stage.new(o)
         if a=='on' or a=='entering' then
             if not entered then posed=nil end
             entered=true
+            still_on(again())
             log('stage: entered ('..a..')')
             return true,'The menu stage is on. coop character stage off closes it.'
         end
@@ -536,6 +557,14 @@ function Stage.new(o)
             end
         end
         if retry then self.leave() return end
+        if hold then
+            if os.clock()>hold then hold=nil
+            else
+                local h=hold
+                still_on(again(),true)
+                hold=h -- The re-apply keeps the deadline: only a swap, an entry or a show starts it again.
+            end
+        end
         if queue then
             local x=table.remove(queue,1)
             if #queue==0 then queue=nil end

@@ -109,6 +109,9 @@ local function world()
         s.addr=addresses
         function s:GetAddress() return self.addr end
         function s:GetWorld() return self.world end
+        s.root,s.turn={X=-34765,Y=19951,Z=-492.2},0 -- E04's studio root (no rotation stored).
+        function s:K2_GetActorLocation() return self.root end
+        function s:K2_GetActorRotation() return {Pitch=0,Yaw=self.turn,Roll=0} end
         w.memory[s.path]=s -- StaticFindObject finds it by its name while it lives.
         for _,n in ipairs(PARTS) do s[n]=component(map,n) end
         s.MeshBody.SkeletalMesh,s.MeshBody.PhysicsAssetOverride=LoadAsset(EVE_BODY),LoadAsset(EVE_PHYSICS)
@@ -672,8 +675,8 @@ assert(w.st.show('roxanne') and claims()=='' and as_before())
 assert(w.log[#w.log]:find("roxanne: real size not on: the body is not on EVE's skeleton",1,true),w.log[#w.log])
 Skel.BONES=bones_table
 
--- The view pin: once Menu_Loop starts, a camera (core/actors.lua's, faked) at the camera manager's view with its FOV
--- takes the view with blend 0; Menu_Start leaves the view alone. leave gives the view back to the stage with blend 0
+-- The view pin: once Menu_Loop starts, a camera (core/actors.lua's, faked) at Stage.VIEW from the studio actor
+-- takes the view with blend 0, the same whatever the camera manager's view; Menu_Start leaves the view alone. leave gives the view back to the stage with blend 0
 -- before the DLL's leave, then removes the camera. A tick that finds the stage left by SB removes the camera without a
 -- view change when the view is not ours. A refused pin is logged once per entry.
 local actors=package.loaded['core.actors']
@@ -722,7 +725,10 @@ s.playing={}
 w.st.tick()
 assert(#s.played==2 and #cams==1,'Menu_Loop played: one camera')
 local cam=cams[1]
-assert(cam.at.X==10 and cam.at.Y==20 and cam.at.Z==530 and cam.rot.Pitch==-2 and cam.rot.Yaw==177 and cam.fov==37.5)
+local function near(a,b) return math.abs(a-b)<0.01 end
+-- Her chosen view of 2026-12-05 01:07 (-35069 19969 49, pitch -2, yaw -3, FOV 37.8) on E04's studio.
+assert(near(cam.at.X,-35069) and near(cam.at.Y,19969) and near(cam.at.Z,48.8) and cam.rot.Pitch==-2
+    and cam.rot.Yaw==-3 and cam.fov==37.8,cam.at.X..' '..cam.at.Y..' '..cam.at.Z)
 assert(pc.view==cam.actor and #pc.views==1,'The view on our camera')
 s.playing={}
 w.st.tick(); w.st.tick()
@@ -747,6 +753,31 @@ pc.view=pc:K2_GetPawn() -- SB's finalizer set its LastViewTarget.
 d.answer.state=6
 w.st.tick()
 assert(cams[1].removed and pc.view.path:find('EVE',1,true) and #pc.views==1,'SB moved the view: not taken')
+-- Two opens with other camera manager views (her 2026-12-05 pins) give the same camera; a studio turned 90 degrees
+-- elsewhere turns the offset with it.
+local first
+for n,view in ipairs({{-35064,19978,90,-10.6,-10.9,29.9},{-35409,20017,33,-3.0,-10.8,29.9}}) do
+    local m=pc.PlayerCameraManager
+    function m:GetCameraLocation() return {X=view[1],Y=view[2],Z=view[3]} end
+    function m:GetCameraRotation() return {Pitch=view[4],Yaw=view[5],Roll=0} end
+    function m:GetFOVAngle() return view[6] end
+    d.answer.state=1
+    assert(w.st.enter())
+    s.playing={Menu_Loop=true}
+    w.st.tick()
+    local c=cams[#cams]
+    assert(#cams==n+1 and pc.view==c.actor,'Open '..n..': pinned')
+    first=first or c
+    assert(c.at.X==first.at.X and c.at.Y==first.at.Y and c.at.Z==first.at.Z and c.rot.Pitch==first.rot.Pitch
+        and c.rot.Yaw==first.rot.Yaw and c.fov==first.fov,'Open '..n..': the same view')
+    d.answer.leave=6
+    assert(w.st.leave())
+end
+w.studio.root,w.studio.turn={X=1000,Y=0,Z=0},90
+assert(w.st.enter()); w.st.tick()
+cam=cams[#cams]
+assert(near(cam.at.X,1000-18) and near(cam.at.Y,-304) and near(cam.at.Z,541) and cam.rot.Yaw==87,'Turned studio')
+assert(w.st.leave())
 -- A pin refused (no controller): logged once on that entry, the show goes on.
 w=world()
 s=shows(w.studio)
@@ -800,13 +831,28 @@ w.finds={}
 assert(w.st.show('tachy'))
 assert(w.finds[Roster.get('tachy').body]==1 and w.finds[Roster.get('tachy').face]==1 and w.finds[EVE_HAIR]==1,
     'One lookup a path a swap: body '..tostring(w.finds[Roster.get('tachy').body]))
--- Tachy's hair bodies (under Bip001-Head) go kinematic at each swap and each show start; off resets them.
+-- Tachy's hair bodies (under Bip001-Head) go kinematic at each swap, right before and after each show start, then at
+-- each tick for Stage.HOLD s after the last of them; off resets them.
+local clock,now=os.clock,0
+os.clock=function() return now end
+assert(w.st.show('raven'))
+w.still={}
+assert(w.st.show('tachy'))
 assert(#w.still==1 and w.still[1]=='MeshBody:Bip001-Head:false:true',tostring(w.still[1]))
 s=shows(w.studio)
 assert(w.st.pose())
-assert(#w.still==2 and w.still[2]=='MeshBody:Bip001-Head:false:true','Stilled again at Menu_Start')
+assert(#w.still==3 and w.still[2]==w.still[1] and w.still[3]==w.still[1],'Stilled before and after Menu_Start')
+now=1.9; w.st.tick()
+assert(#w.still==4,'Stilled again at a tick inside the hold')
+now=1.95; w.st.tick()
+assert(#w.still==5,'A re-apply keeps the deadline')
+now=2.1; w.st.tick(); now=3; w.st.tick()
+assert(#w.still==5,'Nothing once the hold is over')
 assert(w.st.off())
 assert(w.still[#w.still]=='MeshBody:reset','Off gives each body its physics asset setting back')
+now=3.5; assert(w.st.show('tachy')); assert(w.st.off()); local n=#w.still; w.st.tick()
+assert(#w.still==n,'After off: no row, nothing stilled')
+os.clock=clock
 -- EVE's own look on the stage: a show start leaves her physics alone.
 w=world()
 s=shows(w.studio)
