@@ -1,13 +1,10 @@
 -- Copyright (C) 2026 MotherSphere and the Stellar Blade Online contributors
 -- SPDX-License-Identifier: LicenseRef-SBO-1.0-or-later
 -- SBO License 1.0 or later, in LICENSE and at github.com/MotherSphere/stellar-blade-coop; NOTICE adds a permission.
--- Survival Protocol's sbonet.lua at sp-port-base (2e9967b), loaded by online/modes/sp/legacy/host.lua; unchanged apart from this header.
+-- Survival Protocol's sbonet.lua at sp-port-base (2e9967b), loaded by online/modes/sp/legacy/host.lua; unchanged apart from this header and its comments (their version history, AI tool names and chat quotes removed).
+-- Version history: see Survival Protocol's repository at sp-port-base (2e9967b).
 --[[
-  sbonet v3 (SP multiplayer wave 2): the head may also carry rev=<k> (how many times SBO's group revived us in this run),
-  before or after fail=alldown. The state carries it as rev (0 when missing). Any other word makes the head unread.
-  sbonet v2 (SP multiplayer stage 1): the head may end in fail=alldown (SBO: every player of the run is down); the state
-  carries it as fail = "alldown". Any other ending makes the head unread, as before.
-  sbonet v1 (lua488 task P3, 12-03, desktop Claude) - Survival Protocol's co-op over Stellar Blade Online's link in SBO
+  Survival Protocol's co-op over Stellar Blade Online's link in SBO
   mode. Same interface as spnet.lua (available, cmd, tick, take, why), so coop.lua runs on it unchanged. In SBO mode
   coopmenu builds this net and spnet.dll is never loaded: SBO owns Steam, the online session and the partner.
 

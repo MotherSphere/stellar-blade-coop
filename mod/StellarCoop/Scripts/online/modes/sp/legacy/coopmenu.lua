@@ -1,30 +1,10 @@
 -- Copyright (C) 2026 MotherSphere and the Stellar Blade Online contributors
 -- SPDX-License-Identifier: LicenseRef-SBO-1.0-or-later
 -- SBO License 1.0 or later, in LICENSE and at github.com/MotherSphere/stellar-blade-coop; NOTICE adds a permission.
--- Survival Protocol's coopmenu.lua at sp-port-base (2e9967b), loaded by online/modes/sp/legacy/host.lua; unchanged apart from this header.
--- coopmenu v22 (SP multiplayer wave 2) = v21 + env.revived (main's rlRevived) for coop v13's revive count.
--- coopmenu v21 (SP multiplayer wave 2) = v20 + env.won (rlVictory) for coop v12's host state win.
--- coopmenu v20 (SP multiplayer final review F1) = v19 + env.hostEnded passes coop v9's won on to rlHostEnded.
--- coopmenu v19 (SP multiplayer stage 1) = v18 + death rules: env.allDown (main's rlAllDown) and env.hostEnded (rlHostEnded) for coop v8.
--- coopmenu v18 (SP multiplayer stage 1) = v17 + drop-in: env.joinAtWave (main's rlJoinAtWave) and env.held (sbo-wave.txt hold) for coop v7.
--- coopmenu v17 (lua488 task P3, 12-03, desktop Claude) = v16 + SBO mode (SBO installed, no autotest.txt): SP's co-op goes over SBO's link (sbonet.lua) and spnet.dll is never loaded (rlCoopSbo = true). The env keeps SP's menu out of the start (inMenu false). canPlay is true: SBO's guest rule, SP's arm sets open. The notices that send the guest to SP's menu (keys menu, row, locked; coop v5 passes the key) are not shown.
--- coopmenu v16 (12-02, desktop Claude, P1 fixes of SP_FIXUP_TRIAGE Step 1) = v15 + runPhase stamps rlCoopPBAt[slot] = os.clock() when the host's alias holds _PB1_ (slot 1) or _PB2_ (slot 2), for main lua487's boss watchdog of a following guest.
--- coopmenu v15 (11-13 02:35, desktop Claude, Schizo 02:28 full co-op) = v14 + follower mode ON by default for a linked guest (the host's phase events drive her waves; debugflag nocoopfollow turns it off; coopfollow still forces it).
--- coopmenu v14 (11-13 02:05, desktop Claude, Schizo 01:58 'Same problem as before') = v13 + the PAD table fixed: v10's comment swallowed the 'up' entry, so the pad poll errored on 'up' every tick while a popup was up and never reached select (A / Cross did nothing since v10; the D-pad still moved through the helper).
--- coopmenu v13 (11-13 02:00, desktop Claude, Schizo 01:52 'Pressing x on search seems to do nothing' / 'Same with host') = v12 without the v7 focus grab: with the focus on the SP menu widget the pad's A / Cross no longer reached IsInputKeyDown (the popup never saw a select) while the game's screen still got it. The game's start popup is handled by main lua481-484 (cancelled, hidden, Esc, Esc ignored here).
--- coopmenu v12 (11-13 01:55, desktop Claude; log 01:42:38: the Esc the helper taps to close a blocked game popup also reached this menu as BACK, so FIND GAMES fell back to the hub) = v11 + an Esc within 1.5 s of that tap (main lua484 sets rlBlockedEscAt) is ignored here (and does not switch the hints to keyboard).
--- coopmenu v11 (11-13 01:55, desktop Claude, Schizo 01:44 'search for game briefly showed a search bit then immediately exited. Exiting should be manual even if no games were found') = v10 + a popup is no longer closed when the SP menu blinks away for a moment (the game's start popup being closed): it waits up to 3 s for the menu and redraws; only a run start or a menu gone for 3 s closes it.
--- coopmenu v10 (11-13 01:50, desktop Claude, Schizo 01:43 'R3 to start alone just pops up the coop menu again') = v9 + while you host and WAIT FOR A PLAYER holds the list, R3 starts alone right away (wait off); View / Create still opens the CO-OP menu. Keyboard: the header says [C] MENU > START ALONE.
--- coopmenu v9 (11-13 01:45, desktop Claude, Schizo 01:36 'the view/create message runs off the screen' / 01:38 'How do you just start the run once you initiate hosting? It's not clear') = v8 + shorter CO-OP header lines (pad: [R3] like the key row; names cut at 16; never past 78 characters) + START ALONE at the top of the host's CO-OP menu while waiting; the header says how ([R3] START ALONE / PRESS A TO START).
--- coopmenu v8 (11-13 01:50, desktop Claude, Schizo 01:31 'What about L3?') = v7 + L3 toggles the Tachy partner on the SP menu (no popup open); spmenu v69 shows the L3 glyph.
--- coopmenu v7 (11-13 01:35, desktop Claude, Schizo 01:27 'selecting search eliminates the entire menu and shows the ... boss rush warning text') = v6 + while a popup is up the pad / keyboard focus sits on the SP menu widget (spmenu v68 grabFocus), so A / Cross never reaches the game's list.
--- coopmenu v6 (11-13 01:25, desktop Claude, Schizo 01:20 FIND GAMES launched a run) = v5 + rlCoopPopClosedAt (popup closed) and rlCoopGateOn (WAIT FOR A PLAYER holding) for main lua481, which cancels the game's start popup while the CO-OP menu owns A / Cross.
--- coopmenu v5 (11-13 01:30, desktop Claude, Schizo 01:09 'When you select host for a coop game there should be the option to sit and wait for someone to join before the match starts. Then, on the finding side, it should display if the game is already in progress or not') = v4 + WAIT FOR A PLAYER (host menu, default ON): while you host and nobody has joined, the difficulty list is locked and the header says so; turn it OFF to start alone + FIND GAMES shows WAITING FOR A PLAYER / IN PROGRESS / FULL, and a game in progress can't be joined (it opens again when the host is back on the menu).
--- coopmenu v4 (11-13 01:20, desktop Claude, Schizo 01:05 'It says d pad moves on the coop menu but the dpad doesn't work. Left stick does however') = v3 + D-pad up / down also read from the audio helper's Announcer\dpad.txt (helper v13: XInput + PlayStation HID); the game's UI takes D-pad presses before IsInputKeyDown sees them. A press seen both ways moves once.
--- coopmenu v3 (11-13 01:10, desktop Claude, Schizo 00:55 popup text past the box edge) = v2 + shorter FIND GAMES tags ('BLADE DANCER // MENU // 1/2', Omega named) for the popup column (spmenu v67).
+-- Survival Protocol's coopmenu.lua at sp-port-base (2e9967b), loaded by online/modes/sp/legacy/host.lua; unchanged apart from this header and its comments (their version history, AI tool names and chat quotes removed).
+-- Version history: see Survival Protocol's repository at sp-port-base (2e9967b).
 --[[
-  coopmenu v2 (11-12, desktop Claude, Schizo 05:29 "make all navigation possible using the controller only as well as the
-  keyboard"): one CO-OP menu (hub) for everything - host public / friends only, find games, join a friend, invite, leave,
+  One CO-OP menu (hub) for everything - host public / friends only, find games, join a friend, invite, leave,
   Tachy on / off - driven the same way by pad and keyboard:
     pad (polled from the engine: IsInputKeyDown works for any pad the game supports; UE4SS key binds see only keys)
       View / Create (or R3) opens / closes it; D-pad or left stick up / down move (hold to repeat); A / Cross selects;
@@ -34,7 +14,6 @@
   While a popup is up the game's Boss Challenge screen under the SP menu is LOCKED (its list and screen widgets disabled,
   plus a blocking input component on top), so Cross / A can't start a run, Circle / B can't leave the menu and the D-pad
   doesn't move the list; it unlocks once the buttons are released. debugflag nocooppad: pad polling off.
-  coopmenu v1 (11-12): co-op on spnet.dll - H host (public / friends), G find games (scanning browser), invites, join.
 
   Moved out of main.lua (lua392-396's rlCoopInit) so other main.lua rounds don't touch it; main.lua's hook passes the
   few locals it needs (L below). Linked: the host picks a difficulty and presses Start; the guest's menu follows
@@ -174,7 +153,7 @@ function M.init(L)
     -- rlCoopPop = { kind = "hub" | "host" | "invite" | "games", rows = all rows, sel = highlighted, first = window start,
     --               parent = the popup B / Esc goes back to }. A row = { name, tag, act = fn | nil }.
     local DIFF_TAG = { "WARMING UP", "BRING IT ON", "BLADE DANCER", "DON'T BLINK", "NIGHTMARE", "OMEGA" }   -- (v3) + Omega
-    local function gameTag(g)   -- (v5) waiting / in progress / full first (Schizo 01:09)
+    local function gameTag(g)   -- (v5) waiting / in progress / full first
         local d = g.diff and (DIFF_TAG[g.diff] or ("LEVEL " .. g.diff)) or nil
         if g.state == "run" then return "IN PROGRESS" .. (d and (" - " .. d) or "") end
         if (g.members or 1) >= (g.max or 2) then return "FULL" end

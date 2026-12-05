@@ -1,41 +1,9 @@
 -- Copyright (C) 2026 MotherSphere and the Stellar Blade Online contributors
 -- SPDX-License-Identifier: LicenseRef-SBO-1.0-or-later
 -- SBO License 1.0 or later, in LICENSE and at github.com/MotherSphere/stellar-blade-coop; NOTICE adds a permission.
--- Survival Protocol's coop.lua at sp-port-base (2e9967b), loaded by online/modes/sp/legacy/host.lua; unchanged apart from this header.
+-- Survival Protocol's coop.lua at sp-port-base (2e9967b), loaded by online/modes/sp/legacy/host.lua; unchanged apart from this header and its comments (their version history, AI tool names and chat quotes removed).
+-- Version history: see Survival Protocol's repository at sp-port-base (2e9967b).
 --[[
-  coop v14 (SP multiplayer wave 2 review): the revive count is taken only from a read, linked head.
-  coop v13 (SP multiplayer wave 2): SBO's revive count (sbonet v3 status.rev) rising calls env.revived(k) once per rise.
-  A lower count (a new run) is only the new base. The line format and C.VERSION stay.
-  coop v12 (SP multiplayer wave 2): the host line's state win. The host writes win when his run ends in a victory
-  (env.won()), end for every other end. A guest reads win as the team's win at once: hostEnded(true), down or not. end
-  at any wave is never a win. The v9 wait for her own final boss is gone. C.VERSION 018.
-  coop v11 (SP multiplayer wave 2, N1): a guest's markers of the host's run she was in (inHost, hostEnd) go when her run
-  is over or off. A host run that already ended is never hers. A guest who left his run keeps her next solo run when
-  the host goes idle or the link drops. The line format and C.VERSION stay.
-  coop v10 (SP multiplayer final review C1): the host's step also calls env.allDown() with no one linked, when SBO's
-  head says fail=alldown (the guest's link dropped while he is down). The line format and C.VERSION stay.
-  coop v9 (SP multiplayer final review F1, F2, F4): the host counts the guest (self.players(), the host line's players)
-  only while her guest line is in his run (arena or run). A guest's run ends once (env.hostEnded(won)) when the host's
-  run is gone while hers is on: his line says end, goes idle or run 0, or the link drops. A host end at wave 20 (C.WAVES)
-  is his win: she gets C.HOST_WIN_WAIT_S for her own win first, then hostEnded(true). The line format and C.VERSION stay.
-  coop v8 (SP multiplayer stage 1): death rules. The host's step calls env.allDown() while its run is on and SBO's link
-  head says fail=alldown (sbonet v2 status.fail). A guest's step calls env.hostEnded() once per run when the host's line
-  says end while her own run is on (main ends it with ended=host). The line format and C.VERSION stay.
-  coop v7 (SP multiplayer stage 1): drop-in. A guest who takes a host run already past wave 1 holds (self.hold = the host's
-  wave): she replays no old mark (applied = the host's mk) and starts nothing. When the host's wave rises to a normal wave w
-  (2-19, not 10) she joins: env.joinAtWave(w) gives the phase that spawns wave w, env.runPhase starts it. joinNow (main
-  sets it when her starter died in the hold) joins at once at the host's next normal wave.
-  coop v6 (SP multiplayer stage 1): the host line gains a trailing <players> field, C.VERSION 017.
-  coop v5 (lua488 task P3, 12-03, desktop Claude) = v4 + env.notice gets the notice's key as a third argument. In SBO mode
-  coopmenu v17 uses it to drop the notices that send a guest to SP's menu. The line format and C.VERSION stay.
-  coop v4 (11-12, desktop Claude, Schizo 04:59 "I want working co-op to be available through the downloading of Survival
-  Protocol only. Not requiring the download of Stellar Blade co-op mod"): the transport is Survival Protocol's own
-  spnet.dll (spnet.lua) - Steam lobbies (public / friends only), the worldwide game search, joining, invites and the
-  messages - instead of Stellar Blade Online's files. Same API as v3, so main.lua's menu code keeps working; new:
-  status.games / status.search (the game browser), request("host public" | "host friends" | "find" | "loopback on|off").
-  The host / guest lines below now travel as reliable messages ("send r <line>"); the last one heard is kept, as before.
-  coop v3 (11-01): the invite popup's list.  coop v2 (10-31): friends playing Stellar Blade.  coop v1 (10-31): Phase 1.
-
   Host line:  h sp <ver> <n> <state> <run> <diff> <omega> <boss1> <boss2> <wave> <mk> <mtype> <malias> <players>
   Guest line: g sp <ver> <n> <state> <run> <diff> <wave> <why>
     state (host)  idle | ask | arena | run | end | win   (v12: win = his run ended in a victory)

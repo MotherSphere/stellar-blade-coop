@@ -1,15 +1,9 @@
 -- Copyright (C) 2026 MotherSphere and the Stellar Blade Online contributors
 -- SPDX-License-Identifier: LicenseRef-SBO-1.0-or-later
 -- SBO License 1.0 or later, in LICENSE and at github.com/MotherSphere/stellar-blade-coop; NOTICE adds a permission.
--- Survival Protocol's sbo.lua at sp-port-base (2e9967b), loaded by online/modes/sp/legacy/host.lua; unchanged apart from this header.
--- sbo v5 (SP multiplayer stage 1) = v4 + the result's joined=<n> line (the first wave this player played).
--- sbo v4 (lua491, 12-03, desktop Claude, SBO milestone 4 step 11) = v3 + arm accepts kind=raid (main.lua plays the tier's
--- final boss alone). result_for keeps the armed run's why (why=waves: a raid lost to the stage's waves).
--- sbo v3 (lua490, 12-03, desktop Claude, SBO milestone 4 step 11) = v2 + the request's kind= (none or raid; any other
--- value refuses the request), carried by arm into the result (kind=raid line). arm refuses kind=raid with the word raid.
--- sbo v2 (lua488, 12-03, desktop Claude) = v1 + start (a run SBO started natively, armed at the LoadMap pre-hook from the
--- request, stale guard by the run seen at an earlier map load), refused_text (ended=quit and why=), arm's refusal word.
--- sbo v1 (lua486, 12-02, desktop Claude) = SP's link to Stellar Blade Online's files. SP writes in its own folder
+-- Survival Protocol's sbo.lua at sp-port-base (2e9967b), loaded by online/modes/sp/legacy/host.lua; unchanged apart from this header and its comments (their version history, AI tool names and chat quotes removed).
+-- Version history: see Survival Protocol's repository at sp-port-base (2e9967b).
+-- SP's link to Stellar Blade Online's files. SP writes in its own folder
 -- (Mods\RoguelikeMode\) and reads in SBO's sibling folder (Mods\StellarCoop\). All file access goes through the io table
 -- given to init, so tests run without the game.
 local M = {}
