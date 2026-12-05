@@ -26,6 +26,7 @@ local THEME=require('ui.kit.kit').THEME
 local View={}
 View.GROUP='sp_menu'
 View.SLOW=0.008 -- s: a draw that took longer is logged once (the menu performance rule's 8 ms a frame).
+View.HITCH=0.05 -- s: a draw that took longer is logged each time, with its tab (the rule's 50 ms gap).
 View.ROWS=11 -- Rows in SB's rows window (y 452 to 1900 at 130).
 local AT=Page.AT
 local TAB_X,TAB_Y,TAB_STEP,TAB_W=520,300,420,380
@@ -296,9 +297,9 @@ function View.new(o)
         end
         drawn_sig=sig
         local spent=clock()-t0
-        if spent>View.SLOW and not said_slow then
+        if spent>View.HITCH or spent>View.SLOW and not said_slow then
             said_slow=true
-            log(('sp menu: a draw took %.0f ms'):format(spent*1000))
+            log(('sp menu: a draw took %.0f ms (tab %s)'):format(spent*1000,tostring(s.tab)))
         end
     end
     -- Each frame while open: one PNG at most (the sky layer first, then the icon, then the far and mid layers) put

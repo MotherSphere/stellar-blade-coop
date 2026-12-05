@@ -311,6 +311,13 @@ v4.draw(state()); v4.draw(state{tab=3})
 local slow=0
 for _,l in ipairs(logs4) do if l:find('a draw took',1,true) then slow=slow+1 end end
 assert(slow==1,'a draw over 8 ms logged once')
+local t5,logs5=0,{}
+local v5b=View.new{kit=new_kit(),log=function(l) logs5[#logs5+1]=l end,sp_folder=F,icons=new_icons({},{}),
+    clock=function() t5=t5+0.06; return t5 end}
+v5b.draw(state()); v5b.draw(state{tab=3})
+slow=0
+for _,l in ipairs(logs5) do if l:find('a draw took',1,true) then slow=slow+1 end end
+assert(slow==2 and logs5[#logs5]:find('(tab 3)',1,true),'each draw over 50 ms logged with its tab')
 
 -- drop: every part dropped; the next draw makes them again. A rebuilt root (a new view) draws all again.
 local before=#kit.dropped
