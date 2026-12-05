@@ -95,10 +95,21 @@ one`), since the native part enters the one SB's tag finds.
 
 ### The viewer
 
-The native part enters SB's menu stage the way SB's Esc menu does, with SB's own fade and view switch. The stage EVE
-wears the entry the list shows. When no show plays, the creator plays SB's equip page shows on the stage: `Menu_Start`
-first, then `Menu_Loop`. The game is not paused. The creator holds the game's keys, so EVE does not move and Esc never
-reaches SB. At the close the stage EVE gets her own look back. Then the native part leaves the stage with SB's fade.
+The native part enters SB's menu stage the way SB's Esc menu does, with SB's own fade and view switch. Before the
+enter it hides SB's HUD through SB's keyed HUD request, with its own key `SBOCreator`. The SBO chat entry and the gun
+mode entry sit inside SB's HUD, so they go with it. Right after the enter it calls SB's own dressing of the stage EVE
+(`FSBGameWorld::StudioPlayerEveAttaches`), the call SB's menu makes at the same point. She wears the player's suit,
+hair and accessories with SB's physics, whatever row the player wears in the world.
+
+The stage EVE wears the entry the list shows. The EVE entry gives back her dressed look and asks SB's dressing again.
+On a new entry the creator plays SB's equip page shows: `Menu_Start` first, then `Menu_Loop` once `Menu_Start` is
+over. `Menu_Loop` is played once per entry, as SB's equip page does. The studio drops it from its list of shows after
+one pass (about 1.55 s). EVE's idle goes on. A row change plays no show. The game is not paused. The creator holds
+the game's keys, so EVE does not move and Esc never reaches SB.
+
+At the close the stage EVE gets her dressed look back. Then the native part shows SB's HUD again and leaves the stage
+with SB's fade. The HUD also comes back after a map change, after `coop off`, after SB's own menu closed the stage and
+after a fault in the stage's game calls.
 
 ### Identity
 
@@ -202,8 +213,8 @@ runs in its own guard, so an error in one stops none of the others. It gives the
 its first tick, then at each change (`realm look <n>`). `coop off` closes the creator, gives the
 stage EVE her look back, leaves the stage, then stops the wear.
 
-The native part exports `coop_stage_enter`, `coop_stage_leave` and `coop_stage_state`. Lua loads them from
-`StellarCoop.dll`. Each answers one word: `on`, `entering`, `busy`, `missing`, `off`, `leaving`, `wait` or `idle`. The
+The native part exports `coop_stage_enter`, `coop_stage_leave`, `coop_stage_state` and `coop_stage_dress`. Lua loads
+them from `StellarCoop.dll`. Each answers one word: `on`, `entering`, `busy`, `missing`, `off`, `leaving`, `wait` or `idle`. The
 enter runs only while SB's studio is idle. A leave answered `wait` is asked again at each tick. The native part
 finishes it itself after `coop off`. After a map change with the stage still entered, the native part calls SB's leave,
 sets `SB.HLOD` back to 1, then counts the stage's scan effect out as SB's own finalizer does. While the map loads it
@@ -221,6 +232,7 @@ Log lines in `UE4SS.log` start with `[StellarCoop][CH]`:
 - `creator: the server holds <id>: <pick> was not sent yet, sent again`
 - `creator: not opened from the Online page: <reason>`
 - `stage: entered (<answer>)`, `stage: left`
+- `stage eve: not dressed again: <answer>`
 - `stage: the native part stopped while the stage was entered: open and close the game menu to leave it`
 
 `coop-link.log` gets `menu stage: left with SB's leave and SB.HLOD back to 1 after a map change (<n> this run)` for
