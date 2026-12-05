@@ -74,8 +74,11 @@ ADD_ROWS = {'online/modes/nightop/probe.lua': 1}
 # (0x145e29b00) give 0, 2, 13, 22 and 32 those names. RunEvent (0x141ca5a10) hands kind 0 to 0x141c9ed90 (its call at
 # 0x141ca626a), kind 2 to 0x141c9e690 (0x141ca627d), kind 13 to 0x141ca3cd0 (0x141ca6725) and kind 32 to 0x141ce4720
 # (0x141ca6c8b). Every function from which a chain of direct calls reaches RunEvent, RunZoneEvent, StartMatchMaking or
-# RequestMatchRequest was listed (418, a closed set): none of those four is in it. Kind 22 ZonePhaseEvent (SP's wave
-# and boss phases, 0x141ca46d0) is: it reaches RunEvent through 0x141fd9150, so RL_ZONE.allowed refuses it.
+# RequestMatchRequest was listed (a closed set): none of those four is in it. Kind 22 ZonePhaseEvent (SP's wave
+# and boss phases, 0x141ca46d0) is: it reaches RunEvent through 0x141fd9150, so RL_ZONE.allowed refuses it. That set
+# holds direct calls only. The RL_ and RL<n>_ rows SP spawns can still chain zone events through actor events (the
+# starter enemy's EventOnDead runs RL<n>_ZE_StartWaves). Not checked: that none of SP's rows or their chains is type
+# 15, 16 or 19, and whether a boss challenge finish (kind 32) makes any other online upload.
 RATIONED = {'MultiplayTest_ZoneE_059': {'online/modes/nightop/recruiter.lua': 1},
             'CreateSBZoneEvent': {'online/modes/nightop/probe.lua': 3, 'online/modes/nightop/recruiter.lua': 4,
                                   'story/scenes/scene.lua': 6,

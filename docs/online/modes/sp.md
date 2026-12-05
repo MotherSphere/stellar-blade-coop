@@ -355,7 +355,8 @@ they open the normal menu.
 SP's scripts at its tag `sp-port-base` (2e9967b) are in `mod/StellarCoop/Scripts/online/modes/sp/legacy/`: all of
 them except `spnet.lua`. Each copy has SBO's license lines and one line that names its source. In `main.lua` the
 `RL_ONELOOP` line is set to `true`. The other edits are marked `(SBO port)` and named in each copy's source line:
-`main.lua` loses its dead UE4SS 3.x timer branch and sends its zone events through one guarded call, `hazards.lua`'s
+`main.lua` loses its dead UE4SS 3.x timer branch and sends its zone events through one guarded call. One of its comments that named
+`SBBlueprintLibrary`'s `CreateSBZoneEvent` with a dot is reworded. `hazards.lua`'s
 Ctrl+I hi-res shot only logs a line.
 
 - `legacy/host.lua` loads them when the module starts, in an environment of their own. SP's globals, its
@@ -373,8 +374,10 @@ Ctrl+I hi-res shot only logs a line.
 - A raise while SP loads stops the load there. `UE4SS.log` gets one line with the message.
 - SP's zone events pass `RL_ZONE.allowed` (`tests/tools/matchmaking_scan_test.py` holds the Ghidra proof): kinds 0, 2
   and 13 on SP's own `RL_`/`RL<n>_` rows, 2 also on the heal row `SE_10_E_ActorEff_011`, 32 on the six arenas' finish
-  rows. Kind 22 (ZonePhaseEvent, SP's own wave and boss phase starts) is refused: it runs further zone events. The
-  first refusal of a kind logs one line.
+  rows. Kind 22 (ZonePhaseEvent, SP's own wave and boss phase starts) is refused: it runs further zone events. SP's
+  runs therefore cannot reach their boss waves in SBO (wave 10, wave 20 and a raid's final boss) until kind 22 is
+  proven from SP's phase rows and their chained events. Wave phases started from script are off too. The first refusal
+  of a kind logs one line.
 - SP's UE4SS 1.3 thread gate (`RL_ONELOOP` in `main.lua`) reads `IsInGameThread` as UE4SS gives it. On "Stellar
   Blade UE4SS 1.3" it drops new objects made off the game thread, as with SP alone. SBO UE4SS v4 queues those
   constructions and runs them later on the game thread, so they reach SP.

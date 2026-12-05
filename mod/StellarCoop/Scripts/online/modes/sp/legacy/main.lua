@@ -1,7 +1,7 @@
 -- Copyright (C) 2026 MotherSphere and the Stellar Blade Online contributors
 -- SPDX-License-Identifier: LicenseRef-SBO-1.0-or-later
 -- SBO License 1.0 or later, in LICENSE and at github.com/MotherSphere/stellar-blade-coop; NOTICE adds a permission.
--- Survival Protocol's main.lua at sp-port-base (2e9967b), loaded by online/modes/sp/legacy/host.lua; unchanged apart from this header, the RL_ONELOOP line and the edits marked (SBO port): the UE4SS 3.x timer branch removed, zone events sent through RL_ZONE.allowed and one guarded zone_event.
+-- Survival Protocol's main.lua at sp-port-base (2e9967b), loaded by online/modes/sp/legacy/host.lua; unchanged apart from this header, the RL_ONELOOP line and the edits marked (SBO port): the UE4SS 3.x timer branch removed, zone events sent through RL_ZONE.allowed and one guarded zone_event, SP's comment that named the blueprint library's zone event function with a dot reworded.
 -- main lua493 (12-03, night run, SP tidy) = lua492 + a raid's end names the raid boss fight, not a wave: a lost raid logs 'RAID boss fight lost (<why>)' instead of 'Eve died on wave 19' and its fail screen says 'Raid boss fight lost' instead of 'Reached wave 19 / 20'; a won raid's splash says 'Raid boss defeated' instead of '<tier> survived - 20 waves'. sbo-result.txt is unchanged (waves=19 or 20, kind=raid).
 -- main lua492 (12-03, night run, SP tidy) = lua491 + TITLETRACE and RUNTRACE lines are written only with debugflag 'trace' (debugflags.txt). Without it they filled UE4SS.log at about 20 lines a second. AUTOTEST and beta builds no longer turn RUNTRACE on. The crash crumbs (crumbs.txt) are unchanged.
 -- main lua491 (12-03, desktop Claude, SBO milestone 4 step 11) = lua490 + a raid runs: sbo v4 arms a kind=raid request like any run of its tier (the same stage, the same lock rule). At GET READY (EVE in the arena) rlRaidBegin moves the counter to the gate wave 19 and starts the final boss phase alone (PB2 of the boss rlChooseBosses drew for the tier, rlStartBossPhase through CreateSBZoneEvent; log 'RAID: tier <t> final boss <key> alone'). The stage's waves start natively only when the starter enemy dies (its EventOnDead runs RL<n>_ZE_StartWaves, a 3 s ZonePhaseEvent of RL<n>_Phase_001). While the raid runs SP's own wave phase starts are refused ('RAID: wave phase <alias> not started'), RL_AE_KillMobs is not sent because it would kill the starter (the boss bodies are force-killed instead; 'RAID: RL_AE_KillMobs not sent') and the stall guard is off. A wave phase notice during the raid means the starter died: the raid ends as a loss (log 'RAID LOST: wave phase notice <signal>'), its result says ended=fail, final=0, kind=raid and why=waves. The final boss's kill is the run's win: its result says final=1 and kind=raid. A raid records nothing in SP's menu (log 'SBO mode: raid, not counted (<kind>)'). Without kind=raid nothing changes.
@@ -402,7 +402,7 @@ pcall(function()
     local g = d and io.open(d .. "\\debugflags.txt", "r")
     if g then RL_EGTD13 = (g:read("*l") or ""):lower():find("egtd13") ~= nil; g:close() end
 end)
-RL_ONELOOP = true -- host.lua supplies LoopInGameThreadAfterFrames: this one-loop queue runs from SBO's frame loop.
+RL_ONELOOP = true -- (SBO port) host.lua supplies LoopInGameThreadAfterFrames: this one-loop queue runs from SBO's frame loop.
 RL_OFFTHREAD_NEW = 0                  -- (lua332) NotifyOnNewObject calls that arrived off the game thread (counted on the next game-thread call)
 if type(RegisterHook) == "function" then
     local rh0 = RegisterHook
@@ -2408,7 +2408,8 @@ end
 -- (SBO port) the zone events SBO lets SP fire (matchmaking_scan_test; ESBZoneEventType and RunEvent read in Ghidra on
 -- 26123051): kind 0 Spawn, 2 AttachActorEffect and 13 ItemAction on SP's own rows (RL_ or RL<n>_), kind 2 also on the
 -- game's heal row SE_10_E_ActorEff_011, kind 32 FinishBossChallenge on the six arenas' finish rows. Kind 22
--- ZonePhaseEvent (SP's wave and boss phases) runs further zone events through RunEvent, so SBO refuses it.
+-- ZonePhaseEvent (SP's wave and boss phases) runs further zone events through RunEvent, so SBO refuses it: SP's runs
+-- cannot start a wave phase from script or reach their boss waves (wave 10, wave 20, a raid's final boss) in SBO.
 RL_ZONE = { said = {}, FINISH = { Xion_Boss_Mann_ZoneE_008 = true, WLB_Boss_Behemoth_ZoneE_003 = true,
     ME_Boss_Sawshark_ZoneE_008 = true, SE_Boss_Crawler_E_ZoneWarp_001 = true, Nest_Boss_ExoSuit_ZoneE_010 = true,
     NK_Boss_Scarlet_ZoneE_011 = true } }
@@ -2440,7 +2441,7 @@ local function runZoneEvent(zeType, alias)
     if not RL_ZONE.allowed(zeType, alias) then   -- (SBO port) a refused kind or row: one log line per kind
         if not RL_ZONE.said[tostring(zeType)] then
             RL_ZONE.said[tostring(zeType)] = true
-            log("zone event kind " .. tostring(zeType) .. " (" .. tostring(alias) .. ") refused in SBO: SP's feature that fires it is off")
+            log("zone event kind " .. tostring(zeType) .. " (" .. tostring(alias) .. ") refused in SBO: SP's feature that fires it is off" .. (zeType == 22 and " (wave and boss phases: SP runs cannot reach their boss waves)" or ""))
         end
         return false
     end
