@@ -146,8 +146,8 @@ assert(ok and line=="EVE plays as Tachy. coop character off gives her own look b
 wears(w,TACHY)
 assert(w.eve.Mesh.PhysicsAssetOverride==nil,'Tachy has no physics asset of her own: none set')
 -- Fields 7 to 11 (SBHair) empty for a row without hair, field 12 (material overrides) empty for none, field 13 empty
--- while Mesh_Face shows.
-assert(w.file=='tachy\t'..OWN..'\t'..FACE..'\t\t001\t'..('\t'):rep(7),tostring(w.file))
+-- while Mesh_Face shows, field 14 (SBHair's material overrides) empty for a row without hair.
+assert(w.file=='tachy\t'..OWN..'\t'..FACE..'\t\t001\t'..('\t'):rep(8),tostring(w.file))
 assert(w.c.worn()=='tachy')
 ok,line=w.c.status()
 assert(ok and line=='coop character: tachy, worn',line)
@@ -175,7 +175,7 @@ ok,line=w.c.put('tachy')
 assert(ok,line)
 wears(w,TACHY)
 assert(w.eve.Mesh.PhysicsAssetOverride==w.assets[OWN_PHYSICS],"EVE's physics asset back under Tachy")
-assert(w.file=='tachy\t'..OWN..'\t'..FACE..'\t'..OWN_PHYSICS..'\t101\t'..('\t'):rep(7),tostring(w.file))
+assert(w.file=='tachy\t'..OWN..'\t'..FACE..'\t'..OWN_PHYSICS..'\t101\t'..('\t'):rep(8),tostring(w.file))
 w.c.off()
 assert(path(w.eve.Mesh)==OWN and path(w.eve.Mesh_Face)==FACE and w.eve.SBHair.bHiddenInGame==true
     and w.eve.SBPonytail.bHiddenInGame==false and w.eve.SBPonytailShort.bHiddenInGame==true,'Exactly as kept')
@@ -449,9 +449,28 @@ local roster_get=Roster.get
 local OWN_HAIR='/Game/Art/Character/PC/00_HR/EVE_HR_01/EVE_HR_01.EVE_HR_01'
 local OWN_HAIR_ANIM='/Game/Art/Character/PC/00_HR/EVE_HR_01/EVE_HR_01_AnimBP.EVE_HR_01_AnimBP_C'
 local OWN_HAIR_PHYSICS=OWN_PHYSICS
+local OWN_HAIR_MAT='/Game/Art/Character/PC/00_HR/EVE_HR_01/MI_EVE_HR_01.MI_EVE_HR_01' -- Made up.
+-- How many override materials c holds (an emptied slot holds none).
+local function held(c)
+    local n=0
+    for _,m in pairs(c.OverrideMaterials) do if m then n=n+1 end end
+    return n
+end
+-- SB's dressing (ASBCharacter::SetMeshInfo) puts EVE's hair on hair and a dynamic instance of the slot's material on
+-- each slot: one here, with a made-up value.
+local function dress_hair(w,hair)
+    hair.SkeletalMesh,hair.AnimClass,hair.PhysicsAssetOverride=w.assets[OWN_HAIR],w.assets[OWN_HAIR_ANIM],
+        w.assets[OWN_HAIR_PHYSICS]
+    hair.RelativeRotation={Pitch=90,Yaw=180,Roll=90}
+    hair.RelativeLocation={X=0,Y=-6,Z=0} -- EveHair_Old_Base's RelativePosition: Kaya's hair clears it.
+    hair.OverrideMaterials={}
+    hair:CreateDynamicMaterialInstance(0,w.assets[OWN_HAIR_MAT]):SetVectorParameterValue('Tint',{R=0.3,G=0.2,B=0.1,A=1})
+end
 local function own_hair(w)
     local hair=w.eve.SBHair
+    local mid=hair.OverrideMaterials[1]
     return path(hair)==OWN_HAIR and hair.AnimClass==w.assets[OWN_HAIR_ANIM]
+        and held(hair)==1 and mid.Parent==w.assets[OWN_HAIR_MAT] and mid.made.Tint.R==0.3
         and hair.PhysicsAssetOverride==w.assets[OWN_HAIR_PHYSICS] and hair.RelativeRotation.Pitch==90
         and hair.RelativeRotation.Yaw==180 and hair.RelativeRotation.Roll==90 and hair.bHiddenInGame==false
         and hair.RelativeLocation.X==0 and hair.RelativeLocation.Y==-6 and hair.RelativeLocation.Z==0
@@ -462,6 +481,7 @@ local function kaya_hair(w)
         and hair.PhysicsAssetOverride==nil and hair.RelativeRotation.Pitch==-90 and hair.RelativeRotation.Yaw==0
         and hair.RelativeRotation.Roll==-90 and hair.bHiddenInGame==false
         and hair.RelativeLocation.X==0 and hair.RelativeLocation.Y==0 and hair.RelativeLocation.Z==0
+        and held(hair)==0 -- EVE's hair material off: Kaya's hair shows its own.
         and w.eve.SBPonytail.bHiddenInGame==true and w.eve.SBPonytailShort.bHiddenInGame==true
 end
 -- A second resized row on the same skeleton, made up: Kaya is the only one in the roster yet.
@@ -491,12 +511,11 @@ local function sized_world(path)
         if path==KAYA.hair.anim:sub(1,-3) then w.memory[KAYA.hair.anim]=w.assets[KAYA.hair.anim]; return nil end
         return plain_load(path)
     end
-    for _,x in ipairs({OWN_HAIR,OWN_HAIR_ANIM,OWN_HAIR_PHYSICS}) do w.assets[x]=obj(x); w.memory[x]=w.assets[x] end
-    local hair=w.eve.SBHair
-    hair.SkeletalMesh,hair.AnimClass,hair.PhysicsAssetOverride=w.assets[OWN_HAIR],w.assets[OWN_HAIR_ANIM],
-        w.assets[OWN_HAIR_PHYSICS]
-    hair.RelativeRotation={Pitch=90,Yaw=180,Roll=90}
-    hair.RelativeLocation={X=0,Y=-6,Z=0} -- EveHair_Old_Base's RelativePosition: Kaya's hair clears it.
+    for _,x in ipairs({OWN_HAIR,OWN_HAIR_ANIM,OWN_HAIR_PHYSICS,OWN_HAIR_MAT}) do
+        w.assets[x]=obj(x); w.memory[x]=w.assets[x]
+    end
+    w.memory['/Script/Engine.MaterialInstanceDynamic']=MID_CLASS
+    dress_hair(w,w.eve.SBHair)
     return w
 end
 local function scaled(w)
@@ -579,7 +598,8 @@ w=sized_world()
 ok,line=w.c.put('kaya')
 assert(ok,line)
 assert(kaya_hair(w),'Kaya wears her hair on SBHair')
-local tail='\t001\t\t'..OWN_HAIR..'\t'..OWN_HAIR_ANIM..'\t'..OWN_HAIR_PHYSICS..'\t90,180,90\t0,-6,0\t\t'
+local tail='\t001\t\t'..OWN_HAIR..'\t'..OWN_HAIR_ANIM..'\t'..OWN_HAIR_PHYSICS..'\t90,180,90\t0,-6,0\t\t\t0~'
+    ..OWN_HAIR_MAT..'~v:Tint:0.3,0.2,0.1,1'
 assert(w.file:sub(-#tail)==tail,'The file keeps EVE\'s hair: '..tostring(w.file))
 w.c.off()
 own_look(w)
@@ -644,6 +664,17 @@ w.c.put('kaya')
 w.c=w.new()
 ok,line=w.c.off()
 assert(ok and own_hair(w),"After a Lua reload off gives EVE's hair back: "..line)
+-- A new EVE (a map load) dressed by the game with her hair material: Kaya's hair on again without it; off gives
+-- EVE's back.
+w=sized_world()
+w.c.put('kaya')
+w.eve_new()
+for k,v in pairs(w.f.body) do w.eve.Mesh[k]=v end
+dress_hair(w,w.eve.SBHair)
+tick(w)
+assert(kaya_hair(w),"A new EVE: Kaya's hair without EVE's hair material")
+w.c.off()
+assert(own_hair(w),"A new EVE: off gives EVE's hair material back")
 -- A Lua reload under Tachy (no hair in the file), then Kaya: EVE's hair read from SBHair, off gives it back.
 w=sized_world()
 w.c.put('tachy')
@@ -956,7 +987,7 @@ assert(w.eve.Mesh_Face.bHiddenInGame==false and w.file==nil)
 w=hazel_world()
 w.eve.Mesh_Face.bHiddenInGame=true
 w.c.put('hazel')
-assert(w.file:sub(-2)=='\t1','The file keeps the hidden Mesh_Face: '..tostring(w.file))
+assert(w.file:sub(-3)=='\t1\t','The file keeps the hidden Mesh_Face: '..tostring(w.file))
 w.c.put('tachy')
 assert(w.eve.Mesh_Face.bHiddenInGame==true,'Tachy keeps a Mesh_Face EVE had hidden')
 w.c=w.new()

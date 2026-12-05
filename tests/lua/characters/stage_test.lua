@@ -2,7 +2,8 @@
 -- SPDX-License-Identifier: LicenseRef-SBO-1.0-or-later
 -- SBO License 1.0 or later, in LICENSE and at github.com/MotherSphere/stellar-blade-coop; NOTICE adds a permission.
 -- A roster row on SB's menu stage (characters/stage.lua) over a fake BP_Studio_GameMenu_C: each row puts its body,
--- face, hair and hidden parts on the stage EVE's components; EVE's entry and off give back exactly what the stage had;
+-- face, hair and hidden parts on the stage EVE's components, a row's hair without the hair materials SB's dressing put
+-- on EVE's fringe; EVE's entry and off give back exactly what the stage had;
 -- an asset missing refuses with nothing changed; nothing reaches characters/size.lua; the rebuild hook registers once,
 -- with one log line and no retry in the same map when it fails; the hook body does nothing with no row shown; after
 -- SB rebuilt the stage EVE it keeps SB's new values and shows the row again, so off gives back the rebuilt look. The
@@ -28,6 +29,7 @@ local MID_CLASS={}
 local EVE_BODY='/Game/Art/Character/PC/CH_P_EVE_08/CH_P_EVE_08.CH_P_EVE_08'
 local EVE_FACE='/Game/Art/Character/PC/CH_P_EVE_Head/CH_P_EVE_Face_Jali3.CH_P_EVE_Face_Jali3'
 local EVE_HAIR='/Game/Art/Character/PC/CH_P_EVE_Hair/CH_P_EVE_Hair_Seperate_001-1.CH_P_EVE_Hair_Seperate_001-1'
+local EVE_HAIR_MAT='/Game/Art/Character/PC/CH_P_EVE_Hair/MI_CH_P_EVE_Hair_01.MI_CH_P_EVE_Hair_01'
 local EVE_TAIL='/Game/Art/Character/PC/CH_P_EVE_Hair/CH_P_EVE_Hair_PonyTail_2.CH_P_EVE_Hair_PonyTail_2'
 local EVE_PHYSICS='/Game/Art/Character/PC/CH_P_EVE_09/CH_P_EVE_09_Physics.CH_P_EVE_09_Physics'
 local STUDIO_ANIM='/Game/Art/Character/PC/CH_P_EVE_01/Blueprints/CH_P_EVE_01_AnimBP_Studio.CH_P_EVE_01_AnimBP_Studio_C'
@@ -95,7 +97,8 @@ local function world()
         return c
     end
     -- A stage as the pak has it: EVE in CH_P_EVE_08 with CH_P_EVE_09's physics asset, the studio AnimBP, her suit's
-    -- overrides on slots 0 (an asset) and 2 (a dynamic instance), the fringe at 90/180/90, the sword; no accessory.
+    -- overrides on slots 0 (an asset) and 2 (a dynamic instance), the fringe at 90/180/90 with a dynamic instance of
+    -- her hair material on slot 0 (SB's dressing makes one for each slot), the sword; no accessory.
     function w.make(map)
         local s=obj(map..':PersistentLevel.BP_Studio_GameMenu_2')
         addresses=addresses+1
@@ -115,6 +118,7 @@ local function world()
         s.Mesh_Face_Jali.SkeletalMesh=LoadAsset(EVE_FACE)
         s.Mesh_Frindge.SkeletalMesh=LoadAsset(EVE_HAIR)
         s.Mesh_Frindge.RelativeRotation={Pitch=90,Yaw=180,Roll=90}
+        s.Mesh_Frindge:CreateDynamicMaterialInstance(0,LoadAsset(EVE_HAIR_MAT))
         s.Mesh_Ponytail.SkeletalMesh=LoadAsset(EVE_TAIL)
         s.Mesh_Weapon.SkeletalMesh=LoadAsset(SWORD)
         w.calls={}
@@ -205,9 +209,12 @@ for _,id in ipairs(Roster.list) do
             and f.RelativeRotation.Roll==h.rotation.Roll and f.RelativeLocation.X==h.location.X
             and f.RelativeLocation.Y==h.location.Y and f.RelativeLocation.Z==h.location.Z,id..' hair rotation, location')
         assert(f.bHiddenInGame==false,id..' hair shown')
+        assert(held(f)==0,id..": EVE's hair materials off the row's hair (its own materials show)")
     else
         assert(path(s.Mesh_Frindge)==EVE_HAIR and s.Mesh_Frindge.AnimClass==nil
             and s.Mesh_Frindge.RelativeRotation.Pitch==90,id..": EVE's fringe kept")
+        assert(held(s.Mesh_Frindge)==1 and s.Mesh_Frindge.OverrideMaterials[1].Parent.path==EVE_HAIR_MAT,
+            id..": EVE's fringe keeps her hair material")
         assert(s.Mesh_Frindge.bHiddenInGame==(row.hide_hair==true),id..' fringe hidden under hide_hair')
     end
     assert(path(s.Mesh_Ponytail)==EVE_TAIL and s.Mesh_Ponytail.bHiddenInGame==(row.hide_hair==true),id..' ponytail')
@@ -505,6 +512,8 @@ local function dress()
     s.MeshBody.SkeletalMesh,s.MeshBody.PhysicsAssetOverride=LoadAsset(EVE_BODY),LoadAsset(EVE_PHYSICS)
     s.Mesh_Face_Jali.SkeletalMesh=LoadAsset(EVE_FACE)
     s.Mesh_Frindge.SkeletalMesh=LoadAsset(EVE_HAIR)
+    s.Mesh_Frindge.OverrideMaterials={}
+    s.Mesh_Frindge:CreateDynamicMaterialInstance(0,LoadAsset(EVE_HAIR_MAT))
     s.Mesh_Ponytail.SkeletalMesh=LoadAsset(EVE_TAIL)
     if w.cb then w.cb(s) end
 end
@@ -523,11 +532,13 @@ assert(w.st.show('lily'),'The creator shows its first row before the enter')
 assert(path(s.MeshBody)==Roster.get('lily').body)
 assert(w.st.enter() and dressed==1)
 assert(path(s.MeshBody)==Roster.get('lily').body,'Lily stays over the dressing')
+assert(held(s.Mesh_Frindge)==0,"The dressing's hair materials off Lily's hair")
 assert(w.st.show('kaya'))
 ok,line=w.st.show('eve')
 assert(ok and line=='EVE is on the menu stage.',line)
 assert(path(s.MeshBody)==EVE_BODY and path(s.Mesh_Frindge)==EVE_HAIR and path(s.Mesh_Ponytail)==EVE_TAIL
     and path(s.Mesh_Face_Jali)==EVE_FACE,'EVE dressed, not empty')
+assert(s.Mesh_Frindge.OverrideMaterials[1].Parent.path==EVE_HAIR_MAT,"EVE's hair material back on her fringe")
 assert(dressed==2 and asked[#asked]=='dress','EVE: the dressing asked again')
 assert(w.st.show('tachy'))
 ok,line=w.st.close()
