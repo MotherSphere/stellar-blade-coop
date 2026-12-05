@@ -1,6 +1,6 @@
 {
   "character": "iberis",
-  "about": "Iberis (CH_NPC_Iberis, one merged mesh on CH_NPC_Iberis_Skeleton: Root, Base, Bip001; pelvis 96.76, head 142.71; 240 bones). Body = slots 0-4 (hair, Lower, skin, Upper, Lace); head slots 5-12 are dropped (night-iberis cuts them out of the glb with night-kara/cutslots.py). Face = Lily's CH_NPC_01_Face_JALI2 as it is (her head slots are that geometry in bind space, median 0.000 cm) with Iberis's eye material MI_CH_NPC_Iberis_Eyes, the lashes, tearline and teeth materials of her own head slots and Lily's head, brow, eyeshadow and Handle materials (decision 11). Kaya's helper families with Kaya's roles (audit night-iberis/audit-iberis.txt, weighted mean t on the main segment, 0 = upper joint): UpperArm Twist t 0.43 -> UpperArm-Tw0, Twist1 t 0.52 -> UpperArm-Tw1, Sub t 0.63 -> Bip001-UpperArm; Forearm Sub t 0.12 -> Bip001-Forearm; ForeArm Twist t 0.86 -> Forearm-Tw1, Twist1 t 0.90 -> Forearm-Tw0; Thigh Twist t 0.38 -> Thigh-Tw0, Twist1 t 0.57 -> Thigh-Tw1, Sub t 0.82 -> Bip001-Thigh; Calf Sub t 0.17 -> Bip001-Calf, Twist t 0.54 -> Calf-Tw1, Twist1 t 0.93 -> Calf-Tw0. Elbow (upper arm t 1.02) and Knee (thigh t 0.95, calf 41 %) half on each side of the crease. Sleeve A/B/C (single bones under Forearm-Sub, ForeArm-Twist, ForeArm-Twist1) follow their parent's target. Ab-NeckSub -> Bip001-Neck. Hair ribbons (Upper slot, on her head) rigid on Bip001-Head; chest bow Fr_RibbonA on Spine2, belly bow Fr_RibbonB on Spine1, back bow root on Spine. Skirt (forward is +X), for CH_P_EVE_50_AnimBP (motion.py), Mother Sphere's layout: front A L/R (5 bones, 44.2 cm) on the thigh-hung Ab-X-SkirtD-01..03, its share of the weight going from 0 at the waist band to 0.35 at the hem, the rest on Bip001-Pelvis (on the pelvis-hung Ab_X_SkirtD_00 the panel rested 6.8 cm clear of every capsule and did not move). Side B (44.4 cm) on Ab_X_SkirtG_00 and back C (47.5 cm) on Ab_X_SkirtE_00, 5 bones each from the pelvis; their bones after _00 move at rest by offset_cm so that the moved _03 and _04 rest between 2.3 cm inside and 0.3 cm outside the leg capsules (without it the back _03 rested 2.7 cm inside). CH_P_EVE_50_AnimBP is named on the mesh. The physics asset route (CH_P_EVE_IberisCostume_Physics: 57 Default bodies, no RigidBody node in EVE's AnimBP or on CH_P_EVE_IberisCos) was not taken: whether SB simulates Default bodies on the body component was not read. The cloth ribbons under SkirtA5 follow Ab-X-SkirtD-03 with the hem's 0.35 share. The back bow's tails follow the nearest chain bone. Shipped build: EVE's own weights at the wrists only (zone build zw); the other zone builds did not meet the night ship rule.",
+  "about": "Iberis (CH_NPC_Iberis, one merged mesh on CH_NPC_Iberis_Skeleton: Root, Base, Bip001; pelvis 96.76, head 142.71; 240 bones). Body = slots 0-4 (hair, Lower, skin, Upper, Lace); head slots 5-12 are dropped (night-iberis cuts them out of the glb with night-kara/cutslots.py). Face = Lily's CH_NPC_01_Face_JALI2 as it is (her head slots are that geometry in bind space, median 0.000 cm) with Iberis's eye material MI_CH_NPC_Iberis_Eyes, the lashes, tearline and teeth materials of her own head slots and Lily's head, brow, eyeshadow and Handle materials (decision 11). Kaya's helper families with Kaya's roles (audit night-iberis/audit-iberis.txt, weighted mean t on the main segment, 0 = upper joint): UpperArm Twist t 0.43 -> UpperArm-Tw0, Twist1 t 0.52 -> UpperArm-Tw1, Sub t 0.63 -> Bip001-UpperArm; Forearm Sub t 0.12 -> Bip001-Forearm; ForeArm Twist t 0.86 -> Forearm-Tw1, Twist1 t 0.90 -> Forearm-Tw0; Thigh Twist t 0.38 -> Thigh-Tw0, Twist1 t 0.57 -> Thigh-Tw1, Sub t 0.82 -> Bip001-Thigh; Calf Sub t 0.17 -> Bip001-Calf, Twist t 0.54 -> Calf-Tw1, Twist1 t 0.93 -> Calf-Tw0. Elbow (upper arm t 1.02) and Knee (thigh t 0.95, calf 41 %) half on each side of the crease. Sleeve A/B/C (single bones under Forearm-Sub, ForeArm-Twist, ForeArm-Twist1) follow their parent's target. Ab-NeckSub -> Bip001-Neck. Hair ribbons (Upper slot, on her head) rigid on Bip001-Head; chest bow Fr_RibbonA on Spine2, belly bow Fr_RibbonB on Spine1, back bow root on Spine. Skirt (forward is +X), for CH_P_EVE_50_AnimBP (motion.py), Mother Sphere's layout: front A L/R (5 bones, 44.2 cm) on the thigh-hung Ab-X-SkirtD-01..03, its share of the weight going from 0 at the waist band to 0.65 at the hem, the rest on Bip001-Pelvis (on the pelvis-hung Ab_X_SkirtD_00 the panel rested 6.8 cm clear of every capsule and did not move). 0.65 is the highest share tried (0.35, 0.5, 0.65, 0.8, 1.0) whose dress stretch in posetest.py stays within EVE's hips p99 plus 10 points. A share above 0 at the waist band stretched the torso. Side B (44.4 cm) on Ab_X_SkirtG_00 and back C (47.5 cm) on Ab_X_SkirtE_00, 5 bones each from the pelvis. Each moved chain bone rests touching a leg capsule of its node, between 2.0 cm inside and 0.5 cm outside, as on SB's EVE_50 mesh (its front D-03 rests 0.7 cm inside), so the Kawaii limits push the dress when a leg moves. offset_cm moves the chain bones after the first at rest: -8.5 cm in X on the front D (D-03 rested 9.2 cm clear, now 0.9 cm inside), -1.0 cm in X on the back E (_03 rested 2.2 cm inside, now 1.7 cm), the side G as before (_03 1.6 cm inside, _04 0.3 cm outside). CH_P_EVE_50_AnimBP is named on the mesh. The physics asset route (CH_P_EVE_IberisCostume_Physics: 57 Default bodies, no RigidBody node in EVE's AnimBP or on CH_P_EVE_IberisCos) was not taken: whether SB simulates Default bodies on the body component was not read. The cloth ribbons under SkirtA5 follow Ab-X-SkirtD-03 with the hem's 0.65 share. The back bow's tails follow the nearest chain bone. Shipped build: EVE's own weights at the wrists only (zone build zw); the other zone builds did not meet the night ship rule.",
   "dest": "/Game/Art/Character/SBO/Iberis",
   "body": {
     "asset": "SBO_Iberis_Body",
@@ -192,9 +192,14 @@
       "bones": 3,
       "share": [
         0.0,
-        0.35
+        0.65
       ],
-      "rest": "Bip001-Pelvis"
+      "rest": "Bip001-Pelvis",
+      "offset_cm": [
+        -8.5,
+        0.0,
+        0.0
+      ]
     },
     "Ab-L_SkirtB1": {
       "to": "Ab_L_SkirtG_00",
@@ -209,7 +214,7 @@
       "to": "Ab_L_SkirtE_00",
       "bones": 5,
       "offset_cm": [
-        -0.5,
+        -1.0,
         0.0,
         0.0
       ]
@@ -219,9 +224,14 @@
       "bones": 3,
       "share": [
         0.0,
-        0.35
+        0.65
       ],
-      "rest": "Bip001-Pelvis"
+      "rest": "Bip001-Pelvis",
+      "offset_cm": [
+        -8.5,
+        0.0,
+        0.0
+      ]
     },
     "Ab-R_SkirtB1": {
       "to": "Ab_R_SkirtG_00",
@@ -236,7 +246,7 @@
       "to": "Ab_R_SkirtE_00",
       "bones": 5,
       "offset_cm": [
-        -0.5,
+        -1.0,
         0.0,
         0.0
       ]

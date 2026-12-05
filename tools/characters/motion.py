@@ -5,7 +5,7 @@
 # moves it: the hair rig's AnimBP for the hair, the suit's post-process AnimBP for a body with skirt chains.
 #
 #   blender -b --factory-startup --python-exit-code 1 -P motion.py -- --build <rebind.py out folder> --part body|hair
-#     --anim <AnimBP json> --limits <folder of KawaiiLimitsData_*.json> [--ref <the game mesh of that AnimBP, glb>] --out <table.txt>
+#     --anim <AnimBP json> --limits <folder of KawaiiLimitsData_*.json> [--ref <the game mesh of that AnimBP, glb>] [--poses] --out <table.txt>
 #
 # The AnimBP json and the limits are eve-extract json exports of the game's paks. For each Kawaii node whose root bone
 # is in the mesh: the bones it moves (the root's subtree without ExcludeBones; the root stays on the input pose), the
@@ -16,6 +16,9 @@
 # inside. The radius is the node's PhysicsSettings.Radius as saved (the AnimBP's blueprint may set another in game).
 # Leg capsules are those driven by a Thigh, Calf or Knee bone; a moved bone touches one within 0.5 cm.
 # With --ref the same table is printed for the game mesh, for comparison only.
+# Opt-in --poses: the legs of each mesh also take posetest.py's walking and running strides (thighs and calves aimed the
+# same way; every other bone, the chain bones too, keeps its rest local). Per node with a leg capsule: how many moved
+# bones then touch a leg capsule (within 0.5 cm) and the deepest one, the place the Kawaii node pushes them out of.
 # Fail: a moved bone of a node that carries the part's weight rests more than DEPTH_CM inside a limit (SB's own worst
 # case on the Nier_03 hair rig: 2.5 cm). Exit 1 on a fail.
 import bpy, sys, os, json, glob, struct
@@ -41,6 +44,12 @@ def rotator(r):
     p, y, ro = np.radians([r['Pitch'], r['Yaw'], r['Roll']]); SP, CP, SY, CY, SR, CR = np.sin(p), np.cos(p), np.sin(y), np.cos(y), np.sin(ro), np.cos(ro)
     return np.array([[CP * CY, CP * SY, SP], [SR * SP * CY - CR * SY, SR * SP * SY + CR * CY, -SR * CP],
                      [-(CR * SP * CY + SR * SY), CY * SR - CR * SP * SY, CR * CP]]).T
+def axis_angle(a, deg):
+    a = a / np.linalg.norm(a); t = np.radians(deg); K = np.array([[0, -a[2], a[1]], [a[2], 0, -a[0]], [-a[1], a[0], 0]])
+    return np.eye(3) + np.sin(t) * K + (1 - np.cos(t)) * K @ K
+def swing(a, b):
+    a, b = a / np.linalg.norm(a), b / np.linalg.norm(b); v = np.cross(a, b); s = np.linalg.norm(v)
+    return np.eye(3) if s < 1e-9 else axis_angle(v, np.degrees(np.arctan2(s, a @ b)))
 def worlds(loc):
     W = {}
     def f(n):
@@ -161,13 +170,49 @@ def table(m, gate):
     out(f'  weight on moved bones: {mov_w * 100:.1f} % of the part; moved bones by a leg capsule: {legt} of {legn} touch one')
     return fails
 
+# ---- opt-in --poses: posetest.py's strides, leg contacts of the moved bones ----
+def tilt(a, b, deg): return np.cos(np.radians(deg)) * a + np.sin(np.radians(deg)) * b
+STRIDES = {'walking stride': {'L-Thigh': ('F', 25), 'L-Calf': ('B', 10), 'R-Thigh': ('B', 15), 'R-Calf': ('B', 40)},
+           'running stride': {'L-Thigh': ('F', 60), 'L-Calf': ('B', 40), 'R-Thigh': ('B', 30), 'R-Calf': ('B', 130)}}
+def posed(m, aims):
+    """Worlds of mesh m with Bip001-<aims key> aimed at its world direction (to the next joint); the rest keeps its locals."""
+    W, nxt = {}, {'Thigh': 'Calf', 'Calf': 'Foot'}
+    def f(n):
+        if n not in W:
+            pn, l = m['loc'][n]; M = (f(pn) if pn else np.eye(4)) @ trs(*l); k = n[len('Bip001-'):]
+            if n.startswith('Bip001-') and k in aims:
+                c = 'Bip001-' + k[:2] + nxt[k[2:]]; M[:3, :3] = swing((M @ trs(*m['loc'][c][1]))[:3, 3] - M[:3, 3], aims[k]) @ M[:3, :3]
+            W[n] = M
+        return W[n]
+    for n in m['loc']: f(n)
+    return W
+def contacts(m):
+    W = m['W']; up = W['Bip001-Head'][:3, 3] - W['Bip001-Pelvis'][:3, 3]; up /= np.linalg.norm(up)
+    lat = W['Bip001-L-UpperArm'][:3, 3] - W['Bip001-R-UpperArm'][:3, 3]; lat -= (lat @ up) * up; fwd = np.cross(up, lat / np.linalg.norm(lat))
+    if (W['Bip001-L-Toe0'][:3, 3] - W['Bip001-L-Foot'][:3, 3]) @ fwd < 0: fwd = -fwd
+    for pose, ops in STRIDES.items():
+        pm = dict(m, W=posed(m, {k: tilt(-up, fwd if d == 'F' else -fwd, a) for k, (d, a) in ops.items()})); n_t = n_all = 0
+        out(f'  {pose}: leg contacts of the moved bones (negative = the leg pushes the bone)')
+        for nd in NODES:
+            if nd['root'] not in m['loc']: continue
+            mov = chain(m, nd)[1:]
+            legs = [min([dd for dd, db in depths(pm, nd, pm['W'][x][:3, 3]) if any(s_ in db for s_ in LEG)] or [9e9]) for x in mov]
+            if not mov or min(legs) > 8e9: continue
+            t = sum(1 for x in legs if x < TOUCH_CM); n_t += t; n_all += len(mov)
+            out(f'    {nd["root"]:24s} {t}/{len(mov)} touch, deepest {min(legs):6.2f} cm')
+        out(f'    {pose}: {n_t} of {n_all} moved bones by a leg capsule touch one')
+
 lines = []
 def out(s=''): print(s); lines.append(s)
 part = arg('--part'); man_m = build_mesh(arg('--build'), part)
 out(f'motion {part} build={arg("--build")} anim={os.path.basename(arg("--anim"))}: {len(NODES)} Kawaii nodes')
 out(f'fail: a moved bone of a node with weight more than {DEPTH_CM} cm inside a limit at rest; leg touch = within {TOUCH_CM} cm of a leg capsule')
-if '--ref' in A: out(); table(glb_mesh(arg('--ref')), False)
+POSES = '--poses' in A
+if '--ref' in A:
+    out(); ref_m = glb_mesh(arg('--ref')); table(ref_m, False)
+    if POSES: contacts(ref_m)
 out(); fails = table(man_m, True)
+if POSES: contacts(man_m)
 out('\nMOTION ' + ('OK' if not fails else 'FAILED: ' + '; '.join(fails)))
 open(arg('--out'), 'w').write('\n'.join(lines) + '\n')
 sys.exit(1 if fails else 0)
