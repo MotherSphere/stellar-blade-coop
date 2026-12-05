@@ -237,9 +237,10 @@ news[#news][2]({})
 IsInGameThread=nil
 assert(got==1,'a new object on the game thread reached SP '..got..' times')
 
--- l. SP's zone events pass RL_ZONE.allowed before the one guarded call (matchmaking_scan_test): kind 2 on the effect
--- rows SP's scripts name and the game's heal row, 13 on SP's refill and LP rows, 32 on an arena's finish row. Kind 0,
--- kind 22, the matchmaking kinds and any other RL row never fire. A refused kind logs one line.
+-- l. SP's zone events pass RL_ZONE.allowed before the one guarded call (matchmaking_scan_test): kind 2 on 88 of the
+-- effect rows SP's scripts name and the game's heal row, 13 on SP's refill and LP rows, 32 on an arena's finish row, 22
+-- on SP's 318 RL phase rows. Kind 0, kind 22 on any other name, the matchmaking kinds and any other RL row never fire.
+-- A refused row logs one line, once.
 local fired={}
 local lib={IsValid=function() return true end,GetAddress=function() return nil end,
     CreateSBZoneEvent=function(_,kind,name) fired[#fired+1]=kind..' '..tostring(name) end}
@@ -247,10 +248,16 @@ env.RL_SFO_ORIG=function(path) if path=='/Script/SB.Default__SBBlueprintLibrary'
 env.rlQuiesced,env.rlLoadInProgress=false,false
 local want={{2,'SE_10_E_ActorEff_011'},{2,'RL_HZ_E_Hurt05'},{2,'RL_MX_P_002'},{2,'RL_MX_M_082'},{2,'RL_AE_KillMobs'},
     {2,'RL_TA_Tag'},{13,'RL_ItemA_Refill_001'},{13,'RL_ZE_Refill_012'},{13,'RL_ItemA_LP_omega_a'},
-    {32,'NK_Boss_Scarlet_ZoneE_011'}}
+    {32,'NK_Boss_Scarlet_ZoneE_011'},{22,'RL_Phase_001'},{22,'RL2_PB1_Gigas'},{22,'RL6_Phase_018'},{22,'RL4_Phase_010'},
+    {22,'RL3_PB2_RoyalGuards'},{22,'RL5_PB1_DoubleTrouble'}}
+local phases=0
+for _ in pairs(env.RL_ZONE.ROWS[22]) do phases=phases+1 end
+assert(phases==318,'kind 22 rows: '..phases)
 for _,e in ipairs(want) do assert(env.rlRunZoneEvent(e[1],e[2])==true,e[1]..' '..e[2]..' not sent') end
 local said=#printed
-for _,e in ipairs({{22,'RL_Phase_001'},{22,'RL2_PB1_Gigas'},{15,'MultiplayTest_ZoneE_059'},{16,'RL_Phase_001'},
+for _,e in ipairs({{22,'RL_Phase_009'},{22,'RL_Phase_009'},{22,'RL_Phase_000'},{22,'RL4_Phase_019'},{22,'RL6_Phase_020'},
+    {22,'RL7_Phase_001'},{22,'RL_PB3_Gigas'},{22,'RL_PB1_Foo'},{22,'RL_ZE_StartWaves'},{22,'MultiplayTest_ZoneE_059'},
+    {22,nil},{15,'MultiplayTest_ZoneE_059'},{16,'RL_Phase_001'},
     {19,'RL_Phase_001'},{2,'MultiplayTest_ZoneE_059'},{32,'RL_Phase_001'},{13,'SE_10_E_ActorEff_011'},{0,'RLX_Foo'},
     {0,nil},{0,'RL_SPLIT_01_E_CharS_001'},{0,'RL3_TACHY_E_CharS_001'},{2,'RL_MX_P_001'},{2,'RL_MX_P_999'},
     {2,'RL_AE_RavenPhase2'},{2,'RL_ZE_StartWaves'},{13,'RL_ItemA_LP_x'},{13,'RL_ItemA_Refill_013'},{2,'RL_ItemA_Refill_001'}}) do
@@ -258,9 +265,15 @@ for _,e in ipairs({{22,'RL_Phase_001'},{22,'RL2_PB1_Gigas'},{15,'MultiplayTest_Z
 end
 assert(#fired==#want,'fired: '..table.concat(fired,', '))
 for i,e in ipairs(want) do assert(fired[i]==e[1]..' '..e[2],'fired '..tostring(fired[i])) end
-local kind22=0
-for i=said+1,#printed do if printed[i]:find('zone event kind 22 ',1,true) then kind22=kind22+1 end end
-assert(kind22==1,'kind 22 refusal logged '..kind22..' times')
+local function logged(what)
+    local n=0
+    for i=said+1,#printed do if printed[i]:find(what,1,true) then n=n+1 end end
+    return n
+end
+assert(logged('zone event kind 22 (RL_Phase_009)')==1,'RL_Phase_009 refusal logged '..logged('zone event kind 22 (RL_Phase_009)')..' times')
+assert(logged('zone event kind 22 (RL_Phase_000)')==1,'each refused row logs once')
+assert(logged('zone event kind 22 ')==10,'kind 22 refusals logged '..logged('zone event kind 22 ')..' times')
+assert(logged('zombie swap')==4,'kind 0 refusal text')
 
 io.open,loadfile,math.randomseed=io_open,lua_loadfile,randomseed
 say('online.modes.sp.legacy.host_test ok')

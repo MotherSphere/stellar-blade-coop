@@ -373,13 +373,23 @@ Ctrl+I hi-res shot only logs a line.
   installed SP's co-op then runs on `sbonet.lua`, whose files SBO's relay carries over the link.
 - A raise while SP loads stops the load there. `UE4SS.log` gets one line with the message.
 - SP's zone events pass `RL_ZONE.allowed` (`tests/tools/matchmaking_scan_test.py` holds the Ghidra proof and the
-  check of SP's installed pak): a fixed list of named rows. Kind 2 goes to the 88 effect rows SP's scripts name and to
-  the heal row `SE_10_E_ActorEff_011`. Kind 13 goes to SP's refill and LP rows. Kind 32 goes to the six arenas' finish
-  rows. Any other row is refused. Kind 0 (Spawn) is refused: SP's spawn rows chain actor events (the starter enemy's
-  death starts the waves through a ZonePhaseEvent). Kind 22 (ZonePhaseEvent, SP's own wave and boss phase starts) is
-  refused: it runs further zone events. SP's runs therefore spawn no split, Tachy or starter enemy in SBO. They cannot
-  start a wave phase from script or reach their boss waves (wave 10, wave 20 and a raid's final boss) until kinds 0
-  and 22 are proven. The first refusal of a kind logs one line.
+  check of SP's installed pak): a fixed list of named rows. Kind 2 goes to 88 of the effect rows SP's scripts name and
+  to the heal row `SE_10_E_ActorEff_011`. `RL_AE_RavenPhase2`, `RL_AE_ScarletPhase2`, `RL_AE_ElderPhase2` and
+  `T_Item_RecoveryItems` stay refused. Kind 13 goes to SP's refill and LP rows. Kind 32 goes to the six arenas' finish
+  rows. Any other row is refused.
+- Kind 22 (ZonePhaseEvent) goes to SP's 318 RL phase rows only: for each prefix `RL_`, `RL2_` .. `RL6_` the rows
+  `Phase_001` to `Phase_008`, `Phase_010` to `Phase_018` and `PB1_<boss>`, `PB2_<boss>` for the 18 bosses of
+  `generated.lua`. SP's waves, its boss waves (wave 10, wave 20 and a raid's final boss), a join at a wave, SP's wave
+  kicks and resyncs and the host's phase relay therefore run in SBO. Why: SP's pak replaces the game's
+  ZonePhaseEventTable. Each of those rows runs only kinds 0 and 2. Its spawns (kind 0) name SP's own spawn rows, whose
+  event fields are all empty. Its actor effects (kind 2) name SP's own effect rows, which have no event field. It starts the next phase only
+  through its NextPhaseEvent, which names another row of the list. No row in that closure has kind 15, 16 or 19 (the
+  matchmaking kinds) or a nested kind 22. The names SP's script can build with no row behind them (`Phase_000`,
+  `Phase_009`, `Phase_019` and `Phase_020` of each prefix) stay refused. The game would fire nothing for them, so no
+  SP feature is lost. Any other name sent with kind 22, also by the host's relay, is refused.
+- Kind 0 (Spawn) is refused: SP's spawn rows chain actor events (the starter enemy's death starts the waves through a
+  ZonePhaseEvent). SP's runs therefore spawn no split, zombie swap, wave floor, online extra enemy or Tachy in SBO.
+  The first refusal of each kind and row logs one line.
 - SP's UE4SS 1.3 thread gate (`RL_ONELOOP` in `main.lua`) reads `IsInGameThread` as UE4SS gives it. On "Stellar
   Blade UE4SS 1.3" it drops new objects made off the game thread, as with SP alone. SBO UE4SS v4 queues those
   constructions and runs them later on the game thread, so they reach SP.
