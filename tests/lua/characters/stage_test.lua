@@ -6,7 +6,10 @@
 -- an asset missing refuses with nothing changed; nothing reaches characters/size.lua; the rebuild hook registers once,
 -- with one log line and no retry in the same map when it fails; the hook body does nothing with no row shown; after
 -- SB rebuilt the stage EVE it keeps SB's new values and shows the row again, so off gives back the rebuilt look. The
--- menu show: Menu_Start then Menu_Loop, each only while none of the two plays. The DLL's answers: each mapped to its
+-- menu show: Menu_Start, then Menu_Loop once Start is over, then never again on that stage while our entry stays (a row
+-- swap neither); a new entry starts again with Menu_Start. The DLL's enter dresses an empty stage EVE (its
+-- NotifyBP_SetupTarget keeps a row shown before it); EVE's entry gives the dressed look back and asks the dressing
+-- again while entered. The DLL's answers: each mapped to its
 -- line, missing to the notice, a leave answered wait asked again at each tick, close gives EVE back before the leave,
 -- the show played each tick while our entry is on, a first tick with the stage still entered leaves it, a missing
 -- export logged once. The stage is found again by its name, not by a walk, while it holds that address; a gone stage
@@ -328,7 +331,7 @@ assert(#w.hooks==2,'Another map: one more try')
 
 assert(size_reads==0,'Nothing reached characters/size.lua')
 
--- The menu show: Menu_Start, then Menu_Loop once Start is over, each only while IsPlayingShow answers false for both.
+-- The menu show: Menu_Start, then Menu_Loop once Start is over (IsPlayingShow false for both), then no call more.
 -- s.playing is what the studio plays; s.played the PlayShow calls with their arguments.
 local function shows(s)
     s.playing,s.played={},{}
@@ -352,15 +355,20 @@ assert(w.st.pose())
 assert(#s.played==2 and s.played[2]=='Menu_Loop blend=false same=true',tostring(s.played[2]))
 assert(w.st.pose())
 assert(#s.played==2,'Menu_Loop plays: no call')
+-- One pass of Menu_Loop is over: the studio took it out of its playing map (IsPlayingShow false) while EVE's idle goes
+-- on. A pose each second after that, and a row swap, play nothing: a new PlayShow would start the idle again.
 s.playing={}
-assert(w.st.pose())
-assert(#s.played==3 and s.played[3]=='Menu_Loop blend=false same=true','Loop over: Loop again, not Start')
--- A show already playing on the stage (SB's menu played it): no call at all.
+for _=1,5 do assert(w.st.pose()) end
+assert(w.st.show('tachy') and w.st.pose())
+assert(#s.played==2,'Menu_Loop started once: '..#s.played..' PlayShow calls')
+-- A show already playing on the stage (SB's menu played it): no call at all, then none once it is over.
 w=world()
 s=shows(w.studio)
 s.playing.Menu_Loop=true
 assert(w.st.pose())
 assert(#s.played==0,'Menu_Loop already plays: no call')
+s.playing={}
+assert(w.st.pose() and #s.played==0,'Menu_Loop seen: not started again')
 -- PlayShow refused (no such show in the stage's data): one log line, no new try on that stage.
 w=world()
 s=shows(w.studio)
@@ -445,6 +453,22 @@ w.st.tick()
 d.calls={}
 w.st.tick()
 assert(#d.calls==0 and #s.played==1,'Idle: our entry is over')
+-- A new entry on the same stage: Menu_Start, then Menu_Loop once, again.
+s.playing={}
+assert(w.st.enter())
+d.answer.state=1
+w.st.tick()
+s.playing={}
+w.st.tick()
+s.playing={}
+w.st.tick(); w.st.tick()
+assert(#s.played==3 and s.played[2]=='Menu_Start blend=false same=true'
+    and s.played[3]=='Menu_Loop blend=false same=true','A new entry: '..table.concat(s.played,', '))
+-- An ask of the entry while it is on: the show is not started again.
+assert(w.st.enter())
+s.playing={}
+w.st.tick()
+assert(#s.played==3,'The same entry asked again: no new show')
 -- A Lua reload with the stage entered (entering too): the first tick leaves it.
 w=world()
 d=dll(w)
@@ -465,6 +489,53 @@ assert(w.st.show('kaya'))
 ok,line=w.st.close()
 assert(ok and line=='EVE is on the menu stage. The menu stage closes.',line)
 assert(leave_saw==EVE_BODY,'EVE back before the leave')
+-- The DLL's enter on a stage whose EVE SB has not dressed (entered from the DLL, not through SB's menu: her body,
+-- face, fringe and ponytail empty). Its dressing (FUN_141cab890, faked: her suit, face and hair, then SB's
+-- NotifyBP_SetupTarget) runs inside coop_stage_enter. The creator shows its first row before the enter: the row stays
+-- over the dressing, EVE's entry gives the dressed look back, never the empty one, and asks the dressing again.
+w=world()
+s=w.studio
+for _,n in ipairs({'MeshBody','Mesh_Face_Jali','Mesh_Frindge','Mesh_Ponytail'}) do
+    s[n].SkeletalMesh,s[n].PhysicsAssetOverride,s[n].OverrideMaterials=nil,nil,{}
+end
+local dressed=0
+local function dress()
+    dressed=dressed+1
+    s.MeshBody.SkeletalMesh,s.MeshBody.PhysicsAssetOverride=LoadAsset(EVE_BODY),LoadAsset(EVE_PHYSICS)
+    s.Mesh_Face_Jali.SkeletalMesh=LoadAsset(EVE_FACE)
+    s.Mesh_Frindge.SkeletalMesh=LoadAsset(EVE_HAIR)
+    s.Mesh_Ponytail.SkeletalMesh=LoadAsset(EVE_TAIL)
+    if w.cb then w.cb(s) end
+end
+local asked={}
+w.native=function(name)
+    local which=name:match('^coop_stage_(%a+)$')
+    return function()
+        asked[#asked+1]=which
+        if which=='enter' then dress(); return 1,2 end
+        if which=='dress' then dress(); return 1 end
+        if which=='leave' then return 1,2,3,4,5,6 end
+        return 1,2,3,4,5,6,7,8
+    end
+end
+assert(w.st.show('lily'),'The creator shows its first row before the enter')
+assert(path(s.MeshBody)==Roster.get('lily').body)
+assert(w.st.enter() and dressed==1)
+assert(path(s.MeshBody)==Roster.get('lily').body,'Lily stays over the dressing')
+assert(w.st.show('kaya'))
+ok,line=w.st.show('eve')
+assert(ok and line=='EVE is on the menu stage.',line)
+assert(path(s.MeshBody)==EVE_BODY and path(s.Mesh_Frindge)==EVE_HAIR and path(s.Mesh_Ponytail)==EVE_TAIL
+    and path(s.Mesh_Face_Jali)==EVE_FACE,'EVE dressed, not empty')
+assert(dressed==2 and asked[#asked]=='dress','EVE: the dressing asked again')
+assert(w.st.show('tachy'))
+ok,line=w.st.close()
+assert(ok and path(s.MeshBody)==EVE_BODY and asked[#asked]=='leave','close: the dressed EVE back, then the leave')
+-- Not entered: EVE's entry asks no dressing.
+w=world()
+asked={}
+w.native=function(name) return function() asked[#asked+1]=name; return 1 end end
+assert(w.st.show('eve') and #asked==0,'Not entered: no call')
 -- A missing export: logged once, the call refused.
 w=world()
 d=dll(w)
