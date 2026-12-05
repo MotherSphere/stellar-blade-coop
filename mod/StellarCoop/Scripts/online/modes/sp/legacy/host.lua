@@ -38,7 +38,9 @@ function Host.start(o)
     local mods,sep=tostring(o.folder):match('^(.*)([/\\])[^/\\]+$')
     if not mods then return stop('the mod folder is unknown') end
     local dir=mods..sep..'RoguelikeMode'
-    if not os.rename(dir,dir) then return stop(dir..' is missing: SP keeps its state files and media there') end
+    -- Code 13 (Windows, a file in the folder open, as SP's announcer helper keeps its music) means the folder is there.
+    local there,_,code=os.rename(dir,dir)
+    if not there and code~=13 then return stop(dir..' is missing: SP keeps its state files and media there') end
     local on=read(dir..sep..'enabled.txt')~=nil
     for line in (read(mods..sep..'mods.txt') or ''):gmatch('[^\n]+') do
         on=on or line:match('^%s*RoguelikeMode%s*:%s*1%s*$')~=nil

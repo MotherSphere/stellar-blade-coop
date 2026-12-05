@@ -189,5 +189,17 @@ local sbo_legacy=start(sbo_folder)
 assert(sbo_legacy.loaded==true,tostring(sbo_legacy.why))
 assert(sbo_legacy.env.rlCoopSbo==true and sbo_legacy.env.rlCoop~=nil,'SP\'s co-op is not on sbonet.lua with SBO')
 
+-- h. On Windows os.rename(dir,dir) fails with code 13 while a file in SP's folder is open (SP's announcer helper
+-- plays its music from there across a Lua reload): the folder is there and SP loads.
+local busy_folder,busy_sp=mods('RoguelikeMode : 0')
+local rename=os.rename
+os.rename=function(a,b)
+    if a==busy_sp then return nil,busy_sp..': Permission denied',13 end
+    return rename(a,b)
+end
+local busy=start(busy_folder)
+os.rename=rename
+assert(busy.loaded==true,'not loaded with a file open in SP\'s folder: '..tostring(busy.why))
+
 io.open,loadfile=io_open,lua_loadfile
 say('online.modes.sp.legacy.host_test ok')
