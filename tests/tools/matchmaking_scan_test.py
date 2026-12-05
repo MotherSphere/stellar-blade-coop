@@ -73,7 +73,8 @@ ADD_ROWS = {'online/modes/nightop/probe.lua': 1}
 # ZoneEvent_ItemAction on its 12 RL_ItemA_Refill_, 12 RL_ZE_Refill_ and 20 RL_ItemA_LP_ rows, kind 32
 # ZoneEvent_FinishBossChallenge on its six arenas' finish rows only, kind 22 ZoneEvent_ZonePhaseEvent on its 318 RL
 # phase rows only: per prefix RL_, RL2_ .. RL6_ the rows Phase_001..008, Phase_010..018, PB1_<boss> and PB2_<boss> for
-# 18 bosses), three comments and one line of SP's history at its top. On 26123051 ESBZoneEventType's names
+# 18 bosses, kind 0 ZoneEvent_Spawn on its 150 split and Tachy spawn rows only: per prefix SPLIT_01..12_E_CharS_001
+# and _002 and TACHY_E_CharS_001), three comments and one line of SP's history at its top. On 26123051 ESBZoneEventType's names
 # (0x145e29b00) give 0, 2, 13, 22 and 32 those names. RunEvent (0x141ca5a10) hands kind 2 to 0x141c9e690 (its call at
 # 0x141ca627d), kind 13 to 0x141ca3cd0 (0x141ca6725) and kind 32 to 0x141ce4720 (0x141ca6c8b). Every function from which
 # a chain of direct calls reaches RunEvent, RunZoneEvent, StartMatchMaking or RequestMatchRequest was listed (a closed
@@ -101,10 +102,21 @@ ADD_ROWS = {'online/modes/nightop/probe.lua': 1}
 # and no unknown kind. Phases chain only by NextPhaseEvent (Phase_001 to 008, PB1_<boss> to Phase_010 to 018, PB2_ to
 # none), every one naming an existing RL row, with no cycle. SP's Lua names four more phases per prefix (Phase_000,
 # _009, _019, _020) that have no row: they stay refused. Kind 0 ZoneEvent_Spawn (0x141c9ed90, its call at 0x141ca626a)
-# is refused from script: SP's spawn rows chain actor events (the starter enemy's EventOnDead runs RL<n>_ZE_StartWaves,
-# a ZonePhaseEvent). No RL phase row reaches that one. Not checked: assets outside SP's pak (the game's maps and
+# looks the alias up in table id 0x13 (0x141a9ef90, FindRow 0x141aa83b0, which returns a row only for RowStruct
+# FSBZoneEventSpawnTableProperty, StaticStruct 0x1426ca510). It spawns only on SpawnType (row+0x30) 1 ZoneEvent. It
+# reads SpawnPointName (row+0x14) only as a spawn point name: an FName map lookup (0x1425ba630) and its transform
+# (0x14258eb60). It fires no event itself. One spawn command (0x141caa1a0) per CharacterAlias (row+0x20) carries the
+# row Id (row+0x10). 0x141a6a150 stores it at actor+0x47c. The actor's events all go through RunZoneEvent with names
+# from the row it finds again by that Id (0x141a9eba0): EventOnDead (row+0x70, 0x141a6efe0), EventOnBattle (row+0x80)
+# and EventFirstTimeOnBattle (row+0x90, 0x141a68440), ConditionTriggerEvent (row+0x148, set up in 0x141a6a440, run
+# from the actor tick through 0x141a4dc30). No reader of EventOnSpawning (row+0x60) was found. Data: SP's
+# EventSpawnTable (4485 rows) holds all 150 rows with unique Ids, SpawnType ZoneEvent and all five event arrays empty.
+# No other reference field is set. Their characters DED_M_ClriketA_01 and RL_N_TachyAlly and the 12 effect rows those
+# name (followed by name) name no ZoneEventTable or ZonePhaseEventTable row. The arena starter rows
+# (Xion_Boss_Mann_E_CharS_001 and the five others, EventOnDead RL<n>_ZE_StartWaves, a ZonePhaseEvent) stay refused.
+# Not checked: assets outside SP's pak (the game's maps and
 # blueprints) that name one of the four rows. Also not checked: what an actor killed by RL_AE_KillMobs or spawned by a
-# phase fires from such assets. Also not checked: the row virtual at vtable+0x20 the phase build calls once per row,
+# phase or by kind 0 fires from such assets (its vanilla behavior tree, its virtual methods). Also not checked: the row virtual at vtable+0x20 the phase build calls once per row,
 # and the extra table map at mgr+0x60 searched before the base map. Also not checked: whether a boss challenge finish
 # (kind 32) makes any other online upload.
 RATIONED = {'MultiplayTest_ZoneE_059': {'online/modes/nightop/recruiter.lua': 1},
@@ -330,6 +342,9 @@ PLANTS = [({'L1'}, {N: NIGHTOP.replace("    assert(NightOp.allowed(kind,name),'z
           ({'L1'}, {SL: SP_MAIN.replace('RL_ZONE.allowed(kind,name)', 'RL_ZONE.allowed(22,name)')}),
           ({'L1'}, {SL: SP_MAIN.replace('CreateSBZoneEvent(kind,find_name(name))',
                                         "CreateSBZoneEvent(22,find_name('RL_ZE_StartWaves'))")}),
+          # Kind 0 on an arena starter row, whose EventOnDead starts a phase.
+          ({'L1'}, {SL: SP_MAIN.replace('CreateSBZoneEvent(kind,find_name(name))',
+                                        "CreateSBZoneEvent(0,find_name('Xion_Boss_Mann_E_CharS_001'))")}),
           ({'L1', 'L5'}, {SL: None}),
           ({'L5'}, {SA: SCORE + 'pc:ServerRequest_ActorRevival(me,false)\n'}),
           ({'L5'}, {SP: SPECTATE + 'pc:ServerRequest_ResetZone(me,zone)\n'}),
