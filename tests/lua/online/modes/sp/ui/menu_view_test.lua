@@ -245,6 +245,22 @@ assert(#icons5.drops==0,'back and forth between two tiers: nothing dropped')
 v5.draw(state{bg=3})
 assert(#icons5.drops==3 and has(icons5.drops,View.bg_file(F,1,1)) and has(icons5.drops,View.bg_file(F,1,3)),
     'a third tier: the oldest tier, its three layers dropped')
+-- The one 1280x720 menu background, when it is there: one import per tier in the sky slot, the far and mid slots
+-- empty and hidden; the third tier drops that one file.
+assert(View.menu_bg_file(F,6)=='C:\\SP\\Backgrounds\\omega\\sp_menu_omega_1280x720.png')
+local kit7=new_kit()
+local have7={}
+for tier=1,3 do have7[View.menu_bg_file(F,tier)]=true end
+local icons7=new_icons(have7,{})
+local v7=View.new{kit=kit7,sp_folder=F,icons=icons7}
+v7.draw(state{bg=1})
+local kv7=kit7.view('sp_menu')
+for _=1,4 do v7.frame(0) end
+assert(kv7.bg[1].on and kv7.bg[1].t.file==View.menu_bg_file(F,1),'the menu background in the sky slot')
+assert(kv7.bg[2].on==false and kv7.bg[3].on==false,'no far or mid layer')
+for _,g in ipairs(icons7.gets) do assert(not g:find('2048x1152',1,true),'no layer imported: '..g) end
+v7.draw(state{bg=2}); v7.draw(state{bg=3})
+assert(#icons7.drops==1 and icons7.drops[1]==View.menu_bg_file(F,1),'a third tier: its one file dropped')
 -- A list item with no label draws; a draw that raises is tried again at the same state.
 assert(pcall(v5.draw,state{bg=3,list={{value='x'},{label='D2'}}}),'a list item with no label draws')
 local kit6=new_kit()

@@ -55,6 +55,12 @@ function View.bg_file(folder,tier,layer)
     local t=tier==6 and 'omega' or 'd'..tier
     return ('%s\\Backgrounds\\%s\\sp_bg_%s_%s_2048x1152_v02.png'):format(folder,t,t,LAYERS[layer])
 end
+-- The tier's menu background: its three layers in one 1280x720 PNG (SP's media build writes it next to the layers).
+-- One import of a seventh of the layers' pixels, so a tier change does not stall the game thread for long.
+function View.menu_bg_file(folder,tier)
+    local t=tier==6 and 'omega' or 'd'..tier
+    return ('%s\\Backgrounds\\%s\\sp_menu_%s_1280x720.png'):format(folder,t,t)
+end
 -- The icon's file for the detail's art (ui/menu.lua's s.detail.art) and dim, or nil: dir (the icons folder with its
 -- trailing backslash, '' when nil) and the lit file, or its _sil silhouette for an item not owned or locked when
 -- exists(path) says the silhouette is there.
@@ -129,6 +135,14 @@ function View.new(o)
     local tabs,tab_sig,tab_focus,tab_broken,list_parts,keys,hint_parts,detail={},nil,nil,false,{},{},{},{}
     local drawn_view,drawn_sig,top,top_at,said_slow,tab_n,list_n=nil,nil,0,nil,false,0,0
     local held={} -- Tiers whose background layers icons holds, the focused one first: two at most.
+    -- The tier's background files: the one menu background when it is there, else the sky, far and mid layers.
+    local function bg_files(tier)
+        local one=View.menu_bg_file(folder,tier)
+        if icons.exists(one) then return {one} end
+        local out={}
+        for i=1,#LAYERS do out[i]=View.bg_file(folder,tier,i) end
+        return out
+    end
     local want,applied,good={},{},{} -- Image slot -> the file it should show, the file it was given, that file took.
     local slots_of -- The view's image slots by name.
     local function clear_marks()
@@ -264,10 +278,10 @@ function View.new(o)
         else v.status.set('') end
         draw_hints(v,s)
         local tier=s.bg or 1
-        local new_tier=want.bg1~=View.bg_file(folder,tier,1)
+        local files=bg_files(tier)
+        local new_tier=want.bg1~=files[1]
         for i=1,#LAYERS do
-            local f=View.bg_file(folder,tier,i)
-            want['bg'..i]=f
+            want['bg'..i]=files[i] -- nil for the far and mid slots when the one menu background is there.
             -- The far and mid layers hide on a tier change; the sky layer keeps the old tier's until the new one is in.
             if new_tier and i>1 then applied['bg'..i]=nil end
             if applied['bg'..i]==nil then v.bg[i].show(false) end -- Until its first texture; then kept till the next.
@@ -277,7 +291,7 @@ function View.new(o)
             table.insert(held,1,tier)
             while #held>2 do
                 local old=table.remove(held)
-                for i=1,#LAYERS do icons.drop(View.bg_file(folder,old,i)) end
+                for _,f in ipairs(bg_files(old)) do icons.drop(f) end
             end
         end
         drawn_sig=sig
