@@ -1,7 +1,7 @@
 -- Copyright (C) 2026 MotherSphere and the Stellar Blade Online contributors
 -- SPDX-License-Identifier: LicenseRef-SBO-1.0-or-later
 -- SBO License 1.0 or later, in LICENSE and at github.com/MotherSphere/stellar-blade-coop; NOTICE adds a permission.
--- Survival Protocol's main.lua at sp-port-base (2e9967b), loaded by online/modes/sp/legacy/host.lua; unchanged apart from this header, the RL_ONELOOP line and the edits marked (SBO port): the UE4SS 3.x timer branch removed.
+-- Survival Protocol's main.lua at sp-port-base (2e9967b), loaded by online/modes/sp/legacy/host.lua; unchanged apart from this header, the RL_ONELOOP line and the edits marked (SBO port): the UE4SS 3.x timer branch removed, zone events sent through RL_ZONE.allowed and one guarded zone_event.
 -- main lua493 (12-03, night run, SP tidy) = lua492 + a raid's end names the raid boss fight, not a wave: a lost raid logs 'RAID boss fight lost (<why>)' instead of 'Eve died on wave 19' and its fail screen says 'Raid boss fight lost' instead of 'Reached wave 19 / 20'; a won raid's splash says 'Raid boss defeated' instead of '<tier> survived - 20 waves'. sbo-result.txt is unchanged (waves=19 or 20, kind=raid).
 -- main lua492 (12-03, night run, SP tidy) = lua491 + TITLETRACE and RUNTRACE lines are written only with debugflag 'trace' (debugflags.txt). Without it they filled UE4SS.log at about 20 lines a second. AUTOTEST and beta builds no longer turn RUNTRACE on. The crash crumbs (crumbs.txt) are unchanged.
 -- main lua491 (12-03, desktop Claude, SBO milestone 4 step 11) = lua490 + a raid runs: sbo v4 arms a kind=raid request like any run of its tier (the same stage, the same lock rule). At GET READY (EVE in the arena) rlRaidBegin moves the counter to the gate wave 19 and starts the final boss phase alone (PB2 of the boss rlChooseBosses drew for the tier, rlStartBossPhase through CreateSBZoneEvent; log 'RAID: tier <t> final boss <key> alone'). The stage's waves start natively only when the starter enemy dies (its EventOnDead runs RL<n>_ZE_StartWaves, a 3 s ZonePhaseEvent of RL<n>_Phase_001). While the raid runs SP's own wave phase starts are refused ('RAID: wave phase <alias> not started'), RL_AE_KillMobs is not sent because it would kill the starter (the boss bodies are force-killed instead; 'RAID: RL_AE_KillMobs not sent') and the stall guard is off. A wave phase notice during the raid means the starter died: the raid ends as a loss (log 'RAID LOST: wave phase notice <signal>'), its result says ended=fail, final=0, kind=raid and why=waves. The final boss's kill is the run's win: its result says final=1 and kind=raid. A raid records nothing in SP's menu (log 'SBO mode: raid, not counted (<kind>)'). Without kind=raid nothing changes.
@@ -2389,7 +2389,8 @@ rlIsMobBody = function(c) return isMob(c) and not bossDef(c) end   -- (lua237) w
 
 -------------------------------------------------------------------------------
 -- running the game's own data events from script (v17.5)
--- SBBlueprintLibrary.CreateSBZoneEvent(type, alias) runs one zone event of the given type; type 2 =
+-- (SBO port) the next line named the function with a dot before it, which matchmaking_scan_test reads as a call.
+-- CreateSBZoneEvent(type, alias) of SBBlueprintLibrary runs one zone event of the given type; type 2 =
 -- AttachActorEffect, whose alias is an EventActorEffectTable row (our rows put an EffectTable effect on Eve).
 -------------------------------------------------------------------------------
 -- (lua202, second-run crash, Fable/Grok H1') stop every mod zone event (effects on Eve) from the end of a run until the
@@ -2403,6 +2404,19 @@ function rlQuiesce(why)
     rlQuiesced = true
     if rlStopAutotest then pcall(rlStopAutotest) end
     log("QUIESCE: no more mod zone events (" .. tostring(why) .. ")")
+end
+-- (SBO port) the zone events SBO lets SP fire (matchmaking_scan_test; ESBZoneEventType and RunEvent read in Ghidra on
+-- 26123051): kind 0 Spawn, 2 AttachActorEffect and 13 ItemAction on SP's own rows (RL_ or RL<n>_), kind 2 also on the
+-- game's heal row SE_10_E_ActorEff_011, kind 32 FinishBossChallenge on the six arenas' finish rows. Kind 22
+-- ZonePhaseEvent (SP's wave and boss phases) runs further zone events through RunEvent, so SBO refuses it.
+RL_ZONE = { said = {}, FINISH = { Xion_Boss_Mann_ZoneE_008 = true, WLB_Boss_Behemoth_ZoneE_003 = true,
+    ME_Boss_Sawshark_ZoneE_008 = true, SE_Boss_Crawler_E_ZoneWarp_001 = true, Nest_Boss_ExoSuit_ZoneE_010 = true,
+    NK_Boss_Scarlet_ZoneE_011 = true } }
+function RL_ZONE.allowed(kind, name)
+    if type(name) ~= "string" then return false end
+    if kind == 32 then return RL_ZONE.FINISH[name] == true end
+    if name == "SE_10_E_ActorEff_011" then return kind == 2 end
+    return (kind == 0 or kind == 2 or kind == 13) and name:match("^RL%d?_") ~= nil
 end
 local ZE_ATTACH_EFFECT = 2
 local function runZoneEvent(zeType, alias)
@@ -2423,9 +2437,22 @@ local function runZoneEvent(zeType, alias)
     end
     local k = tostring(zeType) .. ":" .. tostring(alias)
     rlZeCount[k] = (rlZeCount[k] or 0) + 1; rlZeLastAt = os.clock()
+    if not RL_ZONE.allowed(zeType, alias) then   -- (SBO port) a refused kind or row: one log line per kind
+        if not RL_ZONE.said[tostring(zeType)] then
+            RL_ZONE.said[tostring(zeType)] = true
+            log("zone event kind " .. tostring(zeType) .. " (" .. tostring(alias) .. ") refused in SBO: SP's feature that fires it is off")
+        end
+        return false
+    end
     local lib = StaticFindObject("/Script/SB.Default__SBBlueprintLibrary")
     if not valid(lib) then log("zone event: no SBBlueprintLibrary"); return false end
-    local ok, err = pcall(function() lib:CreateSBZoneEvent(zeType, FName(alias)) end)
+    -- (SBO port) the one guarded call matchmaking_scan_test allows; U.find and find_name are StaticFindObject and FName.
+    local U, find_name = { find = StaticFindObject }, FName
+    local function zone_event(kind,name)
+        assert(RL_ZONE.allowed(kind,name),'zone event refused')
+        U.find('/Script/SB.Default__SBBlueprintLibrary'):CreateSBZoneEvent(kind,find_name(name))
+    end
+    local ok, err = pcall(zone_event, zeType, alias)
     if not ok then log("zone event " .. alias .. " failed: " .. tostring(err)) end
     return ok
 end

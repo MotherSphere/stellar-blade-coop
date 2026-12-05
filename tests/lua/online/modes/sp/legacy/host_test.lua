@@ -232,5 +232,28 @@ news[#news][2]({})
 IsInGameThread=nil
 assert(got==1,'an off-thread new object reached SP '..got..' times')
 
+-- l. SP's zone events pass RL_ZONE.allowed before the one guarded call (matchmaking_scan_test): kinds 0, 2 and 13 on
+-- SP's RL rows, 2 on the game's heal row, 32 on an arena's finish row. Kind 22 and the matchmaking kinds never fire;
+-- a refused kind logs one line.
+local fired={}
+local lib={IsValid=function() return true end,GetAddress=function() return nil end,
+    CreateSBZoneEvent=function(_,kind,name) fired[#fired+1]=kind..' '..tostring(name) end}
+env.RL_SFO_ORIG=function(path) if path=='/Script/SB.Default__SBBlueprintLibrary' then return lib end end
+env.rlQuiesced,env.rlLoadInProgress=false,false
+local want={{0,'RL_SPLIT_01_E_CharS_001'},{0,'RL3_TACHY_E_CharS_001'},{2,'SE_10_E_ActorEff_011'},{2,'RL_HZ_E_Hurt05'},
+    {13,'RL_ItemA_Refill_001'},{32,'NK_Boss_Scarlet_ZoneE_011'}}
+for _,e in ipairs(want) do assert(env.rlRunZoneEvent(e[1],e[2])==true,e[1]..' '..e[2]..' not sent') end
+local said=#printed
+for _,e in ipairs({{22,'RL_Phase_001'},{22,'RL2_PB1_Gigas'},{15,'MultiplayTest_ZoneE_059'},{16,'RL_Phase_001'},
+    {19,'RL_Phase_001'},{2,'MultiplayTest_ZoneE_059'},{32,'RL_Phase_001'},{13,'SE_10_E_ActorEff_011'},{0,'RLX_Foo'},
+    {0,nil}}) do
+    assert(env.rlRunZoneEvent(e[1],e[2])==false,e[1]..' '..tostring(e[2])..' was not refused')
+end
+assert(#fired==#want,'fired: '..table.concat(fired,', '))
+for i,e in ipairs(want) do assert(fired[i]==e[1]..' '..e[2],'fired '..tostring(fired[i])) end
+local kind22=0
+for i=said+1,#printed do if printed[i]:find('zone event kind 22 ',1,true) then kind22=kind22+1 end end
+assert(kind22==1,'kind 22 refusal logged '..kind22..' times')
+
 io.open,loadfile,math.randomseed=io_open,lua_loadfile,randomseed
 say('online.modes.sp.legacy.host_test ok')
