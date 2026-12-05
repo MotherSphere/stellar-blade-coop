@@ -422,8 +422,13 @@ Ctrl+I hi-res shot only logs a line.
   matchmaking kinds) or a nested kind 22. The names SP's script can build with no row behind them (`Phase_000`,
   `Phase_009`, `Phase_019` and `Phase_020` of each prefix) stay refused. The game would fire nothing for them, so no
   SP feature is lost. Any other name sent with kind 22, also by the host's relay, is refused.
-- Kind 0 (Spawn) is refused: SP's spawn rows chain actor events (the starter enemy's death starts the waves through a
-  ZonePhaseEvent). SP's runs therefore spawn no split, zombie swap, wave floor, online extra enemy or Tachy in SBO.
+- Kind 0 (Spawn) goes to SP's 150 split and Tachy spawn rows only: for each prefix `RL_`, `RL2_` .. `RL6_` the rows
+  `SPLIT_01_E_CharS_001` to `SPLIT_12_E_CharS_002` (`GEN.SPLIT_ROWS`) and `TACHY_E_CharS_001`. SP's split, zombie
+  swap, wave floor, online extra enemies and Tachy therefore run in SBO. Why: all five event arrays of those rows are
+  empty. Their characters and those characters' effects name no zone event or phase row. The game fires a spawned
+  actor's events only from its own row, which it finds by the row's Id. The arena starter rows (for example
+  `Xion_Boss_Mann_E_CharS_001`, whose death starts the waves through a ZonePhaseEvent) stay refused. Any other name
+  sent with kind 0 is refused.
   The first refusal of each kind and row logs one line.
 - SP's UE4SS 1.3 thread gate (`RL_ONELOOP` in `main.lua`) reads `IsInGameThread` as UE4SS gives it. On "Stellar
   Blade UE4SS 1.3" it drops new objects made off the game thread, as with SP alone. SBO UE4SS v4 queues those
