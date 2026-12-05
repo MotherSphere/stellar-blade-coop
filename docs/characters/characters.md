@@ -74,8 +74,10 @@ menu stage, the studio where SB's Esc menu shows EVE (`BP_Studio_GameMenu_C`).
   `ok` again) is no new arrival. The sign-in counts again only after a sign-out.
 - `coop character pick` opens it on the Character tab.
 - The Online page of the pause menu has a Characters block with one row, Character. The row shows the stored pick, or
-  EVE when none is stored. Select closes the pause menu, then opens the creator on the Character tab. A refusal shows
-  a notice on screen: the map has no menu stage, the menu stage is busy, or the creator cannot open now.
+  EVE when none is stored. Select closes the pause menu, then opens the creator on the Character tab. SB's menu close
+  leaves the menu stage itself, so the stage is often still busy at that moment. The open then asks again every 250
+  ms for 3 s. A refusal shows a notice on screen: the map has no menu stage, the menu stage is still busy after 3 s,
+  or the creator cannot open now.
 
 The arrival is checked once a second. The creator opens at the first check where every guard below passes. Once it
 opened, Back on the Identity tab or a failed guard closes it with nothing saved. The next Online arrival asks again.
@@ -106,6 +108,16 @@ On a new entry the creator plays SB's equip page shows: `Menu_Start` first, then
 over. `Menu_Loop` is played once per entry, as SB's equip page does. The studio drops it from its list of shows after
 one pass (about 1.55 s). EVE's idle goes on. A row change plays no show. The game is not paused. The creator holds
 the game's keys, so EVE does not move and Esc never reaches SB.
+
+Left alone, `Menu_Loop`'s camera sequence moves the view closer and to the right. So when `Menu_Loop` starts, the
+creator places a camera of its own at that frame's view with the same field of view. It switches the view to it
+with no blend. The whole figure stays centred above the arrows while the idle goes on. Before the native part
+leaves the stage, the view goes back to the stage with no blend. SB's leave then gives the view back to EVE as after
+its own menu.
+
+The stage EVE shares her skeleton with the EVE in the world. A row that keeps the character's own size takes the
+real size on that skeleton while it shows, whatever row EVE wears in the world. A row without it, the EVE entry and
+the close give it back. While EVE wears such a row in the world, the real size stays on after the close.
 
 At the close the stage EVE gets her dressed look back. Then the native part shows SB's HUD again and leaves the stage
 with SB's fade. The HUD also comes back after a map change, after `coop off`, after SB's own menu closed the stage and
@@ -199,7 +211,7 @@ The pick reaches other players in two ways:
 | `mod/StellarCoop/Scripts/characters/front.lua` | `coop character`'s notices, the Stellar Closet look set aside first |
 | `mod/StellarCoop/Scripts/characters/aside.lua` | The Stellar Closet look set aside, kept in `coop-character-closet.txt` |
 | `mod/StellarCoop/Scripts/characters/commands.lua` | The console words |
-| `mod/StellarCoop/Scripts/characters/stage.lua` | A row on the stage EVE's components, the post-hook on SB's rebuild of her (`NotifyBP_SetupTarget`), the menu shows, the native part's calls |
+| `mod/StellarCoop/Scripts/characters/stage.lua` | A row on the stage EVE's components, the post-hook on SB's rebuild of her (`NotifyBP_SetupTarget`), the menu shows, the view pin, the real size of a shown row, the native part's calls |
 | `mod/StellarCoop/Scripts/characters/ui/creator.lua` | The creator's model: entries, tabs, counts, Select and Back, the guards' run |
 | `mod/StellarCoop/Scripts/characters/ui/creator_view.lua` | The creator's screen in the kit |
 | `mod/StellarCoop/Scripts/characters/arrival.lua` | The first Online arrival and the server's stored character |
@@ -230,7 +242,10 @@ Log lines in `UE4SS.log` start with `[StellarCoop][CH]`:
 - `creator: the server holds no character: filled with <id>`
 - `creator: the server holds <id>: coop-creator.txt takes it`
 - `creator: the server holds <id>: <pick> was not sent yet, sent again`
+- `creator: the menu stage is busy: asked again for 3 s`
 - `creator: not opened from the Online page: <reason>`
+- `stage <id>: real size on <n> bones` (`real size already on` when it was on), `stage <id>: real size not on: <reason>`
+- `stage: view pinned at <x> <y> <z> pitch <p> yaw <y>, FOV <f>`, `stage: view not pinned: <reason>`
 - `stage: entered (<answer>)`, `stage: left`
 - `stage eve: not dressed again: <answer>`
 - `stage: the native part stopped while the stage was entered: open and close the game menu to leave it`
