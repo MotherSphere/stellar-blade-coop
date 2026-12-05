@@ -3,7 +3,8 @@
 -- SBO License 1.0 or later, in LICENSE and at github.com/MotherSphere/stellar-blade-coop; NOTICE adds a permission.
 -- online/modes/sp/ui/icons.lua over a fake import and a fake clock: imports stop for the frame once they took BUDGET
 -- and go on after pass(); a cached texture imports nothing, a freed one imports again; a missing file and a failed
--- import are said once and never tried again; no player controller is tried again later.
+-- import are said once and never tried again; no player controller is tried again later; drop empties the holder's
+-- brush and the next import reuses that holder.
 package.path='mod/StellarCoop/Scripts/?.lua;'..package.path
 local Icons=require('online.modes.sp.ui.icons')
 
@@ -92,5 +93,39 @@ assert(i.exists('q') and i.exists('q') and checks==1)
 f=make({files={big='big'},cost=0.06})
 f.icons.get('big'); f.icons.pass()
 assert(f.logs[1] and f.logs[1]:find('a frame took 60 ms',1,true),f.logs[1])
+
+-- drop: the holder's brush emptied (the texture may be collected), the holder given to the next import.
+local function holder()
+    local h={brush='set'}
+    h.type=function() return 'UObject' end
+    h.IsValid=function() return true end
+    h.SetBrushFromTexture=function(_,t) h.brush=t end
+    return h
+end
+local spares_seen={}
+local hs={}
+local d=Icons.new({exists=function() return true end,
+    import=function(file,spare)
+        spares_seen[#spares_seen+1]=spare or false
+        local h=spare or holder()
+        hs[file]=h
+        return tex(file),h
+    end})
+d.get('p'); d.pass()
+local hp=hs.p
+d.drop('p')
+assert(hp.brush==nil,'drop empties the holder brush')
+d.get('r')
+assert(spares_seen[1]==false and spares_seen[2]==hp,'the next import reuses the emptied holder')
+d.pass(); d.get('s')
+assert(spares_seen[3]==false,'a holder is reused once')
+-- A holder that cannot be emptied is said once and not reused.
+local logs2={}
+local stuck=holder()
+stuck.SetBrushFromTexture=function() error('no nil',0) end
+local e=Icons.new({log=function(m) logs2[#logs2+1]=m end,exists=function() return true end,
+    import=function(_,spare) assert(spare==nil,'a stuck holder is never reused'); return tex('e'),stuck end})
+e.get('e1'); e.pass(); e.drop('e1'); e.get('e2'); e.pass(); e.drop('e2')
+assert(#logs2==1 and logs2[1]:find('kept for the Lua load',1,true),logs2[1])
 
 print('sp_icons_test ok')

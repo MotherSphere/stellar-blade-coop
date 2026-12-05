@@ -11,8 +11,11 @@
 -- item's SP icon under it; the status line; SB's key hints, right to left. The kit's own drawing lies under every SB
 -- part: it stands in where a part cannot be made and takes the mouse.
 -- Engine work only on change: a draw whose state and kit view are the ones last drawn returns at once. PNGs (SP's
--- icons and backgrounds, in o.sp_folder) are imported in frame(), one file a frame at most, through ui/icons.lua (its
--- budget and its root-set holder keep each texture for the Lua load). A draw over SLOW s is logged once.
+-- icons in o.sp_folder\Icons, backgrounds in o.sp_folder\Backgrounds) are imported in frame(), one file a frame at
+-- most, through ui/icons.lua (its budget and its root-set holder keep each texture for the Lua load). Background layers
+-- are held for two tiers at most: the focused one and the one before; another tier's are dropped from icons. On a tier
+-- change the far and mid layers hide until their new textures are in, so two tiers' layers never mix. A draw over
+-- SLOW s is logged once.
 -- o: kit (ui/kit/kit.lua's), log(line), sp_folder (Mods\RoguelikeMode), icons (ui/icons.lua's; made when nil),
 -- clock (os.clock when nil). View.new(o) -> {draw(s), hovered(), drop(), frame(now)} (ui/menu.lua's header).
 local Parts=require('ui.kit.parts')
@@ -28,6 +31,7 @@ local AT=Page.AT
 local TAB_X,TAB_Y,TAB_STEP,TAB_W=520,300,420,380
 local TITLE_X,TITLE_Y,SUB_Y=200,150,236
 local WALLET_X,WALLET_Y,CUBE=3640,170,56
+local CUBE_X=WALLET_X-560 -- The cube at a fixed x, the wallet text left-aligned after it: ends near x 3640.
 local ART_X,ART_Y,ART_S=2690,1180,512
 local STATUS_X,STATUS_Y=AT.rows.x+AT.rows.shift,1910
 local HINT_RIGHT,HINT_Y,HINT_STEP,HINTS=3640,1990,400,4
@@ -51,9 +55,11 @@ function View.bg_file(folder,tier,layer)
     local t=tier==6 and 'omega' or 'd'..tier
     return ('%s\\Backgrounds\\%s\\sp_bg_%s_%s_2048x1152_v02.png'):format(folder,t,t,LAYERS[layer])
 end
--- The icon's file name for the detail's art (ui/menu.lua's s.detail.art) and dim, or nil: the lit file, or its _sil
--- silhouette for an item not owned or locked when exists(name) says the silhouette is there.
-function View.art_file(art,dim,exists)
+-- The icon's file for the detail's art (ui/menu.lua's s.detail.art) and dim, or nil: dir (the icons folder with its
+-- trailing backslash, '' when nil) and the lit file, or its _sil silhouette for an item not owned or locked when
+-- exists(path) says the silhouette is there.
+function View.art_file(art,dim,exists,dir)
+    dir=dir or ''
     if not art then return nil end
     local file,owned
     if art.kind=='tier' then file,owned=View.TIER_ICONS[art.tier],true
@@ -66,9 +72,9 @@ function View.art_file(art,dim,exists)
     if not file then return nil end
     if not owned or dim then
         local sil=file:gsub('%.png$','_sil.png')
-        if exists(sil) then return sil end
+        if exists(dir..sil) then return dir..sil end
     end
-    return file
+    return dir..file
 end
 -- A table as one string, keys sorted: the draw's signature.
 local function flat(v,out)
@@ -85,6 +91,7 @@ function View.new(o)
     local kit,log=o.kit,o.log or function() end
     local clock=o.clock or os.clock
     local folder=o.sp_folder or '.'
+    local icon_dir=folder..'\\Icons\\'
     local icons=o.icons or Icons.new({log=log})
     local P=Parts.new(kit,log,'sp menu')
     for _,kind in ipairs({'tab','option','rolling','header','detail','hint'}) do kit.warm_part(Parts.ASSET[kind]) end
@@ -99,9 +106,8 @@ function View.new(o)
         b.image(0,1860,3840,300,'dither',{R=1,G=1,B=1,A=0.8})
         v.title=b.text(TITLE_X,TITLE_Y,'','title',THEME.white)
         v.subtitle=b.text(TITLE_X,SUB_Y,'','head',THEME.grey)
-        -- The cube ends the line: a kit image cannot move after the build, so it cannot follow the text's width.
-        v.cube=b.image(WALLET_X-CUBE,WALLET_Y-8,CUBE,CUBE,'cube4',THEME.white)
-        v.wallet=b.text(WALLET_X-CUBE-16,WALLET_Y,'','item',THEME.text,{X=1,Y=0})
+        v.cube=b.image(CUBE_X,WALLET_Y-8,CUBE,CUBE,'cube4',THEME.white)
+        v.wallet=b.text(CUBE_X+CUBE+16,WALLET_Y,'','item',THEME.text)
         for i=1,5 do
             local x=TAB_X+(i-1)*TAB_STEP
             v.tab_zones[i]=b.row(x,TAB_Y,TAB_W,0)
@@ -122,6 +128,7 @@ function View.new(o)
     -- Parts by set; tab parts (false: the kit text stands in); what the last draw drew.
     local tabs,tab_sig,tab_focus,tab_broken,list_parts,keys,hint_parts,detail={},nil,nil,false,{},{},{},{}
     local drawn_view,drawn_sig,top,top_at,said_slow,tab_n,list_n=nil,nil,0,nil,false,0,0
+    local held={} -- Tiers whose background layers icons holds, the focused one first: two at most.
     local want,applied,good={},{},{} -- Image slot -> the file it should show, the file it was given, that file took.
     local slots_of -- The view's image slots by name.
     local function clear_marks()
@@ -165,7 +172,7 @@ function View.new(o)
         local list,specs,labels=s.list or {},{},{}
         list_n=#list
         for i,it in ipairs(list) do
-            local label=it.value and it.value~='' and it.label..'  '..it.value or it.label
+            local label=it.value and it.value~='' and (it.label or '')..'  '..it.value or it.label or ''
             labels[i]=label
             specs[i]={kind='tab',x=AT.list.x,y=AT.list.y+(i-1)*AT.list.pitch,sig=label..(it.locked and '|locked' or ''),
                 fill=function(w) Page.FILL.tab.before(w,{label=label}) end}
@@ -214,7 +221,7 @@ function View.new(o)
         end
         v.detail_title.set(not game and d.title or '')
         v.detail_desc.set(not game and d.desc or '')
-        want.art=View.art_file(d.art,d.dim,icons.exists)
+        want.art=View.art_file(d.art,d.dim,icons.exists,icon_dir)
         v.art.tint(d.dim and DIM or THEME.white)
         v.art.show(want.art~=nil and applied.art==want.art and good.art==true)
     end
@@ -240,7 +247,7 @@ function View.new(o)
         local sig=table.concat(out)
         if v==drawn_view and sig==drawn_sig then return end
         if v~=drawn_view then clear_marks(); drawn_view=v end
-        drawn_sig=sig
+        drawn_sig=nil -- Set at the end: a draw that raises halfway is tried again.
         local t0=clock()
         slots_of={bg1=v.bg[1],bg2=v.bg[2],bg3=v.bg[3],art=v.art}
         v.title.set(s.title or '')
@@ -257,11 +264,23 @@ function View.new(o)
         else v.status.set('') end
         draw_hints(v,s)
         local tier=s.bg or 1
+        local new_tier=want.bg1~=View.bg_file(folder,tier,1)
         for i=1,#LAYERS do
             local f=View.bg_file(folder,tier,i)
             want['bg'..i]=f
+            -- The far and mid layers hide on a tier change; the sky layer keeps the old tier's until the new one is in.
+            if new_tier and i>1 then applied['bg'..i]=nil end
             if applied['bg'..i]==nil then v.bg[i].show(false) end -- Until its first texture; then kept till the next.
         end
+        if held[1]~=tier then
+            for i=#held,1,-1 do if held[i]==tier then table.remove(held,i) end end
+            table.insert(held,1,tier)
+            while #held>2 do
+                local old=table.remove(held)
+                for i=1,#LAYERS do icons.drop(View.bg_file(folder,old,i)) end
+            end
+        end
+        drawn_sig=sig
         local spent=clock()-t0
         if spent>View.SLOW and not said_slow then
             said_slow=true

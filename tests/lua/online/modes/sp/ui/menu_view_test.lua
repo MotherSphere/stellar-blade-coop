@@ -4,8 +4,10 @@
 -- online/modes/sp/ui/menu_view.lua on a fake kit and fake icons: the group is added once in its place; SB's parts in
 -- their places (tabs, LB and RB, left list, rows, detail pane, hints right to left); a draw of the state last drawn
 -- makes no call; the kit's rows, texts and hints stand in when the parts cannot be made; the icon and background
--- file names; one PNG at most a frame, the sky layer first, a missing sky layer covered black; the hover; the rows
--- window scrolls to the focused row; a slow draw logged once; drop drops every part.
+-- file names (icons from the Icons folder); one PNG at most a frame, the sky layer first, a missing sky layer covered
+-- black; two tiers' backgrounds held at most; a tier change hides the old far and mid layers; the Beta cube before the
+-- wallet; a list item with no label; the hover; the rows window scrolls to the focused row; a slow draw logged once;
+-- drop drops every part.
 package.path='mod/StellarCoop/Scripts/?.lua;'..package.path
 FText=function(s) return s end
 FName=function(s) return s end
@@ -20,8 +22,8 @@ local function text()
     t.show=function(on) calls=calls+1; t.on=on end
     return t
 end
-local function image(tex)
-    local g={on=true,tex=tex}
+local function image(tex,x)
+    local g={on=true,tex=tex,x=x}
     g.show=function(on) calls=calls+1; g.on=on end
     g.tint=function(c) calls=calls+1; g.c=c end
     g.turn=function() end
@@ -53,8 +55,8 @@ local function new_kit()
     local function builder()
         local b={}
         function b.shade(x,y,w,h,c) kit.shade={x=x,y=y,w=w,h=h,c=c} end
-        function b.image(_,_,_,_,tex) return image(tex) end
-        function b.text(_,_,s) local t=text(); t.s=s; return t end
+        function b.image(x,_,_,_,tex) return image(tex,x) end
+        function b.text(x,_,s,_,_,align) local t=text(); t.s,t.x,t.align=s,x,align; return t end
         function b.row() return row() end
         function b.hints(_,_,_,list)
             local h={icons={}}
@@ -100,7 +102,8 @@ local function hint_with(kit,action)
 end
 -- Fake icons: files present in have; get counted; 'later' for files in later.
 local function new_icons(have,later)
-    local ic={gets={},passes=0}
+    local ic={gets={},passes=0,drops={}}
+    function ic.drop(f) ic.drops[#ic.drops+1]=f end
     function ic.exists(f) return have[f]==true end
     function ic.get(f)
         ic.gets[#ic.gets+1]=f
@@ -142,6 +145,13 @@ assert(View.art_file({kind='reward',reward='track',role='boss',owned=true},false
 assert(View.art_file({kind='reward',reward='video',owned=true},false,all)=='reward_mystery.png','unknown kind')
 assert(View.art_file({kind='track',role='calm'},false,all)=='track_calm.png')
 assert(View.art_file(nil,false,all)==nil)
+local seen
+assert(View.art_file({kind='tier',tier=1},false,function(f) return f=='C:\\SP\\Icons\\sp_icon_1_green.png' end,
+    'C:\\SP\\Icons\\')=='C:\\SP\\Icons\\sp_icon_1_green.png','the lit icon in the Icons folder')
+assert(View.art_file({kind='reward',reward='colour',owned=false},false,function(f) seen=f; return true end,
+    'C:\\SP\\Icons\\')=='C:\\SP\\Icons\\reward_outfit_sil.png' and seen=='C:\\SP\\Icons\\reward_outfit_sil.png',
+    'the silhouette looked up and given in the Icons folder')
+local ICON='C:\\SP\\Icons\\sp_icon_1_green.png'
 
 -- The group, the warm-up and the parts in their places.
 local kit=new_kit()
@@ -177,6 +187,7 @@ assert(kv.title.s=='SURVIVAL PROTOCOL' and kv.subtitle.s=='Combat simulation')
 assert(kv.tabs[1].s=='' and kv.rows[1].l=='' and kv.hints[1][1].s=='' and kv.hints[1].icons[1].on==false,
     'live parts hide the kit fallbacks')
 assert(kv.detail_title.s=='' and kv.wallet.s=='' and kv.cube.on==false,'no wallet: hidden')
+assert(kv.cube.x==3080 and kv.wallet.x==3080+56+16 and kv.wallet.align==nil,'the cube before the left-aligned wallet')
 assert(kv.bg[1].on==false and kv.bg[2].on==false and kv.art.on==false,'no art before its texture')
 
 -- The same state again: no call at all; a change redraws.
@@ -195,24 +206,53 @@ icons.gets={}
 v.frame(0)
 assert(#icons.gets==1 and icons.gets[1]:find('L0_sky',1,true),'the sky layer first')
 assert(kv.cover.c and kv.cover.c.A==0.75,'a missing sky layer: covered black (0.9 over the shade)')
-v.frame(0); assert(#icons.gets==2 and icons.gets[2]=='sp_icon_1_green.png')
+v.frame(0); assert(#icons.gets==2 and icons.gets[2]==ICON)
 v.frame(0); v.frame(0); assert(#icons.gets==4 and icons.gets[4]:find('L2_mid',1,true))
 v.frame(0); assert(#icons.gets==4,'nothing to import: no get')
 assert(icons.passes==5,'the budget closed each frame')
 local kit2=new_kit()
 local sky=View.bg_file(F,1,1)
-local icons2=new_icons({[sky]=true,['sp_icon_1_green.png']=true},{['sp_icon_1_green.png']=true})
+local icons2=new_icons({[sky]=true,[ICON]=true},{[ICON]=true})
 local v2=View.new{kit=kit2,sp_folder=F,icons=icons2}
 v2.draw(state())
 local kv2=kit2.view('sp_menu')
 v2.frame(0)
 assert(kv2.bg[1].t.file==sky and kv2.bg[1].on==true and kv2.cover.c.A==0,'the sky layer shows, no cover')
 v2.frame(0); assert(kv2.art.on==false,'later: not yet')
-v2.frame(0); assert(#icons2.gets==3 and kv2.art.t.file=='sp_icon_1_green.png' and kv2.art.on==true)
+v2.frame(0); assert(#icons2.gets==3 and kv2.art.t.file==ICON and kv2.art.on==true)
 v2.draw(state{detail={title='D2',desc='x',art={kind='tier',tier=2},dim=true}})
 assert(kv2.art.on==false and kv2.art.c.A==0.5,'a new icon hides the old one; locked at half alpha')
 v2.draw(state())
 assert(kv2.art.on==true,'back to the icon it holds: shown with no import')
+-- A tier change: the old far and mid layers hide at once; two tiers held at most, the third's layers dropped.
+local function has(t,x) for _,y in ipairs(t) do if y==x then return true end end end
+local kit5=new_kit()
+local have5={}
+for tier=1,3 do for l=1,3 do have5[View.bg_file(F,tier,l)]=true end end
+local icons5=new_icons(have5,{})
+local v5=View.new{kit=kit5,sp_folder=F,icons=icons5}
+v5.draw(state{bg=1})
+local kv5=kit5.view('sp_menu')
+for _=1,4 do v5.frame(0) end
+assert(kv5.bg[1].on and kv5.bg[2].on and kv5.bg[3].on and kv5.bg[3].t.file==View.bg_file(F,1,3))
+v5.draw(state{bg=2})
+assert(kv5.bg[1].on and kv5.bg[2].on==false and kv5.bg[3].on==false,'old far and mid layers hidden on a tier change')
+v5.frame(0); assert(kv5.bg[1].t.file==View.bg_file(F,2,1) and kv5.bg[2].on==false)
+v5.frame(0); v5.frame(0); assert(kv5.bg[2].on and kv5.bg[2].t.file==View.bg_file(F,2,2))
+assert(#icons5.drops==0,'two tiers: nothing dropped')
+v5.draw(state{bg=1}); v5.draw(state{bg=2})
+assert(#icons5.drops==0,'back and forth between two tiers: nothing dropped')
+v5.draw(state{bg=3})
+assert(#icons5.drops==3 and has(icons5.drops,View.bg_file(F,1,1)) and has(icons5.drops,View.bg_file(F,1,3)),
+    'a third tier: the oldest tier, its three layers dropped')
+-- A list item with no label draws; a draw that raises is tried again at the same state.
+assert(pcall(v5.draw,state{bg=3,list={{value='x'},{label='D2'}}}),'a list item with no label draws')
+local kit6=new_kit()
+local v6=View.new{kit=kit6,sp_folder=F,icons=new_icons({},{})}
+local bad=state(); bad.tabs={'A',{}} -- A table label: table.concat raises in draw_tabs.
+assert(not pcall(v6.draw,bad))
+calls=0
+assert(not pcall(v6.draw,bad) and calls>0,'a draw that raised is tried again, not skipped as drawn')
 
 -- Hover: a tab part, a list row, a row (in the rows window).
 assert(v.hovered()==nil)
