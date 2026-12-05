@@ -230,4 +230,17 @@ assert(joined()=='restore',joined())
 raise=false
 clear()
 assert(c.open(2) and c.is_open() and joined()=='show eve',joined())
+-- An open that shows passes o.warm the roster ids from the shown entry outwards, EVE left out, each once.
+local warmed
+c=new({warm=function(ids) warmed=ids end})
+local entries=Creator.entries()
+c.open(2,entries[3].rows[1])
+local ids={}
+for _,j in ipairs({3,4,2,5,1}) do for _,r in ipairs(entries[j].rows) do if r~='eve' then ids[#ids+1]=r end end end
+assert(warmed and warmed[1]==ids[1] and warmed[#entries[3].rows+1]==ids[#entries[3].rows+1],'Neighbours first')
+local seen,count={},0
+for _,r in ipairs(warmed) do assert(not seen[r] and r~='eve',r); seen[r]=true; count=count+1 end
+local all=0
+for _,e in ipairs(entries) do for _,r in ipairs(e.rows) do if r~='eve' then all=all+1 end end end
+assert(count==all,'Every row once: '..count..' of '..all)
 print('characters_ui_creator_test ok')
