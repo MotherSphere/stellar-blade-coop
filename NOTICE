@@ -51,8 +51,12 @@ GPL-3.0 to a license that bans AyakaMods. The adapted code is licensed here
 under the SBO License, version 1.0 or any later version that the Licensor
 publishes, with the additional permission above. The adapted functions are
 marked in mod/StellarCoop/Scripts/online/modes/nightop/run.lua,
-online/modes/nightop/waves.lua and core/unreal.lua. Stellar Blade Online
-contains no file from Survival Protocol.
+online/modes/nightop/waves.lua and core/unreal.lua.
+
+Survival Protocol's scripts, by SchizoEffective, are in
+mod/StellarCoop/Scripts/online/modes/sp/legacy/. They are licensed there
+under the SBO License, version 1.0 or any later version that the Licensor
+publishes, with the additional permission above.
 
 EVE ON WHEELS
 
