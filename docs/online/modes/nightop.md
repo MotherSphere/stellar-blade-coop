@@ -504,7 +504,8 @@ permission (see [Credits](../../../README.md#credits) in the README). The adapte
 
 `mod/StellarCoop/Scripts/online/modes/nightop/run.lua`, `online/modes/nightop/waves.lua` and `core/unreal.lua` mark each
 adapted function. The death screen lookup is `U.death_screen()` in `core/unreal.lua`, used by the solo run and by the
-revive in `online/group/group.lua`. Stellar Blade Online contains no file from Survival Protocol.
+revive in `online/group/group.lua`. Survival Protocol's own scripts are in `mod/StellarCoop/Scripts/online/modes/sp/legacy/`
+(see [Survival Protocol](sp.md#legacy-scripts-port-phase-1)). The Night Operation code uses none of them.
 
 ## Sections that moved
 

@@ -13,23 +13,29 @@
 -- close=function() the menu's close, sound=function(name) the kit's or nil, version=the mod's version (on the status
 -- line, as the old F5 panel showed it) or nil, log=}. Sounds as the old F5 panel's:
 -- move, select, change (a page row stepped), back.
+-- o.id: the tab's id and its word in words.hub.tabs (default 'help'). o.plain: no Guide and bug report rows, the tab
+-- shown only while a page has a title, the open page's title on the status line. The Modes tab is a plain one: the
+-- modules' MODES pages (main/ui.lua).
 local HubHelp={HOVER=0.1}
 HubHelp.SLOTS=11 -- The rows shown at once (main/ui.lua's layout count for the main rows): a longer page scrolls.
 
 function HubHelp.new(o)
-    local tab={id='help'}
+    local tab={id=o.id or 'help'}
     local function sound(name) if o.sound then o.sound(name) end end
     local page,focus,note,back=nil,1,nil,1 -- page: the open page; back: the list's focus to return to.
     local hover,acc,active=false,0,false
     local top=0 -- The rows above the first slot.
-    -- The rows now: the open page's, else guide, report and the titled pages; the focus kept inside them.
+    -- The rows now: the open page's, else guide and report (not plain) and the titled pages; the focus kept inside
+    -- them.
     local function list()
         local words,out=o.words(),{}
         if page then
             for _,r in ipairs(page.rows(words)) do out[#out+1]=r end
         else
-            out[1]={id='guide',label=o.guide_words().row}
-            out[2]={id='report',label=words.row.report}
+            if not o.plain then
+                out[1]={id='guide',label=o.guide_words().row}
+                out[2]={id='report',label=words.row.report}
+            end
             for _,p in ipairs(o.pages()) do
                 local title=p.title(words)
                 if title then out[#out+1]={id='page',label=title,page=p} end
@@ -40,8 +46,21 @@ function HubHelp.new(o)
         return out
     end
     local function row(slot) local r=list()[top+slot]; return r and not r.head and r or nil end
-    function tab.title(words) return words.hub.tabs.help end
-    function tab.enter() page,focus,note,back,hover,acc,top=nil,1,nil,1,false,0,0 end
+    function tab.title(words)
+        if not o.plain then return words.hub.tabs[tab.id] end
+        for _,p in ipairs(o.pages()) do if p.title(words) then return words.hub.tabs[tab.id] end end
+    end
+    -- p: a page to open as Select on its row opens it (a module's spot); pick: the focus on its first row pick is true
+    -- for. A page not listed: the list.
+    function tab.enter(p,pick)
+        page,focus,note,back,hover,acc,top=nil,1,nil,1,false,0,0
+        for i,r in ipairs(p and list() or {}) do
+            if r.page==p then page,back=p,i; break end
+        end
+        for i,r in ipairs(page and pick and list() or {}) do
+            if not r.head and pick(r) then focus=i; break end
+        end
+    end
     function tab.leave(done) done(true) end
     function tab.draw()
         active=true
@@ -55,7 +74,7 @@ function HubHelp.new(o)
                 specs[i]=r.head and {kind='header',label=r.label} or {kind='option',label=r.label,value=r.value or ''}
             end
         end
-        o.rows.draw(specs,focus-top,note or '',o.version or '')
+        o.rows.draw(specs,focus-top,note or '',o.version or page and o.plain and page.title(o.words()) or '')
     end
     function tab.drop() active=false; o.rows.drop() end
     function tab.hints() return nil end

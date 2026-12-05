@@ -54,4 +54,19 @@ vits['5'].zone=1
 assert(made[2].solo()==false)
 vits['5']=nil
 assert(made[2].solo()==false,'No vitals: not solo')
+-- ghost_kept_in_same_sp_run: in a solo area, a member of our SP run (her vitals' party = ours, from party()) keeps her
+-- ghost. other_run_still_hidden: another run's member, or ours 0 (not in a run), does not.
+local ours=77
+members,remotes,made={{id='5',slot=2,linked=true}},{},{}
+vits={['5']={zone=6,party=77}}
+require('online.partner.ghosts').new(link,make,function() return ours end).sync()
+assert(made[2].solo()==false,'ghost_kept_in_same_sp_run')
+vits['5'].party=78
+assert(made[2].solo()==true,'other_run_still_hidden')
+ours,vits['5'].party=0,0
+assert(made[2].solo()==true,'Not in a run: hidden')
+-- Slot 0's check (online/partner/wiring.lua) is the same rule.
+local Ghosts=require('online.partner.ghosts')
+assert(Ghosts.solo({zone=6,party=77},77)==false and Ghosts.solo({zone=6,party=78},77)==true
+    and Ghosts.solo(nil,77)==false and Ghosts.solo({zone=1,party=0},0)==false)
 print('ghosts_test ok')

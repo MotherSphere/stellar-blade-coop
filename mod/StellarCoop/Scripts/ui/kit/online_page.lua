@@ -407,6 +407,10 @@ local FILL={
     option={before=function(w,s)
         w.Text_TitleValue=FText(s.label)
         if s.value then w.Text_ItemValue=FText(s.value) end
+    end,after=function(w,s)
+        -- s.info: a row that only shows a value hides SB's popup icon ('icon', texture Common/icon_Out in
+        -- WB_Setting_Button_Slot's tree); ESlateVisibility Hidden (2) keeps the row's layout.
+        if s.info then for _,n in ipairs({'icon','icon_ar'}) do if U.valid(w[n]) then w[n]:SetVisibility(2) end end end
     end},
     rolling={before=function(w,s)
         w.Text_TitleValue=FText(s.label)

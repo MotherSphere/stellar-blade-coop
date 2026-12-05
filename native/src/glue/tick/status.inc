@@ -148,7 +148,9 @@ std::string camp_text_status() {
 // published, then the shock line (rows/shock.h's shock_line), read after the bolt line it was published before, then
 // the nightshop, roxanne, lily and guardtext lines (nightop_worker.inc's nightop_status), then the teamshopui line
 // (teamshop_worker.inc's teamshop_status), then the sboxionwarp line (world/maps/sboxion/warp_worker.inc's
-// sboxion_status).
+// sboxion_status), then the sprun line (online/modes/sp/run_worker.inc's sprun_status), then the tiers line
+// (fight/tiers/tiers_worker.inc's tiers_status), the raid line (world/raids/raid_worker.inc's raid_status) and the
+// scaling line (fight/scaling/scaling_worker.inc's scaling_status).
 std::string rows_status() {
   std::string lines;
   for (const RowsJob *j : kJobs) {
@@ -165,7 +167,8 @@ std::string rows_status() {
     lines += (lines.empty() ? "" : "\n") + lion::status_line(j->batch, s);
   }
   return lines + "\n" + lion::shock_line(shock_word, shock_faulted ? fault_where(shock_fault_rva) : std::string()) +
-         "\n" + nightop_status() + "\n" + teamshop_status() + "\n" + sboxion_status();
+         "\n" + nightop_status() + "\n" + teamshop_status() + "\n" + sboxion_status() + "\n" + sprun_status() +
+         "\n" + tiers_status() + "\n" + raid_status() + "\n" + scaling_status();
 }
 
 } // namespace coop::pose

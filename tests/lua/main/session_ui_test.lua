@@ -63,8 +63,9 @@ box_text='Bonjour é'
 key('RETURN')
 assert(chat_calls[#chat_calls]:find('^send Bonjour é ') and box_text=='' and not logged('Bonjour'))
 n=#printed
+local asked_before=#asked -- Enemy scaling (fight.scaling) asked its line when the friend linked.
 key('F6'); key('F5'); key('F8')
-assert(#printed==n and #asked==0 and not kit_said('show sbo_menu true'),'Our F-keys do nothing while typing')
+assert(#printed==n and #asked==asked_before and not kit_said('show sbo_menu true'),'Our F-keys do nothing while typing')
 box_text='brouillon'
 key('ESCAPE')
 assert(kit_calls[#kit_calls]=='show chat false' and box_text=='','Esc: closed, the draft gone')

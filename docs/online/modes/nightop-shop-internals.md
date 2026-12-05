@@ -100,6 +100,22 @@ The wallet file (`coop-night-<steamid>-<index>.txt`) stays the record.
   and the wallet is not written: after a removal that failed or an older save loaded, the bucket no longer matches the
   wallet, which stays the record as at a fill.
 
+### The seeds export
+
+`online/modes/nightop/wiring.lua` exports `seeds`: `run.lua`'s `seeds()`, which hands out `shop.lua`'s `points` and
+`change`. Other modules read and change the wallet only through it. `online.modes.sp` pays Survival Protocol's runs and
+sells its rewards with it ([Beta Seeds and the reward shop](sp.md#beta-seeds-and-the-reward-shop)).
+
+- `points()` returns the wallet's count, or nil and why: not on a co-op save, no SteamID yet, no file store or a wallet
+  file that cannot be opened.
+- `change(delta)` adds a whole number to the wallet, writes it and returns the new count. It logs
+  `seeds change +N = M (<file>)` for a gain or
+  `seeds change -N = M (<file>)` for a spend. A delta that is not a whole number raises.
+- `change` refuses with nil and why while the shop screen runs, since the screen's count is the truth then. It also
+  refuses during a Night Operation run and below 0.
+- When the wallet file cannot be written, `change` returns nil, `Beta Seeds not written: <why>` and a third value,
+  `unwritten`. A caller tests that mark, not the words.
+
 ## Roxanne's Night Operation choices
 
 `online/modes/nightop/roxanne.lua` adds Night Operation's levels and supplies to Roxanne's dialogue on a co-op save. Her

@@ -21,7 +21,8 @@ SCRIPTS = 'mod/StellarCoop/Scripts'
 NATIVE = ('native/src', 'tests/wine')
 # The one guarded CreateSBZoneEvent per file that has one, and what each file may hold of the rationed calls and names.
 SITES = {'story/scenes/scene.lua', 'world/maps/matrix13/level/boss.lua', 'online/modes/nightop/probe.lua',
-         'online/modes/nightop/recruiter.lua', 'fight/gunmode/mode.lua', 'online/modes/scoreattack/run.lua'}
+         'online/modes/nightop/recruiter.lua', 'fight/gunmode/mode.lua', 'online/modes/scoreattack/run.lua',
+         'online/modes/sp/xion/clerk.lua', 'online/modes/sp/legacy/main.lua'}
 ADD_ROWS = {'online/modes/nightop/probe.lua': 1}
 # Raw counts, comments and strings included, so a call no pattern below sees (obj['AddRow'](obj,...)) still shows. A
 # new mention, even in a log line, is a deliberate edit here. ServerRequest_*: coop no's ChangeRule and CreateActor,
@@ -62,11 +63,77 @@ ADD_ROWS = {'online/modes/nightop/probe.lua': 1}
 # EVE (each call with its log line, coop spectate test's one ActorRespawn and the header's two mentions).
 # SBO Xion's recovery (world/maps/sboxion, a copy of score attack's respawn call): engine.lua's one ActorRespawn on our
 # own EVE in place after a death in SBO Xion and its header, recover.lua's log line of that call and its header.
+# SP's clerk (online/modes/sp/xion/clerk.lua, a copy of coop recruiter's spawn): its guarded call (kind 0 on its spawn
+# row Test_Dialogue_01_E_CharS_022 only, kind 5 on its filter LV_TempTestMap_LevelTargetFilter_001 only; Clerk.allowed),
+# its header's two mentions, one comment and its two log lines.
+# Survival Protocol's main.lua (online/modes/sp/legacy/main.lua, SP's own script loaded by the sp module): its guarded
+# call in runZoneEvent (RL_ZONE.allowed, a fixed list of named rows: kind 2 ZoneEvent_AttachActorEffect on 88 of the
+# effect rows SP's scripts name (RL_AE_, RL_HZ_, RL_MX_, RL_TA_; RL_AE_RavenPhase2, RL_AE_ScarletPhase2,
+# RL_AE_ElderPhase2 and T_Item_RecoveryItems stay refused) and on the heal row SE_10_E_ActorEff_011, kind 13
+# ZoneEvent_ItemAction on its 12 RL_ItemA_Refill_, 12 RL_ZE_Refill_ and 20 RL_ItemA_LP_ rows, kind 32
+# ZoneEvent_FinishBossChallenge on its six arenas' finish rows only, kind 22 ZoneEvent_ZonePhaseEvent on its 318 RL
+# phase rows only: per prefix RL_, RL2_ .. RL6_ the rows Phase_001..008, Phase_010..018, PB1_<boss> and PB2_<boss> for
+# 18 bosses, kind 0 ZoneEvent_Spawn on its 150 split and Tachy spawn rows only: per prefix SPLIT_01..12_E_CharS_001
+# and _002 and TACHY_E_CharS_001), three comments and one line of SP's history at its top. On 26123051 ESBZoneEventType's names
+# (0x145e29b00) give 0, 2, 13, 22 and 32 those names. RunEvent (0x141ca5a10) hands kind 2 to 0x141c9e690 (its call at
+# 0x141ca627d), kind 13 to 0x141ca3cd0 (0x141ca6725) and kind 32 to 0x141ce4720 (0x141ca6c8b). Every function from which
+# a chain of direct calls reaches RunEvent, RunZoneEvent, StartMatchMaking or RequestMatchRequest was listed (a closed
+# set): none of those three is in it. SP's installed pak (Paks/~mods/RoguelikeMode_P, read with retoc and UAssetGUI)
+# holds the tables those kinds read. Its ZoneEventTable has four rows of type 15, 16 or 19 (MultiplayTest_ZoneE_059,
+# DED10_ZoneE_136, _137, _138). No row of its ZoneEventTable, ZonePhaseEventTable, EventSpawnTable,
+# EventActorEffectTable, EventItemActionTable, EffectTable or CharacterTable names one of them. No ZonePhaseEventTable
+# entry has type 15, 16 or 19. EventActorEffectTable and EventItemActionTable rows have no event field. Kind 22
+# (0x141ca46d0, its call at 0x141ca6ac2) does reach RunEvent, so its rows are proven one by one. The handler reads the
+# row through table id 0x46 (0x141cb6440, FindRow 0x141cb8d50, which returns a row only for RowStruct
+# FSBZonePhaseEventTableProperty, StaticStruct 0x1426c6780; asset Data/ZonePhaseEventTable, 0x145bf7e98), checks
+# EventCondition (row+0xbc) and EventConditionGroup (row+0xc4) in 0x141c8d850, then 0x141fd9150 builds a phase object
+# in 0x141ff5c70. On PhaseEventType (row+0x14) 0 General it copies only the Start (row+0x38 kinds, row+0x48 aliases),
+# Active (row+0x18, row+0x28) and Complete (row+0x58, row+0x68) pairs. The three *ZoneEventList arrays (row+0x78,
+# +0x88, +0x98) are read only on type 1. 0x141ff6a80 fires each pair: kind 0 to 0x141c9ed90, any other kind to RunEvent.
+# On completion 0x141ff6b80 calls the handler directly with NextPhaseEvent (row+0xb0). No direct call to
+# StartMatchMaking or RequestMatchRequest is on that chain: they are reached only through a row's kind 15, 16 or 19.
+# SP's pak replaces /Game/Local/Data/ZonePhaseEventTable: 533 rows, 215 vanilla and the 318 RL rows above, all
+# PhaseEventType General with no EventCondition or EventConditionGroup. The closure of each RL row (its pairs, its
+# NextPhaseEvent chain, kind 0 into EventSpawnTable's EventOnSpawning, EventOnDead, EventOnBattle,
+# EventFirstTimeOnBattle and ConditionTriggerEvent, the zone event lists and their FinishEvents and AddEvents as if the
+# row were type 1) reaches only RL phase rows, kinds 0 and 2 from the pairs and kinds 2, 13 and 32 in the lists: 699
+# RL_ spawn rows whose five event arrays are all empty, 35 SP_PhaseAE_ effect rows with no event field, RL_ZE_Refill_
+# and RL_AE_Recover rows and six vanilla finish rows with no FinishEvents or AddEvents. No kind 15, 16, 19 or 22 entry
+# and no unknown kind. Phases chain only by NextPhaseEvent (Phase_001 to 008, PB1_<boss> to Phase_010 to 018, PB2_ to
+# none), every one naming an existing RL row, with no cycle. SP's Lua names four more phases per prefix (Phase_000,
+# _009, _019, _020) that have no row: they stay refused. Kind 0 ZoneEvent_Spawn (0x141c9ed90, its call at 0x141ca626a)
+# looks the alias up in table id 0x13 (0x141a9ef90, FindRow 0x141aa83b0, which returns a row only for RowStruct
+# FSBZoneEventSpawnTableProperty, StaticStruct 0x1426ca510). It spawns only on SpawnType (row+0x30) 1 ZoneEvent. It
+# reads SpawnPointName (row+0x14) only as a spawn point name: an FName map lookup (0x1425ba630) and its transform
+# (0x14258eb60). It fires no event itself. When the world flag (0x141a987d0 +0x3ef8) and row+0x281 are 1 on a
+# net client it queues the call instead (mgr+0x150, entry kind 0 with the same alias). The manager tick (0x141c9d790)
+# runs each entry again through RunEvent with kind 0. Its first use of a row calls the row's vtable+0x20 (vtable
+# 0x145d50f10, set in 0x14262e890): slot 4 is 0x140e333c0, a bare RET. One spawn command (0x141caa1a0) per CharacterAlias (row+0x20) carries the
+# row Id (row+0x10). 0x141a6a150 stores it at actor+0x47c. The actor's events all go through RunZoneEvent with names
+# from the row it finds again by that Id (0x141a9eba0): EventOnDead (row+0x70, 0x141a6efe0), EventOnBattle (row+0x80)
+# and EventFirstTimeOnBattle (row+0x90, 0x141a68440), ConditionTriggerEvent (row+0x148, set up in 0x141a6a440, run
+# from the actor tick through 0x141a4dc30). No reader of EventOnSpawning (row+0x60) was found. One more path: the
+# death handler calls SetLifeState (0x141a85f10), which calls the phase death counter (0x141fd8af0). On a match it
+# completes the phase (0x141ff6b80): its end actions run through 0x141ff6a80 and NextPhaseEvent through 0x141ca46d0.
+# The counter matches only when the actor's owner list (actor+0x440, count actor+0x448) starts with the phase name
+# (phase+0x20). Script kind 0 spawns leave that list empty: CreateSBZoneEvent queues only kind and name. Its consumer
+# (0x141abdd80) calls RunEvent with every owner argument 0. Data: SP's
+# EventSpawnTable (4485 rows) holds all 150 rows with unique Ids, SpawnType ZoneEvent and all five event arrays empty.
+# No other reference field is set. Their characters DED_M_ClriketA_01 and RL_N_TachyAlly and the 12 effect rows those
+# name (followed by name) name no ZoneEventTable or ZonePhaseEventTable row. The arena starter rows
+# (Xion_Boss_Mann_E_CharS_001 and the five others, EventOnDead RL<n>_ZE_StartWaves, a ZonePhaseEvent) stay refused.
+# Not checked: assets outside SP's pak (the game's maps and
+# blueprints) that name one of the four rows. Also not checked: what an actor killed by RL_AE_KillMobs or spawned by a
+# phase or by kind 0 fires from such assets (its vanilla behavior tree, its virtual methods). Also not checked: the row virtual at vtable+0x20 the phase build calls once per row,
+# and the extra table map at mgr+0x60 searched before the base map. Also not checked: whether a boss challenge finish
+# (kind 32) makes any other online upload. Also not checked: the listener virtuals (+0x68) SetLifeState calls, the
+# character row's vtable+0x20, which flag sits at row+0x281 and that FName None has the value 0 the owner check uses.
 RATIONED = {'MultiplayTest_ZoneE_059': {'online/modes/nightop/recruiter.lua': 1},
             'CreateSBZoneEvent': {'online/modes/nightop/probe.lua': 3, 'online/modes/nightop/recruiter.lua': 4,
                                   'story/scenes/scene.lua': 6,
                                   'world/maps/matrix13/level/boss.lua': 2, 'fight/gunmode/mode.lua': 1,
-                                  'online/modes/scoreattack/run.lua': 2},
+                                  'online/modes/scoreattack/run.lua': 2, 'online/modes/sp/xion/clerk.lua': 6,
+                                  'online/modes/sp/legacy/main.lua': 4},
             'AddRow': {'online/modes/nightop/probe.lua': 3, 'core/enemy.lua': 2, 'fight/bosses/enemy.lua': 2,
                        'fight/bosses/lion.lua': 1},
             'ServerRequest_': {'online/modes/nightop/probe.lua': 10, 'online/modes/nightop/run.lua': 1,
@@ -181,6 +248,8 @@ GM, GP = f'{SCRIPTS}/fight/gunmode/mode.lua', f'{SCRIPTS}/fight/gunmode/probe.lu
 SA = f'{SCRIPTS}/online/modes/scoreattack/run.lua'
 SP = f'{SCRIPTS}/fight/enemies/spectate.lua'
 XE, XR = f'{SCRIPTS}/world/maps/sboxion/engine.lua', f'{SCRIPTS}/world/maps/sboxion/recover.lua'
+CK = f'{SCRIPTS}/online/modes/sp/xion/clerk.lua'
+SL = f'{SCRIPTS}/online/modes/sp/legacy/main.lua'
 SH, SG, WG = ('native/src/game/sbo.h', 'native/src/online/lobby/sbo_game.inc',
               'native/src/glue/tick/world_game_shared.inc')
 SEQ_CONST, SEQ_CALL = ('constexpr uint64_t kRunZoneEvent = 0x141ca5790;\n',
@@ -225,6 +294,8 @@ XION_ENGINE = padded('world/maps/sboxion/engine.lua',
                      'function Engine.respawn(pc,me) pc:ServerRequest_ActorRespawn(me,false) end\n')
 XION_RECOVER = padded('world/maps/sboxion/recover.lua',
                       "log('respawn: ServerRequest_ActorRespawn(%d, false) asked')\n")
+CLERK = padded('online/modes/sp/xion/clerk.lua', GUARDED.replace('NightOp', 'Clerk'))
+SP_MAIN = padded('online/modes/sp/legacy/main.lua', GUARDED.replace('NightOp', 'RL_ZONE'))
 GUN_PROBE = padded('fight/gunmode/probe.lua', "pc:ServerRequest_ChangeBulletItem(pawn,FName('Bullet_Nikke'))\n")
 CHAINSPIN = padded('eve/chainspin.lua', "pc:ServerRequest_Cheat(guid,0,'SBApplyEffectMe',tostring(ChainSpin.ID))\n")
 MAILBOX = padded('cutmenus/mailbox.lua', "pc:ServerRequest_ItemBucketItemRemove(1,guid,FName(alias),count,-1)\n")
@@ -237,7 +308,7 @@ CLEAN = {N: NIGHTOP, R: RECRUITER, NR: RUN, GR: GROUP, NS: SHOP, LI: LION, EN: E
          H: 'get(api.create_lobby, "SteamAPI_ISteamMatchmaking_CreateLobby");\n', W: 'int main() { return 0; }\n',
          SH: SEQ_CONST, SG: SEQ_CALL, WG: WORLD_CALL,
          IT: padded('core/items.lua', ''), EF: padded('core/effect.lua', ''), GM: GUN, GP: GUN_PROBE, SA: SCORE,
-         SP: SPECTATE, XE: XION_ENGINE, XR: XION_RECOVER}
+         SP: SPECTATE, XE: XION_ENGINE, XR: XION_RECOVER, CK: CLERK, SL: SP_MAIN}
 CE = f'{SCRIPTS}/fight/bosses/enemy.lua'
 CLEAN[CE] = padded('fight/bosses/enemy.lua', '')  # fight.bosses' copy of core/enemy.lua (November 2026).
 assert scan_of(CLEAN) == [], scan_of(CLEAN)  # A blank line in zone_event and Steam's Matchmaking are fine.
@@ -275,6 +346,15 @@ PLANTS = [({'L1'}, {N: NIGHTOP.replace("    assert(NightOp.allowed(kind,name),'z
           ({'L1', 'L5'}, {GM: None}),
           ({'L1'}, {SA: SCORE.replace('Run.allowed(kind,name)', 'Run.allowed(15,name)')}),
           ({'L1', 'L5'}, {SA: None}),
+          ({'L1'}, {SL: SP_MAIN.replace('RL_ZONE.allowed(kind,name)', 'RL_ZONE.allowed(15,name)')}),
+          # Kind 22 on any name, or on a row outside the list (RL_ZE_StartWaves is the starter's ZoneEvent row).
+          ({'L1'}, {SL: SP_MAIN.replace('RL_ZONE.allowed(kind,name)', 'RL_ZONE.allowed(22,name)')}),
+          ({'L1'}, {SL: SP_MAIN.replace('CreateSBZoneEvent(kind,find_name(name))',
+                                        "CreateSBZoneEvent(22,find_name('RL_ZE_StartWaves'))")}),
+          # Kind 0 on an arena starter row, whose EventOnDead starts a phase.
+          ({'L1'}, {SL: SP_MAIN.replace('CreateSBZoneEvent(kind,find_name(name))',
+                                        "CreateSBZoneEvent(0,find_name('Xion_Boss_Mann_E_CharS_001'))")}),
+          ({'L1', 'L5'}, {SL: None}),
           ({'L5'}, {SA: SCORE + 'pc:ServerRequest_ActorRevival(me,false)\n'}),
           ({'L5'}, {SP: SPECTATE + 'pc:ServerRequest_ResetZone(me,zone)\n'}),
           ({'L5'}, {XE: XION_ENGINE + 'pc:ServerRequest_ActorRevival(me,false)\n'}),

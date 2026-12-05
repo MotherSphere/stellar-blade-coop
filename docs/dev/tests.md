@@ -55,6 +55,8 @@ The Lua tests (`vehicles/bike/`: `drive`, `drive_model`, `fetch`, `model`, `off`
 `online/modes/race/ui/`: `hud`; `online/modes/scoreattack/`: `board`, `challenges`, `game`, `model`, `off`, `round`,
 `run`, `scoreattack`, `waves`; `online/modes/fishing/`: `board`, `fishing`, `game`, `model`, `off`, `records`, `round`;
 `online/modes/photohunt/`: `board`, `game`, `model`, `off`, `photohunt`, `records`, `round`, `targets`;
+`online/modes/sp/`: `coop`, `off`, `sp`; `online/modes/sp/economy/`: `contract`, `economy`, `ledger`, `rules`, `shop`;
+`online/modes/sp/legacy/`: `host`;
 `online/saves/`: `off`, `saves`; `online/session/`: `booth`, `chat`, `commands`, `join`, `off`,
 `wiring_cycle`, `wiring_dlc`; `online/session/chat/`: `keys`, `quick`; `online/session/ui/`: `create`, `create_model`, `sessions`, `sessions_model`;
 `world/daynight/`: `daynight`, `off`, `rule`, `wiring`; `world/weather/`: `aurora`, `clouds`, `commands`,
@@ -478,6 +480,16 @@ fails the test. The `main/` tests load `main/fixture.lua` first, with UE4SS stub
   then. A file whose screen no longer reads Hidden is removed and the screen left as it is. A file whose address is not
   SB's death screen's is removed and the widget that reads Hidden left as it is, with no session too. No file, or a
   file without both numbers, means no lookup. A file that cannot be written gives one log line;
+- `online/group/group_test` covers Survival Protocol runs (a fake `sp_party`): a member of our run revives us with
+  neither host nor pair, in a solo area with `boss=1`. Another run's member does not (`sp_run_member_revivable`);
+  her down notice with the seconds left; the wait notice with 20 s and the bleed-out's end 20 s after the down
+  (`bleedout_expires_at_20s`); no call and no return offer after it (`no_revive_after_bleedout`); the respawn call when
+  SP's wave seq rises while we are down, with no revived notice. None comes while we are up
+  (`respawn_on_next_wave_seq`). A teammate's revive in our run calls `sp_party.revived()`, none outside a run
+  (`sp_revive_counted`); `all_down(true)` on the host after 1 s with every player of the run down, then
+  `false`, never on a guest or with another run's member (`alldown_after_1s_host_only`). `online/partner/ghosts_test`
+  keeps a member's ghost in a solo area while her party id is ours (`ghost_kept_in_same_sp_run`) and hides another
+  run's (`other_run_still_hidden`). `online/modes/sp/coop_test` adds and drops ` fail=alldown` on the head line;
 - `core/mask_test` checks the masking of `UE4SS.log` on the cases `link_protocol_test` checks for the native part's;
 - `core/pak_gate_test` finds the hall lobby pak `zSBO_Lobby` in `~mods`, else `LogicMods`, over fake files, checks its
   version (the `.utoc` size and the `.ucas` size from the `.utoc`'s compression blocks, joined by `_`) and that each
@@ -862,6 +874,24 @@ fails the test. The `main/` tests load `main/fixture.lua` first, with UE4SS stub
   each pass, hidden on the title screen), a valid photo in the engine line making the host's claim and board, the photo
   words after the selfie mode, a fault answer's notice, the `coop off` stop with no line and the ask taken back, the
   guard on the pass line, `photohunt=off` and a save that is not a co-op one refusing the start;
+- `online/modes/sp/coop_test` covers the relay of SP's lines on a fake link and in-memory files (the seq rules, the
+  lines not sent, the per-pass cap, the `link=` line, the host's `spstart` and the guest's start). `run/run_test`
+  covers a run from the co-op save (each Lua refusal with no file written, a native refusal removing the request on
+  the next tick, the way out of SBO Xion, the request right
+  before `sprun start`, the result and the way back, a Lua reload mid-run, the party id sent as `sprun party` while
+  the phase is `run` and `off` after it). `ui/page_test` covers SP's page and
+  `xion/spots_test` the SBO Xion spots.
+  `online/modes/sp/sp_test` covers `coop sp` including a public host with `friends_ask=on`. It also covers the four
+  Beta Seeds words, `buy` by number or by id included;
+- `online/modes/sp/economy/` covers Survival Protocol's Beta Seeds. `rules_test` checks the seeds a run earns per tier
+  and the prices. `contract_test` checks the file formats: SP's result and catalogue, the bought list, the run request
+  and the ledger lines with the count of lines that do not parse. `ledger_test` checks that a payout and a purchase
+  each happen once, crash or not: the pending line settled by the wallet, a busy ledger, a ledger with a line that
+  does not parse, a payout of 0 with no wallet change and the `unwritten` mark. `shop_test` checks the offers, their
+  order and each refusal, with neutral reward names. `economy_test` checks the payout from `sbo-result.txt` on its own
+  save, once, through fake files and a fake `seeds` export: the notices, the unpaid notice on the mark alone, a file
+  that cannot be opened (logged once, no raise), a failed rename that keeps the `.tmp`, `coop-sp-player.txt` written
+  once a Lua load, the console words' bodies and `request()` with its refusals;
 - `online/modes/nightop/recruiter_test` also covers the auto spawn at each Xion load (waits while the spawn point is not
   loaded or EVE is too far, one spawn a load, a guard kept after a Lua reload, none after `coop recruiter off`). It
   checks the arm call right after the spawn and at a guard already there, before any check. It runs the looks every 3 s
@@ -1253,8 +1283,9 @@ and `tools/install.py` names its program after that path (`tests/native/game/cod
   kept, ours sent once to each member past the handshake and once at each change, a send Steam refuses sent at the
   next pass, ours sent again after her hello and her return from lost, hers as her `bike_of=` line after the
   `member=` lines (the latest only), gone when she leaves the lobby. `solo_pair()`: our zone type or the pair's last
-  one in a solo area, hers kept through 4 s with no vit line, forgotten at the session's end. The spot lines belong to
-  one session: neither status shows one after a leave and a new join;
+  one in a solo area, hers kept through 4 s with no vit line, forgotten at the session's end; false while our party id
+  (`set_party()`) is not 0 and her last vit line carries the same one, true again with another id or none. The spot
+  lines belong to one session: neither status shows one after a leave and a new join;
 - `link_pose_cap_test`: the adaptive pose rate (`PoseCap` in `link/pose_cap.h`), one reading a second: a calm link and a
   lone bad reading never step; two readings in a row over the line (queue time or pending bytes) step down 60, 30, 20,
   to the first cap under the player's `send_rate`, never below 20; 10 calm readings step up one cap; a step up undone

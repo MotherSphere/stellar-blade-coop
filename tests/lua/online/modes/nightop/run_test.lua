@@ -325,7 +325,10 @@ do
         message)
     ok,message=other.command('start')
     assert(not ok and message=="the Night Operation shop's screen is open: close it first",message)
+    -- The seeds export says so to other modules (online.modes.sp), before any change.
+    assert(other.seeds().busy()=='the Night Operation shop screen is open',tostring(other.seeds().busy()))
     other.stop('coop off')
+    assert(other.seeds().busy()==nil,'The screen closed: not busy')
     assert(last()=='shop: coop off: the screen closed',last())
     assert(#asks==1 and asks[1]=='nightshop watch','Only the reads asked: no open, nothing to close')
     shop_line=nil
@@ -404,6 +407,7 @@ assert(count('PC:ServerRequest_CreateActor')==0 and #lines==0)
 ok,message=run.command('stop'); assert(not ok and message=='no Night Operation run to stop')
 assert(not run.stop('coop off'))
 assert(not run.running(),'No run: a Doro race may arm')
+assert(run.seeds().busy()==nil,'No run, no shop screen: the seeds export is not busy')
 
 -- 2. The spawn choke point: pool rows and wave keys only, never a signed form; the ten arguments.
 for _,bad in ipairs({{50160,W.key(1,1,0)},{15011001,W.key(1,1,0)},{50110,0xE0000104},{50110,0},{50110,0xD42B5F51},
@@ -436,6 +440,7 @@ assert(not ok and message=='a run is on: coop nightop stop ends it')
 ok,message=run.command('buy','1')
 assert(not ok and message=='a Night Operation run is on: buy once it ends',message)
 assert(run.running(),'A run on: a Doro race waits')
+assert(run.seeds().busy()=='a Night Operation run is on',tostring(run.seeds().busy()))
 local s=W.new{run=byte,seed=W.seed(T,byte),now=g0} -- The same draws, for the spots.
 tick(19)
 assert(count('PC:ServerRequest_CreateActor')==0 and #lines==1,'Countdown: nothing')
@@ -594,6 +599,7 @@ assert(logged(string.format('wave 2/5 at run time %.1f s: 3 monsters',clear+10))
 run.stop('stop')
 assert(result_line():find('^result: aborted %(stop%) waves=1/5 kills=0 score=0 '),result_line())
 assert(not run.running(),'Its result alone: a Doro race may arm')
+assert(run.seeds().busy()==nil,'Its result alone: the seeds export is not busy')
 
 -- 5. A body found with no controller gets its default one 0.5 s after, before the aggro: the new one gets the focus and
 -- the move. Missing bodies count for the wave.

@@ -5,12 +5,13 @@
 -- The SBO menu's frame controller: ui/kit/hub_model.lua lists the tabs, ui/kit/hub_view.lua draws the strip, each tab
 -- (the TAB CONTRACT) draws its own rows. It opens in a world only: never with the kit off, while a map loads, while the
 -- game is paused or shows a menu, in photo mode, during a cutscene, in combat or while another SBO screen holds the
--- input. open(id) and toggle(id) answer true alone, or false, why in English, the same in the player's words and in
--- English. An id a listed tab has wins; else Online near a camp phone booth, else the last tab, else the first. A
--- switch or a close asks the tab to leave (tab.leave(done, forced)) and waits for done; meanwhile every word goes to
--- the tab. The world gone, the kit off or rebuilt, the game paused, photo mode, a cutscene or combat (read once a
--- second) close it forced: the tab reverts at once. The kit off at the open or at a word closes it the same way.
--- The game's input comes back 150 ms after a close.
+-- input. open(id, p, pick) and toggle(id, p, pick) answer true alone, or false, why in English, the same in the
+-- player's words and in English. p and pick go to that tab's enter when it is the tab opened: a module's page and the
+-- row to land on (ui/kit/hub_help.lua). An id a listed tab has wins; else Online near a camp phone booth, else the
+-- last tab, else the first. A switch or a close asks the tab to leave (tab.leave(done, forced)) and waits for done;
+-- meanwhile every word goes to the tab. The world gone, the kit off or rebuilt, the game paused, photo mode, a cutscene
+-- or combat (read once a second) close it forced: the tab reverts at once. The kit off at the open or at a word closes
+-- it the same way. The game's input comes back 150 ms after a close.
 local HubModel=require('ui.kit.hub_model')
 local HubView=require('ui.kit.hub_view')
 local T=require('ui.text')
@@ -60,9 +61,9 @@ function Hub.new(o)
         kit.show(BODY,not (h and #h==0))
         cur.tab.draw()
     end
-    local function enter(e)
+    local function enter(e,p,pick)
         cur,model.last=e,e.id
-        e.tab.enter() -- A refusal is the tab's to show (M2).
+        e.tab.enter(p,pick) -- A refusal is the tab's to show (M2).
         draw()
     end
     -- The tab to open on: id when listed, else Online near a booth, else the last tab, else the first.
@@ -104,7 +105,7 @@ function Hub.new(o)
         if e.id==cur.id then return draw() end
         leave(function() cur.tab.drop(); enter(e) end)
     end
-    function menu.open(id)
+    function menu.open(id,p,pick)
         if open then
             if not pending then switch(target(id)) end
             return true
@@ -130,14 +131,14 @@ function Hub.new(o)
         end
         kit.show('line_hint',false)
         kit.sound('open')
-        enter(e)
+        if e.id==id then enter(e,p,pick) else enter(e) end -- A page and row for the tab asked only.
         return true
     end
     function menu.close()
         if open and not pending then leave(finish) end
     end
-    function menu.toggle(id)
-        if not open then return menu.open(id) end
+    function menu.toggle(id,p,pick)
+        if not open then return menu.open(id,p,pick) end
         menu.close()
         return true
     end
@@ -169,7 +170,8 @@ function Hub.new(o)
         draw()
     end
     -- Each 250 ms: whether our HUD may show (a world, not our photo mode); at: the booth within reach, or a hall seat's
-    -- {word='sit'|'stand'}, whose hint shows while the menu is closed, the kit on and the game not paused.
+    -- {word='sit'|'stand'} or a module's spot's {say=function(words)}, whose hint shows while the menu is closed, the
+    -- kit on and the game not paused.
     function menu.slow(shown,at)
         world=shown==true
         local hint=world and at~=nil and not open and not kit.off() and not kit.paused()
@@ -177,9 +179,10 @@ function Hub.new(o)
         local h=hint and kit.view('line_hint')
         if h then
             local w=o.words()
-            local word=at.word and w[at.word] or w.line.prompt
+            local word=at.say and at.say(w) or at.word and w[at.word] or w.line.prompt
             -- The hint is menu_key's name, on a pad too: no pad route opens the booth line. A hall seat's hint is
-            -- menu_key's as well: menu_key (View held on a pad) sits.
+            -- menu_key's as well: menu_key (View held on a pad) sits. A module's spot's too: menu_key (View held) opens
+            -- its page.
             local key=o.settings.menu_key.name
             h.text.set(key..'  '..word)
         end

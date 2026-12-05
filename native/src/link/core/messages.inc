@@ -197,7 +197,8 @@ private:
       break;
     case Kind::vitals:
       if (peer.compatible && peer.accepted) // Before the handshake: ignored, with no log line.
-        peer.vitals = message.vitals, peer.vitals_at = now_, peer.has_vitals = true;
+        peer.vitals = message.vitals, peer.party = static_cast<uint32_t>(message.a), peer.vitals_at = now_,
+        peer.has_vitals = true;
       break;
     case Kind::say: {
       if (!peer.compatible || !peer.accepted)

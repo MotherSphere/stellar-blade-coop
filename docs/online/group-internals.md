@@ -323,6 +323,26 @@ none is near enough.
   `revive=on` and the guards of `coop revive test` (life 3 to 5, the death screen, `warp=idle`, standalone, no probe
   rule), none of the friend's distance or the shared fight, and the same fallback, result line and hidden death screen.
   See [Down and revive](modes/nightop.md#down-and-revive).
+- Inside a Survival Protocol run, a member counts as in our run when her vitals' party id (the vit line's 14th
+  number) is ours and not 0. Ours comes from `online/modes/sp`'s `sp_party.party()`. Such a member revives and can be
+  revived with no `boss=0` gate and no solo area refusal, host and pair or not.
+  - Bleed-out: 20 s from the down, while a member of our run is linked. The wait notice says the seconds left
+    (`<name> can revive you in the next <n> s.`). The friend's down notice says them as her game saw the down start
+    (`<name> is down: <n> s left. ...`). After the 20 s no revive is taken: the log says `revive: bled out after 20 s,
+    down until the next wave`, the notice `No revive now: you get up when the next wave starts.` The player stays on
+    the held death screen.
+  - Next wave: when the `seq` of SP's `sbo-wave.txt` rises while we are down, our own game makes the respawn call
+    with `coop revive test`'s guards (life 3 to 5, the death screen, `warp=idle`, standalone, no probe rule). A guard
+    that fails waits for the next tick. No `Revived by` notice follows.
+  - All down: on the host, when our EVE and every linked member of our run are down for 1 s, the group calls
+    `sp_party.all_down(true)`. `online/modes/sp/coop.lua` then adds ` fail=alldown` to the head line of
+    `coop-sp-link-in.txt`. SP then fails the run. `all_down(false)` drops the field once that no longer holds.
+  - Revive count: each revive of ours by a member of our run (down, then up through her revive) calls
+    `sp_party.revived()`. `online/modes/sp/coop.lua` then writes ` rev=<k>` on the head line of `coop-sp-link-in.txt`:
+    k counts this run's revives, none while 0. A new run (`sp_party.party()` changes) starts k at 0. SP clears its
+    down when k rises.
+  - No [way back](#back-to-a-friend-after-a-death) is offered in a run: the run stands the player up.
+  - A solo run (no member of our run linked) keeps SP's one life.
 
 ### Back to a friend after a death
 
@@ -449,10 +469,16 @@ A zone of one player is a zone whose ZoneTable type is 2 to 6. The game's ESBZon
   the spot answer (`none solo`), the revive, the way back and the rests refuse a solo area on either side, as above. The
   guest asks no cutscene pause while the host or she stands in one.
 - `online/partner/puppet.lua` hides the ghost of a member whose vitals read a solo type, the slot-0 puppet and the
-  ghosts of `online/partner/ghosts.lua` alike. `UE4SS.log` says `Ghost hidden: she is in a solo area.` once a stay.
+  ghosts of `online/partner/ghosts.lua` alike. A member of our Survival Protocol run (below) keeps her ghost
+  (`Ghosts.solo()`). `UE4SS.log` says `Ghost hidden: she is in a solo area.` once a stay.
 - `glue/steam.cpp` checks `Link::solo_pair()` each pass: our type, or the pair's last vit line's type, is a solo
   area. Story together and the shared fight then read the pair as unlinked, as on another map: the pair's `SBS` and
   fight lines are dropped and ours are not sent. A stay ends the shared fight (floors and scaling restored). A return
   starts it again. The shared world and the shared quests go on. `coop-link.log` says `online play paused toward the
   pair: a solo area` and `online play resumed toward the pair`. The pair's type counts whatever its age while the
   session holds, so a load or a few lost vit lines never resume the shared fight for a moment.
+- Players of one Survival Protocol run share its arena, a Boss Challenge. While the run's phase is `run`,
+  `online/modes/sp/run/run.lua` sends `sprun party <id>`: FNV-1a 32 of the run id, which a guest takes from the host's
+  start line. `sprun party off` goes when the run ends. The vit line carries that id as a 14th number. While ours is
+  not 0 and the pair's last vit line carries the same one, `Link::solo_pair()` is false. `online/group/group.lua`
+  says no solo stay of a member of our run and its revive does not refuse the arena (see [Revive](#revive)).

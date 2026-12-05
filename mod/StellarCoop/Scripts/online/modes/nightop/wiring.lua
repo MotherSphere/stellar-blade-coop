@@ -1,11 +1,11 @@
 -- Copyright (C) 2026 MotherSphere and the Stellar Blade Online contributors
 -- SPDX-License-Identifier: LicenseRef-SBO-1.0-or-later
 -- SBO License 1.0 or later, in LICENSE and at github.com/MotherSphere/stellar-blade-coop; NOTICE adds a permission.
--- Night Operation's wiring (online/modes/nightop/): the T6 probe, the run, the recruiter, Roxanne, the guard's lines,
--- its HUD.
+-- Night Operation's wiring (online/modes/nightop/): the T6 probe, the run, its Beta Seeds, the recruiter, Roxanne,
+-- the guard's lines, its HUD.
 return {
 uses={'fight.bosses','online.group','online.partner','online.modes.race'},
-exports={'nightop','night','recruiter','roxanne','guard_text','nightop_shop'},
+exports={'nightop','night','seeds','recruiter','roxanne','guard_text','nightop_shop'},
 new=function(M)
 local print,log=M.print,M.log
 -- Its one entry, commands.no, runs only on a co-op save (coop_slot).
@@ -50,6 +50,8 @@ M.night=require('online.modes.nightop.run').new({log=function(m) print('[Stellar
             -- The rename refused once the old file went (a virus scanner holding the .tmp): written in place.
             return fs.rename(p..'.tmp',p)==true or not fs.read(p) and fs.write(p,text)
         end} or nil})
+-- The Beta Seeds wallet of this co-op save, for other modules (online.modes.sp): points() and change(delta).
+M.seeds=M.night.seeds()
 -- commands.recruiter runs only on a co-op save; coop off despawns on any slot (cleanup). Once he is asked for (or found
 -- there already), his Join is armed, with sbo_lobby=on only: arming swaps a slot in the game's image, and a player who has not turned the lobby
 -- on gets no swap (his Join then does what the game's does). The native part counts each Join on the sbo line

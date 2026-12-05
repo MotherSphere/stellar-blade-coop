@@ -91,6 +91,7 @@ if M.settings then
                 elseif M.open_screen() then M.open_screen().close()
                 elseif M.sbo.in_lobby() and not M.menu.is_open() then M.lobby_key()
                 elseif M.lift_press() then -- The Xion lift rides (main/input.lua).
+                elseif M.spot_press() then -- A module's page at its spot (main/input.lua).
                 else
                     local ok,why,shown,en=M.menu.toggle('online')
                     if why then M.report(ok,why); M.say(shown or why,en) end
@@ -135,13 +136,13 @@ if M.settings then
     -- with F for Refresh (the key Stellar Blade binds to the UI_FaceButton_Top action its Refresh hint shows). The Create
     -- a session screen takes the navigation keys only. E and F do nothing anywhere else. The character creator takes
     -- them as the SBO menu does (F is No on its question); on its Identity tab the text box has the keys: only the
-    -- arrows reach it.
+    -- arrows reach it. Survival Protocol's menu takes E and Q as its tabs too (F does nothing there).
     local function lobby_key(key,word)
         local screen=M.lobby.is_open() and M.lobby or M.open_screen()
         local typing=screen and screen==M.character_creator and not M.lobby.is_open() and screen.typing()
         if typing and not key:find('_ARROW$') then return end
         if M.lobby.is_open()=='settings' or screen==M.sessions or screen==M.menu
-            or screen==M.character_creator then
+            or screen==M.character_creator or screen==M.sp_menu then
             if key=='E' then word='tab_right' elseif key==(M.kit.azerty() and 'A' or 'Q') then word='tab_left' end
         end
         if key=='F' then

@@ -54,6 +54,13 @@
 -- pauses it in a solo zone), so the revive and the down notice take a co-op save in place of its boss=0. Any member
 -- can be revived there, the host and the pair or not. The wait notice then gives sboxion's own respawn wait
 -- (o.xion_wait, when it answers). No return offer: SB refuses its spot warp in a type-5 zone.
+-- A Survival Protocol run (o.sp(), online.modes.sp's sp_party): a member is in our run when her vitals' party id is
+-- ours and not 0. She revives us and we her with no boss=0 gate and no solo area, host and pair or not. Her solo
+-- stay is not said. While a member of our run is linked, a death bleeds out 20 s after the down: the wait and down
+-- notices give the seconds left, then no revive is taken (the held death screen) and no return is offered in a run.
+-- When SP's wave seq rises while we are down, our game makes the respawn call with coop revive test's guards. On the
+-- host, our EVE and every linked member of our run down for 1 s asks sp_party.all_down(true) (SP's fail=alldown).
+-- A teammate's revive of us in our run calls sp_party.revived() (SP's rev=<k>).
 -- coop revive test, the solo probe: refused while linked, it makes the same call at the death screen with life 3 to 5,
 -- with the same lines (online/group/commands.lua runs it on a co-op save only).
 -- During a Night Operation run (o.night()), the run owns the revive (online/modes/nightop/run.lua): the 3 s rule and
@@ -96,6 +103,7 @@ local PLACE={[2]='training',[3]='spirit',[4]='test',[5]='boss',[6]='nikke'}
 local XION_MAP='/game/sbo_world/xion_p'
 local ACROSS,UP,NEAR=200,100,300 -- cm: her ghost from our EVE across and up or down; our EVE from hers, for our revive.
 local LOOK=10 -- s between two lookups of the death screen while it is not found.
+local BLEED,ALLDOWN=20,1 -- s: an SP run's bleed-out from the down; every player of the run down before fail=alldown.
 local HIDDEN=2 -- ESlateVisibility Hidden.
 -- Camp rests, s: alive before a type-2 start of ours counts, also the guard after our own ResetZone call; the retry
 -- step; the wait for a busy game; starts after one call that stop the calls; their window; a zone just reset.
@@ -132,7 +140,8 @@ end
 -- name cleaned, or with none the slot-0 member's, else the words' friend), log(text), night() (a Night Operation run
 -- is on; nil: never), ghost(k) (ghost slot k's puppet, 1 to 6, or nil), go(id) (online/group/travel.lua's spot warp
 -- next to member id: true, or false and why), paused() (the game paused, in photo mode or in a menu), xion_wait() (the
--- s world/maps/sboxion's death respawn waits for a friend's revive, or nil while it is off)}.
+-- s world/maps/sboxion's death respawn waits for a friend's revive, or nil while it is off), sp() (online.modes.sp's
+-- sp_party: party(), wave(), all_down(on), revived(); nil while that module is off)}.
 function G.new(o)
     local link,puppet,settings,log=o.link,o.puppet,o.settings,o.log
     local function tell(key,name,...) -- Her name first, then the other arguments of the word.
@@ -148,6 +157,7 @@ function G.new(o)
     local respawned,ret=-math.huge,nil -- Our last respawn call; after back()'s call: {id=, name=, up=}.
     local solos={} -- Each member in a solo area as we last read her, by her SteamID: true once said.
     local function night() return o.night~=nil and o.night()==true end
+    local seq,alld=nil,{since=nil,sent=false} -- SP's last wave seq read in our run; the all-down hold and its last ask.
     local hers={} -- Each member's death as we saw it, by her SteamID: {said=}.
     local scene={playing=false,next=0,told=false} -- A cutscene: as of the last read, the next read, our notice.
     -- Camp rests: the engine line's last counts (nil before the first read), since when our life reads alive, our last
@@ -196,10 +206,21 @@ function G.new(o)
     end
     -- We stand in SBO Xion (world/maps/sboxion/data.lua's D.ZONE).
     local function xion() return select(2,link.zone())=='Zone_SBO_Xion' end
+    -- Our SP party id (online.modes.sp's sp_party.party(): FNV-1a 32 of the run id while in a run), else 0.
+    local function party()
+        local p=o.sp and o.sp()
+        return p and p.party() or 0
+    end
+    -- The third state beside SBO Xion and a Night Operation run: we and member m are in one SP run (her vitals' party
+    -- is ours, not 0). Then she can be revived and revive us with neither boss gate nor solo area, host and pair or not.
+    local function sp(m)
+        local id=party()
+        return id~=0 and m~=nil and m.vit~=nil and m.vit.party==id
+    end
     -- A solo area on our side, or on member m's (her vitals' zone type; none read: not hers). None in SBO Xion: a
     -- member on our map there is in SBO Xion too.
     local function away(m)
-        if xion() then return false end
+        if xion() or sp(m) then return false end
         return Link.solo((link.zone())) or (m~=nil and m.vit~=nil and Link.solo(m.vit.zone))
     end
     local function same_map(ghost)
@@ -217,10 +238,10 @@ function G.new(o)
     -- The revive may run: in SBO Xion on a co-op save, elsewhere while the shared fight reads boss=0.
     local function free() if xion() then return coop_save() end return boss_free() end
     -- A member whose own game can make the revive's call: outside an online session any, in one the host or the pair,
-    -- in SBO Xion any.
+    -- in SBO Xion or our SP run any.
     local function revivable(m)
         local h=link.host()
-        return xion() or not h or m.id==h.id or m.id==h.pair
+        return xion() or not h or m.id==h.id or m.id==h.pair or sp(m)
     end
     -- The screen we hid comes back as it was.
     local function show(reason)
@@ -258,7 +279,7 @@ function G.new(o)
         if life.state<3 or life.state>(probe and 5 or 3) then return 'life '..life.state end
         local near={} -- The members alive on our map, outside a solo area.
         if not probe then
-            if Link.solo((link.zone())) and not xion() then return 'solo area' end
+            if Link.solo((link.zone())) and not xion() and party()==0 then return 'solo area' end
             local list=mates()
             if not list[1] then return 'no friend linked' end
             local up,solo=false,false
@@ -272,9 +293,14 @@ function G.new(o)
             end
             if not up then return 'friend not alive' end
             if not near[1] then return solo and 'friend in a solo area' or 'friend on another map' end
-            if not free() then
-                return xion() and 'not a co-op save'
-                    or (link.fight() or ''):find(' boss=',1,true) and 'boss fight' or 'no shared fight'
+            if not free() then -- Members of our SP run only: no boss gate between them.
+                local run={}
+                for _,m in ipairs(near) do if sp(m) then run[#run+1]=m end end
+                if not run[1] then
+                    return xion() and 'not a co-op save'
+                        or (link.fight() or ''):find(' boss=',1,true) and 'boss fight' or 'no shared fight'
+                end
+                near=run
             end
         end
         local line=engine()
@@ -307,7 +333,7 @@ function G.new(o)
             screen=s and (s:IsAnyAnimationPlaying()==true and 'up' or 'off') or 'gone',pawn=eve and U.address(eve)}
     end
     local function who()
-        return d.probe and 'coop revive test' or d.night=='self' and 'coop nightop revive'
+        return d.probe and 'coop revive test' or d.night=='self' and 'coop nightop revive' or d.waved and 'next wave'
             or d.back and 'follow_key return to '..d.back or d.by or (link.friend()) or '?'
     end
     local function call(me,pc,where,by)
@@ -323,7 +349,7 @@ function G.new(o)
     local function after()
         local life=link.life()
         if not d.fallback and not d.moved and life and life.state==d.before.life then
-            local reason=blocker(d.probe or d.night~=nil or d.back~=nil)
+            local reason=blocker(d.probe or d.night~=nil or d.back~=nil or d.waved)
             if not reason then
                 d.fallback,d.call=true,now
                 log(string.format('revive: life still %d 2 s after the respawn: ServerRequest_ActorRevival(%d, false) '
@@ -357,14 +383,42 @@ function G.new(o)
             screen_now,not a.pawn and 'gone' or a.pawn==b.pawn and 'same' or 'new'))
         d.call=nil
         d.done=true
-        if not d.probe and d.night~='self' and not d.back and (up or d.moved) then tell('revived',d.by) end
+        if not d.probe and d.night~='self' and not d.back and not d.waved and (up or d.moved) then
+            tell('revived',d.by)
+            -- A teammate's revive in our SP run: SP counts it (the head's rev=<k>) and stands us up from its down.
+            local p=o.sp and o.sp()
+            if p and p.revived and party()~=0 then p.revived() end
+        elseif d.waved and (up or d.moved) then
+            -- The next wave's stand-up keeps the same pawn, so SP sees no respawn: the head's rev=<k> stands it up too.
+            local p=o.sp and o.sp()
+            if p and p.revived and party()~=0 then p.revived() end
+        end
         if ret and not up and not d.moved then
             ret=nil
             log('return: no warp, the respawn did not take')
         end
         if d.moved and not up then d=nil end
     end
-    local function downed(linked)
+    -- The next wave's stand-up (SP's wave seq rose while we were down): coop revive test's guards, then the call. Its
+    -- run over first (party 0): dropped.
+    local function wake()
+        if party()==0 then d.wave=nil; return end
+        local reason,me,pc=blocker(true)
+        if reason then
+            if reason~=d.said then d.said=reason; log('revive: the next wave\'s respawn waits: '..reason) end
+            return
+        end
+        d.wave,d.waved=nil,true
+        call(me,pc)
+    end
+    -- In our SP run with a member of it linked: the bleed-out holds for this death.
+    local function bleeding()
+        if party()==0 then return false end
+        for _,m in ipairs(mates()) do if sp(m) then return true end end
+        return false
+    end
+    -- rose: SP's wave seq rose at this tick (in our run).
+    local function downed(linked,rose)
         local life=link.life()
         if life and life.state>=3 and life.state<=5 then
             if not d then
@@ -379,11 +433,20 @@ function G.new(o)
             if d.call then d.moved=true else d=nil end
         end
         if not d then return end
+        if rose then d.wave=true end -- Kept through a call under way: its stand-up follows if that one did not take.
         if d.call then
             if now-d.call>=AFTER then after() end
             return
         end
+        if d.wave then return wake() end
         if d.done or not linked or night() then d.since=nil; return end
+        d.sp=d.sp or bleeding()
+        if d.sp and not d.bled and now-d.at>=BLEED then
+            d.bled=true
+            log('revive: bled out after '..BLEED..' s, down until the next wave')
+            o.tell(function(w) return w.group.bled end)
+        end
+        if d.bled then d.since=nil; return end
         local reason,me,pc,where,by=blocker(false)
         if reason~=d.said then
             d.said=reason
@@ -392,7 +455,9 @@ function G.new(o)
         if (not reason or reason=='friend far') and not d.waited then
             d.waited=true
             local secs=xion() and o.xion_wait and o.xion_wait()
-            if secs then tell('wait_xion',by,secs) else tell('wait',by) end
+            if secs then tell('wait_xion',by,secs)
+            elseif d.sp then tell('wait_sp',by,math.max(1,math.ceil(BLEED-(now-d.at))))
+            else tell('wait',by) end
         end
         if reason then d.since=nil; return end
         d.since=d.since or now
@@ -405,13 +470,18 @@ function G.new(o)
                 seen[m.id]=true
                 local h=hers[m.id]
                 if down(m.vit) then
-                    h=h or {}
+                    h=h or {at=now}
                     hers[m.id]=h
                     local life=link.life()
                     local ours_down=life and life.state>=3 and life.state<=5
-                    if not h.said and not ours_down and same_map(m.ghost) and free() and not away(m) then
+                    local run=sp(m)
+                    local left=run and math.ceil(BLEED-(now-h.at)) -- Her bleed-out as we saw it start.
+                    if not h.said and not ours_down and same_map(m.ghost) and (free() or run) and not away(m)
+                        and (not left or left>0) then
                         h.said=true
-                        if not night() then tell('down',m.name) end -- The run gives its own: her key, not 3 s near.
+                        if night() then -- The run gives its own: her key, not 3 s near.
+                        elseif run then tell('down_sp',m.name,left)
+                        else tell('down',m.name) end
                     end
                 elseif h and alive(m.vit) then
                     hers[m.id]=nil
@@ -452,6 +522,7 @@ function G.new(o)
     -- The return's target while its offer holds (see the header), else nil.
     local function open()
         if off.revive or not d or not d.at or d.call or d.done or d.back or d.at-respawned<RECENT then return nil end
+        if party()~=0 then return nil end -- In an SP run the run stands us up: the revive or the next wave.
         local life=link.life()
         if not (life and life.state==3) or not coop_save() or not settings.revive or night() or not boss_free() then
             return nil
@@ -522,7 +593,7 @@ function G.new(o)
         for _,m in ipairs(mates()) do
             seen[m.id]=true
             local t=m.vit and m.vit.zone
-            if Link.solo(t) and not solos[m.id] and not here and m.ghost.her_map()~=XION_MAP then
+            if Link.solo(t) and not solos[m.id] and not here and m.ghost.her_map()~=XION_MAP and not sp(m) then
                 solos[m.id]=true
                 o.tell(function(w) return w.group.solo:format(o.name(w,m.name),w.group.places[PLACE[t]]) end)
             elseif t==1 and solos[m.id] then
@@ -721,6 +792,38 @@ function G.new(o)
         end
         rests.queue=left
     end
+    -- SP's wave seq rose since the last read in our run (none read before: the baseline). Out of a run: forgotten.
+    local function wave_rose()
+        local p=party()~=0 and o.sp()
+        local w=p and p.wave()
+        if not p then seq=nil end
+        if not w then return false end
+        local was=seq
+        seq=w.seq
+        return was~=nil and w.seq>was
+    end
+    -- On the host in our SP run: we and every member of it down for 1 s asks all_down(true), so SP fails the run
+    -- (fail=alldown); all_down(false) once that no longer holds. Each change asked once. No member of the run linked
+    -- counts only for a death that started shared (d.sp): she left the run or her link dropped while we are down.
+    local function all_down()
+        local p=o.sp and o.sp()
+        if not p then return end
+        local life=link.life()
+        local on,any=link.mode()=='host' and party()~=0 and life~=nil and life.state>=3 and life.state<=5,false
+        if on then
+            for _,m in ipairs(mates()) do
+                if sp(m) then any=true; if not down(m.vit) then on=false end end
+            end
+        end
+        if on and (any or (d~=nil and d.sp)) then alld.since=alld.since or now else alld.since=nil end
+        local fail=alld.since~=nil and now-alld.since>=ALLDOWN
+        if fail~=alld.sent then
+            alld.sent=fail
+            p.all_down(fail)
+            log(fail and 'revive: every player of the SP run down for 1 s: fail=alldown'
+                or 'revive: fail=alldown cleared')
+        end
+    end
     -- One part's first Lua error turns it off for the run, with one line.
     local function guard(name,f,...)
         if off[name] then return end
@@ -736,12 +839,13 @@ function G.new(o)
         local mode=link.mode()
         local linked=(mode=='host' or mode=='guest') and link.others()>0
         if not swept then guard('screen',sweep) end
-        guard('revive',downed,linked)
+        guard('revive',function() downed(linked,wave_rose()) end)
         guard('return',function() offering(); returning() end)
         if hidden and (off.revive or not link.life()) then
             guard('screen',show,off.revive and 'the revive is off' or 'no session')
         end
         if linked then guard('friend',friend) else hers={} end
+        guard('alldown',all_down)
         if linked then guard('solo',stays) else solos={} end
         if linked then guard('cutscene',watch) end
         if not linked or off.cutscene then scene.playing,scene.told=false,false end

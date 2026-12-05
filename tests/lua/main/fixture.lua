@@ -441,6 +441,7 @@ package.loaded['online.modes.nightop.run']={new=function(o)
     return {command=function(sub,a,b,c) nr.runs[#nr.runs+1]={sub,a,b,c}; return true,'nightop '..tostring(sub) end,
         challenge=function(sub,extra) nr.chs[#nr.chs+1]={sub,extra}; return true,'challenge '..tostring(sub) end,
         running=function() return nr.running==true end,phase=function() return nr.phase end,
+        seeds=function() return {points=function() end,change=function() end} end,
         tick=function() nr.ticks=nr.ticks+1 end,hud=function(h) nr.hud=h end,
         stop=function(reason)
             nr.stops[#nr.stops+1]=reason
@@ -1156,6 +1157,8 @@ USAGE='Use: coop puppet | host [public|friends|invitation|closed] | invite | lis
     ..'scoreattack [status|pick <challenge>] | '
     ..'fish [status|start [<minutes>]|stop] | '
     ..'photohunt [start [<minutes>]|stop|try [<row> ...]|status] | '
+    ..'sp [status|host [public|friends|invitation|closed]|join|leave|invite|start <tier>|back|seeds|shop|buy <n|id>|pay] | '
+    ..'tiers [on|off|pay|force <1-3|boss>] | raid [status|list|go <tier>|leave|spot] | '
     ..'recruiter [off] | '
     ..'gift [send <item> [count]|take [n]] | '
     ..'race record <name>|cp|save [laps]|cancel|start <name>|quit|match [status|pick <track>] | '

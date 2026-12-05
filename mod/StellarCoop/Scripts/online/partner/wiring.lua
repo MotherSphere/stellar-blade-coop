@@ -3,7 +3,7 @@
 -- SBO License 1.0 or later, in LICENSE and at github.com/MotherSphere/stellar-blade-coop; NOTICE adds a permission.
 -- The ghost's wiring (online/partner/): its capture, the crash sentinel, the ghosts, its HUD and its coop off lines.
 return {
-uses={'vehicles.bike'},
+uses={'vehicles.bike','online.modes.sp'},
 exports={'capture','puppet','ghosts','ghost_of','ghosts_off','ghost_start','hud'},
 new=function(M)
 local print,log=M.print,M.log
@@ -19,16 +19,22 @@ if crashed then
         ..'). It is set aside: the ghost draws it as missing until coop cns reset or another mod version.')
     M.aside_note=(crashed.path:match('([^./]+)$') or crashed.path):sub(1,32)
 end
--- The ghost hides while her vitals' zone type is a solo area (a Boss Challenge can sit on a story map).
-local Link=require('core.link')
+-- The ghost hides while her vitals' zone type is a solo area (a Boss Challenge can sit on a story map), unless she is
+-- in our SP run: our party id from online.modes.sp (nil while that module is off: 0) equals her vitals' party.
+local Ghosts=require('online.partner.ghosts')
+local sp=require('main.loader').get(M,'online.modes.sp','sp_party')
+local function party()
+    local p=sp()
+    return p and p.party() or 0
+end
 M.puppet=require('online.partner.puppet').new(M.link,M.capture,M.say,M.settings and M.settings.name_tag,M.look,M.words,
-    sentinel,M.link and function() return Link.solo((M.link.mate() or {}).zone) end)
+    sentinel,M.link and function() return Ghosts.solo(M.link.mate(),party()) end)
 -- With the Steam link, a ghost for each other member of a lobby in ghost slots 1 to 6 (a match lobby, or an online
 -- session of more than 2 players), each on its slot's files.
-M.ghosts=M.link and require('online.partner.ghosts').new(M.link,function(files,k,solo)
+M.ghosts=M.link and Ghosts.new(M.link,function(files,k,solo)
     return require('online.partner.puppet').new(files,M.capture,M.say,M.settings and M.settings.name_tag,M.look,M.words,
         sentinel,solo,k)
-end)
+end,party)
 -- With the native part, the ghost bench (coop bench, online/partner/bench.lua): its ghosts tick, place and sync with
 -- the members' ghosts, so main/frame.lua and main/pass.lua run them where they run those. Its say only logs.
 local bench=M.ghosts and M.native_tick and require('online.partner.bench').new({link=M.link,
