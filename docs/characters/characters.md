@@ -109,9 +109,9 @@ over. `Menu_Loop` is played once per entry, as SB's equip page does. The studio 
 one pass (about 1.55 s). EVE's idle goes on. A row change plays no show. The game is not paused. The creator holds
 the game's keys, so EVE does not move and Esc never reaches SB.
 
-Left alone, `Menu_Loop`'s camera sequence moves the view closer and to the right. So when `Menu_Loop` starts, the
-creator places a camera of its own at that frame's view with the same field of view. It switches the view to it
-with no blend. The whole figure stays centred above the arrows while the idle goes on. Before the native part
+Left alone, the shows' camera sequences move the view closer and to the right. So from the first frame on the stage,
+before `Menu_Start`, the creator places a camera of its own at a fixed view taken from the studio's place and turn
+(`Stage.VIEW`, field of view 37.8). It switches the view to it with no blend. The whole figure stays centred above the arrows while the idle goes on. Before the native part
 leaves the stage, the view goes back to the stage with no blend. SB's leave then gives the view back to EVE as after
 its own menu.
 

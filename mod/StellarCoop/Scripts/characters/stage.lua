@@ -460,6 +460,8 @@ function Stage.new(o)
             posed,started,looped,refused,unpinned=addr,false,false,nil,nil
         end
         if refused then return false,refused end
+        -- The view is fixed from the studio, not from the shows' camera: held from the first pose, before Menu_Start.
+        pin_view(s)
         if looped then return true end
         for _,tag in ipairs(Stage.SHOWS) do
             if s:IsPlayingShow(FName(tag)) then

@@ -728,10 +728,10 @@ d.answer.enter,d.answer.state=1,1
 w.st.tick()
 assert(w.st.enter())
 w.st.tick()
-assert(#s.played==1 and #cams==0 and pc.view==w.studio,'Menu_Start: the view stays on the stage')
+assert(#s.played==1 and #cams==1 and pc.view==cams[1].actor,'Menu_Start: the fixed view is held from the first pose')
 s.playing={}
 w.st.tick()
-assert(#s.played==2 and #cams==1,'Menu_Loop played: one camera')
+assert(#s.played==2 and #cams==1,'Menu_Loop played: still the one camera')
 local cam=cams[1]
 local function near(a,b) return math.abs(a-b)<0.01 end
 -- Her chosen view of 2026-12-05 01:07 (-35069 19969 49, pitch -2, yaw -3, FOV 37.8) on E04's studio.
