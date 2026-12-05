@@ -221,5 +221,16 @@ legacy.frame()
 legacy.frame()
 assert(table.concat(order,' ')=='a b b','loops ran as '..table.concat(order,' '))
 
+-- k. A new object made off the game thread reaches SP, as with SP alone: RL_ONELOOP true must not turn on main.lua's
+-- UE4SS 1.3 thread gate, which drops such callbacks when IsInGameThread says false.
+IsInGameThread=function() return false end
+local alone=start((mods('RoguelikeMode : 0')))
+assert(alone.loaded==true,tostring(alone.why))
+local got=0
+alone.env.NotifyOnNewObject('/Script/Engine.Actor',function() got=got+1 end)
+news[#news][2]({})
+IsInGameThread=nil
+assert(got==1,'an off-thread new object reached SP '..got..' times')
+
 io.open,loadfile,math.randomseed=io_open,lua_loadfile,randomseed
 say('online.modes.sp.legacy.host_test ok')
