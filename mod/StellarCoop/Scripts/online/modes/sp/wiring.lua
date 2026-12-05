@@ -17,9 +17,12 @@
 -- The party export (sp_party): the player count (a fake one from coop sp players), the run's phase and SP's wave file.
 -- The SP clerk (xion/clerk.lua): a Xion guard at SBO Xion's vending kiosk whose choices open SP's page on its tier or
 -- shop rows or world.raids' page (its raid_page export) on its raid rows. Ticked after SP's relay, after coop off too.
+-- SP's own scripts (legacy/, loaded by legacy/host.lua in an env of their own) with SP's state and media in
+-- Mods\RoguelikeMode: the frame export (sp_frame) runs their timer queue from main/frame.lua. Their hooks, keys and
+-- timers pause at coop off and while this module is off. Nothing loads while UE4SS also runs the installed SP.
 return {
 uses={'online.modes.nightop','online.lobby','world.raids'},
-exports={'sp','sp_page','sp_spots','sp_world','sp_raid','sp_party'},
+exports={'sp','sp_page','sp_spots','sp_world','sp_raid','sp_party','sp_frame'},
 new=function(M)
 local print=M.print
 local log=function(m) print('[StellarCoop][SP] '..tostring(m)..'\n') end
@@ -166,6 +169,9 @@ M.sp.tick=function()
     clerk.tick()
     if not ok then error(e,0) end
 end
+-- SP's own scripts, after the clerk: their hooks and timers stop at coop off or with this module off.
+M.sp_frame=require('online.modes.sp.legacy.host').start({folder=M.folder,log=log,
+    off=function() return M.off==true or M.off_modules['online.modes.sp']~=nil end}).frame
 return require('online.modes.sp.commands').new({sp=M.sp,economy=economy,run=run,clerk=clerk})
 end,
 }

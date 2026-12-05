@@ -2,7 +2,8 @@
 
 Module `online.modes.sp`. It starts a run of Schizo's Survival Protocol (SP) from the co-op save and brings EVE back
 to that save after the run. It pays SP's runs in Beta Seeds and sells SP's rewards for them. It relays SP's own
-online-session lines on SBO's Steam link. It ships no `spnet.dll` and no file of SP.
+online-session lines on SBO's Steam link. It ships SP's scripts (see
+[Legacy scripts](#legacy-scripts-port-phase-1)) and no `spnet.dll`.
 
 SBO's repository holds no SP stage, tier or reward name. They come from SP's installed files at run time.
 
@@ -347,6 +348,27 @@ no run is under way.
 The shared menu code reaches the module only through its exports. `main/ui.lua` hands `M.sp_page` to the menu.
 `main/pass.lua` asks `M.sp_spots.hint` for the hint. `main/keys.lua` and `main/input.lua` ask `M.sp_spots.press` before
 they open the normal menu.
+
+### Legacy scripts (port phase 1)
+
+SP's scripts at its tag `sp-port-base` (2e9967b) are in `mod/StellarCoop/Scripts/online/modes/sp/legacy/`: all of
+them except `spnet.lua`. Each copy has SBO's license lines and one line that names its source. In `main.lua` the
+`RL_ONELOOP` line is set to `true`. Nothing else is changed.
+
+- `legacy/host.lua` loads them when the module starts, in an environment of their own. SP's globals, its
+  replacements of `RegisterHook`, `ExecuteWithDelay`, `print` and the other UE4SS functions and its timer queue stay
+  there. `_G` and the other modules see no change.
+- Each copy is loaded under the name `Mods\RoguelikeMode\Scripts\<file>.lua`. SP's own path code then finds
+  `Mods\RoguelikeMode`: SP's state files and media stay there in this phase. No file is read from
+  `Mods\RoguelikeMode\Scripts`.
+- The installed SP must be off: `RoguelikeMode : 0` in UE4SS's `Mods\mods.txt` and no `Mods\RoguelikeMode\enabled.txt`.
+  With it on, or without a `Mods\RoguelikeMode` folder, nothing loads and `UE4SS.log` gets one line that says why.
+- SP's timers run from `main/frame.lua` through the `sp_frame` export, once a frame.
+- `coop off`, or this module off in SBO's settings, pauses SP: its hooks, keys, map hooks and timers return at once.
+- SP's own online play stays off (`spnet.lua` is not shipped). SBO's relay replaces it.
+- A raise while SP loads stops the load there. `UE4SS.log` gets one line with the message.
+
+`tests/lua/online/modes/sp/legacy/host_test.lua` checks the host with the real copies and fake UE4SS functions.
 
 ### The waiting notice
 

@@ -1,0 +1,178 @@
+-- Copyright (C) 2026 MotherSphere and the Stellar Blade Online contributors
+-- SPDX-License-Identifier: LicenseRef-SBO-1.0-or-later
+-- SBO License 1.0 or later, in LICENSE and at github.com/MotherSphere/stellar-blade-coop; NOTICE adds a permission.
+-- online/modes/sp/legacy/host.lua with the real legacy main.lua and fake UE4SS functions, in a temporary Mods folder:
+-- _G keeps its keys and UE4SS functions; SP's folder is RoguelikeMode; SP's files come from legacy/ and never from
+-- RoguelikeMode\Scripts; SP's timer runs from frame() and not while off; every callback handed to UE4SS through the
+-- env stops at off; mods.txt with RoguelikeMode : 1, enabled.txt or no RoguelikeMode folder loads nothing; spnet.lua
+-- raises.
+package.path='mod/StellarCoop/Scripts/?.lua;'..package.path
+local say=print
+local SEP=package.config:sub(1,1)
+local io_open,lua_loadfile=io.open,loadfile
+local NAMES={'announcer','coop','coopmenu','generated','hazards','main','sbo','sbonet','spaudio','spmenu','spnet'}
+
+local function write(path,text)
+    local f=assert(io_open(path,'wb'))
+    f:write(text)
+    f:close()
+end
+-- A Mods folder with mods.txt and RoguelikeMode\Scripts holding a decoy of each SP file that raises when it runs.
+-- Gives StellarCoop's folder (o.folder) and SP's.
+local function mods(line,has_sp)
+    local root=os.tmpname()
+    os.remove(root)
+    local sp=root..SEP..'RoguelikeMode'
+    if has_sp~=false then
+        os.execute(SEP=='\\' and ('mkdir "'..sp..SEP..'Scripts"') or ("mkdir -p '"..sp..'/Scripts'.."'"))
+        for _,name in ipairs(NAMES) do
+            write(sp..SEP..'Scripts'..SEP..name..'.lua',"error('read from RoguelikeMode\\\\Scripts')")
+        end
+    else
+        os.execute(SEP=='\\' and ('mkdir "'..root..'"') or ("mkdir -p '"..root.."'"))
+    end
+    write(root..SEP..'mods.txt','Keybinds : 1\n'..line..'\nBPModLoaderMod : 1\n')
+    return root..SEP..'StellarCoop',sp
+end
+
+-- Every path io.open and loadfile are asked for.
+local opened={}
+io.open=function(path,...) opened[#opened+1]=tostring(path) return io_open(path,...) end
+loadfile=function(path,...) opened[#opened+1]=tostring(path) return lua_loadfile(path,...) end
+
+-- Fake UE4SS: each registration kept with its callback.
+local hooks,news,binds,maps,raw={},{},{},{},{}
+local printed={}
+RegisterHook=function(path,pre,post) hooks[#hooks+1]={path,pre,post} return 1,2 end
+NotifyOnNewObject=function(class,f) news[#news+1]={class,f} end
+RegisterKeyBind=function(key,a,b) binds[#binds+1]={key,b or a} end
+RegisterLoadMapPreHook=function(f) maps[#maps+1]=f end
+RegisterLoadMapPostHook=function(f) maps[#maps+1]=f end
+ExecuteWithDelay=function(_,f) raw[#raw+1]=f end
+ExecuteInGameThread=function(f) raw[#raw+1]=f end
+StaticFindObject=function() return nil end
+FindFirstOf=function() return nil end
+FindAllOf=function() return nil end
+StaticConstructObject=function() return nil end
+LoadAsset=function() return nil end
+FName=function(s) return s end
+FText=function(s) return s end
+Key=setmetatable({},{__index=function(_,k) return k end})
+ModifierKey=setmetatable({},{__index=function(_,k) return k end})
+print=function(...) printed[#printed+1]=table.concat({...},' ') end
+
+local Host=require('online.modes.sp.legacy.host')
+local off=false
+local function start(folder)
+    local logs={}
+    local legacy=Host.start({folder=folder,off=function() return off end,log=function(m) logs[#logs+1]=m end})
+    return legacy,logs
+end
+local function from_sp_scripts(sp)
+    for _,p in ipairs(opened) do
+        if p:sub(1,#sp+8)==sp..'\\Scripts' or p:sub(1,#sp+8)==sp..'/Scripts' then return p end
+    end
+    return nil
+end
+
+-- a. _G as before: the same keys, the same UE4SS functions.
+local before={}
+for k,v in pairs(_G) do before[k]=v end
+local folder,sp=mods('RoguelikeMode : 0')
+local legacy,logs=start(folder)
+for k,v in pairs(_G) do assert(before[k]==v,'_G.'..tostring(k)..' is new or changed') end
+for k in pairs(before) do assert(rawget(_G,k)~=nil,'_G.'..tostring(k)..' is gone') end
+for _,name in ipairs({'RegisterHook','NotifyOnNewObject','RegisterKeyBind','ExecuteWithDelay','ExecuteInGameThread',
+    'print','StaticFindObject'}) do
+    assert(_G[name]==before[name],name..' replaced in _G')
+    assert(rawget(legacy.env,name)~=nil and legacy.env[name]~=_G[name],name..' not SP\'s own in its env')
+end
+
+-- b. The whole legacy main.lua ran; SP's folder is RoguelikeMode; its siblings came from legacy/.
+assert(legacy.loaded==true and legacy.why==nil,tostring(legacy.why))
+local env=legacy.env
+assert(env.RL_MOD_DIR==sp,'RL_MOD_DIR '..tostring(env.RL_MOD_DIR)..' is not '..sp)
+assert(env._G==env,'env._G is not env')
+assert(env.rlBossHpHoldTick~=nil,'main.lua stopped before its end')
+assert(type(env.RL_SBO)=='table' and type(env.RL_AUDIO)=='table','sbo.lua or spaudio.lua not loaded')
+assert(type(env.modIcon)=='function','announcer.lua not loaded in the env')
+assert(env.RL_TIMER_MODE:find('every frame',1,true),env.RL_TIMER_MODE)
+assert(not from_sp_scripts(sp),'read from RoguelikeMode\\Scripts: '..tostring(from_sp_scripts(sp)))
+for _,line in ipairs(printed) do assert(not line:find('read from RoguelikeMode',1,true),line) end
+assert(#raw==0,'SP handed '..#raw..' callbacks to UE4SS\'s own timers')
+assert(#logs==1 and logs[1]:find('loaded',1,true),table.concat(logs,' | '))
+
+-- c. A timer SP queues runs at the next frame(), not while off.
+local ran=0
+env.ExecuteWithDelay(0,function() ran=ran+1 end)
+off=true
+legacy.frame()
+assert(ran==0,'the timer ran while off')
+off=false
+legacy.frame()
+assert(ran==1,'the timer ran '..ran..' times')
+legacy.frame()
+assert(ran==1,'the timer ran again')
+
+-- d. While off, no callback handed to UE4SS through the env reaches SP: neither SP's own (its queue stays as it is)
+-- nor one of ours; once on, ours do (a key's through SP's queue at the next frame).
+local n=#env.RL_TQ
+off=true
+for _,h in ipairs(hooks) do h[2]() if h[3] then h[3]() end end
+for _,o in ipairs(news) do o[2]({}) end
+for _,b in ipairs(binds) do b[2]() end
+for _,f in ipairs(maps) do f() end
+assert(#env.RL_TQ==n,'SP queued '..(#env.RL_TQ-n)..' callbacks while off')
+local reached={}
+local function spy(name) return function() reached[name]=(reached[name] or 0)+1 end end
+local first=#hooks+1
+env.RegisterHook('/Script/Engine.Actor:Test',spy('pre'),spy('post'))
+local new=#news+1
+env.NotifyOnNewObject('/Script/Engine.Actor',spy('new'))
+local bind=#binds+1
+env.RegisterKeyBind(Key.F12,spy('key'))
+env.RegisterKeyBind(Key.F11,{ModifierKey.CONTROL},spy('key with modifiers'))
+local map=#maps+1
+env.RegisterLoadMapPreHook(spy('map pre'))
+env.RegisterLoadMapPostHook(spy('map post'))
+local function fire()
+    hooks[first][2]()
+    hooks[first][3]()
+    news[new][2]({})
+    binds[bind][2]()
+    binds[bind+1][2]()
+    maps[map]()
+    maps[map+1]()
+    legacy.frame()
+end
+fire()
+assert(next(reached)==nil,'reached while off: '..tostring(next(reached)))
+off=false
+fire()
+for _,name in ipairs({'pre','post','new','key','key with modifiers','map pre','map post'}) do
+    assert(reached[name]==1,name..' reached '..tostring(reached[name])..' times once on')
+end
+
+-- e. The installed SP on, or no SP folder: nothing loads, one line, frame() does nothing.
+for _,case in ipairs({{'RoguelikeMode : 1','RoguelikeMode : 0'},{'RoguelikeMode:1','RoguelikeMode : 0'},
+    {'RoguelikeMode : 0','RoguelikeMode : 0',true},{'RoguelikeMode : 0','RoguelikeMode',nil,false}}) do
+    local f,s=mods(case[1],case[4])
+    if case[3] then write(s..SEP..'enabled.txt','') end
+    local counts={#hooks,#news,#binds,#maps}
+    local l,said=start(f)
+    assert(l.loaded==false and l.why,'loaded with '..case[1])
+    assert(#said==1 and said[1]:find(case[2],1,true),case[1]..': '..table.concat(said,' | '))
+    l.frame()
+    assert(#hooks==counts[1] and #news==counts[2] and #binds==counts[3] and #maps==counts[4],
+        'registered with '..case[1])
+end
+
+-- f. spnet.lua is not shipped: SP's dofile and require of it raise; nothing came from RoguelikeMode\Scripts.
+local ok,e=pcall(env.dofile,sp..'\\Scripts\\spnet.lua')
+assert(not ok and tostring(e):find('spnet.lua is not shipped in SBO',1,true),tostring(e))
+ok,e=pcall(env.require,'spnet')
+assert(not ok and tostring(e):find('spnet.lua is not shipped in SBO',1,true),tostring(e))
+assert(not from_sp_scripts(sp),'read from RoguelikeMode\\Scripts: '..tostring(from_sp_scripts(sp)))
+
+io.open,loadfile=io_open,lua_loadfile
+say('online.modes.sp.legacy.host_test ok')

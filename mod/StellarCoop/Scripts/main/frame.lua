@@ -11,8 +11,8 @@ assert(type(LoopInGameThreadWithDelay)=='function','This UE4SS lacks game-thread
 -- run in that pass.
 -- The once goes by the function, not the name: a module's other calls under the same name still log their own first
 -- error. A guarded call gives back its first two results, or nothing after an error. Measured with Lua 5.4 on the build
--- machine, the xpcall adds about 40 ns a call: under 3 µs a frame. The per-frame loop makes 35 calls without the native
--- part. With the Steam link it makes 41 to 65 (53 with the UI, plus the inbox while a race is armed, up to 8 pad events
+-- machine, the xpcall adds about 40 ns a call: under 3 µs a frame. The per-frame loop makes 36 calls without the native
+-- part. With the Steam link it makes 42 to 66 (54 with the UI, plus the inbox while a race is armed, up to 8 pad events
 -- and up to 3 in the frame where Enter opens the chat's box).
 local escaped={} -- The guarded functions whose error was logged this Lua load.
 local running -- The guarded function under way: its traceback is built only for the error that gets logged.
@@ -127,6 +127,8 @@ LoopInGameThreadWithDelay(1,function()
     ok,message=M.guarded('gun',M.gun.tick)
     if message then M.report(ok,message) end
     if M.realm_frame then M.guarded('realm',M.realm_frame) end -- The realm bodies' name tags turned to her camera.
+    -- Survival Protocol's own scripts (online/modes/sp/legacy/): their timer queue, which does nothing while paused.
+    if M.sp_frame then M.guarded('sp legacy',M.sp_frame) end
     local raced=os.clock()
     if M.link and M.guarded('race',M.race.armed) then M.guarded('inbox',M.inbox) end
     ok,message=M.guarded('race',M.race.tick) -- After the look: its Doros and HUD from where EVE is drawn this frame.
