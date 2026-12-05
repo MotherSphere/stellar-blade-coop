@@ -215,7 +215,7 @@ function Menu.new(o)
                     if done then return true,s.restart end
                     return false,why
                 end)
-                add(out,{id=id,label=of.name,value=value,locked=of.locked,verb=s.verb_buy,
+                add(out,{id=id,label=of.name,value=value,locked=of.locked,verb=s.verb_buy,info=of.owned or nil,
                     detail={title=of.name,desc=value,dim=of.locked,
                         art={kind='reward',reward=of.kind,role=of.kind=='track' and role_of(of.id) or nil,
                             owned=of.owned}},
@@ -321,7 +321,11 @@ function Menu.new(o)
         out.wallet=cat and cat.points and s.price:format(cat.points) or nil
         for i,t in ipairs(list) do out.list[i]={label=t.name,value=t.open and '' or s.locked,locked=not t.open} end
         out.list_at=#list>0 and li or nil
-        for i,r in ipairs(rows) do out.rows[i]={kind=r.kind,label=r.label,value=r.value,locked=r.locked==true} end
+        -- info: a row that only shows a value (no select, no step, or an offer already owned): no popup icon, no Select hint.
+        local function info(r) return r.info==true or (r.kind=='option' and not r.select and not r.step) end
+        for i,r in ipairs(rows) do
+            out.rows[i]={kind=r.kind,label=r.label,value=r.value,locked=r.locked==true,info=info(r)}
+        end
         out.row_at=focus=='rows' and usable(ri) and ri or nil
         local r=out.row_at and rows[ri]
         if r and r.detail then out.detail=r.detail
@@ -329,7 +333,8 @@ function Menu.new(o)
         elseif r then out.detail={title=r.label,desc=r.value}
         else out.detail={title='',desc=''} end
         out.status=status and {text=status.text,tone=status.tone} or nil
-        local h={{w.hint.back,'Negative'},{r and r.verb or w.hint.select,SELECT_ACTIONS[1]}}
+        local h={{w.hint.back,'Negative'}}
+        if not (r and info(r)) then h[2]={r and r.verb or w.hint.select,SELECT_ACTIONS[1]} end
         if r and r.kind=='rolling' then h[#h+1]={s.change,'UI_DPad_Left','UI_DPad_Right'} end
         h[#h+1]={w.hint.move,'UI_DPad_Up','UI_DPad_Down'}
         out.hints=h

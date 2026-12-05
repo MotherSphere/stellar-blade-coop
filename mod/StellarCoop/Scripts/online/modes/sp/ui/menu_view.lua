@@ -109,7 +109,7 @@ function View.new(o)
         v.cover=b.image(0,0,3840,2160,nil,BLACK)
         b.image(0,0,2400,2160,'shade_left')
         b.image(0,1500,3840,660,'shade_bottom')
-        b.image(0,1860,3840,300,'dither',{R=1,G=1,B=1,A=0.8})
+        b.image(0,1860,3840,300,'dither',{R=0,G=0,B=0,A=0.8}) -- Black, as the Sessions screen's.
         v.title=b.text(TITLE_X,TITLE_Y,'','title',THEME.white)
         v.subtitle=b.text(TITLE_X,SUB_Y,'','head',THEME.grey)
         v.cube=b.image(CUBE_X,WALLET_Y-8,CUBE,CUBE,'cube4',THEME.white)
@@ -215,7 +215,7 @@ function View.new(o)
         local specs={}
         for i=1,View.ROWS do
             local r=list[top+i]
-            specs[i]=r and {kind=r.kind,label=r.label or '',value=r.value} or false
+            specs[i]=r and {kind=r.kind,label=r.label or '',value=r.value,info=r.info} or false
         end
         rows.draw(specs,at and at-top or nil)
     end

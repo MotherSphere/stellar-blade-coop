@@ -31,7 +31,7 @@ function Rows.new(o)
             else
                 -- A slider's value and place are written in place below: they are not in its signature.
                 made[i]={kind=s.kind,x=layout.x,y=layout.y+(i-1)*Rows.ROW_H,w=layout.w,h=Rows.ROW_H,
-                    sig=s.kind..'|'..s.label..(s.kind~='slider' and '|'..(s.value or '') or ''),
+                    sig=s.kind..'|'..s.label..(s.kind~='slider' and '|'..(s.value or '') or '')..(s.info and '|info' or ''),
                     fill=function(w) Page.FILL[s.kind].before(w,s) end}
             end
         end
