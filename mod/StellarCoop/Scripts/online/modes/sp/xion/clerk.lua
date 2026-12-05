@@ -4,8 +4,8 @@
 -- online.modes.sp's copy of online/modes/nightop/recruiter.lua's spawn and despawn and of
 -- online/modes/nightop/roxanne.lua's choices, for the SP clerk in SBO Xion.
 -- The SP clerk: a Xion guard (N_XionGuardA, the recruiter's model) beside plate_stall_keeper_2 at SBO Xion's vending
--- kiosk. Talking to him offers Survival Protocol (SP's page on its tier rows), Raid bosses (world.raids' page on its
--- raid rows) and the Beta Seeds shop (SP's page on its shop rows), above End Conversation. The kiosk's machines stay
+-- kiosk. Talking to him offers Survival Protocol (SP's menu on PROTOCOL), Raid bosses (world.raids' page on its
+-- raid rows) and the Beta Seeds shop (SP's menu on REWARDS), above End Conversation. The kiosk's machines stay
 -- scenery; the F5 and View spots of xion/spots.lua stay as they are.
 -- At each SBO Xion load with SP installed, in memory for the game run and never saved:
 -- 1. Three TheaterSelectDataTable test rows no graph lists (ROWS) get our labels in the menu's language and the exec

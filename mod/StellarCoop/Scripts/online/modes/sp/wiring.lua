@@ -98,8 +98,8 @@ M.sp=require('online.modes.sp.coop').new({
 M.sp.installed=economy.installed
 -- SP's own scripts (legacy/host.lua's result, started below): the menu reads their env (nil while they are not loaded).
 local legacy
--- A cutscene: the native part's theater state, or EVE held by a level sequence; read in pcall.
 -- online.modes.sp's copy of main/ui.lua's cutscene() for the SBO menu.
+-- A cutscene: the native part's theater state, or EVE held by a level sequence; read in pcall.
 local U,UE=require('core.unreal'),require('UEHelpers')
 local function cutscene()
     local ok,yes=pcall(function()
@@ -151,12 +151,11 @@ M.sp_page=require('online.modes.sp.ui.page').new({
     run=function(...) return M.run(...) end,
     clock=os.clock,
 })
--- SP's spots in SBO Xion: SP's menu, on PROTOCOL at the cabinet (its pick takes the tier rows) and on REWARDS at the
--- vending kiosk (its pick takes the buy rows).
+-- SP's spots in SBO Xion: SP's menu, on PROTOCOL at the cabinet and on REWARDS at the vending kiosk.
 M.sp_spots=require('online.modes.sp.xion.spots').new({
     me=require('core.where').me,
     installed=economy.installed,
-    open=function(pick) open_menu(pick({id='tier1'}) and 'protocol' or 'rewards') end,
+    open=function(_,name) open_menu(name=='cabinet' and 'protocol' or 'rewards') end,
 })
 -- fight.tiers' view: installed() as SP's row; lines() the world tier lines or nil and why; tiers() SP's tier lines (the
 -- highest open one picks the boss lines); pay(key, amount) a wt-<n> batch through the ledger, refused while busy() (an
@@ -215,14 +214,16 @@ local relay_tick=M.sp.tick
 M.sp.tick=function()
     local ok,e=pcall(relay_tick) -- The clerk ticks even when the relay raises; the error still reaches M.guarded.
     clerk.tick()
+    -- coop off: SP's menu stops here, as main/frame.lua no longer runs M.sp_frame then.
+    if M.off==true then pcall(menu.stop) end
     if not ok then error(e,0) end
 end
 -- SP's own scripts, after the clerk: their hooks and timers stop at coop off or with this module off.
 legacy=require('online.modes.sp.legacy.host').start({folder=M.folder,log=log,
     off=function() return M.off==true or M.off_modules['online.modes.sp']~=nil end})
--- SP's menu each frame: stopped at coop off; the page's open once the SBO menu gave the input back.
+-- SP's menu each frame (not after coop off: M.sp.tick stops it then); the page's open once the SBO menu gave the input
+-- back.
 local function menu_tick()
-    if M.off==true then return menu.stop() end
     local now=os.clock()
     if due and (now>=due or not M.menu.is_open() and not (M.kit and M.kit.holding())) then
         due=nil

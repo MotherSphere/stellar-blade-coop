@@ -64,4 +64,10 @@ assert(#tabs==1,'the page open ran twice')
 m.tick=function() error('menu tick boom') end
 assert(pcall(M.sp_frame),'a menu error stopped the frame export')
 m.open,m.tick=open,tick
+-- wiring_off_stops_sp_menu: main/frame.lua skips M.sp_frame after coop off; M.sp.tick (each 250 ms, after coop off
+-- too) stops SP's menu then. A later open refuses with coop off's why.
+M.off=true
+pcall(M.sp.tick)
+local ok,why=m.open('rewards')
+assert(m.is_open()==false and ok==false and why=='coop off is active until the game restarts',tostring(why))
 io.stdout:write('online.modes.sp wiring_test ok\n')
