@@ -576,7 +576,7 @@ function A.splash(big, small, color, dur, hold, frantic)
     animateSplash(dur or 2.4, hold, frantic)
 end
 
--- (v4, the arena entry splash looked shaky and unfinished)
+-- (v4, the arena entry splash looked shaky and unfinished: it must be sleeker)
 -- A.intro: a cinematic stinger with no random shake. A dark strip opens from the centre line, two gold rules draw outwards,
 -- the headline glides in from the left and locks with one glow flash, the subtitle rises in under it, a light sweep
 -- crosses the strip; on the way out the headline glides on to the right and the strip closes.

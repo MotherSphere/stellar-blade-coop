@@ -96,7 +96,7 @@ M.BETA = false
 M.BETA_MAX = 2          -- (lua281 menu, 10-23) the beta opens Difficulty 2 (Great Desert arena) too: rows above this are teasers
 -- (v46, Schizo 10-24) the release ships the WHOLE mod and gates the top four tiers (D3, D4, D5, Omega) here, beta.txt or not.
 -- Dev / test override: Mods\RoguelikeMode\open_tiers.txt with a number on its first line (e.g. 6 = everything selectable).
-M.OPEN_MAX = 6          -- (v58) 0.1.4 opens every tier; each still unlocks by play
+M.OPEN_MAX = 6          -- (v58, the whole mode is playable) 0.1.4 opens every tier; each still unlocks by play
 local function readOpenMax()
     M.OPEN_MAX = 6
     local f = DIR and io.open(DIR .. "\\open_tiers.txt", "r")
@@ -104,10 +104,10 @@ local function readOpenMax()
     if f then
         local l = f:read("*l") or ""; f:close()
         local n = tonumber(l:match("%d+")); if n and n >= 1 and n <= 6 then M.OPEN_MAX = n end
-        -- (v53): "4 unlock" = the open tiers are selectable
+        -- (v53, unlock for testing): "4 unlock" = the open tiers are selectable
         -- without the previous tier's clear; progress.txt is not touched (no fake clears, no reward unlocks)
         M.TEST_UNLOCK = l:lower():find("unlock") ~= nil
-        -- (v55): "6 all" = every reward counts as
+        -- (v55, everything open as if all rewards were unlocked): "6 all" = every reward counts as
         -- collected (tiers, Omega, outfits in CNS, tracks, videos, Jukebox) for reading only; progress.txt keeps the real
         -- numbers, no fanfares, no "seen" marks. Remove the word to go back.
         M.TEST_ALL = l:lower():find("all") ~= nil
@@ -478,7 +478,7 @@ function M.toggleGallery()
     if ui and ui.dLines then for _, x in ipairs(ui.dLines) do pcall(function() x:SetRenderOpacity(M.galleryOn and 0 or 1) end) end end
 end
 
--- (v43): control hints as key /
+-- (v43, buttons and symbols for all control hints): control hints as key /
 -- button glyphs (Icons\kb_*.png, pad_*.png, ps_*.png, 128 px tall) followed by a short label
 -- (v45, the button hints restyled to match the rest of the menu):
 -- HUD-style frames (Icons\hud_*.png, white, tinted here): thin outlines,
@@ -534,13 +534,13 @@ M.HINT_GROUPS = {
     { kb = { { "hud_key", "C" } },                      pad = { { "hud_ring", "R3" } },                              label = "CO-OP" },   -- (v67) opens the CO-OP menu
     { kb = { { "hud_key", "T" } },                      pad = { { "hud_ring", "L3" } },                              label = "TACHY PARTNER  OFF" },   -- (v65) stays LAST (M.tachyHint); (v69) + L3
 }
--- (v46): the music controls live in the music
+-- (v46, one set of music control buttons only): the music controls live in the music
 -- box only; the bottom row keeps select / start / back
 -- (v47, playtest 10-18): L1/R1 switch the game's hidden Story/Normal/Hard tab and Triangle opens its rewards,
 -- so the pad music controls moved to the triggers (L2 / R2 = LT / RT) and Square (X on Xbox)
 M.MUSIC_KEY_GROUPS = {
-    -- (v48): keyboard only for the music controls in 0.1.1
-    -- (v51): pad glyphs back -
+    -- (v48, gamepad buttons shelved for 1.1): keyboard only for the music controls in 0.1.1
+    -- (v51, the jukebox changes tracks from the gamepad): pad glyphs back -
     -- L2 / R2 (LT / RT) change the track, Square (X on Xbox) plays / stops; read by the voice helper (pad.txt)
     { kb = { { "hud_key", "A" }, { "hud_key", "D" } },   pad = { { "hud_trigger", "L2" }, { "hud_trigger", "R2" } },      label = "TRACK" },     -- (v52) shorter: the row has to fit the 620 px box
     -- (v52: Square opened the game's Boss Rush screen) play / stop on the pad = L2 + R2 together
@@ -556,7 +556,7 @@ M.MUSIC_KEY_GROUPS = {
 -------------------------------------------------------------------------------
 M.BG_TIERS = { "d1", "d2", "d3", "d4", "d5", "omega" }
 M.BG_LAYERS = { { "L0_sky", 0.03 }, { "L1_far", 0.08 }, { "L2_mid", 0.18 }, { "L3_near", 0.40 }, { "L4_fx", 0.70 } }
--- (v50): amplitude 24 -> 90 (the
+-- (v50, the parallax effect was hardly noticeable): amplitude 24 -> 90 (the
 -- near layer now travels ~125 px instead of ~6), every layer is oversized by its own travel (no edge can show), a faster drift
 -- and the row change glides the layers over instead of jumping
 M.BG_VER, M.BG_AMP, M.BG_FADE = "v02", 90, 0.4
@@ -894,7 +894,7 @@ local function buildStages(D, TIERS)        -- (v60) the menu build split into s
     u.mTitle = text(tree, canvas, "SP_MTitle", MX + 28, MY + 48, 22, 1, { font = M.TITLE_FONT, spacing = 0, shadowOff = 2 })
     u.mCount = text(tree, canvas, "SP_MCount", MX + 30, MY + 92, 15, 0)
     u.mNow = text(tree, canvas, "SP_MNow", MX + 30, MY + 124, 16, 0)
-    -- (v46): thin bar + time, fed by the voice helper's
+    -- (v46, a track progress bar): thin bar + time, fed by the voice helper's
     -- Announcer\musicpos.txt ("<pos> <dur>") through M.setProgress (main.lua polls it while the menu is up)
     u.mBarX, u.mBarW = MX + 30, MW - 190
     u.mBarBg = image(tree, canvas, "SP_MBarBg", u.mBarX, MY + 163, u.mBarW, 3)
@@ -906,7 +906,7 @@ local function buildStages(D, TIERS)        -- (v60) the menu build split into s
     u.mTime = text(tree, canvas, "SP_MTime", MX + MW - 148, MY + 154, 13, 0, { spacing = 60 })
     u.mTime:SetText(FText(""))
     u.hint = text(tree, canvas, "SP_Hint", 96, 1006, 16, 0, { spacing = 40 })    -- (v40) smaller: the pad buttons made the line ~50 % longer
-    -- (v40, playtest): pad buttons next to the keys. Select / start /
+    -- (v40, playtest: show the gamepad controls in the menu): pad buttons next to the keys. Select / start /
     -- back work on a pad through the game's own list; (v42) the music picker reads LB/RB/Y through the voice helper.
     u.hint:SetText(FText(""))                                                       -- (v43) glyph row instead of text
     -- (v45) thin fade line over the control row, in the selected tier's colour (like the line under the title)
@@ -1038,7 +1038,7 @@ function M.update(sel, D, TIERS, bossInfo)
             if not ok then log("menu: build failed: " .. tostring(u)); return end
             ui = u
         else
-            -- (v60): the build (170-270 ms in one
+            -- (v60, a snappier menu without the freeze): the build (170-270 ms in one
             -- frame) runs as stages, ~12 ms of work per frame; the next frame carries on by itself
             if not M.bld then
                 local okS, st, S = pcall(buildStages, D, TIERS)
@@ -1455,7 +1455,7 @@ function M.musicStep(delta)              -- [A] / [D]: select the previous / nex
     return M.playingId
 end
 function M.musicToggle()                 -- [M]: play the selected track, or stop
-    -- (v53): stop is SILENCE now (was: back to the menu theme,
+    -- (v53, L2/R2 together did not pause the track): stop is SILENCE now (was: back to the menu theme,
     -- which sounded like nothing happened); playing again starts the selected track over (the helper has no pause)
     local list = M.unlockedTracks()
     if M.playingId or #list == 0 then M.playingId = nil; M.musicSilent = true; lastFull = -100; return nil end
@@ -1479,7 +1479,7 @@ function M.warn(t)
         pcall(function() ui.tag:SetText(FText(t)); setColor(ui.tag, { 1.0, 0.32, 0.25 }, 1.0) end)
     end
 end
--- (v64) the co-op invite popup over the right
+-- (v64, a popup to pick a player to invite) the co-op invite popup over the right
 -- side: M.invitePopup(list, hint) shows it, list = { { name =, tag = (e.g. "IN STELLAR BLADE"), lit = true/false }, ... }
 -- (9 at most, numbered 1-9), hint = the key line at its foot; M.invitePopup(nil) hides it. Built on first use into the
 -- menu's own canvas (keyboard only: the menu lets mouse clicks through to the game's screen).
