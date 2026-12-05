@@ -18,11 +18,15 @@
 -- NotifyBP_SetupTarget. Its post-hook (o.hook, registered by characters/wiring.lua) runs rebuilt: while a row shows,
 -- each field that SB changed is kept anew, then the row goes on again.
 -- The DLL enters and leaves the stage the way SB's menu does (native/src/characters/stage.h): coop_stage_enter,
--- coop_stage_leave and coop_stage_state, each loaded once through o.native. on enters it, close gives EVE's look back
--- on it then leaves it. A leave answered wait is asked again at each tick until the DLL answers otherwise. While our
--- entry is on, each tick plays the menu show (pose). At its first tick, with the DLL still holding the stage from an
--- earlier Lua load, it leaves: no creator is open in a new Lua load. A leave answered off while our entry was on
--- (the DLL's fault latch) calls o.stuck: SB's own menu, opened and closed, leaves the stage.
+-- coop_stage_leave, coop_stage_state and coop_stage_dress, each loaded once through o.native. on enters it, close
+-- gives EVE's look back on it then leaves it. The DLL's enter hides SB's HUD (and so the SBO entries that are its
+-- children: the chat's and gun mode's) and dresses the stage EVE from her equipment as SB's menu open does; its leave
+-- shows the HUD again. The dressing fires NotifyBP_SetupTarget, so a row shown before the enter is kept over it and the
+-- kept look becomes the dressed one. EVE's entry asks coop_stage_dress again while our entry is on. A leave answered
+-- wait is asked again at each tick until the DLL answers otherwise. While our entry is on, each tick plays the menu
+-- show (pose). At its first tick, with the DLL still holding the stage from an earlier Lua load, it leaves: no creator
+-- is open in a new Lua load. A leave answered off while our entry was on (the DLL's fault latch) calls o.stuck: SB's
+-- own menu, opened and closed, leaves the stage.
 -- The stage is kept as data, never as an object: the address and the full name of the last one found. Each call
 -- finds it again by name (StaticFindObject, a hash find while it is in memory) and uses it only at that address. A
 -- name that misses walks the objects (FindAllOf) for the stage in the player's world. Two there refuse: the DLL enters
@@ -222,6 +226,25 @@ function Stage.new(o)
             write(p[k],rec)
         end
     end
+    local exports,said={},{}
+    local entered,retry,ticked=false,false,false -- Our entry is on, a leave waits, the first tick ran.
+    -- The DLL's answer word, or nil and why. A missing export is logged once.
+    local function ask(which)
+        local name='coop_stage_'..which
+        if exports[name]==nil then
+            local f,why
+            if o.native then f,why=o.native(name) end
+            exports[name]=type(f)=='function' and f or false
+            if not exports[name] and not said[name] then
+                said[name]=true
+                log('stage: the native part has no '..name..' ('..tostring(why)..')')
+            end
+        end
+        if not exports[name] then return nil,'the native part has no '..name end
+        local n=select('#',exports[name](0,0,0,0,0,0,0,0))
+        if Stage.ANSWERS[n] then return Stage.ANSWERS[n] end
+        return nil,name..' answered '..n
+    end
     -- EVE's entry and off: her kept look back on the stage.
     function self.off()
         if not kept then return true,'EVE is on the menu stage.' end
@@ -238,9 +261,16 @@ function Stage.new(o)
         else log("stage off: EVE's own look back") end
         return true,'EVE is on the menu stage.'
     end
-    -- The row id on the stage EVE; 'eve' gives her own look back.
+    -- The row id on the stage EVE; 'eve' gives her own look back, then, while our entry is on, SB dresses her again.
     function self.show(id)
-        if id=='eve' then return self.off() end
+        if id=='eve' then
+            local ok,line=self.off()
+            if ok and entered then
+                local a,why=ask('dress')
+                if a~='on' and a~='entering' then log('stage eve: not dressed again: '..tostring(a or why)) end
+            end
+            return ok,line
+        end
         local row=Roster.get(id)
         if not row then return false,'no character '..tostring(id) end
         local s,none=find()
@@ -351,25 +381,6 @@ function Stage.new(o)
             forget()
             log('stage: '..id..' not shown again after SB rebuilt the stage: '..why)
         end
-    end
-    local exports,said={},{}
-    local entered,retry,ticked=false,false,false -- Our entry is on, a leave waits, the first tick ran.
-    -- The DLL's answer word, or nil and why. A missing export is logged once.
-    local function ask(which)
-        local name='coop_stage_'..which
-        if exports[name]==nil then
-            local f,why
-            if o.native then f,why=o.native(name) end
-            exports[name]=type(f)=='function' and f or false
-            if not exports[name] and not said[name] then
-                said[name]=true
-                log('stage: the native part has no '..name..' ('..tostring(why)..')')
-            end
-        end
-        if not exports[name] then return nil,'the native part has no '..name end
-        local n=select('#',exports[name](0,0,0,0,0,0,0,0))
-        if Stage.ANSWERS[n] then return Stage.ANSWERS[n] end
-        return nil,name..' answered '..n
     end
     -- coop character stage on: SB's menu stage entered from the DLL. A new entry plays the menu show from its start.
     function self.enter()
