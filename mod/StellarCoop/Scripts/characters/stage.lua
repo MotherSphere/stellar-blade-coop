@@ -127,7 +127,11 @@ local function parts(studio)
     end
     return p
 end
--- What row puts on each component, over the kept values s.
+-- What row puts on each component, over the kept values s. A row's hair gets no material overrides: SB's dressing
+-- (FUN_1424c12e0, called at 0x141cae326) sets the hair mesh (vtable +0x910, call at 0x1424c1715), then gives each slot
+-- a dynamic instance of the slot's material (vtable +0x5a0 at 0x1424c23b8, FUN_1440e9210). SetSkeletalMesh keeps them:
+-- the row's hair would render with EVE's hair material on its own layout (white or grey, strands missing, 2026-12-05).
+-- Build 26123051.
 local function target(row,s)
     local h,f=row.hair,s.fringe
     local mats={}
@@ -135,8 +139,8 @@ local function target(row,s)
     return {
         body={mesh=row.body,physics=row.physics or '',mats=mats},
         face={mesh=row.face or s.face.mesh,hidden=row.hide_face==true or s.face.hidden},
-        fringe=h and {mesh=h.mesh,anim=h.anim or '',physics=h.physics or '',rotation=h.rotation,location=h.location,
-            hidden=false}
+        fringe=h and {mesh=h.mesh,anim=h.anim or '',physics=h.physics or '',mats={},rotation=h.rotation,
+            location=h.location,hidden=false}
             or {mesh=f.mesh,anim=f.anim,physics=f.physics,rotation=f.rotation,location=f.location,
                 hidden=row.hide_hair==true or f.hidden},
         ponytail={hidden=row.hide_hair==true or s.ponytail.hidden},

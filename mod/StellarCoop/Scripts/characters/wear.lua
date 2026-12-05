@@ -6,13 +6,15 @@
 -- game, for a character whose head is part of her body). The body gets the row's physics asset when it has one and the row's
 -- own materials on their slots. They come off with the character, also from a body the game put on since. Her hair
 -- components SBHair, SBPonytail and SBPonytailShort are hidden in game under hide_hair. A row with hair wears it on
--- SBHair (mesh, AnimBP class, physics asset, RelativeRotation, RelativeLocation), shown. Her body's AnimBP stays, so
--- she keeps EVE's moves. Mesh_Face, SBHair, SBPonytail and SBPonytailShort are object properties of
--- CH_P_EVE_01_Blueprint_C (its pak data, build 26123051). Display only: nothing of the game's state is written.
+-- SBHair (mesh, AnimBP class, physics asset, RelativeRotation, RelativeLocation) without SBHair's material overrides,
+-- shown. Her body's AnimBP stays, so she keeps EVE's moves. Mesh_Face, SBHair, SBPonytail and SBPonytailShort are
+-- object properties of CH_P_EVE_01_Blueprint_C (its pak data, build 26123051). Display only: nothing of the game's
+-- state is written.
 -- Before the first change, EVE's look (body and face paths, the body's physics asset override, its material
 -- overrides, the hidden state of each hair component and of Mesh_Face, SBHair's mesh, AnimBP class, physics asset override,
--- RelativeRotation and RelativeLocation) is kept with the id in coop-character.txt (link.store), so coop character
--- off, coop off and a Lua reload give it back. The file's id goes on again at the first tick with EVE in the world.
+-- RelativeRotation, RelativeLocation and material overrides) is kept with the id in coop-character.txt (link.store),
+-- so coop character off, coop off and a Lua reload give it back. The file's id goes on again at the first tick with EVE
+-- in the world.
 -- The tick (250 ms, main/pass.lua):
 -- a new EVE (a map load, a respawn) gets the character again. A cutscene (the status line's theater= field other than
 -- none or fault) gives EVE's look back; the character returns after it. A body the game puts on sends her aside, logged
@@ -66,31 +68,6 @@ local function class_of(path)
     if c then return c end
     load(path:sub(1,-3))
     return valid(StaticFindObject(path)) or load(path)
-end
--- SBHair's look: {mesh=, anim=, physics= (paths, '' for none), rotation={Pitch=, Yaw=, Roll=}, location={X=, Y=, Z=}}.
-local function read_hair(c)
-    local anim,physics=valid(c.AnimClass),valid(c.PhysicsAssetOverride)
-    local r,l=U.value_of(c.RelativeRotation),U.value_of(c.RelativeLocation)
-    return {mesh=mesh_path(c) or '',anim=anim and path_of(anim) or '',physics=physics and path_of(physics) or '',
-        rotation=r and {Pitch=r.Pitch,Yaw=r.Yaw,Roll=r.Roll} or nil,location=l and {X=l.X,Y=l.Y,Z=l.Z} or nil}
-end
-local function is_roster_hair(path)
-    for _,id in ipairs(Roster.list) do
-        local h=Roster.get(id).hair
-        if h and h.mesh==path then return true end
-    end
-    return false
-end
--- SBHair's kept look h back, only while it wears a roster row's hair: a hair the game put on since stays. Raises when
--- a call fails or a kept asset does not load. SetPhysicsAsset(nil) clears the override, SetAnimClass(nil) the class.
-local function hair_back(c,h)
-    if not (c and h and is_roster_hair(mesh_path(c))) then return end
-    c:SetSkeletalMesh(h.mesh~='' and assert(load(h.mesh),name_of(h.mesh)..' cannot be loaded') or nil,true)
-    c:SetAnimClass(h.anim~='' and assert(class_of(h.anim),name_of(h.anim)..' cannot be loaded') or nil)
-    c:SetPhysicsAsset(load(h.physics),true)
-    if h.rotation then c:K2_SetRelativeRotation(h.rotation,false,{},false) end
-    -- USceneComponent.K2_SetRelativeLocation (name 0x146648868, build 26123051), as closet/ui/lights.lua calls it.
-    if h.location then c:K2_SetRelativeLocation(h.location,false,{},false) end
 end
 -- EVE's components ({body=, face=, hairs={<name>=<component>}}), or nil with no EVE in the world.
 local function parts()
@@ -176,6 +153,35 @@ local function put_back(c,mats)
             if m then c:SetMaterial(rec.slot,m) end
         end
     end
+end
+-- SBHair's look: {mesh=, anim=, physics= (paths, '' for none), rotation={Pitch=, Yaw=, Roll=}, location={X=, Y=, Z=},
+-- mats= (snapshot of its material overrides)}.
+local function read_hair(c)
+    local anim,physics=valid(c.AnimClass),valid(c.PhysicsAssetOverride)
+    local r,l=U.value_of(c.RelativeRotation),U.value_of(c.RelativeLocation)
+    return {mesh=mesh_path(c) or '',anim=anim and path_of(anim) or '',physics=physics and path_of(physics) or '',
+        rotation=r and {Pitch=r.Pitch,Yaw=r.Yaw,Roll=r.Roll} or nil,location=l and {X=l.X,Y=l.Y,Z=l.Z} or nil,
+        mats=snapshot(c)}
+end
+local function is_roster_hair(path)
+    for _,id in ipairs(Roster.list) do
+        local h=Roster.get(id).hair
+        if h and h.mesh==path then return true end
+    end
+    return false
+end
+-- SBHair's kept look h back, only while it wears a roster row's hair: a hair the game put on since stays. Raises when
+-- a call fails or a kept asset does not load. SetPhysicsAsset(nil) clears the override, SetAnimClass(nil) the class.
+local function hair_back(c,h)
+    if not (c and h and is_roster_hair(mesh_path(c))) then return end
+    c:SetSkeletalMesh(h.mesh~='' and assert(load(h.mesh),name_of(h.mesh)..' cannot be loaded') or nil,true)
+    c:SetAnimClass(h.anim~='' and assert(class_of(h.anim),name_of(h.anim)..' cannot be loaded') or nil)
+    c:SetPhysicsAsset(load(h.physics),true)
+    if h.rotation then c:K2_SetRelativeRotation(h.rotation,false,{},false) end
+    -- USceneComponent.K2_SetRelativeLocation (name 0x146648868, build 26123051), as closet/ui/lights.lua calls it.
+    if h.location then c:K2_SetRelativeLocation(h.location,false,{},false) end
+    for _,slot in ipairs(overrides(c)) do c:SetMaterial(slot,nil) end
+    put_back(c,h.mats) -- EVE's hair materials as the game had made them.
 end
 -- The same loads, reads and material writes for SB's menu stage (characters/stage.lua).
 Wear.load,Wear.class_of,Wear.read_hair,Wear.snapshot,Wear.put_back=load,class_of,read_hair,snapshot,put_back
@@ -283,7 +289,8 @@ end
 -- coop-character.txt: the id, EVE's body path, face path, physics asset path ('' for none) and one 0 or 1 per hair
 -- component in Wear.HAIRS order (1: hidden), 'mix' or '', then SBHair's kept mesh, AnimBP class, physics asset,
 -- rotation (Pitch,Yaw,Roll) and location (X,Y,Z), all '' for a row without hair, then the body's kept material
--- overrides (mats_text), then 1 when Mesh_Face was hidden, tab-separated.
+-- overrides (mats_text), then 1 when Mesh_Face was hidden, then SBHair's kept material overrides (mats_text, '' for a
+-- row without hair), tab-separated.
 function Wear.new(o)
     local log=o.log
     local store=o.store or {save=function() return true end,load=function() end,clear=function() end}
@@ -313,6 +320,7 @@ function Wear.new(o)
         end
         f[12]=Wear.mats_text(k.mats)
         f[13]=k.face_hidden and '1' or ''
+        f[14]=h and Wear.mats_text(h.mats) or ''
         return table.concat(f,'\t')
     end
     -- The file's id and kept look, once a Lua load.
@@ -336,7 +344,7 @@ function Wear.new(o)
             local x,y,z=(f[11] or ''):match('^([^,]+),([^,]+),([^,]+)$')
             kept.hair={mesh=f[7],anim=f[8] or '',physics=f[9] or '',rotation=pitch
                 and {Pitch=tonumber(pitch),Yaw=tonumber(yaw),Roll=tonumber(roll)} or nil,
-                location=x and {X=tonumber(x),Y=tonumber(y),Z=tonumber(z)} or nil}
+                location=x and {X=tonumber(x),Y=tonumber(y),Z=tonumber(z)} or nil,mats=Wear.mats_of(f[14])}
         end
         log('coop-character.txt: '..choice..' goes on again once EVE is in the world')
     end
@@ -405,6 +413,13 @@ function Wear.new(o)
             local c=p.hairs[HAIR]
             if row.hair then
                 c:SetSkeletalMesh(a.hair,true)
+                -- The row's hair in its own materials. The game dresses SBHair as each part (ASBCharacter::SetMeshInfo
+                -- 0x1420c0ba0: OverrideMaterials at +0x538 emptied at 0x1420c12ec, the mesh set through vtable +0x910
+                -- at 0x1420c1309, then vtable +0x5a0 for each slot of the mesh at 0x1420c1818; in vtable 0x145c7cfa0,
+                -- the menu stage's, that slot is FUN_1440e9210: a dynamic instance of the slot's material). Seen in game
+                -- on 2026-12-05: SetSkeletalMesh keeps the overrides, so the row's hair showed EVE's hair material on
+                -- its own layout (EVE's colour, strands missing). Build 26123051.
+                for _,slot in ipairs(overrides(c)) do c:SetMaterial(slot,nil) end
                 c:SetAnimClass(a.anim)
                 c:SetPhysicsAsset(a.hair_physics,true) -- nil: none, as the row's hair has.
                 c:K2_SetRelativeRotation(row.hair.rotation,false,{},false)
