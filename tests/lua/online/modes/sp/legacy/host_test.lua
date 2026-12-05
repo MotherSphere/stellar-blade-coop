@@ -237,21 +237,23 @@ news[#news][2]({})
 IsInGameThread=nil
 assert(got==1,'a new object on the game thread reached SP '..got..' times')
 
--- l. SP's zone events pass RL_ZONE.allowed before the one guarded call (matchmaking_scan_test): kinds 0, 2 and 13 on
--- SP's RL rows, 2 on the game's heal row, 32 on an arena's finish row. Kind 22 and the matchmaking kinds never fire;
--- a refused kind logs one line.
+-- l. SP's zone events pass RL_ZONE.allowed before the one guarded call (matchmaking_scan_test): kind 2 on the effect
+-- rows SP's scripts name and the game's heal row, 13 on SP's refill and LP rows, 32 on an arena's finish row. Kind 0,
+-- kind 22, the matchmaking kinds and any other RL row never fire. A refused kind logs one line.
 local fired={}
 local lib={IsValid=function() return true end,GetAddress=function() return nil end,
     CreateSBZoneEvent=function(_,kind,name) fired[#fired+1]=kind..' '..tostring(name) end}
 env.RL_SFO_ORIG=function(path) if path=='/Script/SB.Default__SBBlueprintLibrary' then return lib end end
 env.rlQuiesced,env.rlLoadInProgress=false,false
-local want={{0,'RL_SPLIT_01_E_CharS_001'},{0,'RL3_TACHY_E_CharS_001'},{2,'SE_10_E_ActorEff_011'},{2,'RL_HZ_E_Hurt05'},
-    {13,'RL_ItemA_Refill_001'},{32,'NK_Boss_Scarlet_ZoneE_011'}}
+local want={{2,'SE_10_E_ActorEff_011'},{2,'RL_HZ_E_Hurt05'},{2,'RL_MX_P_002'},{2,'RL_MX_M_082'},{2,'RL_AE_KillMobs'},
+    {2,'RL_TA_Tag'},{13,'RL_ItemA_Refill_001'},{13,'RL_ZE_Refill_012'},{13,'RL_ItemA_LP_omega_a'},
+    {32,'NK_Boss_Scarlet_ZoneE_011'}}
 for _,e in ipairs(want) do assert(env.rlRunZoneEvent(e[1],e[2])==true,e[1]..' '..e[2]..' not sent') end
 local said=#printed
 for _,e in ipairs({{22,'RL_Phase_001'},{22,'RL2_PB1_Gigas'},{15,'MultiplayTest_ZoneE_059'},{16,'RL_Phase_001'},
     {19,'RL_Phase_001'},{2,'MultiplayTest_ZoneE_059'},{32,'RL_Phase_001'},{13,'SE_10_E_ActorEff_011'},{0,'RLX_Foo'},
-    {0,nil}}) do
+    {0,nil},{0,'RL_SPLIT_01_E_CharS_001'},{0,'RL3_TACHY_E_CharS_001'},{2,'RL_MX_P_001'},{2,'RL_MX_P_999'},
+    {2,'RL_AE_RavenPhase2'},{2,'RL_ZE_StartWaves'},{13,'RL_ItemA_LP_x'},{13,'RL_ItemA_Refill_013'},{2,'RL_ItemA_Refill_001'}}) do
     assert(env.rlRunZoneEvent(e[1],e[2])==false,e[1]..' '..tostring(e[2])..' was not refused')
 end
 assert(#fired==#want,'fired: '..table.concat(fired,', '))

@@ -2406,18 +2406,36 @@ function rlQuiesce(why)
     log("QUIESCE: no more mod zone events (" .. tostring(why) .. ")")
 end
 -- (SBO port) the zone events SBO lets SP fire (matchmaking_scan_test; ESBZoneEventType and RunEvent read in Ghidra on
--- 26123051): kind 0 Spawn, 2 AttachActorEffect and 13 ItemAction on SP's own rows (RL_ or RL<n>_), kind 2 also on the
--- game's heal row SE_10_E_ActorEff_011, kind 32 FinishBossChallenge on the six arenas' finish rows. Kind 22
--- ZonePhaseEvent (SP's wave and boss phases) runs further zone events through RunEvent, so SBO refuses it: SP's runs
--- cannot start a wave phase from script or reach their boss waves (wave 10, wave 20, a raid's final boss) in SBO.
+-- 26123051, the rows read in SP's installed pak): kind 2 AttachActorEffect on the effect rows SP's scripts name and on
+-- the game's heal row SE_10_E_ActorEff_011, kind 13 ItemAction on SP's refill and LP rows, kind 32 FinishBossChallenge
+-- on the six arenas' finish rows. No other row. Kind 0 Spawn is refused: SP's spawn rows chain actor events (the
+-- starter's EventOnDead runs RL<n>_ZE_StartWaves, a ZonePhaseEvent). Kind 22 ZonePhaseEvent is refused: it runs further
+-- zone events through RunEvent. SP's runs therefore spawn no split, Tachy or starter enemy, cannot start a wave phase
+-- from script and cannot reach their boss waves (wave 10, wave 20, a raid's final boss) in SBO.
 RL_ZONE = { said = {}, FINISH = { Xion_Boss_Mann_ZoneE_008 = true, WLB_Boss_Behemoth_ZoneE_003 = true,
     ME_Boss_Sawshark_ZoneE_008 = true, SE_Boss_Crawler_E_ZoneWarp_001 = true, Nest_Boss_ExoSuit_ZoneE_010 = true,
-    NK_Boss_Scarlet_ZoneE_011 = true } }
+    NK_Boss_Scarlet_ZoneE_011 = true }, ROWS = { [2] = { SE_10_E_ActorEff_011 = true }, [13] = {} } }
+for r in ("RL_AE_Dmg10 RL_AE_KillMobs RL_AE_NoRevive RL_AE_Recover RL_HZ_E_Hurt05 RL_HZ_E_Hurt10 RL_HZ_E_Hurt20 RL_HZ_E_Slow "
+    .. "RL_HZ_E_Stun RL_HZ_M_Stun RL_TA_Tag RL_TA_Detect RL_MX_M_028 RL_MX_M_029 RL_MX_M_066 RL_MX_M_082"):gmatch("%S+") do
+    RL_ZONE.ROWS[2][r] = true
+end
+for n in ("002 003 004 005 006 007 008 009 010 011 012 013 014 015 016 017 018 019 020 021 022 023 024 025 026 027 030 "
+    .. "031 032 033 034 036 037 038 039 040 041 042 043 044 045 046 047 048 049 051 052 053 054 055 056 057 059 060 061 "
+    .. "062 063 064 065 067 069 071 072 073 074 075 076 077 078 079 080 081"):gmatch("%d+") do
+    RL_ZONE.ROWS[2]["RL_MX_P_" .. n] = true
+end
+for i = 1, 12 do
+    RL_ZONE.ROWS[13][string.format("RL_ItemA_Refill_%03d", i)] = true
+    RL_ZONE.ROWS[13][string.format("RL_ZE_Refill_%03d", i)] = true
+end
+for id in ("d1_a d1_b win_a fail_a d2_a d2_b win_b fail_b d3_a d3_b sub_a d4_a d4_b sub_b final_a d5_a d5_b final_b d5_c "
+    .. "omega_a"):gmatch("%S+") do
+    RL_ZONE.ROWS[13]["RL_ItemA_LP_" .. id] = true
+end
 function RL_ZONE.allowed(kind, name)
     if type(name) ~= "string" then return false end
     if kind == 32 then return RL_ZONE.FINISH[name] == true end
-    if name == "SE_10_E_ActorEff_011" then return kind == 2 end
-    return (kind == 0 or kind == 2 or kind == 13) and name:match("^RL%d?_") ~= nil
+    return RL_ZONE.ROWS[kind] ~= nil and RL_ZONE.ROWS[kind][name] == true
 end
 local ZE_ATTACH_EFFECT = 2
 local function runZoneEvent(zeType, alias)
@@ -2441,7 +2459,7 @@ local function runZoneEvent(zeType, alias)
     if not RL_ZONE.allowed(zeType, alias) then   -- (SBO port) a refused kind or row: one log line per kind
         if not RL_ZONE.said[tostring(zeType)] then
             RL_ZONE.said[tostring(zeType)] = true
-            log("zone event kind " .. tostring(zeType) .. " (" .. tostring(alias) .. ") refused in SBO: SP's feature that fires it is off" .. (zeType == 22 and " (wave and boss phases: SP runs cannot reach their boss waves)" or ""))
+            log("zone event kind " .. tostring(zeType) .. " (" .. tostring(alias) .. ") refused in SBO: SP's feature that fires it is off" .. (zeType == 22 and " (wave and boss phases: SP runs cannot reach their boss waves)" or zeType == 0 and " (SP's split, Tachy and starter enemies)" or ""))
         end
         return false
     end

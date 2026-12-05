@@ -372,12 +372,14 @@ Ctrl+I hi-res shot only logs a line.
 - `spnet.lua` is not shipped. SP's `dofile` and `require` of it get a stand-in whose net is never available. With SBO
   installed SP's co-op then runs on `sbonet.lua`, whose files SBO's relay carries over the link.
 - A raise while SP loads stops the load there. `UE4SS.log` gets one line with the message.
-- SP's zone events pass `RL_ZONE.allowed` (`tests/tools/matchmaking_scan_test.py` holds the Ghidra proof): kinds 0, 2
-  and 13 on SP's own `RL_`/`RL<n>_` rows, 2 also on the heal row `SE_10_E_ActorEff_011`, 32 on the six arenas' finish
-  rows. Kind 22 (ZonePhaseEvent, SP's own wave and boss phase starts) is refused: it runs further zone events. SP's
-  runs therefore cannot reach their boss waves in SBO (wave 10, wave 20 and a raid's final boss) until kind 22 is
-  proven from SP's phase rows and their chained events. Wave phases started from script are off too. The first refusal
-  of a kind logs one line.
+- SP's zone events pass `RL_ZONE.allowed` (`tests/tools/matchmaking_scan_test.py` holds the Ghidra proof and the
+  check of SP's installed pak): a fixed list of named rows. Kind 2 goes to the 88 effect rows SP's scripts name and to
+  the heal row `SE_10_E_ActorEff_011`. Kind 13 goes to SP's refill and LP rows. Kind 32 goes to the six arenas' finish
+  rows. Any other row is refused. Kind 0 (Spawn) is refused: SP's spawn rows chain actor events (the starter enemy's
+  death starts the waves through a ZonePhaseEvent). Kind 22 (ZonePhaseEvent, SP's own wave and boss phase starts) is
+  refused: it runs further zone events. SP's runs therefore spawn no split, Tachy or starter enemy in SBO. They cannot
+  start a wave phase from script or reach their boss waves (wave 10, wave 20 and a raid's final boss) until kinds 0
+  and 22 are proven. The first refusal of a kind logs one line.
 - SP's UE4SS 1.3 thread gate (`RL_ONELOOP` in `main.lua`) reads `IsInGameThread` as UE4SS gives it. On "Stellar
   Blade UE4SS 1.3" it drops new objects made off the game thread, as with SP alone. SBO UE4SS v4 queues those
   constructions and runs them later on the game thread, so they reach SP.
