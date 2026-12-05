@@ -14,8 +14,9 @@
 -- the show played each tick while our entry is on, a first tick with the stage still entered leaves it, a missing
 -- export logged once. The stage is found again by its name, not by a walk, while it holds that address; a gone stage
 -- is walked for anew; two stages in the player's world refuse; one in another world is passed over. The hook works on
--- its context's stage only. A leave answered off while entered calls o.stuck once. Then the wiring: coop character
--- stage, the hook's M.off_modules check.
+-- its context's stage only. A leave answered off while entered calls o.stuck once. A row with resize=true holds its own
+-- claim on core/skeleton_size.lua while it shows. Once Menu_Loop starts, a camera holds the view until the leave. Then
+-- the wiring: coop character stage, the hook's M.off_modules check.
 package.path='mod/StellarCoop/Scripts/?.lua;'..package.path
 package.loaded.UEHelpers={GetPlayer=function() return nil end}
 FName=function(x) return x end
@@ -601,6 +602,151 @@ w.st.tick()
 assert(w.stuck==1,'The tick finds the stage off while entered')
 w.st.tick()
 assert(w.stuck==1,'Once')
+
+-- Real size on the stage (core/skeleton_size.lua over tests/lua/core/skeleton_fake.lua): a row with resize=true holds
+-- the claim characters.stage while it shows; a row without resize, EVE's entry, close and a stage gone with its map
+-- drop it. The worn row's claim (characters) is another claimant: the bytes stay on while it holds one.
+local Skel=require('core.skeleton_size')
+local fake=dofile('tests/lua/core/skeleton_fake.lua')
+local f=fake()
+local bones_table=Skel.BONES
+Skel.BONES=f.table
+local unscaled=f.modes()
+local function scaled()
+    for i,b in ipairs(f.bones) do
+        if f.picked[i-1] and b.mode~=2 then return false end
+        if not f.picked[i-1] and b.mode~=unscaled[i] then return false end
+    end
+    return true
+end
+local function as_before()
+    for i,b in ipairs(f.bones) do if b.mode~=unscaled[i] then return false end end
+    return true
+end
+local function claims() return table.concat(Skel.claims(),',') end
+w=world()
+for _,id in ipairs({'roxanne','kaya','raven','tachy'}) do LoadAsset(Roster.get(id).body).Skeleton=f.skeleton end
+assert(w.Stage.WHO=='characters.stage')
+-- Raven worn (no resize: nothing claims), then the stage shows Raven, Roxanne, Tachy.
+assert(w.st.show('raven') and claims()=='' and as_before(),'Raven: no claim')
+assert(w.st.show('roxanne') and claims()=='characters.stage' and scaled(),'Roxanne at her size: '..claims())
+assert(w.st.show('kaya') and claims()=='characters.stage' and scaled(),'Kaya: the claim held')
+assert(w.st.show('tachy') and claims()=='' and as_before(),'Tachy: released')
+assert(w.st.show('roxanne') and scaled())
+assert(w.st.show('eve') and claims()=='' and as_before(),"EVE's entry: released")
+assert(w.st.show('roxanne') and scaled())
+w.st.close() -- No DLL here: the leave refuses after off.
+assert(claims()=='' and as_before(),'Close: released')
+-- Kaya worn (the wear's claim) while the stage shows Roxanne: the close keeps the bytes for the worn row.
+assert(Skel.claim('characters',f.body))
+assert(w.st.show('roxanne') and claims()=='characters,characters.stage' and scaled())
+assert(w.st.show('tachy') and claims()=='characters' and scaled(),'Tachy on the stage: the worn claim stays')
+assert(w.st.show('roxanne'))
+w.st.close()
+assert(claims()=='characters' and scaled(),'Close: the worn claim stays')
+assert(Skel.release('characters') and claims()=='' and as_before())
+-- The stage goes with its map while Roxanne shows: off drops the claim.
+assert(w.st.show('roxanne') and scaled())
+w.studio.alive=false
+assert(w.st.off() and claims()=='' and as_before(),'The stage gone: released')
+-- A body the claim refuses (not on EVE's skeleton): shown at EVE's scaling, the refusal logged, nothing held.
+w=world()
+local other=fake('/Game/Art/Character/NPC/CH_NPC_Kaya/CH_NPC_Kaya_Skeleton.CH_NPC_Kaya_Skeleton')
+LoadAsset(Roster.get('roxanne').body).Skeleton=other.skeleton
+assert(w.st.show('roxanne') and claims()=='' and as_before())
+assert(w.log[#w.log]:find("roxanne: real size not on: the body is not on EVE's skeleton",1,true),w.log[#w.log])
+Skel.BONES=bones_table
+
+-- The view pin: once Menu_Loop starts, a camera (core/actors.lua's, faked) at the camera manager's view with its FOV
+-- takes the view with blend 0; Menu_Start leaves the view alone. leave gives the view back to the stage with blend 0
+-- before the DLL's leave, then removes the camera. A tick that finds the stage left by SB removes the camera without a
+-- view change when the view is not ours. A refused pin is logged once per entry.
+local actors=package.loaded['core.actors']
+local cams={}
+package.loaded['core.actors']={
+    spawn=function(world,at,rot,look)
+        assert(look.camera==true)
+        local a=obj('/Game/Maps/A/A_P.A_P:PersistentLevel.Actor_'..(#cams+1))
+        local c={actor=a,path=a.path,at=at,rot=rot,world=world,mesh={}}
+        function c.mesh:SetFieldOfView(v) c.fov=v end
+        cams[#cams+1]=c
+        return c
+    end,
+    remove=function(d) d.actor.alive=false; d.removed=true end,
+    same=function(o,p) return o and o.alive and o.path==p and o or nil end}
+local PC_CLASS=obj('/Script/Engine.PlayerController')
+local function controller(w)
+    w.memory['/Script/Engine.PlayerController']=PC_CLASS
+    local pawn=obj('/Game/Maps/A/A_P.A_P:PersistentLevel.EVE')
+    local m=obj('/Game/Maps/A/A_P.A_P:PersistentLevel.PlayerCameraManager')
+    function m:GetCameraLocation() return {X=10,Y=20,Z=530} end
+    function m:GetCameraRotation() return {Pitch=-2,Yaw=177,Roll=0} end
+    function m:GetFOVAngle() return 37.5 end
+    local pc=obj('/Game/Maps/A/A_P.A_P:PersistentLevel.PlayerController')
+    pc.class,pc.PlayerCameraManager,pc.view,pc.views=PC_CLASS,m,w.studio,{}
+    function pc:GetViewTarget() return self.view end
+    function pc:K2_GetPawn() return pawn end
+    function pc:SetViewTargetWithBlend(t,blend,fn,exp,lock)
+        assert(blend==0 and fn==0 and exp==0 and lock==false)
+        self.view=t
+        self.views[#self.views+1]=t.path
+    end
+    package.loaded.UEHelpers.GetPlayerController=function() return pc end
+    return pc
+end
+w=world()
+s=shows(w.studio)
+d=dll(w)
+local pc=controller(w)
+d.answer.enter,d.answer.state=1,1
+w.st.tick()
+assert(w.st.enter())
+w.st.tick()
+assert(#s.played==1 and #cams==0 and pc.view==w.studio,'Menu_Start: the view stays on the stage')
+s.playing={}
+w.st.tick()
+assert(#s.played==2 and #cams==1,'Menu_Loop played: one camera')
+local cam=cams[1]
+assert(cam.at.X==10 and cam.at.Y==20 and cam.at.Z==530 and cam.rot.Pitch==-2 and cam.rot.Yaw==177 and cam.fov==37.5)
+assert(pc.view==cam.actor and #pc.views==1,'The view on our camera')
+s.playing={}
+w.st.tick(); w.st.tick()
+assert(#cams==1 and pc.view==cam.actor and #s.played==2,'Held: no new camera, no new show')
+d.calls={}
+assert(w.st.close())
+assert(pc.view==w.studio and pc.views[2]==w.studio.path and cam.removed,'Leave: the stage has the view back')
+assert(d.calls[#d.calls]=='leave','The DLL leave after the view went back')
+-- SB's own exit while pinned (the DLL answers leaving): the finalizer has the view; the camera only goes.
+w=world()
+s=shows(w.studio)
+d=dll(w)
+pc=controller(w)
+cams={}
+d.answer.enter,d.answer.state=1,1
+s.playing.Menu_Loop=true
+w.st.tick()
+assert(w.st.enter())
+w.st.tick()
+assert(#cams==1 and pc.view==cams[1].actor,'Menu_Loop seen playing: pinned')
+pc.view=pc:K2_GetPawn() -- SB's finalizer set its LastViewTarget.
+d.answer.state=6
+w.st.tick()
+assert(cams[1].removed and pc.view.path:find('EVE',1,true) and #pc.views==1,'SB moved the view: not taken')
+-- A pin refused (no controller): logged once on that entry, the show goes on.
+w=world()
+s=shows(w.studio)
+d=dll(w)
+package.loaded.UEHelpers.GetPlayerController=function() return nil end
+cams={}
+d.answer.enter,d.answer.state=1,1
+w.st.tick()
+assert(w.st.enter())
+w.st.tick(); s.playing={}; w.st.tick(); s.playing={}; w.st.tick()
+said=0
+for _,l in ipairs(w.log) do if l:find('view not pinned',1,true) then said=said+1 end end
+assert(said==1 and #cams==0,'One refusal line')
+package.loaded.UEHelpers.GetPlayerController=nil
+package.loaded['core.actors']=actors
 
 -- The wiring: coop character stage <id>|eve|off reaches the stage; the hook checks M.off_modules first.
 w=world()
