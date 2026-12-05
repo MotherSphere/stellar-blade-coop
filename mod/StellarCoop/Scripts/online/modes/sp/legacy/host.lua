@@ -113,9 +113,12 @@ function Host.start(o)
     legacy.env=env
     legacy.frame=function()
         if off() then return end
-        for i=#loops,1,-1 do
-            if loops[i]()==true then table.remove(loops,i) end
+        -- In the order they were added, as in UE4SS. A loop added during the pass first runs at the next frame().
+        local stop={}
+        for i=1,#loops do
+            if loops[i]()==true then stop[#stop+1]=i end
         end
+        for j=#stop,1,-1 do table.remove(loops,stop[j]) end
     end
     -- A raise stops the load there: what SP registered before it stays, behind the guard, as with SP on its own.
     local ok,e=pcall(copy,'main')

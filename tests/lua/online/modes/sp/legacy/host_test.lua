@@ -213,5 +213,13 @@ local bom,bom_said=start(bom_folder)
 assert(bom.loaded==false and #bom_said==1 and bom_said[1]:find('RoguelikeMode : 0',1,true),
     'loaded with a BOM before RoguelikeMode : 1: '..table.concat(bom_said,' | '))
 
+-- j. SP's loops run in the order they were added, as in UE4SS; one that returns true stops.
+local order={}
+env.LoopInGameThreadAfterFrames(1,function() order[#order+1]='a' return true end)
+env.LoopInGameThreadAfterFrames(1,function() order[#order+1]='b' end)
+legacy.frame()
+legacy.frame()
+assert(table.concat(order,' ')=='a b b','loops ran as '..table.concat(order,' '))
+
 io.open,loadfile,math.randomseed=io_open,lua_loadfile,randomseed
 say('online.modes.sp.legacy.host_test ok')
