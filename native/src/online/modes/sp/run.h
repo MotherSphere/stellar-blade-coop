@@ -59,6 +59,7 @@
 #include "game/sbo.h"    // ReloadWatch
 #include "game/slot.h"   // kSlots
 #include "game/travel.h" // kInGame, kPlaying
+#include "online/modes/sp/xion/clerk.h" // The SP clerk's choice list: run_game.inc and run_worker.inc swap it.
 
 namespace coop::sprun {
 

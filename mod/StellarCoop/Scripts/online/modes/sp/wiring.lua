@@ -15,8 +15,10 @@
 -- world.raids.
 -- The waiting notice (ui/notice.lua) is a line on the screen's right edge in a solo run while we host with no one linked.
 -- The party export (sp_party): the player count (a fake one from coop sp players), the run's phase and SP's wave file.
+-- The SP clerk (xion/clerk.lua): a Xion guard at SBO Xion's vending kiosk whose choices open SP's page on its tier or
+-- shop rows or world.raids' page (its raid_page export) on its raid rows. Ticked after SP's relay, after coop off too.
 return {
-uses={'online.modes.nightop','online.lobby'},
+uses={'online.modes.nightop','online.lobby','world.raids'},
 exports={'sp','sp_page','sp_spots','sp_world','sp_raid','sp_party'},
 new=function(M)
 local print=M.print
@@ -129,6 +131,41 @@ M.sp_raid={list=economy.raids,points=economy.points,keys=economy.ledger_keys,pay
 -- all-down on the host (the head's fail=alldown), revived() online.group's teammate revive of us (the head's rev=<k>).
 M.sp_party={n=M.sp.n,in_run=function() return run.state().phase=='run' end,wave=M.sp.wave,party=run.party,
     all_down=M.sp.all_down,revived=M.sp.revived}
-return require('online.modes.sp.commands').new({sp=M.sp,economy=economy,run=run})
+-- The SP clerk, logging [SP] lines: each 250 ms after the relay's pass (main/pass.lua ticks M.sp), after coop off too.
+local Clerk=require('online.modes.sp.xion.clerk')
+local raid_page=require('main.loader').get(M,'world.raids','raid_page')
+local open=function(page,rows)
+    local ok,why,shown,en=M.menu.toggle(nil,page,function(row) return row.id~=nil and row.id:match(rows)~=nil end)
+    if why then M.report(ok,why); M.say(shown or why,en) end
+end
+local clerk=Clerk.new({
+    game=Clerk.game(log),
+    watcher=require('core.picks').watcher({log=log,paused=function() return M.kit~=nil and M.kit.paused(true) end}),
+    log=log,
+    status=function() return M.link and M.link.status() end,
+    ask=function(line) return M.ask(line)() end,
+    me=require('core.where').me,
+    installed=economy.installed,
+    words=M.words,
+    -- The spots' rows (xion/spots.lua) and the raid kiosk's (world/raids/kiosk.lua's raid rows).
+    open=function(kind)
+        if kind=='raid' then
+            local page=raid_page()
+            if not page then return log('clerk: raid page: world.raids is off until the mod reloads') end
+            return open(page,'^raid%d')
+        end
+        open(M.sp_page,require('online.modes.sp.xion.spots').LIST[kind=='sp' and 1 or 2].rows)
+    end,
+    paused=function() return M.kit~=nil and M.kit.paused(true) end,
+    off=function() return M.off end,
+    clock=os.clock,
+})
+local relay_tick=M.sp.tick
+M.sp.tick=function()
+    local ok,e=pcall(relay_tick) -- The clerk ticks even when the relay raises; the error still reaches M.guarded.
+    clerk.tick()
+    if not ok then error(e,0) end
+end
+return require('online.modes.sp.commands').new({sp=M.sp,economy=economy,run=run,clerk=clerk})
 end,
 }

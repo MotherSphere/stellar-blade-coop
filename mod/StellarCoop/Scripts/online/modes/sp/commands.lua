@@ -1,13 +1,14 @@
 -- Copyright (C) 2026 MotherSphere and the Stellar Blade Online contributors
 -- SPDX-License-Identifier: LicenseRef-SBO-1.0-or-later
 -- SBO License 1.0 or later, in LICENSE and at github.com/MotherSphere/stellar-blade-coop; NOTICE adds a permission.
--- coop sp: status, host, join, leave, invite, start <tier>, back, players <1-4|off>, seeds, shop, buy <n|id>, pay.
+-- coop sp: status, host, join, leave, invite, start <tier>, back, players <1-4|off>, seeds, shop, buy <n|id>, pay,
+-- clerk [status|here|go].
 -- online/modes/sp/wiring.lua builds it with new(o) at each Lua load.
 -- o: sp (online/modes/sp/coop.lua's: start picks solo or host), economy (online/modes/sp/economy/economy.lua's), run
--- (online/modes/sp/run/run.lua's).
+-- (online/modes/sp/run/run.lua's), clerk (online/modes/sp/xion/clerk.lua's: status and here, the in-game checks).
 local Commands={}
 local USE='Use: coop sp [status|host [public|friends|invitation|closed]|join|leave|invite|start <tier>|back|players <1-4|off>|seeds|shop|'
-    ..'buy <n|id>|pay]'
+    ..'buy <n|id>|pay|clerk [status|here|go]]'
 local WHO={public=true,friends=true,invitation=true,closed=true}
 function Commands.new(o)
     local self={}
@@ -52,6 +53,9 @@ function Commands.new(o)
             if extra~=nil then return false,USE end
             return o.economy[sub]()
         end
+        if sub=='clerk' and (extra==nil or extra=='status') then return o.clerk.status() end
+        if sub=='clerk' and extra=='here' then return o.clerk.here() end
+        if sub=='clerk' and extra=='go' then return o.clerk.go() end
         if sub=='buy' then
             local n=math.tointeger(tonumber(extra))
             if n and n>=1 then return o.economy.buy(n) end

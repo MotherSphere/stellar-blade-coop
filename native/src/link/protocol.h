@@ -1167,7 +1167,8 @@ inline std::string masked(std::string_view text) {
 // in the log), "sprun start <tier 1-6> <stage word>" (SB's save, then SB's stage entry for the stage whose key text is
 // that word: 1 to kMaxStage letters, digits or underscores, read by Lua from SP's catalogue) and "sprun back" (SB's
 // reload of the co-op slot from a run or from a type-5 zone, SBO Xion), "sprun party <1 to 2^32-1>" (our SP run's
-// party id, FNV-1a 32 of its run id: link/core.h's set_party()) and "sprun party off". For world tiers
+// party id, FNV-1a 32 of its run id: link/core.h's set_party()) and "sprun party off". For the SP clerk's choice list
+// (online/modes/sp/xion/clerk.h) "spclerk on" and "spclerk off" (Command::sprun 5 and 6). For world tiers
 // (fight/tiers/tiers.h) "tiers on", "tiers off", "tiers set <1-6> <hp> <atk> <e1> <e2> <e3>" (rates 0 to 10 as
 // millionths() reads them, EffectTable ids 0 to 2^31-1) and the test word "tiers force <0-4>". For raid bosses
 // (world/raids/raid.h) "raid spawn" with its ten fields and "raid drop". For Enemy scaling (fight/scaling/scaling.h)
@@ -1337,7 +1338,8 @@ struct Request {
   bool spot = false;            // travel spot: SB's position warp to at, no camp.
   Spot at{};                    // travel spot, sboxion enter: the place in whole centimetres and the yaw in whole
                                 // degrees.
-  uint8_t sprun = 0;            // sprun: 1 list, 2 start (number: the tier), 3 back, 4 party (number: the id, 0 off).
+  uint8_t sprun = 0;            // sprun: 1 list, 2 start (number: the tier), 3 back, 4 party (number: the id, 0 off),
+                                // 5 spclerk on, 6 spclerk off.
   std::string stage;            // sprun start: the stage word.
   uint8_t tiers = 0;            // tiers: 1 on, 2 off, 3 set (number: the line), 4 force (number: 0-4).
   std::array<uint32_t, 2> rate{}; // tiers set: hp and atk in millionths.
@@ -1832,6 +1834,8 @@ inline Request parse_request(std::string text) {
     uint64_t id = 0;
     if (split(text, w, 3, nullptr) && number(w[2], id) && id && id <= UINT32_MAX)
       r.command = Command::sprun, r.sprun = 4, r.number = static_cast<uint32_t>(id);
+  } else if (text == "spclerk on" || text == "spclerk off") {
+    r.command = Command::sprun, r.sprun = text.size() == 10 ? 5 : 6;
   } else if (text.rfind("sprun start ", 0) == 0) {
     std::string w[4];
     uint64_t tier = 0;

@@ -46,7 +46,8 @@ function Paint.new(o)
     local found={}   -- by address: actors of the last scan still to paint
     local failed={}  -- by address: an engine call raised; no retry until it leaves the list
     local said={}    -- classes whose error was logged
-    local next_scan,cursor,slow_at=-math.huge,0,-math.huge
+    local shown={}   -- classes whose first colour was logged
+    local next_scan,cursor,slow_at,miss_at=-math.huge,0,-math.huge,-math.huge
 
     local function class_of(actor)
         local ok,name=pcall(function() return actor:GetClass():GetFName():ToString() end)
@@ -96,7 +97,14 @@ function Paint.new(o)
             r.mid=m and U.address(m)
         end)
         found[address]=nil
-        if ok then return end
+        if ok then
+            local class=class_of(actor)
+            if not shown[class] then
+                shown[class]=true
+                o.log('world tiers: '..class..' coloured (tier '..mark.tier..')')
+            end
+            return
+        end
         failed[address]=true
         local class=class_of(actor)
         if not said[class] then
@@ -149,10 +157,13 @@ function Paint.new(o)
             local ctx=o.ctx()
             local ok,actors=pcall(U.actors_of,U.find('/Script/SB.SBCharacter'),'SBCharacter',ctx)
             found={}
+            local seen,matched=0,0
             for _,actor in ipairs(ok and ctx and actors or {}) do
+                seen=seen+1
                 local address=U.address(actor)
                 local m=listed[address]
                 if m and not failed[address] and not records[address] then
+                    matched=matched+1
                     if painted<Paint.PER_PASS then
                         paint(address,actor,m)
                         painted=painted+1
@@ -160,6 +171,11 @@ function Paint.new(o)
                         found[address]=actor
                     end
                 end
+            end
+            if matched==0 and now-miss_at>=60 then
+                miss_at=now
+                o.log(string.format('paint: a scan of %d SBCharacters matched none of the %d listed (%s)',seen,#list,
+                    ok and (ctx and 'scanned' or 'no world') or tostring(actors)))
             end
         end
         -- Round robin over the records, PER_PASS a pass.
