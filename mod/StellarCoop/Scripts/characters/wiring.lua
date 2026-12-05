@@ -24,7 +24,10 @@
 -- realm (online.mmo's realm.look) at its first tick, then at each change.
 -- A refused open says one of ui/text's characters.creator notices (notice): no_stage when the map has no menu stage,
 -- busy when the stage is taken, later for every other reason. The arrival says only no_stage. The English reason
--- stays in the log.
+-- stays in the log. An open from the Online page that finds the stage busy is asked again at each characters tick for
+-- Stage.WAIT s before it says busy: SB's menu close FUN_141f89760 calls SB's leave wrapper FUN_1422aa2a0 (call at
+-- 0x141f89abd), so the stage is at state 1 until the studio's next Tick runs its finalizer FUN_1424c6880 (build
+-- 26123051, characters/stage.lua and native/src/characters/stage.h).
 local Roster=require('characters.roster')
 local Stage=require('characters.stage')
 local made={} -- new's stage and front, for the build step.
@@ -128,6 +131,7 @@ if M.characters then
     function M.characters.tick()
         M.guarded('characters wear',tick)
         M.guarded('characters stage',stage.tick)
+        if made.retry then M.guarded('characters creator open',made.retry) end
         if M.character_creator then M.guarded('characters creator',M.character_creator.tick) end
         if arrival then M.guarded('characters arrival',arrival.tick) end
         local realm=require('main.loader').get(M,'online.mmo','realm')()
@@ -190,21 +194,31 @@ creator=function(M,Ui)
         enter=function() stage.tick(); return stage.enter() end,
         signed=function() return signed(M.link.status()) end,steam=function() return M.link.me() end,
         stored=function() return store.load() end})
+    -- The Online page's open: the creator on its Character tab. A busy stage is asked again from the tick (made.retry)
+    -- until os.clock() passes waiting; any other refusal, or busy past it, says its notice on screen.
+    local waiting
+    local function open_from_page()
+        local ok,why=M.character_creator.open(2)
+        if ok then waiting,made.retry=nil,nil return end
+        if why==Stage.BUSY then
+            local t=os.clock()
+            if not waiting then
+                waiting=t+Stage.WAIT
+                log('creator: the menu stage is busy: asked again for '..Stage.WAIT..' s')
+            end
+            if t<waiting then made.retry=open_from_page return end
+        end
+        waiting,made.retry=nil,nil
+        log('creator: not opened from the Online page: '..tostring(why))
+        tell(M,notice(why))
+    end
     -- The Online page's Characters block (main/input.lua lists it): the stored pick's name, EVE when none is stored.
-    -- Its press answers a function that ui/kit/online_page.lua runs once SB's menu closed: the creator on its
-    -- Character tab. A refused open says its notice on screen.
+    -- Its press answers a function that ui/kit/online_page.lua runs once SB's menu closed: open_from_page.
     function M.character_block(w)
         local t=w.characters.creator
         local row=Roster.get(store.load() or '')
         return {id='character',label=t.head,rows={{id='pick',text=t.character,shown=row and row.name or 'EVE',
-            desc=t.change,press=function()
-                return true,nil,function()
-                    local ok,why=M.character_creator.open(2)
-                    if ok then return end
-                    log('creator: not opened from the Online page: '..tostring(why))
-                    tell(M,notice(why))
-                end
-            end}}}
+            desc=t.change,press=function() return true,nil,open_from_page end}}}
     end
 end,
 },
