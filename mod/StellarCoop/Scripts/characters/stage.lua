@@ -9,39 +9,30 @@
 -- rotation and location), shown. A row without hair leaves EVE's fringe, hidden under hide_hair, as Mesh_Ponytail.
 -- Mesh_Acc1, Mesh_Acc2 and Mesh_Weapon stay as SB set them, as wear.lua leaves EVE's accessories and sword alone.
 -- Hiding uses SetHiddenInGame, which SB's shows (SetVisibility on the EVE tag) do not undo.
--- A row's swap and each show start make the body's bodies below the head kinematic (Stage.HEAD); off resets them.
--- The creator's warm-up (warm) loads the rows' assets one a tick, so a swap finds them loaded.
 -- Before the first row each component's mesh, AnimBP class, physics asset, materials, rotation, location and hidden
 -- state are kept. EVE's entry and off write a kept value back on each field that still holds what the swap put: a
 -- value SB wrote since stays. Nothing is kept on disk: a Lua reload leaves the row until SB rebuilds the stage EVE.
--- The stage body is on the skeleton the worn EVE shares (CH_P_EVE_01_Skeleton). A row with resize=true holds its own
--- claim on core/skeleton_size.lua (Stage.WHO) while it shows, so it shows at its own size whatever row the pawn wears.
--- A row without resize, EVE's entry, a failed swap, off and a new stage drop that claim. The worn row's claim
--- (characters/size.lua's) is another claimant: the bytes stay on while either holds one.
+-- It never calls characters/size.lua, whose retarget bytes are on the skeleton the worn EVE shares: the stage body
+-- shows the row at the scaling of the row worn on the pawn.
 -- SB rebuilds the stage EVE from her equipment in FUN_141cab890 (build 26123051), which ends with the Blueprint event
 -- NotifyBP_SetupTarget. Its post-hook (o.hook, registered by characters/wiring.lua) runs rebuilt: while a row shows,
 -- each field that SB changed is kept anew, then the row goes on again.
 -- The DLL enters and leaves the stage the way SB's menu does (native/src/characters/stage.h): coop_stage_enter,
--- coop_stage_leave, coop_stage_state and coop_stage_dress, each loaded once through o.native. on enters it, close
--- gives EVE's look back on it then leaves it. The DLL's enter hides SB's HUD (and so the SBO entries that are its
--- children: the chat's and gun mode's) and dresses the stage EVE from her equipment as SB's menu open does; its leave
--- shows the HUD again. The dressing fires NotifyBP_SetupTarget, so a row shown before the enter is kept over it and the
--- kept look becomes the dressed one. EVE's entry asks coop_stage_dress again while our entry is on. A leave answered
--- wait is asked again at each tick until the DLL answers otherwise. While our entry is on, each tick plays the menu
--- show (pose). Once Menu_Loop starts, the view is pinned on a fixed framing of the stage (see Stage.VIEW). At its first tick,
--- with the DLL still holding the stage from an earlier Lua load, it leaves: no creator is open in a new Lua load. A leave answered off while our entry was on (the DLL's fault latch) calls o.stuck: SB's
--- own menu, opened and closed, leaves the stage.
+-- coop_stage_leave and coop_stage_state, each loaded once through o.native. on enters it, close gives EVE's look back
+-- on it then leaves it. A leave answered wait is asked again at each tick until the DLL answers otherwise. While our
+-- entry is on, each tick plays the menu show (pose). At its first tick, with the DLL still holding the stage from an
+-- earlier Lua load, it leaves: no creator is open in a new Lua load. A leave answered off while our entry was on
+-- (the DLL's fault latch) calls o.stuck: SB's own menu, opened and closed, leaves the stage.
 -- The stage is kept as data, never as an object: the address and the full name of the last one found. Each call
 -- finds it again by name (StaticFindObject, a hash find while it is in memory) and uses it only at that address. A
 -- name that misses walks the objects (FindAllOf) for the stage in the player's world. Two there refuse: the DLL enters
 -- the one SB's tag finds, which Lua cannot tell apart.
 local U=require('core.unreal')
-local Doro=require('core.actors')
-local Skel=require('core.skeleton_size')
 local Roster=require('characters.roster')
 local Wear=require('characters.wear')
 local valid,text=U.valid,U.text
 local UE=require('UEHelpers')
+local Doro=require('core.actors')
 local Stage={}
 Stage.CLASS='BP_Studio_GameMenu_C'
 -- FUN_141cab890 fires it on the studio its tag finds: the FName at 0x146f7e050 (read at 0x141cac3e9; FUN_1408ff0e0
@@ -63,55 +54,21 @@ local FIELDS={'mesh','anim','physics','mats','rotation','location','hidden'}
 -- IsPlayingShow(FName inShowTag) -> bool (thunk 0x1427be0c0, native FUN_1424c0d10: the tag in the playing map +0x650).
 -- PlayShow(FName inShowTag, SBStudioSequenceParameter inLevelSeqParam {bool bBlendCamera}, bool bSamePlayThenStop)
 -- -> bool (thunk 0x1427be2b0, native FUN_1424c0460: false when the stage's show data +0x648 has no such tag).
--- SB passes bBlendCamera false and bSamePlayThenStop true at both call sites: a show still in the playing map is
--- stopped (FUN_1424c0910) and played again from its start. The studio Tick (FUN_1424ba860, call at 0x1424ba8a4 to
--- FUN_1424c0dd0) takes a show out of the map once each of its players is done, so IsPlayingShow answers false after one
--- pass of Menu_Loop (about 1.55 s) while EVE's idle goes on. SB plays one show per equip page start (FUN_141dbdec0 from
--- the page's tick FUN_141db2960) and never plays Menu_Loop again while the page stays: so does pose.
--- The view during the shows is the studio itself: its view switch FUN_1424c3960 keeps the controller's view target
--- (vtable +0x700, GetViewTarget) in the studio's LastViewTarget +0x424, then calls the controller's SetViewTarget
--- (vtable +0xdc8) with the studio and the default transition (blend 0, cubic, exponent 2). The studio's camera is its
--- CineCamera component (BP_Studio_GameMenu pak data: FOV 37.497). Menu_Loop's camera part is the level sequence
--- UIStudio_Menu_Loop of ResourceTag Camera (UIStudioData_Seq_New); without a new PlayShow it runs its whole path.
--- So pin, when pose plays Menu_Loop (or first sees it play), spawns a camera actor (core/actors.lua) at Stage.VIEW
--- from the studio actor and makes it the view target with blend 0: one framing holds while EVE's idle goes on, the
--- same at each open and in each map. unpin gives the view back to the studio with blend 0 while our camera holds
--- it, then removes the camera. leave unpins before the DLL's leave: SB's finalizer FUN_1424c6880 then calls
--- SetViewTarget (+0xdc8) on the studio's LastViewTarget, as after SB's own menu. Build 26123051.
+-- SB passes bBlendCamera false and bSamePlayThenStop true at both call sites.
 Stage.SHOWS={'Menu_Start','Menu_Loop'}
--- The pinned view in the studio actor's frame (cm, degrees): the first frame of Menu_Loop she chose (2026-12-05 01:07,
--- logged at -35069 19969 49, pitch -2.0, yaw -3.0, FOV 37.8) less the studio root of E04 and SBO Xion
--- (-34765.0, 19951.0, -492.2, no rotation stored: MAPS.md pak recon). The camera manager's view at Menu_Loop's start
--- moved between opens (FOV 29.9, pitch -10.6 to -3.0 on 2026-12-05): never read again.
--- shortcut: the studio's yaw turns the offset, its pitch and roll are left out (no studio root stores a rotation).
-Stage.VIEW={X=-304,Y=18,Z=541,Pitch=-2,Yaw=-3,FOV=37.8}
--- The claimant of core/skeleton_size.lua for a row shown with resize=true.
-Stage.WHO='characters.stage'
 -- The DLL's answers (native/src/characters/stage.h Answer): how many of eight arguments it hands back.
 Stage.ANSWERS={'on','entering','busy','missing','off','leaving','wait','idle'}
 Stage.MISSING='no menu stage in this map: it waits for the next map'
 Stage.BUSY='the menu stage is busy: SB is entering or leaving it, try again'
-Stage.WAIT=3 -- s an open from the Online page asks a busy stage again (characters/wiring.lua).
 Stage.NONE='no stage in this map'
 Stage.TWO='two menu stages in this map: it waits for one'
 local REFUSED='the native part refused the menu stage (not the pinned game build, coop off, or after its fault)'
 local function name_of(path) return tostring(path):match('[^.]+$') end
 local function need(x,path) return assert(x,name_of(path)..' cannot be loaded') end
--- While a swap runs: each path's object (false when not on this PC), so the check and the writes look each asset up
--- once. A StaticFindObject hit costs about 4 ms from UE4SS Lua (core/unreal.lua), a miss 25 to 35 ms. Never kept past
--- the swap: an object no component holds can go at the next garbage collection.
-local memo
-local function cached(key,find,path)
-    if not memo then return find(path) end
-    if memo[key]==nil then memo[key]=find(path) or false end
-    return memo[key] or nil
-end
-local function asset(path) return cached(path,Wear.load,path) end
-local function class(path) return cached('class '..path,Wear.class_of,path) end
 local WRITE={
-    mesh=function(c,v) c:SetSkeletalMesh(v~='' and need(asset(v),v) or nil,true) end,
-    anim=function(c,v) c:SetAnimClass(v~='' and need(class(v),v) or nil) end,
-    physics=function(c,v) c:SetPhysicsAsset(v~='' and need(asset(v),v) or nil,true) end,
+    mesh=function(c,v) c:SetSkeletalMesh(v~='' and need(Wear.load(v),v) or nil,true) end,
+    anim=function(c,v) c:SetAnimClass(v~='' and need(Wear.class_of(v),v) or nil) end,
+    physics=function(c,v) c:SetPhysicsAsset(v~='' and need(Wear.load(v),v) or nil,true) end,
     mats=function(c,v)
         for _,rec in ipairs(Wear.snapshot(c)) do c:SetMaterial(rec.slot,nil) end
         Wear.put_back(c,v)
@@ -121,22 +78,6 @@ local WRITE={
     hidden=function(c,v) c:SetHiddenInGame(v,false) end,
 }
 local function write(c,rec) for _,f in ipairs(FIELDS) do if rec[f]~=nil then WRITE[f](c,rec[f]) end end end
--- The parts that copy the body's pose (MasterPoseComponent is the body) map their bones to it again at once. The
--- engine redoes that map on the next tick only, so for one frame a follower reads the new body's bones through the old
--- body's map: a row whose bone list differs from the last one (Tachy's or Raven's SB meshes after a rebuilt row) then
--- draws its face as huge stretched triangles (her video of 2026-12-05). SetMasterPoseComponent(body, true) forces it.
-local function remap(p)
-    for _,k in ipairs({'face','fringe','ponytail'}) do
-        local c=p[k]
-        pcall(function()
-            local leader=c.MasterPoseComponent
-            leader=leader and leader.Get and leader:Get() or leader
-            if leader and leader.IsValid and leader:IsValid() and leader:GetFullName()==p.body:GetFullName() then
-                c:SetMasterPoseComponent(p.body,true)
-            end
-        end)
-    end
-end
 local function same(a,b)
     if type(a)~='table' or type(b)~='table' then return a==b end
     for k,v in pairs(a) do if not same(v,b[k]) then return false end end
@@ -162,11 +103,7 @@ local function parts(studio)
     end
     return p
 end
--- What row puts on each component, over the kept values s. A row's hair gets no material overrides: SB's dressing
--- (FUN_1424c12e0, called at 0x141cae326) sets the hair mesh (vtable +0x910, call at 0x1424c1715), then gives each slot
--- a dynamic instance of the slot's material (vtable +0x5a0 at 0x1424c23b8, FUN_1440e9210). SetSkeletalMesh keeps them:
--- the row's hair would render with EVE's hair material on its own layout (white or grey, strands missing, 2026-12-05).
--- Build 26123051.
+-- What row puts on each component, over the kept values s.
 local function target(row,s)
     local h,f=row.hair,s.fringe
     local mats={}
@@ -174,47 +111,30 @@ local function target(row,s)
     return {
         body={mesh=row.body,physics=row.physics or '',mats=mats},
         face={mesh=row.face or s.face.mesh,hidden=row.hide_face==true or s.face.hidden},
-        fringe=h and {mesh=h.mesh,anim=h.anim or '',physics=h.physics or '',mats={},rotation=h.rotation,
-            location=h.location,hidden=false}
+        fringe=h and {mesh=h.mesh,anim=h.anim or '',physics=h.physics or '',rotation=h.rotation,location=h.location,
+            hidden=false}
             or {mesh=f.mesh,anim=f.anim,physics=f.physics,rotation=f.rotation,location=f.location,
                 hidden=row.hide_hair==true or f.hidden},
         ponytail={hidden=row.hide_hair==true or s.ponytail.hidden},
     }
 end
--- Every asset path of row, for the warm-up (anim classes as {class=path}).
-local function paths(row)
-    local out,h={},row.hair or {}
-    for _,path in ipairs({row.body or '',row.face or '',row.physics or '',h.mesh or '',h.physics or ''}) do
-        if path~='' then out[#out+1]=path end
-    end
-    if (h.anim or '')~='' then out[#out+1]={class=h.anim} end
-    for _,m in ipairs(row.materials or {}) do out[#out+1]=m.path end
-    return out
-end
--- The bodies of a row's hair made part of its body mesh (Tachy's Ab_Hair_* chains in CH_NPC_TachyNPC_Body_Physics)
--- are PhysType_Default bodies under Bip001-Head. No node of CH_P_EVE_01_AnimBP_Studio names an Ab_Hair_* bone: its
--- one KawaiiPhysics node has root Ab-TL-HairB01, its SpringBone nodes other bones (pak data); no wind reaches them. The
--- stage's Mesh_Body simulates (BodyInstance bSimulatePhysics, bLocalSpaceSimulation and SB's bRegisterPausePhysicsScene
--- in BP_Studio_GameMenu pak data), so on the stage that hair is left to physics and drifts off the idle (2026-12-05).
--- The world's CharacterMesh0 simulates too and the hair falls as it should there: the stage's physics scene
--- differs (its gravity not read). On the stage the bodies below the head go kinematic: the hair follows the head's animation. Engine
--- UFunctions SetAllBodiesBelowSimulatePhysics (name 0x146654088) and ResetAllBodiesSimulatePhysics (0x146654580),
--- build 26123051; the reset gives each body its physics asset's setting back.
-Stage.HEAD='Bip001-Head'
--- s each tick stills the shown row's hair again after a swap, an entry or a show start: SB's show start can put the
--- bodies back to simulating for a frame or more (her test 2026-12-05: Tachy's hair wrong about 1 s).
-Stage.HOLD=2
 -- The first path of t that is not on this PC, or nil.
 local function missing(t)
     for _,k in ipairs(ORDER) do
         local r=t[k]
         for _,path in ipairs({r.mesh or '',r.physics or ''}) do
-            if path~='' and not asset(path) then return path end
+            if path~='' and not Wear.load(path) then return path end
         end
-        if (r.anim or '')~='' and not class(r.anim) then return r.anim end
-        for _,m in ipairs(r.mats or {}) do if not asset(m.path) then return m.path end end
+        if (r.anim or '')~='' and not Wear.class_of(r.anim) then return r.anim end
+        for _,m in ipairs(r.mats or {}) do if not Wear.load(m.path) then return m.path end end
     end
 end
+
+-- The view the stage is shown from while our entry is on: an offset in the studio actor's frame (it turns with its yaw)
+-- and a field of view. It is the first frame of Menu_Loop that she chose on 2026-12-05 (view -35069 19969 49, pitch
+-- -2, yaw -3, FOV 37.8, from the studio at -34765 19951 -492 in E04 and SBO Xion). The shows' own camera moves closer
+-- and to the right, so a camera actor (core/actors.lua) holds this view from the first pose to the leave.
+Stage.VIEW={X=-304,Y=18,Z=541,Pitch=-2,Yaw=-3,FOV=37.8}
 
 -- o: log (the [CH] lines), hook(path, callback) registers a post-hook on path and raises when it cannot, native(name)
 -- loads a DLL export (package.loadlib's answers; nil without the native part).
@@ -224,12 +144,9 @@ function Stage.new(o)
     local at -- The address of the stage the kept values belong to.
     local kept,put,shown -- EVE's values before the first row, the values the last swap left, the id shown.
     local hooked,tried=false,nil
-    -- The stage pose works on (its address), Menu_Start played on it, Menu_Loop played or seen on it, PlayShow refused.
-    local posed,started,looped,refused
-    local pin,unpinned -- Doro.spawn's camera while it holds the view; a pin refused on this entry (its why).
-    local hold -- os.clock() until which each tick stills the shown row's hair again.
-    local writes -- The fields the last swap wrote.
+    local posed,started,refused -- The stage pose works on (its address), Menu_Start played on it, PlayShow refused.
     local last,last_at -- The full name (class left out) and address of the stage the last walk found.
+    local pin,unpinned -- The camera actor holding the view; a pin refused on this entry (its why).
     -- The player's world's address, or nil (no player: no filter).
     local function here()
         local ok,a=pcall(function() return U.address(UE.GetPlayer():GetWorld()) end)
@@ -266,54 +183,13 @@ function Stage.new(o)
         hooked=ok
         if not ok then log('stage: no rebuild hook in this map: '..tostring(e)) end
     end
-    -- The stage's claim on the real size dropped, when it holds one.
-    local function unsize()
-        for _,who in ipairs(Skel.claims()) do
-            if who==Stage.WHO then
-                local ok,line=Skel.release(Stage.WHO)
-                if not ok then log('stage: '..line) end
-                return
-            end
-        end
-    end
-    local function forget()
-        at,kept,put,shown=nil,nil,nil,nil
-        unsize()
-    end
-    -- The real size for row shown on p: claimed with resize=true, else dropped.
-    local function size(row,p)
-        if not row.resize then return unsize() end
-        local ok,line=Skel.claim(Stage.WHO,valid(p.body.SkeletalMesh))
-        log('stage '..row.id..': '..(ok and line or 'real size not on: '..line))
-    end
-    -- The hair bodies below the head kinematic on the body (see Stage.HEAD); a refusal is logged unless quiet.
-    local function still(body,id,quiet)
-        local ok,why=pcall(function() body:SetAllBodiesBelowSimulatePhysics(FName(Stage.HEAD),false,true) end)
-        if not ok and not quiet then log('stage '..id..': hair physics not stilled: '..tostring(why)) end
-    end
-    -- The shown row's hair stilled on s when s is the stage it shows on; the hold starts again.
-    local function still_on(s,quiet)
-        local body=shown and s and U.address(s)==at and valid(s.MeshBody)
-        if not body then return end
-        still(body,shown,quiet)
-        hold=os.clock()+Stage.HOLD
-    end
-    local function swap_now(p,row)
+    local function forget() at,kept,put,shown=nil,nil,nil,nil end
+    -- row on p over kept. Every asset is checked first. A failing call writes kept back on what the swap writes.
+    local function swap(p,row)
         local t=target(row,kept)
-        -- Only the fields that change are looked up and written: each write of a mesh, an anim class or a physics
-        -- asset makes the component again (SB's own dressing passes bReinitPose true, R8B=1 before its +0x910 call at
-        -- 0x1424c1715, build 26123051, so the mesh write keeps true).
-        local now,d=read_all(p),{}
-        for _,k in ipairs(ORDER) do
-            d[k]={}
-            for f,v in pairs(t[k]) do if not same(v,now[k][f]) then d[k][f]=v; writes=writes+1 end end
-        end
-        local lost=missing(d)
+        local lost=missing(t)
         if lost then return false,name_of(lost)..' is missing on this PC' end
-        local ok,e=pcall(function()
-            for _,k in ipairs(ORDER) do write(p[k],d[k]) end
-            if d.body.mesh then remap(p) end
-        end)
+        local ok,e=pcall(function() for _,k in ipairs(ORDER) do write(p[k],t[k]) end end)
         if not ok then
             local back,missed=pcall(function()
                 for _,k in ipairs(ORDER) do
@@ -328,18 +204,7 @@ function Stage.new(o)
             return false,'the menu stage could not show '..row.name..': '..tostring(e)
         end
         put=read_all(p)
-        still(p.body,row.id)
-        hold=os.clock()+Stage.HOLD
         return true
-    end
-    -- row on p over kept. Every asset is checked first and looked up once. A failing call writes kept back on what
-    -- the swap writes.
-    local function swap(p,row)
-        memo,writes={},0
-        local ok,a,b=pcall(swap_now,p,row)
-        memo=nil
-        if not ok then error(a,0) end
-        return a,b
     end
     -- A kept value back on each field that the swap changed and that still holds what it put.
     local function give_back(p)
@@ -352,37 +217,13 @@ function Stage.new(o)
             write(p[k],rec)
         end
     end
-    local exports,said={},{}
-    local queue -- The warm-up's paths left (see warm).
-    local entered,retry,ticked=false,false,false -- Our entry is on, a leave waits, the first tick ran.
-    -- The DLL's answer word, or nil and why. A missing export is logged once.
-    local function ask(which)
-        local name='coop_stage_'..which
-        if exports[name]==nil then
-            local f,why
-            if o.native then f,why=o.native(name) end
-            exports[name]=type(f)=='function' and f or false
-            if not exports[name] and not said[name] then
-                said[name]=true
-                log('stage: the native part has no '..name..' ('..tostring(why)..')')
-            end
-        end
-        if not exports[name] then return nil,'the native part has no '..name end
-        local n=select('#',exports[name](0,0,0,0,0,0,0,0))
-        if Stage.ANSWERS[n] then return Stage.ANSWERS[n] end
-        return nil,name..' answered '..n
-    end
     -- EVE's entry and off: her kept look back on the stage.
     function self.off()
         if not kept then return true,'EVE is on the menu stage.' end
         local s=again()
         local p=s and U.address(s)==at and parts(s)
         local ok,why=true,nil
-        if p then
-            ok,why=pcall(give_back,p)
-            local reset,lost=pcall(function() p.body:ResetAllBodiesSimulatePhysics() end)
-            if not reset then log('stage off: hair physics not reset: '..tostring(lost)) end
-        end
+        if p then ok,why=pcall(give_back,p) end
         forget()
         if not p then
             log('stage off: the stage went with its map: nothing to give back')
@@ -392,16 +233,9 @@ function Stage.new(o)
         else log("stage off: EVE's own look back") end
         return true,'EVE is on the menu stage.'
     end
-    -- The row id on the stage EVE; 'eve' gives her own look back, then, while our entry is on, SB dresses her again.
+    -- The row id on the stage EVE; 'eve' gives her own look back.
     function self.show(id)
-        if id=='eve' then
-            local ok,line=self.off()
-            if ok and entered then
-                local a,why=ask('dress')
-                if a~='on' and a~='entering' then log('stage eve: not dressed again: '..tostring(a or why)) end
-            end
-            return ok,line
-        end
+        if id=='eve' then return self.off() end
         local row=Roster.get(id)
         if not row then return false,'no character '..tostring(id) end
         local s,none=find()
@@ -416,7 +250,6 @@ function Stage.new(o)
         end
         local first=not kept
         if first then at,kept=addr,read_all(p) end
-        local t0=os.clock()
         local ok,why=swap(p,row)
         if not ok then
             if first then forget() end
@@ -424,14 +257,10 @@ function Stage.new(o)
             return false,why
         end
         shown=id
-        local t1=os.clock()
-        size(row,p)
-        -- Her next test measures the swap hitch with this line.
-        log(string.format('stage: %s shown (swap %.1f ms, %d fields written; real size %.1f ms)',id,(t1-t0)*1000,
-            writes,(os.clock()-t1)*1000))
+        log('stage: '..id..' shown')
         return true,row.name..' is on the menu stage. coop character stage off gives EVE back.'
     end
-    -- The view held by our camera at Stage.VIEW from the studio s. A refusal is logged once per entry.
+    -- The view held by a camera at Stage.VIEW from the studio s. A refusal is logged once per entry.
     local function pin_view(s)
         if pin or unpinned then return end
         local ok,why=pcall(function()
@@ -440,22 +269,21 @@ function Stage.new(o)
             local v,a=Stage.VIEW,math.rad(turn)
             local c,n=math.cos(a),math.sin(a)
             local at={X=o.X+v.X*c-v.Y*n,Y=o.Y+v.X*n+v.Y*c,Z=o.Z+v.Z}
-            local r={Pitch=v.Pitch,Yaw=v.Yaw+turn,Roll=0}
-            local d=Doro.spawn(s:GetWorld(),at,r,{camera=true})
+            local d=Doro.spawn(s:GetWorld(),at,{Pitch=v.Pitch,Yaw=v.Yaw+turn,Roll=0},{camera=true})
             pin=d
             d.mesh:SetFieldOfView(v.FOV)
             pc:SetViewTargetWithBlend(d.actor,0,0,0,false)
-            log(string.format('stage: view pinned at %.0f %.0f %.0f pitch %.1f yaw %.1f, FOV %.1f (studio at %.0f %.0f %.0f)',
-                at.X,at.Y,at.Z,r.Pitch,r.Yaw,v.FOV,o.X,o.Y,o.Z))
+            log(string.format('stage: view pinned at %.0f %.0f %.0f, FOV %.1f',at.X,at.Y,at.Z,v.FOV))
         end)
         if ok then return end
         unpinned=tostring(why)
         log('stage: view not pinned: '..unpinned)
         if pin then pcall(Doro.remove,pin); pin=nil end
     end
-    -- Our camera gone; the view back to the stage (the pawn without one) with blend 0 while our camera holds it.
+    -- The camera gone; the view back to the stage (the pawn without one) while the camera still holds it.
     local function unpin()
         local d=pin
+        unpinned=nil
         if not d then return end
         pin=nil
         local ok,why=pcall(function()
@@ -467,40 +295,29 @@ function Stage.new(o)
         if not ok then log('stage: view not given back: '..tostring(why)) end
         pcall(Doro.remove,d)
     end
-    -- After our entry, which runs no SB menu page: Menu_Start, then Menu_Loop once Start is over, then nothing more on
-    -- that stage until the next entry: Menu_Loop goes on by itself, a new PlayShow would start it again. Called again
-    -- while the stage is entered. A refused PlayShow is logged once and not tried again on that stage.
+    -- After our entry, which runs no SB menu page: Menu_Start, then Menu_Loop each time no show of the two plays.
+    -- Called again while the stage is entered. A refused PlayShow is logged once and not tried again on that stage.
     function self.pose()
         local s,none=find()
         if not s then return false,none end
         local addr=U.address(s)
         if posed~=addr then
             unpin()
-            posed,started,looped,refused,unpinned=addr,false,false,nil,nil
+            posed,started,refused=addr,false,nil
         end
         if refused then return false,refused end
-        -- The view is fixed from the studio, not from the shows' camera: held from the first pose, before Menu_Start.
         pin_view(s)
-        if looped then return true end
         for _,tag in ipairs(Stage.SHOWS) do
-            if s:IsPlayingShow(FName(tag)) then
-                looped=tag==Stage.SHOWS[2]
-                if looped then pin_view(s) end
-                return true
-            end
+            if s:IsPlayingShow(FName(tag)) then return true end
         end
         local tag=Stage.SHOWS[started and 2 or 1]
-        -- A show start may put the stage's physics back: the shown row's hair stilled before and after it, then held.
-        still_on(s)
         if not s:PlayShow(FName(tag),{bBlendCamera=false},true) then
             refused='the menu stage did not play '..tag
             log('stage: '..refused)
             return false,refused
         end
-        started,looped=true,started
+        started=true
         log('stage: '..tag..' played')
-        still_on(s)
-        if looped then pin_view(s) end
         return true
     end
     -- NotifyBP_SetupTarget's post-hook: SB has just rebuilt the stage EVE. A field that no longer holds what the swap
@@ -525,13 +342,30 @@ function Stage.new(o)
             log('stage: '..id..' not shown again after SB rebuilt the stage: '..why)
         end
     end
-    -- coop character stage on: SB's menu stage entered from the DLL. A new entry plays the menu show from its start.
+    local exports,said={},{}
+    local entered,retry,ticked=false,false,false -- Our entry is on, a leave waits, the first tick ran.
+    -- The DLL's answer word, or nil and why. A missing export is logged once.
+    local function ask(which)
+        local name='coop_stage_'..which
+        if exports[name]==nil then
+            local f,why
+            if o.native then f,why=o.native(name) end
+            exports[name]=type(f)=='function' and f or false
+            if not exports[name] and not said[name] then
+                said[name]=true
+                log('stage: the native part has no '..name..' ('..tostring(why)..')')
+            end
+        end
+        if not exports[name] then return nil,'the native part has no '..name end
+        local n=select('#',exports[name](0,0,0,0,0,0,0,0))
+        if Stage.ANSWERS[n] then return Stage.ANSWERS[n] end
+        return nil,name..' answered '..n
+    end
+    -- coop character stage on: SB's menu stage entered from the DLL.
     function self.enter()
         local a,why=ask('enter')
         if a=='on' or a=='entering' then
-            if not entered then posed=nil end
             entered=true
-            still_on(again())
             log('stage: entered ('..a..')')
             return true,'The menu stage is on. coop character stage off closes it.'
         end
@@ -544,24 +378,9 @@ function Stage.new(o)
         log('stage: the native part stopped while the stage was entered: open and close the game menu to leave it')
         if o.stuck then o.stuck() end
     end
-    -- The creator's warm-up: the assets of the rows ids, in that order, looked up one a tick (Wear.load: LoadAsset
-    -- for one not in memory), so a swap finds them loaded instead of loading them at once.
-    -- shortcut: nothing holds them, the next garbage collection can unload one not shown; root them if swaps still load.
-    function self.warm(ids)
-        local seen={}
-        queue={}
-        for _,id in ipairs(ids) do
-            local row=Roster.get(id)
-            for _,x in ipairs(row and paths(row) or {}) do
-                local key=type(x)=='table' and 'class '..x.class or x
-                if not seen[key] then seen[key]=true; queue[#queue+1]=x end
-            end
-        end
-    end
     -- The DLL's leave. wait: asked again at each tick.
     function self.leave()
-        unpin()
-        queue=nil
+        unpin() -- Before the DLL's leave, which gives SB's kept view back.
         local a,why=ask('leave')
         if a=='off' and entered then stuck() end
         retry=a=='wait'
@@ -591,20 +410,6 @@ function Stage.new(o)
             end
         end
         if retry then self.leave() return end
-        if hold then
-            if os.clock()>hold then hold=nil
-            else
-                local h=hold
-                still_on(again(),true)
-                hold=h -- The re-apply keeps the deadline: only a swap, an entry or a show starts it again.
-            end
-        end
-        if queue then
-            local x=table.remove(queue,1)
-            if #queue==0 then queue=nil end
-            -- A failed load is the swap's to report (missing); it never stops this tick or an enter.
-            pcall(function() if type(x)=='table' then Wear.class_of(x.class) else Wear.load(x) end end)
-        end
         if entered then
             local a=ask('state')
             if a=='on' then self.pose()

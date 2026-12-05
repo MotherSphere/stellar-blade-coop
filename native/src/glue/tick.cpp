@@ -452,7 +452,7 @@ void set_map_hash(uint32_t hash) { map_hash_now.store(hash, std::memory_order_re
 #include "eve/debug_game.inc"
 #include "ui/pause_tab_game.inc" // After debug_game_shared.inc: its UI calls and ui_reads.
 #include "closet/pause_open_game.inc" // After the pause tab's part: pause_tab_menu, ui_reads.
-#include "characters/stage_game.inc" // After freeze_game_shared.inc: its MakeName.
+#include "characters/stage_game.inc"
 #include "online/modes/nightop/nightop_game.inc"
 #include "world/teamshop/teamshop_game.inc" // After debug_game_shared.inc and rows_game.inc: its UI calls and names.
 // After debug_game_shared.inc and fight_game_shared.inc: its UI finder and game_function.
@@ -790,11 +790,6 @@ extern "C" __declspec(dllexport) int coop_stage_leave(void *) noexcept {
 extern "C" __declspec(dllexport) int coop_stage_state(void *) noexcept {
   using namespace coop::pose;
   return int(game_pinned ? stage_call(StageOp::state) : coop::stage::Answer::off);
-}
-// coop_stage_dress: SB's dressing of the stage EVE (FUN_141cab890) again while our entry is on; else the state's answer.
-extern "C" __declspec(dllexport) int coop_stage_dress(void *) noexcept {
-  using namespace coop::pose;
-  return int(game_pinned ? stage_call(StageOp::dress) : coop::stage::Answer::off);
 }
 
 // Called by Lua once per frame (package.loadlib(dll, "coop_tick")), in lua_CFunction's shape: the Lua state is
