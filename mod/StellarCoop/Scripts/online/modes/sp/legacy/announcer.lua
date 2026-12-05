@@ -2,8 +2,9 @@
 -- SPDX-License-Identifier: LicenseRef-SBO-1.0-or-later
 -- SBO License 1.0 or later, in LICENSE and at github.com/MotherSphere/stellar-blade-coop; NOTICE adds a permission.
 -- Survival Protocol's announcer.lua at sp-port-base (2e9967b), loaded by online/modes/sp/legacy/host.lua; unchanged apart from this header,
--- its comments (their version history, AI tool names and chat quotes removed) and its fonts: Stellar Blade's own HUD faces (Bold for
--- text, the area banner's FRAHV_1_Font for headlines).
+-- its comments (their version history, AI tool names and chat quotes removed), its fonts (Stellar Blade's own HUD faces: Bold for text,
+-- the area banner's FRAHV_1_Font for headlines) and its sound: the voice, effects and music play inside the game through
+-- online/modes/sp/audio/player.lua (cooked SoundWaves in zSBO_SPAudio_P) instead of the outside helper announcer.ps1.
 -- Version history: see Survival Protocol's repository at sp-port-base (2e9967b).
 --[[
   The run-modifier panel is a compact card in the top-left corner. The old middle-left place: mods_midleft.txt in the
@@ -14,10 +15,8 @@
   Visuals: a plain UMG widget built at runtime (canvas + two text blocks), added to the viewport while a
   Roguelike run is in the arena. The splash punches in big, shakes, then fades; the counter stays top-centre.
 
-  Voice: the engine can only play sound assets that were cooked into the game, so the voice lines are plain
-  .wav files in  Mods\RoguelikeMode\Announcer\voice\  played by a small hidden helper (announcer.ps1) that the
-  mod starts once. The mod tells it what to play by writing Announcer\request.txt. Replace any .wav with your
-  own recording (same file name) and it is used next time; delete one and the helper re-creates a robot version.
+  Voice, effects and music: cooked SoundWaves (SBO's zSBO_SPAudio_P, the jukebox in SP's SurvivalProtocolMusic_P),
+  played as 2D sounds by online/modes/sp/audio/player.lua.
 ]]
 
 local A = {}
@@ -33,29 +32,11 @@ local function modDir()
     return "ue4ss\\Mods\\RoguelikeMode"          -- fallback: relative to the game's Win64 folder
 end
 
-local ANN_DIR, REQ_FILE
-local reqSeq = 0
-local helperStarted = false
+local ANN_DIR
+local player -- online/modes/sp/audio/player.lua, made in A.init
 
-local function startHelper()
-    if helperStarted or not ANN_DIR then return end
-    helperStarted = true
-    local vbs = ANN_DIR .. "\\launch.vbs"
-    local f = io.open(vbs, "r")
-    if not f then log("announcer: launch.vbs missing, voice disabled"); return end
-    f:close()
-    -- 'start /B' returns at once; wscript runs the helper in its own hidden window (never touches the game's console)
-    -- (announcer v2, playtest 10-17: os.execute held the game frame for 5.2 s while cmd.exe started) io.popen returns
-    -- as soon as the process exists; the pipe is kept (never read or closed) so nothing ever waits on it
-    local ok, err = pcall(function()
-        if A.QUIT_GUARD and rlQuitting then return end
-        A._helperPipe = io.popen('start "" /B wscript.exe //B //Nologo "' .. vbs .. '"')
-    end)
-    log("announcer: voice helper " .. (ok and "started" or ("failed: " .. tostring(err))))
-end
-
--- (v19) ElevenLabs line pools: Announcer\pool\<pool>_NN.wav. A.say("@wave") plays a random line from the pool,
--- never one of the last few played from that pool. Plain clip names still play Announcer\<clip>.wav.
+-- (v19) ElevenLabs line pools: the pak's Voice/pool_<pool>_NN. A.say("@wave") plays a random line from the pool,
+-- never one of the last few played from that pool. Plain clip names play Voice/voice_<clip>.
 A.POOLS = { intro = 20, wave = 40, boss = 20, fail = 20, victory = 20 }
 local recent = {}
 local function pickFromPool(pool)
@@ -70,71 +51,45 @@ local function pickFromPool(pool)
     return string.format("pool\\%s_%02d", pool, i)
 end
 
+-- (SBO) Each sound goes to the player on the game thread: SP calls these from timers and hooks.
+local function play(what, fn)
+    if not player then return end
+    ExecuteInGameThread(function() safe(what, fn) end)
+end
+
 function A.say(clip)
-    if not REQ_FILE then return end
     if clip:sub(1, 1) == "@" then clip = pickFromPool(clip:sub(2)) or clip:sub(2) end
-    reqSeq = reqSeq + 1
-    safe("announcer request", function()
-        local f = io.open(REQ_FILE, "w")
-        if f then f:write(string.format("%d %s %d %.3f\n", reqSeq, clip, os.time(), A.audio and A.audio.soundGain("voice") or 0.45)); f:close() end
-    end)
+    local v = A.audio and A.audio.soundGain("voice") or 0.45
+    play("announcer voice", function() player.say(clip, v) end)
 end
 
--- (v23.1) sound effects go through their own request file so they can overlap the voice
-local sfxSeq = 0
+-- (v23.1) sound effects overlap the voice
 function A.sfx(clip)
-    if not ANN_DIR then return end
-    sfxSeq = sfxSeq + 1
-    safe("sfx request", function()
-        local f = io.open(ANN_DIR .. "\\sfx_request.txt", "w")
-        if f then f:write(string.format("%d %s %d %.3f\n", sfxSeq, clip, os.time(), A.audio and A.audio.soundGain("fx") or 0.20)); f:close() end
-    end)
+    local v = A.audio and A.audio.soundGain("fx") or 0.20
+    play("announcer sfx", function() player.sfx(clip, v) end)
 end
 
--- (v24) music through the helper (Music\<track>.mp3, crossfaded). The helper loops by position; as a fallback the
--- script also restarts a looping track every TRACK_LEN seconds.
-local musSeq, musGen = 0, 0
-A.TRACK_LEN = 179
-A.HELPER_LOOPS = true   -- (v25) the helper loops tracks itself (Music\\loops.txt, seamless); no script restarts
-A.TRACK_LENS = {d1_a = 173, d1_b = 175, d2_a = 158, d2_b = 166, d3_a = 160, d3_b = 170, d4_a = 176, d4_b = 176, d5_a = 176, d5_b = 169, fail_a = 176, fail_b = 179, final_a = 168, final_b = 174, sub_a = 157, sub_b = 96, win_a = 141, win_b = 165, d5_c = 180, omega_a = 180 }   -- (v25) in-game cuts have shorter lead-ups, so each loops at its own length
+-- (v24) music: one track, crossfaded. A looping run track plays its intro, then its loop (audio/loops.lua).
 A.MUSIC_GAIN = 0.30 -- SP music only: 40 percent below the previous 0.50 base.
 A.track = nil
-local function musWrite(line)
-    if not ANN_DIR then return end
-    musSeq = musSeq + 1
-    safe("music request", function()
-        local f = io.open(ANN_DIR .. "\\music_request.txt", "w")
-        if f then f:write(string.format("%d %s\n", musSeq, line)); f:close() end
-    end)
-end
 function A.music(track, loop, fadeMs)
     if A.onMusicOwnership then A.onMusicOwnership(true,fadeMs) end
-    musGen = musGen + 1
-    local gen = musGen
     A.track = track
-    -- (v2) 5th field = music volume: the configured SP music gain times the game's own Music slider (A.volFn, set by main.lua)
+    -- (v2) music volume: the configured SP music gain times the game's own Music slider (A.volFn, set by main.lua)
     local v = 1
     if A.volFn then local ok, r = pcall(A.volFn); if ok and type(r) == "number" then v = r end end
-    musWrite(string.format("play %s %d %d %.3f", track, loop and 1 or 0, fadeMs or 1500, (A.audio and A.audio.musicGain() or A.MUSIC_GAIN) * v))
-    if loop and not A.HELPER_LOOPS then
-        local function again()
-            if gen ~= musGen then return end
-            musWrite(string.format("play %s 1 300", track))
-            ExecuteWithDelay((A.TRACK_LENS[track] or A.TRACK_LEN) * 1000, again)
-        end
-        ExecuteWithDelay((A.TRACK_LENS[track] or A.TRACK_LEN) * 1000, again)
-    end
+    local gain = (A.audio and A.audio.musicGain() or A.MUSIC_GAIN) * v
+    play("announcer music", function() player.music(track, loop, fadeMs or 1500, gain) end)
 end
--- (announcer v5, lua237: music follows the Music slider while it plays, not only when a track starts) the helper's
--- "vol" request sets the playing track's volume directly: same SP gain as A.music
+-- (announcer v5, lua237: music follows the Music slider while it plays, not only when a track starts)
 function A.musicVolume(v)
     if not A.track or type(v) ~= "number" then return end
-    musWrite(string.format("vol %.3f", (A.audio and A.audio.musicGain() or A.MUSIC_GAIN) * math.max(0, math.min(1, v))))
+    local gain = (A.audio and A.audio.musicGain() or A.MUSIC_GAIN) * math.max(0, math.min(1, v))
+    play("announcer music volume", function() player.volume(gain) end)
 end
 function A.musicStop(fadeMs)
     if A.onMusicOwnership then A.onMusicOwnership(false,fadeMs) end
-    musGen = musGen + 1
-    if A.track then musWrite(string.format("stop %d", fadeMs or 1500)) end
+    if A.track then play("announcer music stop", function() player.stop(fadeMs or 1500) end) end
     A.track = nil
 end
 
@@ -820,13 +775,11 @@ function A.dir() return ANN_DIR end
 function A.init(env)
     log, try, valid, safe = env.log, env.try, env.valid, env.safe
     ANN_DIR = modDir() .. "\\Announcer"
-    REQ_FILE = ANN_DIR .. "\\request.txt"
-    log("announcer: folder " .. ANN_DIR)
+    local Player = require("online.modes.sp.audio.player")
+    player = Player.new(Player.engine({valid = valid, clock = os.clock,
+        later = function(ms, fn) ExecuteWithDelay(ms, function() ExecuteInGameThread(fn) end) end}), log)
+    log("announcer: sound through online/modes/sp/audio/player.lua")
     pcall(function() local f = io.open(modDir() .. "\\mods_midleft.txt", "r"); if f then f:close(); A.MODS_MIDLEFT = true; log("announcer: mods_midleft.txt -> modifier panel at the middle-left") end end)
-    -- (lua70) the external voice/music helper is no longer launched at load (story play must not start it);
-    -- main.lua calls A.startHelper() when the Survival Protocol entry is used or a run map loads
 end
-A.QUIT_GUARD = true
-A.startHelper = startHelper
 
 return A

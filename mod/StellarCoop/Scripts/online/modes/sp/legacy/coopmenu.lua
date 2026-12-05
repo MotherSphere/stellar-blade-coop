@@ -407,19 +407,6 @@ function M.init(L)
         tachy = { "Gamepad_LeftThumbstick" } }   -- (v8) L3 toggles the Tachy partner on the SP menu
     local was, heldAt, repAt = {}, {}, {}
     local padLogged = false
-    local dpadSeq, lastMoveAt, dpadLogged = nil, -10, false   -- (v4) helper D-pad (Announcer\dpad.txt)
-    local function dpadRead()
-        local dir = RL_MOD_DIR and (RL_MOD_DIR .. "\\Announcer\\dpad.txt")
-        local f = dir and io.open(dir, "r")
-        if not f then if dpadSeq == nil then dpadSeq = "none" end; return nil end
-        local l = f:read("*l") or ""; f:close()
-        local n, d = l:match("^(%d+)%s+(%a)")
-        if not n then if dpadSeq == nil then dpadSeq = "none" end; return nil end
-        if dpadSeq == nil then dpadSeq = n; return nil end      -- a press from before the popup opened
-        if n == dpadSeq then return nil end
-        dpadSeq = n
-        return (d == "U") and -1 or 1
-    end
     local function padPoll()
         if not menuUp() or inRun() or (RL_FLAGS and RL_FLAGS.nocooppad) then
             for k in pairs(was) do was[k] = nil end
@@ -440,14 +427,6 @@ function M.init(L)
             return fired
         end
         local P = rlCoopPop
-        if P then   -- (v4) the helper's D-pad
-            local mv = dpadRead()
-            if mv and now - lastMoveAt > 0.2 then
-                lastMoveAt = now; rlCoopDevice = "pad"
-                if not dpadLogged then dpadLogged = true; log("COOP: D-pad seen through the audio helper") end
-                popMove(mv); lockRelease(pc); return
-            end
-        else dpadSeq = nil end
         local actions = P and { "open", "r3", "up", "down", "select", "back" } or { "open", "r3", "tachy" }
         for _, a in ipairs(actions) do
             if edge(a) then
@@ -593,9 +572,6 @@ function M.init(L)
     end
     local function onKey(word)
         if not menuUp() or inRun() then return end
-        if word == "back" and rlBlockedEscAt and os.clock() - rlBlockedEscAt < 1.5 then   -- (v12) the helper's Esc, not the player's
-            log("COOP: Esc from the blocked-popup close ignored"); return
-        end
         rlCoopDevice = "kb"
         local s = rlCoop.poll()
         local P = rlCoopPop

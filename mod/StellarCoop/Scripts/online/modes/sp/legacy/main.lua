@@ -6267,11 +6267,6 @@ function rlStartVictoryWatch(bossActor)
                                                 tries = tries + 1
                                                 if tries == 9 then log("SAFETY NET: results screen still up after 8 taps (game not in front?) - retrying every 5 s") end
                                                 pcall(function() local e = ew.Button_Exit; if valid(e) then e:SetFocus() end end)
-                                                if ann and ann.dir then
-                                                    RL_KEYSEQ = (RL_KEYSEQ or 0) + 1
-                                                    local f = io.open(ann.dir() .. "\\key_request.txt", "w")
-                                                    if f then f:write(string.format("%d ENTER %d\n", RL_KEYSEQ, os.time())); f:close() end
-                                                end
                                                 if tries <= 8 or tries % 6 == 0 then log("SAFETY NET: results screen -> Exit (ENTER tap " .. tries .. ")") end
                                                 ExecuteWithDelay(tries < 8 and 1100 or 5000, function() ExecuteInGameThread(function() safe("auto exit", autoExit) end) end)
                                             end
@@ -6591,7 +6586,6 @@ function rlOnClientRestart(self, NewPawn, why)   -- (lua487) why = "respawn" fro
             if hz then hz.MIN, hz.MAX = 4, 6 end
             log("OMEGA PROTOCOL run (decided at map load)")
         end
-        if ann and ann.startHelper then safe("voice helper", ann.startHelper) end
     end
     -- (lua486) SBO mode: every map load ends the last run, so an armed run with no result yet was quit (the title or
     -- the co-op save SBO reloads). A run map arms the run SBO asked for, once the tier the game loaded is known.
@@ -7823,8 +7817,6 @@ local function setupDifficultyList(noFocus)
     if rlBcSetupAddr == bc:GetAddress() and os.clock() - (rlDiffSetupAt or -100) < 3 then return end
     rlDiffSetupAt = os.clock()
     rlBcSetupAddr = bc:GetAddress()
-    -- (lua70) the voice/music helper is started only once the player is in OUR menu (menu sounds, [M] jukebox)
-    if rlMenuMode == "survival" and ann and ann.startHelper then safe("voice helper", ann.startHelper) end
     local list = findChild(bc, "SBListViewWidget_108")
     if not list then log("difficulty list: list not found"); return end
     bcList = list
@@ -7952,19 +7944,6 @@ local function setupDifficultyList(noFocus)
                             rlCancelStartPopup(bc, why)
                             pcall(function() p1:SetRenderOpacity(0.0) end)      -- (lua482) never shown
                             rlAutoStartUntil = os.clock() + 2.0                 -- (lua483) the SP menu stays up while it closes
-                            -- (lua482) still up 300 ms later -> a real Esc from the helper closes it (an Esc with no popup would leave the screen)
-                            ExecuteWithDelay(300, function() ExecuteInGameThread(function() safe("blocked popup esc", function()
-                                local pw = rlPopW and rlPopW[1]
-                                local vv = pw and valid(pw) and try(function() return pw:GetVisibility() end)
-                                if not (vv ~= nil and vv ~= 1 and vv ~= 2) then log("START BLOCKED: popup closed by the cancel"); return end
-                                if ann and ann.dir then
-                                    RL_KEYSEQ = (RL_KEYSEQ or 0) + 1
-                                    local f = io.open(ann.dir() .. "\\key_request.txt", "w")
-                                    if f then f:write(string.format("%d ESC %d\n", RL_KEYSEQ, os.time())); f:close() end
-                                    rlBlockedEscAt = os.clock()   -- (lua484) coopmenu v12 ignores this Esc
-                                    log("START BLOCKED: popup still up -> asked the helper for an Esc tap")
-                                end
-                            end) end) end)
                             if rlCoopGateOn and ann and ann.splash then safe("gate splash", function() ann.splash("WAITING FOR A PLAYER", "The run starts once a player joins. To start alone: CO-OP menu > WAIT FOR A PLAYER: OFF", { 0.35, 0.9, 1.0 }, 5.0) end) end
                             startPopup = "blocked"
                         end
@@ -8489,45 +8468,6 @@ function rlHardProbe()
     RL_HP.step, RL_HP.next = RL_HP.step + 1, now + 2
 end
 
--- (lua219, passive probe 10-18 13:41) HOW THE GAME SWITCHES TO HARD: the keyboard E / Q keys (R1 / L1 on a pad) run
--- old tab DefocusTabButton -> new tab FocusTabButton -> tabs RefreshFocus -> tabs EventNotification, and the screen's
--- SelectedDifficultyMode becomes 2 = HARD (1 = Story, 0 = Normal: lua209 set 1, i.e. Story, which is why it never
--- "stuck"). Survival Protocol now does the same while its menu is up: Hard tab focused + SelectedDifficultyMode 2 +
--- the screen refreshed. Checked every 0.5 s, so a stray L1/R1 is put back too. debugflag "nohard" turns it off.
-function rlForceHard()
-    -- (lua227, probes 3-5 at 14:05-14:16) the game only changes the mode - and reloads the list with the Hard entries -
-    -- from REAL input: focusing the Hard tab + the tab bar's "Refresh" (lua225), the arrow handlers (lua226) and setting
-    -- SelectedDifficultyMode (lua219) all left a Normal run. So the mod asks the audio helper for one tap of the game's
-    -- own "next tab" key (E; it is only sent while the game window is in front), exactly what a player pressing R1 does.
-    -- 0 = Normal -> E -> 2 = Hard; 1 = Story -> E -> Normal -> E -> Hard. debugflag "nohard" turns it off.
-    if RL_FLAGS and RL_FLAGS.nohard then return end
-    if rlMenuMode ~= "survival" or rlPopupOpen then return end
-    local bc = FindFirstOf("WB_BossChallenge_Set_C")
-    if not (bc and valid(bc)) then return end
-    local addr = try(function() return bc:GetAddress() end)
-    if addr ~= rlHardFor then rlHardFor, rlHardTries, rlHardOk, rlHardAt = addr, 0, false, os.clock() end   -- a new screen: start over
-    local mode = try(function() return bc.SelectedDifficultyMode end)
-    if mode == 2 then
-        if not rlHardOk then rlHardOk = true; log("HARD: Boss Challenge mode is Hard (SelectedDifficultyMode 2)") end
-        return
-    end
-    rlHardOk = false
-    if os.clock() - (rlHardAt or 0) < ((rlHardTries == 0) and 1.0 or 1.5) then return end   -- (lua261) first tap 1.0 s (0.3 s tapped during the screen intro)   -- (lua252) first tap after 0.3 s (was 1.5 s: audible delay); retries still wait 1.5 s for the last tap to land
-    if rlHardTries >= 6 then
-        if not rlHardGaveUp then rlHardGaveUp = true; log("HARD: gave up after 6 key taps (mode " .. tostring(mode) .. ") - is the game window in front?") end
-        return
-    end
-    rlHardTries = rlHardTries + 1; rlHardAt = os.clock()
-    rlCrumb("Hard tap request " .. rlHardTries)
-    local okW = false
-    if ann and ann.dir then
-        RL_KEYSEQ = (RL_KEYSEQ or 0) + 1
-        local f = io.open(ann.dir() .. "\\key_request.txt", "w")
-        if f then f:write(string.format("%d E %d\n", RL_KEYSEQ, os.time())); f:close(); okW = true end
-    end
-    log(string.format("HARD: mode %s -> asked the helper for a next-tab key tap (%d/6, %s)", tostring(mode), rlHardTries, okW and "request written" or "NO helper"))
-end
-
 -- (lua221) debugflag "propdiff": every second while the menu is up, snapshot the number / bool properties of the
 -- Boss Challenge screen, its mode tab bar and the three tab buttons, and log what changed (PROPDIFF). Used to see
 -- what a real E / R1 press changes besides SelectedDifficultyMode (the run still said "Normal Mode" with mode 2).
@@ -8743,15 +8683,10 @@ function rlTabTrace()
     end
 end
 
--- (lua195, playtest 10-17: no gamepad controls for music play / stop): the voice helper reads the pad
--- (UE4SS key binds only see the keyboard) and writes "<n> LB|RB|Y" to Announcer\pad.txt. While our menu is on screen
--- it is read every 120 ms: LB / RB = previous / next track (as A / D), Y / Triangle = play / stop (as M).
-RL_HELPER_WARN = "AUDIO HELPER NOT RUNNING  //  NO MUSIC OR VOICE  //  SEE README"
+-- (SBO) The legacy menu's debug probes and the UE4SS build warning, polled while that menu is up. Its pad jukebox and
+-- music progress came from SP's outside helper, which SBO does not run.
 do
-    local padSeq = nil
     local posN = 0
-    local padPend, padPrevN, padPrevN0 = nil, nil, false   -- (lua293) L2 + R2 chord
-    RL_PAD_CHORD_S = 0.30
     local function padTick()
         local shown = menu and menu.visible and menu.visible() and ann and ann.dir and not rlRunActive and not rlQuitting
         if shown and menu.setProgress then
@@ -8759,88 +8694,15 @@ do
             if posN % 8 == 0 and RL_FLAGS and RL_FLAGS.forcehard then safe("force hard tab", rlForceHardTab) end   -- (lua211) off: not working yet
             if posN % 2 == 0 and RL_FLAGS and RL_FLAGS.tabtrace then safe("tab trace", rlTabTrace) end   -- (lua216)
             if RL_FLAGS and RL_FLAGS.hardprobe then safe("hard probe", rlHardProbe) end                     -- (lua217)
-            if posN % 4 == 0 or (not rlHardOk and (rlHardTries or 0) == 0) then safe("force hard", rlForceHard) end   -- (lua219) every ~0.5 s; (lua252) every tick until the first tap
             if posN % 8 == 0 and RL_FLAGS and RL_FLAGS.propdiff then safe("prop diff", rlPropDiff) end         -- (lua221)
             if posN % 8 == 0 and RL_FLAGS and RL_FLAGS.evtrace then safe("ev trace", rlEvTrace) end            -- (lua223)
             if RL_FLAGS and RL_FLAGS.rightprobe then safe("right probe", rlRightProbe) end                   -- (lua226)
-            if posN % 2 == 0 then safe("music progress", function()
-                -- (lua237, Vera P5) the helper (music, voice, Hard tab, results exit, pad) writes musicpos.txt ~4x a second
-                -- while a track plays. Menu up with music asked for and the file unchanged for 12 s = the helper is not
-                -- running (blocked or quarantined): say so on the menu once, instead of silently missing all of that
+            if posN % 2 == 0 then safe("ue4ss warning", function()
                 if not RL_UE4SS_BUILDS[RL_UE4SS_SHA] and not rlUeWarned and menu.warn then   -- (lua330) unknown UE4SS: say so on the menu; (lua486) RL_UE4SS_BUILDS, SBO UE4SS too
                     rlUeWarned = true; menu.warn("UNKNOWN UE4SS BUILD  //  USE NEXUS MOD 2952 (SB UE4SS 1.3)  //  SEE README")
                 end
-                rlHelperSeen = rlHelperSeen or { at = os.clock() }
-                local f = io.open(ann.dir() .. "\\musicpos.txt", "r")
-                local l = ""
-                if f then l = f:read("*l") or ""; f:close() end
-                if l ~= rlHelperSeen.last then rlHelperSeen.last = l; if rlHelperSeen.n then rlHelperSeen.ok = true end; rlHelperSeen.n = (rlHelperSeen.n or 0) + 1 end
-                -- (lua395: banner up while the music played) the helper can start after the 12 s check
-                -- (PowerShell + its pad code compile): once musicpos.txt moves, the warning goes away again
-                if rlHelperSeen.ok and rlHelperSeen.warned and not rlHelperSeen.cleared and menu.warnText == RL_HELPER_WARN then
-                    rlHelperSeen.cleared = true
-                    log("HELPER: Announcer helper is up after all (musicpos.txt moving) - warning cleared")
-                    menu.warn(nil)
-                end
-                if not rlHelperSeen.ok and not rlHelperSeen.warned and ann.track and os.clock() - rlHelperSeen.at > 12 then
-                    rlHelperSeen.warned = true
-                    log("HELPER: Announcer helper is not running (musicpos.txt unchanged for 12 s with the menu music on) - no music / voice / Hard auto-select / results auto-exit")
-                    if menu.warn then menu.warn(RL_HELPER_WARN) end
-                end
-                if not f then return end
-                local p, d = l:match("^%s*([%d%.]+)%s+([%d%.]+)")
-                if p then menu.setProgress(tonumber(p), tonumber(d)) end
             end) end
         end
-        -- (lua214, gamepad buttons shelved for 1.1): pad music controls off in 0.1.1; the pad
-        -- buttons also reach the game's screen under our menu (L1/R1 tabs, Square rewards). debugflag "pad" turns them on
-        -- (lua292, the SP menu jukebox changes tracks from the gamepad): on by default again. The
-        -- helper (v6+) maps L2 / R2 -> "LB" / "RB" and Square (X on Xbox) -> "Y", away from the screen's L1/R1 tabs;
-        -- debugflag "nopad" turns it off
-        if shown and not (RL_FLAGS and RL_FLAGS.nopad) then
-            safe("pad music", function()
-                local f = io.open(ann.dir() .. "\\pad.txt", "r")
-                if not f then if padSeq == nil then padSeq = "none" end; return end   -- (lua212) no press yet: the FIRST press counts
-                local l = f:read("*l") or ""; f:close()
-                local n, btn = l:match("^(%d+)%s+(%a+)")
-                if not n then if padSeq == nil then padSeq = "none" end; return end
-                if padSeq == nil then padSeq = n; padPrevN = n; padPrevN0 = true; return end   -- a press from before the menu opened
-                if n == padSeq then return end
-                padSeq = n
-                if btn == "Y" and not (RL_FLAGS and RL_FLAGS.bchook) and rlMenuMode == "survival" then
-                    -- (lua256) the game's info screen opens under our menu on Y / Triangle: close it (was the infoOpen hook)
-                    for _, ms in ipairs({ 80, 450 }) do
-                        ExecuteWithDelay(ms, function() ExecuteInGameThread(function() safe("close info", function()
-                            local bcw = liveWidget and liveWidget("WB_BossChallenge_Set_C")
-                            if bcw and bcw:IsValid() and menu.visible and menu.visible() then
-                                if not pcall(function() bcw:EventNotification("infoClose") end) then pcall(function() bcw:EventNotification(FName("infoClose")) end) end
-                            end
-                        end) end) end)
-                    end
-                end
-                -- (lua293, Square made the Boss Rush menu flash up): Square belongs to the
-                -- game's screen, so it does nothing here (the info close above still shuts that screen). Play / stop =
-                -- L2 + R2 together: a step waits RL_PAD_CHORD_S for the other trigger; both inside it (or two presses
-                -- read in one tick) = play / stop, else the step runs
-                local jump = (tonumber(n) or 0) - (tonumber(padPrevN) or 0)
-                padPrevN = n
-                if (btn == "LB" or btn == "RB") and menu.musicStep then
-                    local now = os.clock()
-                    if (jump >= 2 and padPrevN0) or (padPend and padPend.btn ~= btn and now - padPend.t < RL_PAD_CHORD_S) then
-                        padPend = nil
-                        if menu.musicToggle then rlMenuPlay(menu.musicToggle()) end
-                    else
-                        if padPend then local d = padPend.btn == "LB" and -1 or 1; padPend = nil; local id = menu.musicStep(d); if id then rlMenuPlay(id) end end
-                        padPend = { btn = btn, t = now }
-                    end
-                end
-                padPrevN0 = true
-            end)
-            if padPend and os.clock() - padPend.t >= RL_PAD_CHORD_S then safe("pad step", function()
-                local d = padPend.btn == "LB" and -1 or 1; padPend = nil
-                local id = menu.musicStep(d); if id then rlMenuPlay(id) end
-            end) end
-        else padSeq = nil; padPend = nil; padPrevN, padPrevN0 = nil, false end
         if not rlQuitting then ExecuteWithDelay(shown and 120 or 500, function() ExecuteInGameThread(padTick) end) end
     end
     ExecuteWithDelay(5000, function() ExecuteInGameThread(padTick) end)
@@ -8892,7 +8754,6 @@ function openRoguelike(how)
     if menu and menu.topCurtain then safe("top curtain", function() menu.topCurtain(true, 600000) end) end   -- (lua118) stays while our menu is up
     local lobby = liveLobby()
     if lobby then
-        if ann and ann.startHelper then safe("voice helper", ann.startHelper) end   -- (lua70) started on demand only
         ExecuteWithDelay(10, function()
             ExecuteInGameThread(function() safe("open boss challenge", function()
                 -- (lua70) the title widget may have been rebuilt / freed in the meantime
@@ -12208,14 +12069,6 @@ function rlBossEntranceShield(b)
         pcall(function() local p1 = getPawn(); if valid(p1) then p1.bCanBeDamaged = true end end)
         log("BOSS ENTRANCE SHIELD: off")
     end) end)
-end
-
--- (lua433) VOICE HELPER AT BOOT: any focus blip from the helper's console happens during the splash, not in the SP menu
-if ann and ann.startHelper and not (RL_FLAGS and RL_FLAGS.helperondemand) then
-    ExecuteWithDelay(4000, function() ExecuteInGameThread(function() safe("voice helper (boot)", function()
-        ann.startHelper()
-        log("announcer: voice helper started at boot (lua433)")
-    end) end) end)
 end
 
 -- (lua438) BOSS PHASE RETURN: bring a phase-changing boss back once its sequence is over (it starts falling far outside the arena)
