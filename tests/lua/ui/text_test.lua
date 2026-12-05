@@ -709,6 +709,17 @@ for name in pairs(CULTURES) do
     end
     for _,k in ipairs({'open','locked','price','owned','no_sale','needs'}) do fits(name..'.spmenu.'..k,fill(sp[k]),VALUE) end
     for _,k in ipairs({'locked_why','confirm','bought'}) do fits(name..'.spmenu.'..k,fill(sp[k]),78) end
+    -- Survival Protocol's own menu (online/modes/sp/ui/menu.lua): row labels, values, the hint bar's verbs (Play and
+    -- Stop are a row and its verb), its refusals as notices.
+    for _,k in ipairs({'open_menu','start','record','best','clears','rewards','colourways','accessories','tracks','track',
+        'now_playing','status','music','sounds'}) do fits(name..'.spmenu.'..k,sp[k],LABEL) end
+    for _,k in ipairs({'not_hosting','hosting','joined','quieter','normal','louder'}) do
+        fits(name..'.spmenu.'..k,sp[k],VALUE)
+    end
+    for _,k in ipairs({'verb_start','verb_buy','change','play','stop'}) do fits(name..'.spmenu.'..k,sp[k],HINT) end
+    for _,k in ipairs({'refused_off','refused_world','refused_paused','refused_photo','refused_cutscene','refused_busy'}) do
+        assert(Chat.clean(sp[k])==sp[k],name..'.spmenu.'..k..': over 200 bytes or a control')
+    end
     -- every_language_has_keys: the open-to-join line (online/modes/sp/ui/notice.lua), one line at the screen's right
     -- edge, with the players and the cap as its two numbers. No language keeps the old waiting line.
     assert(not (w.sp and w.sp.notice and w.sp.notice.waiting),name..'.sp.notice.waiting is still there')

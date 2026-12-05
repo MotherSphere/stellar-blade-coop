@@ -758,14 +758,31 @@ return {
         unpaid='Survival Protocol: the Beta Seeds could not be saved. UE4SS.log says why.'},
     -- Survival Protocol's page on the SBO menu's Modes tab (online/modes/sp/ui/page.lua): its headings, a tier's state, the
     -- online rows, the wallet heading, an offer's state or price, the buy's confirm and done notes. cabinet and
-    -- vending: the menu's hint at SP's two spots in SBO Xion (online/modes/sp/xion/spots.lua).
+    -- vending: the menu's hint at SP's two spots in SBO Xion (online/modes/sp/xion/spots.lua). open_menu: the page's
+    -- first row. From title on: SP's own menu (online/modes/sp/ui/menu.lua): its title and subtitle, its five tabs, its
+    -- rows and values, the hint bar's verbs, the rows that say why a tab is empty, its refusals to open.
     spmenu={runs='Runs',online='Online',shop='Shop',open='Open',locked='Locked',
         locked_why='This tier is locked: clear the one before it in Survival Protocol.',back='Leave the run',
         join='Join a friend',unavailable='Not available now',seeds='Beta Seeds: %d',
         tier='Tier %d',price='%d Beta Seeds',owned='Owned',no_sale='Not for sale',needs='Needs another reward',
         confirm='Select again within 3 s to buy for %d Beta Seeds.',bought='Bought. It shows after a game restart.',
         restart='Outfits show after a game restart',cabinet='Survival Protocol',vending='Beta Seeds shop',
-        no_tier='Survival Protocol lists no tier'},
+        no_tier='Survival Protocol lists no tier',
+        title='SURVIVAL PROTOCOL',open_menu='Open Survival Protocol',subtitle='Combat simulation',
+        tab_protocol='PROTOCOL',tab_rewards='REWARDS',tab_jukebox='JUKEBOX',tab_online='ONLINE',tab_settings='SETTINGS',
+        start='Start run',verb_start='Start',verb_buy='Buy',record='Record',best='Best wave',clears='Clears',
+        rewards='Rewards',colourways='Colourways',accessories='Accessories',tracks='Tracks',
+        sp_unavailable='Survival Protocol is unavailable',needs_names='Needs %s',
+        no_scripts='Survival Protocol\'s scripts are not loaded',no_tracks='No track is unlocked yet',track='Track',
+        play='Play',stop='Stop',now_playing='Now playing',status='Status',not_hosting='Not hosting',hosting='Hosting',
+        joined='Joined',no_online='Online play is not available',online_why='The Steam link is not up yet.',
+        music='Music volume',sounds='SP sounds',quieter='Quieter',normal='Normal',louder='Louder',change='Change',
+        refused_off='The Survival Protocol menu needs the co-op UI, which is off (see UE4SS.log).',
+        refused_world='The Survival Protocol menu opens in the game world only.',
+        refused_paused='The Survival Protocol menu does not open while the game is paused or shows a menu.',
+        refused_photo='The Survival Protocol menu does not open in photo mode.',
+        refused_cutscene='The Survival Protocol menu does not open during a cutscene.',
+        refused_busy='The Survival Protocol menu does not open while another screen holds the input.'},
     -- World tiers (fight/tiers/tiers.lua): the page's rows (fight/tiers/ui/page.lua): this save's setting and its
     -- notes, the state, the open kills' seeds; the name of the module and of its page; paid, a batch of kills paid
     -- (the seeds, the new total, SP's name of the best kill); cap, the hourly cap of respawned enemies' seeds reached.
