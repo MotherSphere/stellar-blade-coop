@@ -2081,12 +2081,21 @@ end
 -- T_Item_RecoveryItems stay refused), kind 13 ItemAction on SP's refill and LP rows, kind 32 FinishBossChallenge on the
 -- six arenas' finish rows, kind 22 ZonePhaseEvent on SP's 318 RL phase rows (RL_ to RL6_: Phase_001..008,
 -- Phase_010..018, PB1_ and PB2_ of the 18 bosses). No other row. Every one of those phase rows runs only kinds 0 and 2
--- on SP's own spawn and effect rows and chains only through NextPhaseEvent to another of them. Kind 0 Spawn is refused
--- from script: SP's spawn rows chain actor events (the starter's EventOnDead runs RL<n>_ZE_StartWaves, a
--- ZonePhaseEvent). SP's runs therefore spawn no split, zombie swap, wave floor, online extra enemy or Tachy in SBO.
+-- on SP's own spawn and effect rows and chains only through NextPhaseEvent to another of them. Kind 0 Spawn on SP's 150
+-- split and Tachy spawn rows (RL_ to RL6_: SPLIT_01..12_E_CharS_001/002 and TACHY_E_CharS_001). All five event arrays
+-- of each row are empty. Its characters and their effects name no zone event or phase row. The spawned actor fires
+-- only its own row's events (found by its Id at actor+0x47c). SP's split, zombie swap, wave floor, online extra
+-- enemies and Tachy therefore run in SBO. The arena starter rows (EventOnDead RL<n>_ZE_StartWaves) stay refused.
 RL_ZONE = { said = {}, FINISH = { Xion_Boss_Mann_ZoneE_008 = true, WLB_Boss_Behemoth_ZoneE_003 = true,
     ME_Boss_Sawshark_ZoneE_008 = true, SE_Boss_Crawler_E_ZoneWarp_001 = true, Nest_Boss_ExoSuit_ZoneE_010 = true,
-    NK_Boss_Scarlet_ZoneE_011 = true }, ROWS = { [2] = { SE_10_E_ActorEff_011 = true }, [13] = {}, [22] = {} } }
+    NK_Boss_Scarlet_ZoneE_011 = true }, ROWS = { [0] = {}, [2] = { SE_10_E_ActorEff_011 = true }, [13] = {}, [22] = {} } }
+for p in ("RL RL2 RL3 RL4 RL5 RL6"):gmatch("%S+") do   -- (SBO port) kind 0: GEN.SPLIT_ROWS and the Tachy row per prefix
+    for i = 1, 12 do
+        RL_ZONE.ROWS[0][string.format("%s_SPLIT_%02d_E_CharS_001", p, i)] = true
+        RL_ZONE.ROWS[0][string.format("%s_SPLIT_%02d_E_CharS_002", p, i)] = true
+    end
+    RL_ZONE.ROWS[0][p .. "_TACHY_E_CharS_001"] = true
+end
 for r in ("RL_AE_Dmg10 RL_AE_KillMobs RL_AE_NoRevive RL_AE_Recover RL_HZ_E_Hurt05 RL_HZ_E_Hurt10 RL_HZ_E_Hurt20 RL_HZ_E_Slow "
     .. "RL_HZ_E_Stun RL_HZ_M_Stun RL_TA_Tag RL_TA_Detect RL_MX_M_028 RL_MX_M_029 RL_MX_M_066 RL_MX_M_082"):gmatch("%S+") do
     RL_ZONE.ROWS[2][r] = true
@@ -2140,7 +2149,7 @@ local function runZoneEvent(zeType, alias)
     if not RL_ZONE.allowed(zeType, alias) then   -- (SBO port) a refused kind or row: one log line per kind and row
         if not RL_ZONE.said[tostring(zeType) .. ":" .. tostring(alias)] then
             RL_ZONE.said[tostring(zeType) .. ":" .. tostring(alias)] = true
-            log("zone event kind " .. tostring(zeType) .. " (" .. tostring(alias) .. ") refused in SBO: SP's feature that fires it is off" .. (zeType == 22 and " (not one of SP's 318 phase rows: SP's table has no such row)" or zeType == 0 and " (SP's split, zombie swap, wave floor, online extra enemies and Tachy)" or ""))
+            log("zone event kind " .. tostring(zeType) .. " (" .. tostring(alias) .. ") refused in SBO: SP's feature that fires it is off" .. (zeType == 22 and " (not one of SP's 318 phase rows: SP's table has no such row)" or zeType == 0 and " (not one of SP's 150 split and Tachy spawn rows)" or ""))
         end
         return false
     end
