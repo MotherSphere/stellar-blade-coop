@@ -6,7 +6,7 @@
 -- DLL calls go through package.loadlib on the mod folder's StellarCoop.dll; a new Lua load whose first tick finds the
 -- stage still entered leaves it. The character creator's export, uses, guards and its place in the tick and the stop.
 -- Each part of the tick runs in its own M.guarded: an error in the stage's still runs the creator's. A refused open
--- from the Online page says its ui/text notice.
+-- from the Online page says its ui/text notice. A busy stage is asked again at each tick for Stage.WAIT s first.
 package.path='mod/StellarCoop/Scripts/?.lua;'..package.path
 package.loaded.UEHelpers={GetPlayer=function() return nil end}
 local order={}
@@ -219,9 +219,35 @@ Mc.hud_shown=true
 answer.enter=4 -- No menu stage in this map (Ending_P).
 run()
 assert(not C.is_open() and told[2]==t.no_stage,tostring(told[2]))
+-- The menu stage busy (SB's own leave after its menu closed): no notice, asked again at each characters tick for
+-- Stage.WAIT s; open once the DLL answers on. Still busy after Stage.WAIT s: the busy notice, no more asks.
+Mc.character_creator.tick=function() end
+local clock,real_clock=100,os.clock
+os.clock=function() return clock end
 answer.enter=3
 run()
-assert(not C.is_open() and told[3]==t.busy,tostring(told[3]))
+assert(not C.is_open() and #told==2,'Busy: no notice yet: '..tostring(told[3]))
+clock=100.25
+Mc.characters.tick()
+assert(not C.is_open() and #told==2 and #tabs==5,'Asked again at the tick: '..#tabs)
+answer.enter=1
+clock=100.5
+Mc.characters.tick()
+assert(C.is_open() and #told==2 and #tabs==6,'Open at the next ask')
+Mc.characters.tick()
+assert(#tabs==6,'Open: no more asks')
+C.stop()
+answer.enter=3
+run()
+clock=100.5+Stage.WAIT-0.01
+Mc.characters.tick()
+assert(not C.is_open() and #told==2 and #tabs==8)
+clock=100.5+Stage.WAIT
+Mc.characters.tick()
+assert(not C.is_open() and told[3]==t.busy and #tabs==9,tostring(told[3]))
+Mc.characters.tick()
+assert(#tabs==9,'Said busy: no more asks')
+os.clock=real_clock
 answer.enter=1
 U.her,Player.engaged,package.loaded.UEHelpers.GetPlayer=her,engaged_of,player_of
 print('characters_wiring_test ok')

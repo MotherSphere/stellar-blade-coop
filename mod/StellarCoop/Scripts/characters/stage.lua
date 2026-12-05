@@ -83,6 +83,7 @@ Stage.WHO='characters.stage'
 Stage.ANSWERS={'on','entering','busy','missing','off','leaving','wait','idle'}
 Stage.MISSING='no menu stage in this map: it waits for the next map'
 Stage.BUSY='the menu stage is busy: SB is entering or leaving it, try again'
+Stage.WAIT=3 -- s an open from the Online page asks a busy stage again (characters/wiring.lua).
 Stage.NONE='no stage in this map'
 Stage.TWO='two menu stages in this map: it waits for one'
 local REFUSED='the native part refused the menu stage (not the pinned game build, coop off, or after its fault)'
