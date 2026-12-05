@@ -388,6 +388,10 @@ function G.new(o)
             -- A teammate's revive in our SP run: SP counts it (the head's rev=<k>) and stands us up from its down.
             local p=o.sp and o.sp()
             if p and p.revived and party()~=0 then p.revived() end
+        elseif d.waved and (up or d.moved) then
+            -- The next wave's stand-up keeps the same pawn, so SP sees no respawn: the head's rev=<k> stands it up too.
+            local p=o.sp and o.sp()
+            if p and p.revived and party()~=0 then p.revived() end
         end
         if ret and not up and not d.moved then
             ret=nil

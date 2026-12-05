@@ -1127,13 +1127,14 @@ run(g,6)
 assert(#W.calls==0,table.concat(W.logs,'|'))
 for _,said in ipairs(W.said) do assert(said~=BACK,'No return offer in an SP run') end
 -- respawn_on_next_wave_seq: SP's wave seq rises while we are down: our game's respawn call, with no revived notice.
+-- SP is told (revived(), the head's rev=<k>): the respawn keeps the same pawn, so SP would keep its down otherwise.
 W.wave.seq=5
 run(g,0.25)
 assert(#W.calls==1 and W.calls[1]==RESPAWN and logged('(next wave'),table.concat(W.logs,'|'))
 W.life={state=1,hp=1600}
 run(g,2)
 assert(#W.calls==1 and W.said[#W.said]~=REVIVED,table.concat(W.said,'|'))
-assert(W.revs==0,'The next wave stand-up is no teammate revive')
+assert(W.revs==1,'The next wave stand-up must tell SP (revived): '..W.revs)
 -- The rise also counts before the bleed-out ends; a rise while we are up calls nothing.
 g=world(sp_far); run(g,1); W.wave.seq=5; run(g,0.25)
 assert(#W.calls==1 and W.calls[1]==RESPAWN,table.concat(W.logs,'|'))
