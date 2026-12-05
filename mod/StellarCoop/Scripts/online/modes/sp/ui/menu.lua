@@ -72,6 +72,8 @@ function Menu.new(o)
     local playing,track_i=nil,1 -- The track role the menu started; the Track row's index.
     local said={} -- Legacy errors said once each.
     local rows,list,cat,cat_why={},{},nil,nil -- The last build: rows, left list, the catalogue view or nil and why.
+    local shown=nil -- {key, tab, at}: the last build's row ids and the focused row's id.
+    local why_said=nil -- The catalogue's last refusal written to the log.
     local function kit() return o.kit() end
     local function words() return o.words() end
     local function sound(name) local k=kit(); if k then k.sound(name) end end
@@ -303,6 +305,9 @@ function Menu.new(o)
         local ok,v=o.list()
         cat=ok and type(v)=='table' and v or nil
         cat_why=not cat and v or nil
+        -- Said once per reason while open: the row only says 'unavailable', the log says why.
+        if not cat and cat_why~=why_said then why_said=cat_why; log('sp menu: unavailable: '..tostring(cat_why)) end
+        if cat then why_said=nil end
         local id=Menu.TABS[tab]
         list=(id=='protocol' or id=='rewards') and cat and cat.tiers or {}
         if #list==0 then focus='rows' end
@@ -310,6 +315,20 @@ function Menu.new(o)
         rows={}
         BUILD[id](w,s,rows)
         if not usable(ri) then ri=first_row() or 1 end
+        -- The rows changed under a focused row (the catalogue came in after an unavailable row, a run started):
+        -- the row under the cursor is not the one drawn, so the focus goes back and Select waits Menu.ARM again.
+        local ids={}
+        for i,r in ipairs(rows) do ids[i]=tostring(r.id) end
+        local key=tab..'|'..li..'|'..table.concat(ids,',')
+        local at=focus=='rows' and rows[ri] and rows[ri].id or nil
+        if shown and shown.key~=key and shown.tab==tab and shown.at~=nil and at~=nil and shown.at~=at then
+            focus=#list>0 and 'list' or 'rows'
+            ri=first_row() or 1
+            asked=nil
+            armed_at=o.clock()+Menu.ARM
+            at=focus=='rows' and rows[ri] and rows[ri].id or nil
+        end
+        shown={key=key,tab=tab,at=at}
         if list[li] and (id=='protocol' or id=='rewards') then bg=list[li].tier end
         return w,s
     end
@@ -408,7 +427,7 @@ function Menu.new(o)
             return false,WHY[why][1],w and w.spmenu[WHY[why][2]] or WHY[why][1]
         end
         tab=i or tab
-        focus,ri,asked,status='list',1,nil,nil
+        focus,ri,asked,status,shown,why_said='list',1,nil,nil,nil,nil
         if pick then
             local ok,v=o.list()
             for n,t in ipairs(ok and type(v)=='table' and v.tiers or {}) do if t.tier==tonumber(pick) then li=n end end
@@ -440,6 +459,7 @@ function Menu.new(o)
         local now=o.clock()
         if (word=='select' or word=='click') and now<armed_at then return end
         build()
+        if (word=='select' or word=='click') and now<armed_at then return draw() end -- build re-armed: the rows changed.
         local lists=#list>0
         if word=='up' or word=='down' or word=='left' or word=='right' or word=='tab_left' or word=='tab_right' then
             status=nil

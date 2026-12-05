@@ -278,11 +278,12 @@ assert(labels(f)=='Status=Not hosting|Host a session|Join a friend',labels(f))
 go(f,'Host a session'); nav(f,'select'); assert(f.runs[1]=='sp host public')
 go(f,'Join a friend'); nav(f,'select'); assert(f.runs[2]=='sp join')
 f.mode='host'; f.who='friends'; nav(f,'up')
+f.now=f.now+0.5 -- The rows changed under the focus: Select waits ARM again.
 assert(labels(f)=='Status=Hosting|Invite a friend (Steam)|Leave the session',labels(f))
 go(f,'Invite a friend (Steam)'); nav(f,'select'); assert(f.runs[3]=='sp invite')
 go(f,'Leave the session'); nav(f,'select'); assert(#f.runs==3)
 f.now=f.now+1; nav(f,'select'); assert(f.runs[4]=='sp leave')
-f.mode=nil; nav(f,'down')
+f.mode=nil; nav(f,'down'); f.now=f.now+0.5
 assert(labels(f)=='Online play is not available'); nav(f,'select'); assert(f.s.status.text==S.online_why)
 
 -- SETTINGS: right cycles once, left twice (one step back).
@@ -328,7 +329,22 @@ nav(f,'down','select'); assert(f.s.status.text==S.no_scripts and focused(f).labe
 f=fake(); f.nolist='not on a co-op save'; ready(f)
 assert(labels(f)=='Survival Protocol is unavailable' and f.s.list_at==nil and f.s.focus=='rows' and f.s.wallet==nil)
 nav(f,'select'); assert(f.s.status.text=='not on a co-op save')
+local n=0
+for _,m in ipairs(f.logs) do if m=='sp menu: unavailable: not on a co-op save' then n=n+1 end end
+assert(n==1,'the reason is logged once: '..n)
 nav(f,'tab_right'); assert(labels(f)=='Survival Protocol is unavailable')
+-- The catalogue comes in under the focused unavailable row: Select does not run the row that took its place
+-- (Start run): the focus goes back to the list and Select waits Menu.ARM again.
+f=fake(); f.nolist='the Steam link is not ready yet'; ready(f)
+assert(f.s.focus=='rows' and focused(f).label=='Survival Protocol is unavailable')
+f.nolist=nil
+nav(f,'select')
+assert(#f.runs==0,'a Select on a row that changed under it runs nothing: '..table.concat(f.runs,';'))
+assert(f.s.focus=='list' and f.s.row_at==nil and labels(f):find('^Start run'))
+f.now=f.now+0.5
+nav(f,'right','select'); assert(f.runs[1],'past ARM Select runs again')
+-- Moving the focus does not re-arm: the row ids stay the same.
+f=fake(); ready(f); nav(f,'right','down','up','select'); assert(f.runs[1],'a plain move keeps Select armed')
 
 -- Open refusals: the kit off, not ready, paused, out of the world, photo mode, a cutscene, another holder.
 for _,c in ipairs({{'off','refused_off'},{'ready','refused_world'},{'paused','refused_paused'},
