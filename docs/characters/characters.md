@@ -214,8 +214,8 @@ its first tick, then at each change (`realm look <n>`). `coop off` closes the cr
 stage EVE her look back, leaves the stage, then stops the wear.
 
 The native part exports `coop_stage_enter`, `coop_stage_leave`, `coop_stage_state` and `coop_stage_dress`. Lua loads
-them from `StellarCoop.dll`. Each answers one word: `on`, `entering`, `busy`, `missing`, `off`, `leaving`, `wait` or `idle`. The
-enter runs only while SB's studio is idle. A leave answered `wait` is asked again at each tick. The native part
+them from `StellarCoop.dll`. Each answers one word: `on`, `entering`, `busy`, `missing`, `off`, `leaving`, `wait` or
+`idle`. The enter runs only while SB's studio is idle. A leave answered `wait` is asked again at each tick. The native part
 finishes it itself after `coop off`. After a map change with the stage still entered, the native part calls SB's leave,
 sets `SB.HLOD` back to 1, then counts the stage's scan effect out as SB's own finalizer does. While the map loads it
 waits for the new world. A fault in the game calls turns the stage off for the run. When that happens while the stage
