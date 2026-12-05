@@ -885,4 +885,17 @@ w.st.warm({'kaya'})
 w.st.leave()
 w.st.tick()
 assert(#loads==#want,'Leave drops the warm-up')
+-- A part that copies the body's pose maps its bones to the body again right after a body mesh swap, before the frame
+-- is drawn (the engine redoes that map on its next tick only: one frame of stretched face on Tachy and Raven). A part
+-- with no leader, or another leader, is left alone; a swap that keeps the body mesh asks nothing.
+w=world()
+local face,fringe=w.studio.Mesh_Face_Jali,w.studio.Mesh_Frindge
+face.MasterPoseComponent=w.studio.MeshBody
+local remaps={}
+function face:SetMasterPoseComponent(leader,force) remaps[#remaps+1]={leader=leader,force=force} end
+function fringe:SetMasterPoseComponent() error('the fringe has no leader') end
+assert(w.st.show('tachy'))
+assert(#remaps==1 and remaps[1].leader==w.studio.MeshBody and remaps[1].force==true,'Tachy: the face remapped')
+assert(w.st.show('raven') and #remaps==2,'Raven: the face remapped again')
+assert(w.st.show('raven') and #remaps==2,'The same row again: no body write, no remap')
 print('characters_stage_test ok')

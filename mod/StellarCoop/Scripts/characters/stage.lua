@@ -121,6 +121,22 @@ local WRITE={
     hidden=function(c,v) c:SetHiddenInGame(v,false) end,
 }
 local function write(c,rec) for _,f in ipairs(FIELDS) do if rec[f]~=nil then WRITE[f](c,rec[f]) end end end
+-- The parts that copy the body's pose (MasterPoseComponent is the body) map their bones to it again at once. The
+-- engine redoes that map on the next tick only, so for one frame a follower reads the new body's bones through the old
+-- body's map: a row whose bone list differs from the last one (Tachy's or Raven's SB meshes after a rebuilt row) then
+-- draws its face as huge stretched triangles (her video of 2026-12-05). SetMasterPoseComponent(body, true) forces it.
+local function remap(p)
+    for _,k in ipairs({'face','fringe','ponytail'}) do
+        local c=p[k]
+        pcall(function()
+            local leader=c.MasterPoseComponent
+            leader=leader and leader.Get and leader:Get() or leader
+            if leader and leader.IsValid and leader:IsValid() and leader:GetFullName()==p.body:GetFullName() then
+                c:SetMasterPoseComponent(p.body,true)
+            end
+        end)
+    end
+end
 local function same(a,b)
     if type(a)~='table' or type(b)~='table' then return a==b end
     for k,v in pairs(a) do if not same(v,b[k]) then return false end end
@@ -294,7 +310,10 @@ function Stage.new(o)
         end
         local lost=missing(d)
         if lost then return false,name_of(lost)..' is missing on this PC' end
-        local ok,e=pcall(function() for _,k in ipairs(ORDER) do write(p[k],d[k]) end end)
+        local ok,e=pcall(function()
+            for _,k in ipairs(ORDER) do write(p[k],d[k]) end
+            if d.body.mesh then remap(p) end
+        end)
         if not ok then
             local back,missed=pcall(function()
                 for _,k in ipairs(ORDER) do
