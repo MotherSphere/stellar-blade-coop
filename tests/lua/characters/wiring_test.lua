@@ -247,6 +247,24 @@ Mc.characters.tick()
 assert(not C.is_open() and told[3]==t.busy and #tabs==9,tostring(told[3]))
 Mc.characters.tick()
 assert(#tabs==9,'Said busy: no more asks')
+-- coop off while a busy stage is asked again: the ask goes with it, so nothing opens by itself after coop on. A press
+-- after that asks again for the whole Stage.WAIT.
+answer.enter=3
+run()
+assert(#tabs==10 and #told==3)
+Mc.characters.stop()
+answer.enter=1
+clock=clock+0.25
+Mc.characters.tick()
+assert(not C.is_open() and #tabs==10,'coop off: the ask dropped: '..#tabs)
+answer.enter=3
+run()
+clock=clock+Stage.WAIT-0.01
+Mc.characters.tick()
+assert(not C.is_open() and #told==3 and #tabs==12,'A new press waits Stage.WAIT anew: '..tostring(told[4]))
+clock=clock+0.01
+Mc.characters.tick()
+assert(told[4]==t.busy and #tabs==13,tostring(told[4]))
 os.clock=real_clock
 answer.enter=1
 U.her,Player.engaged,package.loaded.UEHelpers.GetPlayer=her,engaged_of,player_of

@@ -143,6 +143,7 @@ if M.characters then
             local ok,e=pcall(M.character_creator.stop)
             if not ok then M.print('[StellarCoop][CH] creator stop: '..tostring(e)..'\n') end
         end
+        made.retry=nil -- coop off: an Online page open still asking ends, so nothing opens by itself after coop on.
         local ok,e=pcall(stage.close)
         if not ok then M.print('[StellarCoop][CH] stage stop: '..tostring(e)..'\n') end
         stop()
@@ -195,14 +196,15 @@ creator=function(M,Ui)
         signed=function() return signed(M.link.status()) end,steam=function() return M.link.me() end,
         stored=function() return store.load() end})
     -- The Online page's open: the creator on its Character tab. A busy stage is asked again from the tick (made.retry)
-    -- until os.clock() passes waiting; any other refusal, or busy past it, says its notice on screen.
+    -- until os.clock() passes waiting, counted from the press (made.retry not set yet); any other refusal, or busy past
+    -- it, says its notice on screen.
     local waiting
     local function open_from_page()
         local ok,why=M.character_creator.open(2)
         if ok then waiting,made.retry=nil,nil return end
         if why==Stage.BUSY then
             local t=os.clock()
-            if not waiting then
+            if made.retry~=open_from_page then
                 waiting=t+Stage.WAIT
                 log('creator: the menu stage is busy: asked again for '..Stage.WAIT..' s')
             end
