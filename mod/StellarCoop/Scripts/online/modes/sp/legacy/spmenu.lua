@@ -1,8 +1,8 @@
 -- Copyright (C) 2026 MotherSphere and the Stellar Blade Online contributors
 -- SPDX-License-Identifier: LicenseRef-SBO-1.0-or-later
 -- SBO License 1.0 or later, in LICENSE and at github.com/MotherSphere/stellar-blade-coop; NOTICE adds a permission.
--- Survival Protocol's spmenu.lua at sp-port-base (2e9967b), loaded by online/modes/sp/legacy/host.lua; unchanged apart from this header
--- and M.syncOutfits, which writes each version as OutfitDatas (mesh + materials from online/modes/sp/outfits/variants.lua)
+-- Survival Protocol's spmenu.lua at sp-port-base (2e9967b), loaded by online/modes/sp/legacy/host.lua; unchanged apart from this header,
+-- M.TITLE_FONT (Stellar Blade's area-banner face FRAHV_1_Font, as the announcer's headlines) and M.syncOutfits, which writes each version as OutfitDatas (mesh + materials from online/modes/sp/outfits/variants.lua)
 -- for the rebuilt SurvivalProtocolOutfits_P that keeps one mesh per group of versions.
 -- spmenu v75 (lua493, 12-03, night run) = v74 + the M.RAID_BOSSES comment says that sbo.arm plays kind=raid (lua491) and that the raid fights the tier's drawn final boss. No code change.
 -- spmenu v74 (lua492, 12-03, night run) = v73 + a comment: RUNTRACE lines no longer follow the beta flag (main.lua lua492). No code change.
@@ -510,7 +510,7 @@ M.GALLERY = {
 M.galleryOn = false
 -- (v27 typography) the STELLAR BLADE logo face for the title, a light face for secondary lines, Rajdhani for the rest
 M.TITLE_SIZE = 50
-M.TITLE_FONT = "/Game/Art/Font/English/FZSHANGYTJW_Font.FZSHANGYTJW_Font"
+M.TITLE_FONT = "/Game/Art/Font/English/FRAHV_1_Font.FRAHV_1_Font"   -- (SBO) SB's area-banner face, as the splash headlines
 M.LIGHT_FONT = "/Game/Art/Font/Mideum.Mideum"
 function M.toggleGallery()
     M.galleryOn = not M.galleryOn

@@ -1,7 +1,8 @@
 -- Copyright (C) 2026 MotherSphere and the Stellar Blade Online contributors
 -- SPDX-License-Identifier: LicenseRef-SBO-1.0-or-later
 -- SBO License 1.0 or later, in LICENSE and at github.com/MotherSphere/stellar-blade-coop; NOTICE adds a permission.
--- Survival Protocol's announcer.lua at sp-port-base (2e9967b), loaded by online/modes/sp/legacy/host.lua; unchanged apart from this header.
+-- Survival Protocol's announcer.lua at sp-port-base (2e9967b), loaded by online/modes/sp/legacy/host.lua; unchanged apart from this header
+-- and its fonts: Stellar Blade's own HUD faces (Bold for text, the area banner's FRAHV_1_Font for headlines).
 -- announcer v13: Tachy DOWN / BACK notices slam in at the centre (scale punch, hard strobe, shake, sound sting), red / green-gold.
 -- announcer v12: separate saved SP music and added-sound volume presets.
 -- announcer v11: quieter SP music and brief partner-notice flash/shake.
@@ -152,15 +153,19 @@ local hud = nil            -- { w=, canvas=, big=, small=, counter= }
 local fontObj = nil
 -- (v27 typography) same faces as the menu: Rajdhani (the title-menu font) for text, the STELLAR BLADE logo face
 -- for headline words, Mideum (light) for secondary lines
-local FONT_PATHS = { "/Game/Art/Font/Rajdhani-BoldM_Font.Rajdhani-BoldM_Font", "/Game/Art/Font/AGENCYB.AGENCYB", "/Game/Art/Font/Bold.Bold" }
-local ROLE_FONTS = { title = "/Game/Art/Font/English/FZSHANGYTJW_Font.FZSHANGYTJW_Font", light = "/Game/Art/Font/Mideum.Mideum" }
+-- (SBO) Stellar Blade's HUD faces: Bold (its HUD and system notices) for text, FRAHV_1_Font (the area-name banner,
+-- WB_MainHUD_Area) for headline words, Mideum for secondary lines. Each role takes the first path that loads.
+local FONT_PATHS = { "/Game/Art/Font/Bold.Bold", "/Game/Art/Font/AGENCYB.AGENCYB", "/Game/Art/Font/Rajdhani-BoldM_Font.Rajdhani-BoldM_Font" }
+local ROLE_FONTS = { title = { "/Game/Art/Font/English/FRAHV_1_Font.FRAHV_1_Font", "/Game/Art/Font/English/FZSHANGYTJW_Font.FZSHANGYTJW_Font" },
+    light = { "/Game/Art/Font/Mideum.Mideum" } }
 local roleObjs = {}
 local function roleFont(role)
-    local p = ROLE_FONTS[role]; if not p then return nil end
-    if roleObjs[p] and valid(roleObjs[p]) then return roleObjs[p] end
-    local f = StaticFindObject(p)
-    if not valid(f) then f = try(function() return LoadAsset(p) end) end
-    if valid(f) then roleObjs[p] = f; return f end
+    for _, p in ipairs(ROLE_FONTS[role] or {}) do
+        if roleObjs[p] and valid(roleObjs[p]) then return roleObjs[p] end
+        local f = StaticFindObject(p)
+        if not valid(f) then f = try(function() return LoadAsset(p) end) end
+        if valid(f) then roleObjs[p] = f; return f end
+    end
 end
 
 local function findFont()
