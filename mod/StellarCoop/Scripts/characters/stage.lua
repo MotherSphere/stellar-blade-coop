@@ -26,8 +26,8 @@
 -- shows the HUD again. The dressing fires NotifyBP_SetupTarget, so a row shown before the enter is kept over it and the
 -- kept look becomes the dressed one. EVE's entry asks coop_stage_dress again while our entry is on. A leave answered
 -- wait is asked again at each tick until the DLL answers otherwise. While our entry is on, each tick plays the menu
--- show (pose). Once Menu_Loop starts, the view is pinned on the framing of that moment (see pin). At its first tick, with the DLL still holding the stage from an earlier Lua load, it leaves: no creator
--- is open in a new Lua load. A leave answered off while our entry was on (the DLL's fault latch) calls o.stuck: SB's
+-- show (pose). Once Menu_Loop starts, the view is pinned on the framing of that moment (see pin). At its first tick,
+-- with the DLL still holding the stage from an earlier Lua load, it leaves: no creator is open in a new Lua load. A leave answered off while our entry was on (the DLL's fault latch) calls o.stuck: SB's
 -- own menu, opened and closed, leaves the stage.
 -- The stage is kept as data, never as an object: the address and the full name of the last one found. Each call
 -- finds it again by name (StaticFindObject, a hash find while it is in memory) and uses it only at that address. A
