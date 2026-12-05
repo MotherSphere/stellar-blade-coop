@@ -139,7 +139,7 @@ function Player.new(e,log)
     return self
 end
 
--- The engine through UE4SS. o: valid(object or nil), later(ms, fn) on the game thread, clock(). The sounds are 2D sounds
+-- The engine through UE4SS. o: later(ms, fn) on the game thread, clock(). The sounds are 2D sounds
 -- of the player controller's world (UGameplayStatics, UE 4.26 GameplayStatics.h: SpawnSound2D and CreateSound2D take
 -- WorldContextObject, Sound, VolumeMultiplier, PitchMultiplier, StartTime, ConcurrencySettings,
 -- bPersistAcrossLevelTransition, bAutoDestroy). They stop with that world: SP starts its run music after each map
@@ -147,7 +147,11 @@ end
 -- UAudioComponent's FadeIn (FadeInDuration, FadeVolumeLevel, StartTime, FadeCurve) starts it. Curve 3 is
 -- EAudioFaderCurve::Sin (equal power), 0 Linear.
 function Player.engine(o)
-    local valid=o.valid
+    -- The object itself while it is a live UObject, else nil (SP's own valid answers true or false, not the object).
+    local function valid(x)
+        local ok,live=pcall(function() return x~=nil and x:IsValid() end)
+        return ok and live and x or nil
+    end
     local STATICS='/Script/Engine.Default__GameplayStatics'
     local pc=nil
     local function context()
