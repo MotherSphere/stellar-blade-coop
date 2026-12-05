@@ -62,9 +62,6 @@ function Host.start(o)
     -- SP's load calls math.randomseed(os.time()): that would reseed the generator every module shares. Lua 5.4 seeds it
     -- at random when it starts, so SP's numbers stay random.
     env.math=setmetatable({randomseed=function() end},{__index=math})
-    -- With RL_ONELOOP true, main.lua's NotifyOnNewObject wrap turns on its UE4SS 1.3 gate when IsInGameThread is a
-    -- function: it drops new objects made off the game thread. SP alone on this UE4SS never takes that gate.
-    env.IsInGameThread=false
     -- SP's UE4SS registrations, each callback behind the guard (only those this UE4SS has: SP checks their type).
     local function last(f,cb,...) return f(guard(cb),...) end
     local wrap={

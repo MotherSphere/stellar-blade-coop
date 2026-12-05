@@ -221,16 +221,21 @@ legacy.frame()
 legacy.frame()
 assert(table.concat(order,' ')=='a b b','loops ran as '..table.concat(order,' '))
 
--- k. A new object made off the game thread reaches SP, as with SP alone: RL_ONELOOP true must not turn on main.lua's
--- UE4SS 1.3 thread gate, which drops such callbacks when IsInGameThread says false.
-IsInGameThread=function() return false end
+-- k. SP's UE4SS 1.3 thread gate stays as UE4SS gives it: on "Stellar Blade UE4SS 1.3" a new object made off the game
+-- thread does not reach SP, as with SP alone. SBO UE4SS v4 queues such constructions and runs them later on the game
+-- thread, where IsInGameThread says true: they reach SP.
+local game_thread=false
+IsInGameThread=function() return game_thread end
 local alone=start((mods('RoguelikeMode : 0')))
 assert(alone.loaded==true,tostring(alone.why))
 local got=0
 alone.env.NotifyOnNewObject('/Script/Engine.Actor',function() got=got+1 end)
 news[#news][2]({})
+assert(got==0,'an off-thread new object reached SP on UE4SS 1.3')
+game_thread=true
+news[#news][2]({})
 IsInGameThread=nil
-assert(got==1,'an off-thread new object reached SP '..got..' times')
+assert(got==1,'a new object on the game thread reached SP '..got..' times')
 
 -- l. SP's zone events pass RL_ZONE.allowed before the one guarded call (matchmaking_scan_test): kinds 0, 2 and 13 on
 -- SP's RL rows, 2 on the game's heal row, 32 on an arena's finish row. Kind 22 and the matchmaking kinds never fire;

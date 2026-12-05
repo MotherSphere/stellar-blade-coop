@@ -375,7 +375,9 @@ Ctrl+I hi-res shot only logs a line.
   and 13 on SP's own `RL_`/`RL<n>_` rows, 2 also on the heal row `SE_10_E_ActorEff_011`, 32 on the six arenas' finish
   rows. Kind 22 (ZonePhaseEvent, SP's own wave and boss phase starts) is refused: it runs further zone events. The
   first refusal of a kind logs one line.
-- SP's environment has `IsInGameThread = false`, so SP's UE4SS 1.3 thread gate stays off as with SP alone.
+- SP's UE4SS 1.3 thread gate (`RL_ONELOOP` in `main.lua`) reads `IsInGameThread` as UE4SS gives it. On "Stellar
+  Blade UE4SS 1.3" it drops new objects made off the game thread, as with SP alone. SBO UE4SS v4 queues those
+  constructions and runs them later on the game thread, so they reach SP.
 
 `tests/lua/online/modes/sp/legacy/host_test.lua` checks the host with the real copies and fake UE4SS functions.
 
