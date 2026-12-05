@@ -1,7 +1,7 @@
 -- Copyright (C) 2026 MotherSphere and the Stellar Blade Online contributors
 -- SPDX-License-Identifier: LicenseRef-SBO-1.0-or-later
 -- SBO License 1.0 or later, in LICENSE and at github.com/MotherSphere/stellar-blade-coop; NOTICE adds a permission.
--- Survival Protocol's hazards.lua at sp-port-base (2e9967b), loaded by online/modes/sp/legacy/host.lua; unchanged apart from this header.
+-- Survival Protocol's hazards.lua at sp-port-base (2e9967b), loaded by online/modes/sp/legacy/host.lua; unchanged apart from this header and the edit marked (SBO port): H.shot logs a line in place of the HighResShot console command.
 -- hazards v64 (12-02, desktop Claude, SP_FIXUP_TRIAGE G08 fix 2 and G17 fix 2) = v63 + H.warpBusy() (true while the shimmer slot is busy; main lua487's rlWarpToEve then refuses the warp) and H.WARP_SND_GAP: sfx_warp at most once per 3.0 s (was 0.5 s).
 -- hazards v63 (11-13 01:05, desktop Claude, Schizo 00:43 'Volatile foes didn't seem to work'): VOLATILE FOES also blasts when an enemy goes DOWN (main lua479 env.down) - Brutes (NA_11) never register as dead (they keep their AI controller and lie at the down state), so on wave 4 only 1 of 5 enemies blew up. One blast per enemy per wave.
 -- hazards v62: invalidate boss camera callbacks on map change.
@@ -1849,10 +1849,8 @@ end
 -- portraits: freeze-frame hi-res screenshot (Saved\Screenshots\WindowsNoEditor\HighresScreenshotNNNNN.png)
 -------------------------------------------------------------------------------
 function H.shot(mult)
-    local ksl, w = KSL(), world()
-    if not (ksl and w) then return end
-    safe("highres shot", function() ksl:ExecuteConsoleCommand(w, "HighResShot " .. tostring(mult or 2), nil) end)
-    log("HAZARD hi-res screenshot requested")
+    -- (SBO port) SBO allows no console command from here (matchmaking_scan_test); Ctrl+I, a test key, is the only caller.
+    log("HAZARD hi-res screenshot not available in SBO (Ctrl+I test key)")
 end
 
 -- (v23.2) pause / equipment menu: banner and overlays step aside while the game is paused

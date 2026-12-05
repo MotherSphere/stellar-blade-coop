@@ -22,7 +22,7 @@ NATIVE = ('native/src', 'tests/wine')
 # The one guarded CreateSBZoneEvent per file that has one, and what each file may hold of the rationed calls and names.
 SITES = {'story/scenes/scene.lua', 'world/maps/matrix13/level/boss.lua', 'online/modes/nightop/probe.lua',
          'online/modes/nightop/recruiter.lua', 'fight/gunmode/mode.lua', 'online/modes/scoreattack/run.lua',
-         'online/modes/sp/xion/clerk.lua'}
+         'online/modes/sp/xion/clerk.lua', 'online/modes/sp/legacy/main.lua'}
 ADD_ROWS = {'online/modes/nightop/probe.lua': 1}
 # Raw counts, comments and strings included, so a call no pattern below sees (obj['AddRow'](obj,...)) still shows. A
 # new mention, even in a log line, is a deliberate edit here. ServerRequest_*: coop no's ChangeRule and CreateActor,
@@ -66,11 +66,31 @@ ADD_ROWS = {'online/modes/nightop/probe.lua': 1}
 # SP's clerk (online/modes/sp/xion/clerk.lua, a copy of coop recruiter's spawn): its guarded call (kind 0 on its spawn
 # row Test_Dialogue_01_E_CharS_022 only, kind 5 on its filter LV_TempTestMap_LevelTargetFilter_001 only; Clerk.allowed),
 # its header's two mentions, one comment and its two log lines.
+# Survival Protocol's main.lua (online/modes/sp/legacy/main.lua, SP's own script loaded by the sp module): its guarded
+# call in runZoneEvent (RL_ZONE.allowed, a fixed list of named rows: kind 2 ZoneEvent_AttachActorEffect on the 88
+# effect rows SP's scripts name (RL_AE_, RL_HZ_, RL_MX_, RL_TA_) and on the heal row SE_10_E_ActorEff_011, kind 13
+# ZoneEvent_ItemAction on its 12 RL_ItemA_Refill_, 12 RL_ZE_Refill_ and 20 RL_ItemA_LP_ rows, kind 32
+# ZoneEvent_FinishBossChallenge on its six arenas' finish rows only), three comments and one line of SP's history at
+# its top. On 26123051 ESBZoneEventType's names (0x145e29b00) give 0, 2, 13, 22 and 32 those names. RunEvent
+# (0x141ca5a10) hands kind 2 to 0x141c9e690 (its call at 0x141ca627d), kind 13 to 0x141ca3cd0 (0x141ca6725) and kind 32
+# to 0x141ce4720 (0x141ca6c8b). Every function from which a chain of direct calls reaches RunEvent, RunZoneEvent,
+# StartMatchMaking or RequestMatchRequest was listed (a closed set): none of those three is in it. SP's installed pak
+# (Paks/~mods/RoguelikeMode_P, read with retoc and UAssetGUI) holds the tables those kinds read. Its ZoneEventTable has
+# four rows of type 15, 16 or 19 (MultiplayTest_ZoneE_059, DED10_ZoneE_136, _137, _138). No row of its ZoneEventTable,
+# ZonePhaseEventTable, EventSpawnTable, EventActorEffectTable, EventItemActionTable, EffectTable or CharacterTable
+# names one of them. No ZonePhaseEventTable entry has type 15, 16 or 19. EventActorEffectTable and EventItemActionTable
+# rows have no event field. Kind 0 ZoneEvent_Spawn (0x141c9ed90, its call at 0x141ca626a) is refused: SP's spawn rows
+# chain actor events (the starter enemy's EventOnDead runs RL<n>_ZE_StartWaves, a ZonePhaseEvent). Kind 22
+# ZonePhaseEvent (SP's wave and boss phases, 0x141ca46d0, its call at 0x141ca6ac2) is refused: it reaches RunEvent
+# through 0x141fd9150. Not checked: assets outside SP's pak (the game's maps and blueprints) that name one of the four
+# rows. Also not checked: what an actor killed by RL_AE_KillMobs fires from such assets. Also not checked: whether a
+# boss challenge finish (kind 32) makes any other online upload.
 RATIONED = {'MultiplayTest_ZoneE_059': {'online/modes/nightop/recruiter.lua': 1},
             'CreateSBZoneEvent': {'online/modes/nightop/probe.lua': 3, 'online/modes/nightop/recruiter.lua': 4,
                                   'story/scenes/scene.lua': 6,
                                   'world/maps/matrix13/level/boss.lua': 2, 'fight/gunmode/mode.lua': 1,
-                                  'online/modes/scoreattack/run.lua': 2, 'online/modes/sp/xion/clerk.lua': 6},
+                                  'online/modes/scoreattack/run.lua': 2, 'online/modes/sp/xion/clerk.lua': 6,
+                                  'online/modes/sp/legacy/main.lua': 5},
             'AddRow': {'online/modes/nightop/probe.lua': 3, 'core/enemy.lua': 2, 'fight/bosses/enemy.lua': 2,
                        'fight/bosses/lion.lua': 1},
             'ServerRequest_': {'online/modes/nightop/probe.lua': 10, 'online/modes/nightop/run.lua': 1,
@@ -186,6 +206,7 @@ SA = f'{SCRIPTS}/online/modes/scoreattack/run.lua'
 SP = f'{SCRIPTS}/fight/enemies/spectate.lua'
 XE, XR = f'{SCRIPTS}/world/maps/sboxion/engine.lua', f'{SCRIPTS}/world/maps/sboxion/recover.lua'
 CK = f'{SCRIPTS}/online/modes/sp/xion/clerk.lua'
+SL = f'{SCRIPTS}/online/modes/sp/legacy/main.lua'
 SH, SG, WG = ('native/src/game/sbo.h', 'native/src/online/lobby/sbo_game.inc',
               'native/src/glue/tick/world_game_shared.inc')
 SEQ_CONST, SEQ_CALL = ('constexpr uint64_t kRunZoneEvent = 0x141ca5790;\n',
@@ -231,6 +252,7 @@ XION_ENGINE = padded('world/maps/sboxion/engine.lua',
 XION_RECOVER = padded('world/maps/sboxion/recover.lua',
                       "log('respawn: ServerRequest_ActorRespawn(%d, false) asked')\n")
 CLERK = padded('online/modes/sp/xion/clerk.lua', GUARDED.replace('NightOp', 'Clerk'))
+SP_MAIN = padded('online/modes/sp/legacy/main.lua', GUARDED.replace('NightOp', 'RL_ZONE'))
 GUN_PROBE = padded('fight/gunmode/probe.lua', "pc:ServerRequest_ChangeBulletItem(pawn,FName('Bullet_Nikke'))\n")
 CHAINSPIN = padded('eve/chainspin.lua', "pc:ServerRequest_Cheat(guid,0,'SBApplyEffectMe',tostring(ChainSpin.ID))\n")
 MAILBOX = padded('cutmenus/mailbox.lua', "pc:ServerRequest_ItemBucketItemRemove(1,guid,FName(alias),count,-1)\n")
@@ -243,7 +265,7 @@ CLEAN = {N: NIGHTOP, R: RECRUITER, NR: RUN, GR: GROUP, NS: SHOP, LI: LION, EN: E
          H: 'get(api.create_lobby, "SteamAPI_ISteamMatchmaking_CreateLobby");\n', W: 'int main() { return 0; }\n',
          SH: SEQ_CONST, SG: SEQ_CALL, WG: WORLD_CALL,
          IT: padded('core/items.lua', ''), EF: padded('core/effect.lua', ''), GM: GUN, GP: GUN_PROBE, SA: SCORE,
-         SP: SPECTATE, XE: XION_ENGINE, XR: XION_RECOVER, CK: CLERK}
+         SP: SPECTATE, XE: XION_ENGINE, XR: XION_RECOVER, CK: CLERK, SL: SP_MAIN}
 CE = f'{SCRIPTS}/fight/bosses/enemy.lua'
 CLEAN[CE] = padded('fight/bosses/enemy.lua', '')  # fight.bosses' copy of core/enemy.lua (November 2026).
 assert scan_of(CLEAN) == [], scan_of(CLEAN)  # A blank line in zone_event and Steam's Matchmaking are fine.
@@ -281,6 +303,8 @@ PLANTS = [({'L1'}, {N: NIGHTOP.replace("    assert(NightOp.allowed(kind,name),'z
           ({'L1', 'L5'}, {GM: None}),
           ({'L1'}, {SA: SCORE.replace('Run.allowed(kind,name)', 'Run.allowed(15,name)')}),
           ({'L1', 'L5'}, {SA: None}),
+          ({'L1'}, {SL: SP_MAIN.replace('RL_ZONE.allowed(kind,name)', 'RL_ZONE.allowed(15,name)')}),
+          ({'L1', 'L5'}, {SL: None}),
           ({'L5'}, {SA: SCORE + 'pc:ServerRequest_ActorRevival(me,false)\n'}),
           ({'L5'}, {SP: SPECTATE + 'pc:ServerRequest_ResetZone(me,zone)\n'}),
           ({'L5'}, {XE: XION_ENGINE + 'pc:ServerRequest_ActorRevival(me,false)\n'}),

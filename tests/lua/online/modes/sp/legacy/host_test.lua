@@ -221,5 +221,46 @@ legacy.frame()
 legacy.frame()
 assert(table.concat(order,' ')=='a b b','loops ran as '..table.concat(order,' '))
 
+-- k. SP's UE4SS 1.3 thread gate stays as UE4SS gives it: on "Stellar Blade UE4SS 1.3" a new object made off the game
+-- thread does not reach SP, as with SP alone. SBO UE4SS v4 queues such constructions and runs them later on the game
+-- thread, where IsInGameThread says true: they reach SP.
+local game_thread=false
+IsInGameThread=function() return game_thread end
+local alone=start((mods('RoguelikeMode : 0')))
+assert(alone.loaded==true,tostring(alone.why))
+local got=0
+alone.env.NotifyOnNewObject('/Script/Engine.Actor',function() got=got+1 end)
+news[#news][2]({})
+assert(got==0,'an off-thread new object reached SP on UE4SS 1.3')
+game_thread=true
+news[#news][2]({})
+IsInGameThread=nil
+assert(got==1,'a new object on the game thread reached SP '..got..' times')
+
+-- l. SP's zone events pass RL_ZONE.allowed before the one guarded call (matchmaking_scan_test): kind 2 on the effect
+-- rows SP's scripts name and the game's heal row, 13 on SP's refill and LP rows, 32 on an arena's finish row. Kind 0,
+-- kind 22, the matchmaking kinds and any other RL row never fire. A refused kind logs one line.
+local fired={}
+local lib={IsValid=function() return true end,GetAddress=function() return nil end,
+    CreateSBZoneEvent=function(_,kind,name) fired[#fired+1]=kind..' '..tostring(name) end}
+env.RL_SFO_ORIG=function(path) if path=='/Script/SB.Default__SBBlueprintLibrary' then return lib end end
+env.rlQuiesced,env.rlLoadInProgress=false,false
+local want={{2,'SE_10_E_ActorEff_011'},{2,'RL_HZ_E_Hurt05'},{2,'RL_MX_P_002'},{2,'RL_MX_M_082'},{2,'RL_AE_KillMobs'},
+    {2,'RL_TA_Tag'},{13,'RL_ItemA_Refill_001'},{13,'RL_ZE_Refill_012'},{13,'RL_ItemA_LP_omega_a'},
+    {32,'NK_Boss_Scarlet_ZoneE_011'}}
+for _,e in ipairs(want) do assert(env.rlRunZoneEvent(e[1],e[2])==true,e[1]..' '..e[2]..' not sent') end
+local said=#printed
+for _,e in ipairs({{22,'RL_Phase_001'},{22,'RL2_PB1_Gigas'},{15,'MultiplayTest_ZoneE_059'},{16,'RL_Phase_001'},
+    {19,'RL_Phase_001'},{2,'MultiplayTest_ZoneE_059'},{32,'RL_Phase_001'},{13,'SE_10_E_ActorEff_011'},{0,'RLX_Foo'},
+    {0,nil},{0,'RL_SPLIT_01_E_CharS_001'},{0,'RL3_TACHY_E_CharS_001'},{2,'RL_MX_P_001'},{2,'RL_MX_P_999'},
+    {2,'RL_AE_RavenPhase2'},{2,'RL_ZE_StartWaves'},{13,'RL_ItemA_LP_x'},{13,'RL_ItemA_Refill_013'},{2,'RL_ItemA_Refill_001'}}) do
+    assert(env.rlRunZoneEvent(e[1],e[2])==false,e[1]..' '..tostring(e[2])..' was not refused')
+end
+assert(#fired==#want,'fired: '..table.concat(fired,', '))
+for i,e in ipairs(want) do assert(fired[i]==e[1]..' '..e[2],'fired '..tostring(fired[i])) end
+local kind22=0
+for i=said+1,#printed do if printed[i]:find('zone event kind 22 ',1,true) then kind22=kind22+1 end end
+assert(kind22==1,'kind 22 refusal logged '..kind22..' times')
+
 io.open,loadfile,math.randomseed=io_open,lua_loadfile,randomseed
 say('online.modes.sp.legacy.host_test ok')

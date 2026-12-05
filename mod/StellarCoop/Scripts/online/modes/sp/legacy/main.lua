@@ -1,7 +1,7 @@
 -- Copyright (C) 2026 MotherSphere and the Stellar Blade Online contributors
 -- SPDX-License-Identifier: LicenseRef-SBO-1.0-or-later
 -- SBO License 1.0 or later, in LICENSE and at github.com/MotherSphere/stellar-blade-coop; NOTICE adds a permission.
--- Survival Protocol's main.lua at sp-port-base (2e9967b), loaded by online/modes/sp/legacy/host.lua; unchanged apart from this header and the RL_ONELOOP line.
+-- Survival Protocol's main.lua at sp-port-base (2e9967b), loaded by online/modes/sp/legacy/host.lua; unchanged apart from this header, the RL_ONELOOP line and the edits marked (SBO port): the UE4SS 3.x timer branch removed, zone events sent through RL_ZONE.allowed and one guarded zone_event, SP's comment that named the blueprint library's zone event function with a dot reworded.
 -- main lua493 (12-03, night run, SP tidy) = lua492 + a raid's end names the raid boss fight, not a wave: a lost raid logs 'RAID boss fight lost (<why>)' instead of 'Eve died on wave 19' and its fail screen says 'Raid boss fight lost' instead of 'Reached wave 19 / 20'; a won raid's splash says 'Raid boss defeated' instead of '<tier> survived - 20 waves'. sbo-result.txt is unchanged (waves=19 or 20, kind=raid).
 -- main lua492 (12-03, night run, SP tidy) = lua491 + TITLETRACE and RUNTRACE lines are written only with debugflag 'trace' (debugflags.txt). Without it they filled UE4SS.log at about 20 lines a second. AUTOTEST and beta builds no longer turn RUNTRACE on. The crash crumbs (crumbs.txt) are unchanged.
 -- main lua491 (12-03, desktop Claude, SBO milestone 4 step 11) = lua490 + a raid runs: sbo v4 arms a kind=raid request like any run of its tier (the same stage, the same lock rule). At GET READY (EVE in the arena) rlRaidBegin moves the counter to the gate wave 19 and starts the final boss phase alone (PB2 of the boss rlChooseBosses drew for the tier, rlStartBossPhase through CreateSBZoneEvent; log 'RAID: tier <t> final boss <key> alone'). The stage's waves start natively only when the starter enemy dies (its EventOnDead runs RL<n>_ZE_StartWaves, a 3 s ZonePhaseEvent of RL<n>_Phase_001). While the raid runs SP's own wave phase starts are refused ('RAID: wave phase <alias> not started'), RL_AE_KillMobs is not sent because it would kill the starter (the boss bodies are force-killed instead; 'RAID: RL_AE_KillMobs not sent') and the stall guard is off. A wave phase notice during the raid means the starter died: the raid ends as a loss (log 'RAID LOST: wave phase notice <signal>'), its result says ended=fail, final=0, kind=raid and why=waves. The final boss's kill is the run's win: its result says final=1 and kind=raid. A raid records nothing in SP's menu (log 'SBO mode: raid, not counted (<kind>)'). Without kind=raid nothing changes.
@@ -402,7 +402,7 @@ pcall(function()
     local g = d and io.open(d .. "\\debugflags.txt", "r")
     if g then RL_EGTD13 = (g:read("*l") or ""):lower():find("egtd13") ~= nil; g:close() end
 end)
-RL_ONELOOP = true -- host.lua supplies LoopInGameThreadAfterFrames: this one-loop queue runs from SBO's frame loop.
+RL_ONELOOP = true -- (SBO port) host.lua supplies LoopInGameThreadAfterFrames: this one-loop queue runs from SBO's frame loop.
 RL_OFFTHREAD_NEW = 0                  -- (lua332) NotifyOnNewObject calls that arrived off the game thread (counted on the next game-thread call)
 if type(RegisterHook) == "function" then
     local rh0 = RegisterHook
@@ -513,64 +513,7 @@ end
 -- own timer queue: ExecuteWithDelay only adds to a Lua table, ONE tiny async loop asks for a game-thread "pump" when
 -- something is due, and the pump runs every due callback on the game thread. ExecuteInGameThread called from inside the
 -- pump is queued too (UE4SS 3.x would add to the action list it is walking). debugflag "oldtimers" = the old behaviour.
-if not RL_ONELOOP and RL_TIMER_MODE ~= "game thread (ExecuteInGameThreadWithDelay)" and type(LoopAsync) == "function" and type(RL_EIGT_RAW) == "function" then
-    local noTq = false
-    pcall(function()
-        local src = debug.getinfo(1, "S").source or ""
-        local d = src:match("^@(.*)[/\\][Ss]cripts[/\\][^/\\]+$")
-        local f = d and io.open(d .. "\\debugflags.txt", "r")
-        if f then local l = (f:read("*l") or ""):lower(); f:close(); noTq = l:find("oldtimers") ~= nil end
-    end)
-    if not noTq then
-        local eigt0, clock = RL_EIGT_RAW, os.clock
-        RL_TQ, RL_TQ_NEXT, RL_PUMP_PENDING, RL_PUMP_CO, RL_TQ_SEQ = {}, 1e18, false, nil, 0
-        RL_TQ_STATS = { pumps = 0, ran = 0, maxq = 0 }
-        local function pump()
-            RL_PUMP_PENDING = false
-            RL_PUMP_CO = coroutine.running()
-            local now = clock()
-            local due, keep = {}, {}
-            for _, t in ipairs(RL_TQ) do if t[1] <= now then due[#due + 1] = t else keep[#keep + 1] = t end end
-            RL_TQ = keep
-            if #due > 1 then table.sort(due, function(a, b) if a[1] ~= b[1] then return a[1] < b[1] end return a[3] < b[3] end) end
-            RL_TQ_STATS.pumps = RL_TQ_STATS.pumps + 1
-            for _, t in ipairs(due) do
-                local ok, err = pcall(t[2])
-                RL_TQ_STATS.ran = RL_TQ_STATS.ran + 1
-                if not ok then
-                    RL_CB_ERRS = RL_CB_ERRS + 1
-                    if RL_CB_ERRS <= 60 then pcall(print, string.format("%s [RoguelikeMode] CALLBACK ERROR (timer): %s\n", os.date("%H:%M:%S"), tostring(err))) end
-                end
-            end
-            local nxt = 1e18
-            for _, t in ipairs(RL_TQ) do if t[1] < nxt then nxt = t[1] end end
-            RL_TQ_NEXT = nxt
-            if #RL_TQ > RL_TQ_STATS.maxq then RL_TQ_STATS.maxq = #RL_TQ end
-            RL_PUMP_CO = nil
-        end
-        ExecuteWithDelay = function(ms, fn)
-            if type(fn) ~= "function" then return end
-            RL_TQ_SEQ = RL_TQ_SEQ + 1
-            local due = clock() + math.max(0, tonumber(ms) or 0) / 1000
-            RL_TQ[#RL_TQ + 1] = { due, fn, RL_TQ_SEQ }
-            if due < RL_TQ_NEXT then RL_TQ_NEXT = due end
-        end
-        ExecuteInGameThread = function(fn)
-            if RL_PUMP_CO ~= nil and coroutine.running() == RL_PUMP_CO then return ExecuteWithDelay(0, fn) end
-            return eigt0(rlGuard(fn, "game thread"))
-        end
-        LoopAsync(15, function()
-            if not RL_PUMP_PENDING and clock() >= RL_TQ_NEXT then
-                RL_PUMP_PENDING = true; RL_PUMP_ASKED = clock()
-                eigt0(pump)
-            elseif RL_PUMP_PENDING and clock() - (RL_PUMP_ASKED or 0) > 5 then
-                RL_PUMP_PENDING = false                               -- a pump that never ran (map load): ask again
-            end
-            return false
-        end)
-        RL_TIMER_MODE = "game-thread queue (lua264, UE4SS 3.x)"
-    end
-end
+-- (SBO port) the UE4SS 3.x queue this comment describes is removed: RL_ONELOOP is true, so it never ran.
 math.randomseed(os.time())
 local ARENA = { X = 31820.0, Y = -1275.0, Z = -34660.0 }   -- Presence Chamber (measured during the Mann fight)
 local ARENA_RADIUS_M = 80                                   -- only act within this distance of the arena
@@ -2446,7 +2389,8 @@ rlIsMobBody = function(c) return isMob(c) and not bossDef(c) end   -- (lua237) w
 
 -------------------------------------------------------------------------------
 -- running the game's own data events from script (v17.5)
--- SBBlueprintLibrary.CreateSBZoneEvent(type, alias) runs one zone event of the given type; type 2 =
+-- (SBO port) the next line named the function with a dot before it, which matchmaking_scan_test reads as a call.
+-- CreateSBZoneEvent(type, alias) of SBBlueprintLibrary runs one zone event of the given type; type 2 =
 -- AttachActorEffect, whose alias is an EventActorEffectTable row (our rows put an EffectTable effect on Eve).
 -------------------------------------------------------------------------------
 -- (lua202, second-run crash, Fable/Grok H1') stop every mod zone event (effects on Eve) from the end of a run until the
@@ -2460,6 +2404,38 @@ function rlQuiesce(why)
     rlQuiesced = true
     if rlStopAutotest then pcall(rlStopAutotest) end
     log("QUIESCE: no more mod zone events (" .. tostring(why) .. ")")
+end
+-- (SBO port) the zone events SBO lets SP fire (matchmaking_scan_test; ESBZoneEventType and RunEvent read in Ghidra on
+-- 26123051, the rows read in SP's installed pak): kind 2 AttachActorEffect on the effect rows SP's scripts name and on
+-- the game's heal row SE_10_E_ActorEff_011, kind 13 ItemAction on SP's refill and LP rows, kind 32 FinishBossChallenge
+-- on the six arenas' finish rows. No other row. Kind 0 Spawn is refused: SP's spawn rows chain actor events (the
+-- starter's EventOnDead runs RL<n>_ZE_StartWaves, a ZonePhaseEvent). Kind 22 ZonePhaseEvent is refused: it runs further
+-- zone events through RunEvent. SP's runs therefore spawn no split, Tachy or starter enemy, cannot start a wave phase
+-- from script and cannot reach their boss waves (wave 10, wave 20, a raid's final boss) in SBO.
+RL_ZONE = { said = {}, FINISH = { Xion_Boss_Mann_ZoneE_008 = true, WLB_Boss_Behemoth_ZoneE_003 = true,
+    ME_Boss_Sawshark_ZoneE_008 = true, SE_Boss_Crawler_E_ZoneWarp_001 = true, Nest_Boss_ExoSuit_ZoneE_010 = true,
+    NK_Boss_Scarlet_ZoneE_011 = true }, ROWS = { [2] = { SE_10_E_ActorEff_011 = true }, [13] = {} } }
+for r in ("RL_AE_Dmg10 RL_AE_KillMobs RL_AE_NoRevive RL_AE_Recover RL_HZ_E_Hurt05 RL_HZ_E_Hurt10 RL_HZ_E_Hurt20 RL_HZ_E_Slow "
+    .. "RL_HZ_E_Stun RL_HZ_M_Stun RL_TA_Tag RL_TA_Detect RL_MX_M_028 RL_MX_M_029 RL_MX_M_066 RL_MX_M_082"):gmatch("%S+") do
+    RL_ZONE.ROWS[2][r] = true
+end
+for n in ("002 003 004 005 006 007 008 009 010 011 012 013 014 015 016 017 018 019 020 021 022 023 024 025 026 027 030 "
+    .. "031 032 033 034 036 037 038 039 040 041 042 043 044 045 046 047 048 049 051 052 053 054 055 056 057 059 060 061 "
+    .. "062 063 064 065 067 069 071 072 073 074 075 076 077 078 079 080 081"):gmatch("%d+") do
+    RL_ZONE.ROWS[2]["RL_MX_P_" .. n] = true
+end
+for i = 1, 12 do
+    RL_ZONE.ROWS[13][string.format("RL_ItemA_Refill_%03d", i)] = true
+    RL_ZONE.ROWS[13][string.format("RL_ZE_Refill_%03d", i)] = true
+end
+for id in ("d1_a d1_b win_a fail_a d2_a d2_b win_b fail_b d3_a d3_b sub_a d4_a d4_b sub_b final_a d5_a d5_b final_b d5_c "
+    .. "omega_a"):gmatch("%S+") do
+    RL_ZONE.ROWS[13]["RL_ItemA_LP_" .. id] = true
+end
+function RL_ZONE.allowed(kind, name)
+    if type(name) ~= "string" then return false end
+    if kind == 32 then return RL_ZONE.FINISH[name] == true end
+    return RL_ZONE.ROWS[kind] ~= nil and RL_ZONE.ROWS[kind][name] == true
 end
 local ZE_ATTACH_EFFECT = 2
 local function runZoneEvent(zeType, alias)
@@ -2480,9 +2456,22 @@ local function runZoneEvent(zeType, alias)
     end
     local k = tostring(zeType) .. ":" .. tostring(alias)
     rlZeCount[k] = (rlZeCount[k] or 0) + 1; rlZeLastAt = os.clock()
+    if not RL_ZONE.allowed(zeType, alias) then   -- (SBO port) a refused kind or row: one log line per kind
+        if not RL_ZONE.said[tostring(zeType)] then
+            RL_ZONE.said[tostring(zeType)] = true
+            log("zone event kind " .. tostring(zeType) .. " (" .. tostring(alias) .. ") refused in SBO: SP's feature that fires it is off" .. (zeType == 22 and " (wave and boss phases: SP runs cannot reach their boss waves)" or zeType == 0 and " (SP's split, Tachy and starter enemies)" or ""))
+        end
+        return false
+    end
     local lib = StaticFindObject("/Script/SB.Default__SBBlueprintLibrary")
     if not valid(lib) then log("zone event: no SBBlueprintLibrary"); return false end
-    local ok, err = pcall(function() lib:CreateSBZoneEvent(zeType, FName(alias)) end)
+    -- (SBO port) the one guarded call matchmaking_scan_test allows; U.find and find_name are StaticFindObject and FName.
+    local U, find_name = { find = StaticFindObject }, FName
+    local function zone_event(kind,name)
+        assert(RL_ZONE.allowed(kind,name),'zone event refused')
+        U.find('/Script/SB.Default__SBBlueprintLibrary'):CreateSBZoneEvent(kind,find_name(name))
+    end
+    local ok, err = pcall(zone_event, zeType, alias)
     if not ok then log("zone event " .. alias .. " failed: " .. tostring(err)) end
     return ok
 end
