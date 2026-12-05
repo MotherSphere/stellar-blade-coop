@@ -22,6 +22,7 @@ Player.ROOT='/Game/Sound/SBO/SurvivalProtocol/'
 Player.JUKEBOX='/Game/Sound/World/BGM/SurvivalProtocol/SP_'
 Player.SWITCH=0.03 -- s: the intro's fade under the loop wave.
 Player.CLEAN=150 -- ms after a fade out ends: the faded component is destroyed.
+Player.SLOW=0.02 -- s: a sound load that took longer is logged.
 
 local LOOPS=require('online.modes.sp.audio.loops')
 
@@ -139,7 +140,7 @@ function Player.new(e,log)
     return self
 end
 
--- The engine through UE4SS. o: later(ms, fn) on the game thread, clock(). The sounds are 2D sounds
+-- The engine through UE4SS. o: later(ms, fn) on the game thread, clock(), log(line). The sounds are 2D sounds
 -- of the player controller's world (UGameplayStatics, UE 4.26 GameplayStatics.h: SpawnSound2D and CreateSound2D take
 -- WorldContextObject, Sound, VolumeMultiplier, PitchMultiplier, StartTime, ConcurrencySettings,
 -- bPersistAcrossLevelTransition, bAutoDestroy). They stop with that world: SP starts its run music after each map
@@ -161,18 +162,28 @@ function Player.engine(o)
     local e={later=o.later,clock=o.clock}
     -- In memory, else LoadAsset, else the asset registry helpers' GetAsset (a mod pak's asset that the cooked registry
     -- does not list). Copy of characters/wear.lua's load.
+    -- A load over Player.SLOW seconds is logged with the time of each step.
     function e.asset(path)
         local a=valid(StaticFindObject(path))
         if a then return a end
+        local t0=os.clock()
         local ok,loaded=pcall(LoadAsset,path)
         a=ok and valid(loaded) or valid(StaticFindObject(path))
-        if a then return a end
+        local t1=os.clock()
         local got
-        ok,got=pcall(function()
-            local helpers=StaticFindObject('/Script/AssetRegistry.Default__AssetRegistryHelpers')
-            return helpers:GetAsset({ObjectPath=FName(path)})
-        end)
-        return ok and valid(got) or nil
+        if not a then
+            ok,got=pcall(function()
+                local helpers=StaticFindObject('/Script/AssetRegistry.Default__AssetRegistryHelpers')
+                return helpers:GetAsset({ObjectPath=FName(path)})
+            end)
+            a=ok and valid(got) or nil
+        end
+        local t2=os.clock()
+        if t2-t0>Player.SLOW and o.log then
+            o.log(('sp audio: %s loaded in %.0f ms (LoadAsset %.0f ms%s)'):format(path:match('[^.]+$'),(t2-t0)*1000,
+                (t1-t0)*1000,t2>t1 and (', GetAsset %.0f ms'):format((t2-t1)*1000) or ''))
+        end
+        return a
     end
     function e.oneshot(wave,vol)
         return valid(StaticFindObject(STATICS):SpawnSound2D(context(),wave,vol,1,0,nil,false,true))

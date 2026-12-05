@@ -776,7 +776,7 @@ function A.init(env)
     log, try, valid, safe = env.log, env.try, env.valid, env.safe
     ANN_DIR = modDir() .. "\\Announcer"
     local Player = require("online.modes.sp.audio.player")
-    player = Player.new(Player.engine({clock = os.clock,
+    player = Player.new(Player.engine({clock = os.clock, log = log,
         later = function(ms, fn) ExecuteWithDelay(ms, function() ExecuteInGameThread(fn) end) end}), log)
     log("announcer: sound through online/modes/sp/audio/player.lua")
     pcall(function() local f = io.open(modDir() .. "\\mods_midleft.txt", "r"); if f then f:close(); A.MODS_MIDLEFT = true; log("announcer: mods_midleft.txt -> modifier panel at the middle-left") end end)
