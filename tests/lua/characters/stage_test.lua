@@ -48,7 +48,7 @@ local function obj(path)
 end
 local addresses=0
 local function world()
-    local w={log={},calls={},gone={},memory={},hooks={},still={},finds={}}
+    local w={log={},calls={},gone={},memory={},hooks={},still={},finds={},sim={},written={}}
     StaticFindObject=function(path) w.finds[path]=(w.finds[path] or 0)+1; return w.memory[path] end
     LoadAsset=function(path)
         if w.gone[path] then return nil end
@@ -62,8 +62,13 @@ local function world()
         c.bHiddenInGame,c.OverrideMaterials=false,{}
         c.RelativeRotation,c.RelativeLocation={Pitch=0,Yaw=0,Roll=0},{X=0,Y=0,Z=0}
         local function did(what) w.calls[#w.calls+1]=name..':'..what end
-        function c:SetSkeletalMesh(m,reset) assert(reset==true); did('mesh'); self.SkeletalMesh=m end
-        function c:SetPhysicsAsset(p,reinit) assert(reinit==true); did('physics'); self.PhysicsAssetOverride=p end
+        -- The stage BP's MeshBody simulates (BodyInstance bSimulatePhysics). w.written: whether the body simulated
+        -- at each mesh or physics asset write on it.
+        c.BodyInstance={bSimulatePhysics=name=='MeshBody'}
+        function c:SetSimulatePhysics(on) w.sim[#w.sim+1]=name..':'..tostring(on); self.BodyInstance.bSimulatePhysics=on end
+        local function wrote() if name=='MeshBody' then w.written[#w.written+1]=c.BodyInstance.bSimulatePhysics end end
+        function c:SetSkeletalMesh(m,reset) assert(reset==true); did('mesh'); wrote(); self.SkeletalMesh=m end
+        function c:SetPhysicsAsset(p,reinit) assert(reinit==true); did('physics'); wrote(); self.PhysicsAssetOverride=p end
         function c:SetHiddenInGame(h,children) assert(children==false); did('hidden'); self.bHiddenInGame=h end
         function c:SetAnimClass(cls) did('anim'); self.AnimClass=cls end
         function c:SetAllBodiesBelowSimulatePhysics(bone,on,me)
@@ -867,7 +872,8 @@ w=world()
 s=shows(w.studio)
 assert(w.st.pose() and #w.still==0,'No row shown: nothing stilled')
 
--- The warm-up: the rows' assets in the order given, one a tick, each once, a failed load passed over; leave drops it.
+-- The warm-up: the rows' assets in the order given, all within Stage.WARM ticks, each once, a failed load passed
+-- over; leave drops it.
 w=world()
 local loads={}
 LoadAsset=(function(real) return function(path) loads[#loads+1]=path; return real(path) end end)(LoadAsset)
@@ -875,14 +881,34 @@ w.st.warm({'tachy','raven','tachy'})
 local want={Roster.get('tachy').body,Roster.get('tachy').face,Roster.get('raven').body,Roster.get('raven').face,
     Roster.get('raven').physics}
 w.gone[want[2]]=true
-for n=1,#want do
-    w.st.tick()
-    assert(loads[n]==want[n],n..': '..tostring(loads[n]))
-end
+assert(w.Stage.WARM<#want,'The test needs more assets than ticks')
+for _=1,w.Stage.WARM do w.st.tick() end
+assert(#loads==#want,'All loaded within '..w.Stage.WARM..' ticks: '..#loads)
+for n=1,#want do assert(loads[n]==want[n],n..': '..tostring(loads[n])) end
 w.st.tick()
 assert(#loads==#want,'Each asset once: '..#loads)
 w.st.warm({'kaya'})
 w.st.leave()
 w.st.tick()
 assert(#loads==#want,'Leave drops the warm-up')
+-- The stage body stops simulating before a row's first mesh or physics asset write (a recreated simulated body renders
+-- one frame far off) and simulates again at off; a failed swap and a stage that did not simulate are left right.
+w=world()
+assert(w.st.show('tachy') and w.st.show('raven') and w.st.show('kaya'))
+assert(#w.written>0,'The swaps wrote the body')
+for i,on in ipairs(w.written) do assert(on==false,'write '..i..' on a simulating body') end
+assert(w.st.off())
+assert(w.studio.MeshBody.BodyInstance.bSimulatePhysics==true,'Off: the body simulates again')
+assert(w.sim[#w.sim]=='MeshBody:true' and w.still[#w.still]=='MeshBody:reset','Simulation back, then the reset')
+w=world()
+w.studio.MeshBody.BodyInstance.bSimulatePhysics=false
+assert(w.st.show('tachy') and w.st.off())
+assert(w.studio.MeshBody.BodyInstance.bSimulatePhysics==false,'A stage that did not simulate stays so')
+w=world()
+w.studio.Mesh_Face_Jali.SetSkeletalMesh=function() error('boom') end
+assert(not w.st.show('tachy'))
+assert(w.studio.MeshBody.BodyInstance.bSimulatePhysics==true,'A failed swap gives the simulation back')
+w=world()
+w.gone[Roster.get('raven').physics]=true
+assert(not w.st.show('raven') and #w.sim==0,'A missing asset turns nothing off')
 print('characters_stage_test ok')
