@@ -1,7 +1,8 @@
 -- Copyright (C) 2026 MotherSphere and the Stellar Blade Online contributors
 -- SPDX-License-Identifier: LicenseRef-SBO-1.0-or-later
 -- SBO License 1.0 or later, in LICENSE and at github.com/MotherSphere/stellar-blade-coop; NOTICE adds a permission.
--- Survival Protocol's page on the SBO menu's Modes tab (ui/kit/model.lua says a module page's shape): SP's tiers
+-- Survival Protocol's page on the SBO menu's Modes tab (ui/kit/model.lua says a module page's shape): Open Survival
+-- Protocol (closes the SBO menu, then opens SP's own menu, ui/menu.lua), SP's tiers
 -- (Select starts an open one through coop sp start), Leave the run while a trip is on, the online rows (host, join,
 -- invite, leave through coop sp), the wallet and SP's rewards (Select twice within 3 s buys through coop sp buy).
 -- Its title is nil while SP has no SBO mode installed: the Modes tab then shows no row for it.
@@ -12,7 +13,8 @@ local Shop=require('online.modes.sp.economy.shop')
 local Page={}
 local LABEL,CONFIRM=34,3 -- The menu's label columns (tests/lua/ui/text_test.lua); seconds for a second Select.
 -- o: installed (economy.installed), list (economy.list), state (run.state), mode (the link's mode or nil), who (the
--- Who can join setting), run (main.lua's M.run: the console's checks and log line), clock.
+-- Who can join setting), run (main.lua's M.run: the console's checks and log line), clock, close (closes the SBO menu)
+-- and open (opens SP's menu; true, or false and why); without open there is no Open Survival Protocol row.
 function Page.new(o)
     local self={}
     local asked=nil -- {id=, at=}: the first Select of a row that runs on a second one.
@@ -38,6 +40,7 @@ function Page.new(o)
         local s,rows=w.spmenu,{}
         local ok,v=o.list()
         local why=not ok and v or nil
+        if o.open then add(rows,'sp_menu',s.open_menu,'',once(function() o.close(); return o.open() end)) end
         head(rows,'h_runs',s.runs)
         if o.state().phase~='idle' then
             add(rows,'back',s.back,'',twice('back',w.confirm_leave,function() return o.run('sp','back') end))

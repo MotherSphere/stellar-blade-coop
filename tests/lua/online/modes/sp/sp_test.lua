@@ -99,6 +99,26 @@ for _,bad in ipairs({{'players'},{'players','0'},{'players','5'},{'players','x'}
     ok,said=Pl.sp(bad[1],bad[2],bad[3])
     assert(not ok and said:find('players <1-4|off>',1,true) and fake==2,said)
 end
+-- menu_command: coop sp menu [tab] opens SP's menu on that tab (no tab: the last one); a refusal is the menu's why; any
+-- other word is the usage line
+local opened={}
+local answer={true}
+local Mn=require('online.modes.sp.commands').new({menu={open=function(tab)
+    opened[#opened+1]=tab or 'last'
+    return table.unpack(answer)
+end}})
+ok,said=Mn.sp('menu')
+assert(ok and opened[1]=='last' and said=='Survival Protocol: the menu opens',said)
+ok,said=Mn.sp('menu','rewards')
+assert(ok and opened[2]=='rewards' and said:find('on rewards',1,true),said)
+answer={false,'the Survival Protocol menu opens in the game world only'}
+ok,said=Mn.sp('menu','jukebox')
+assert(not ok and opened[3]=='jukebox' and said=='the Survival Protocol menu opens in the game world only',said)
+for _,bad in ipairs({{'menu','shop'},{'menu','protocol','x'}}) do
+    ok,said=Mn.sp(bad[1],bad[2],bad[3])
+    assert(not ok and said:find('menu [protocol|rewards|jukebox|online|settings]',1,true),said)
+end
+assert(#opened==3)
 -- the tick calls after() once the bridge stepped
 local after=0
 require('online.modes.sp.coop').new({link=link,log=function() end,clock=function() return 0 end,

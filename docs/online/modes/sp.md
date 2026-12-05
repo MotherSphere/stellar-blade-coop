@@ -47,8 +47,42 @@ The game's own Exit or `coop sp back` bring EVE back.
 | `coop sp shop` | SP's rewards, one a line: number, name, tier, price, then `owned`, `not for sale`, `locked` or `needs …` |
 | `coop sp buy <n>` / `coop sp buy <id>` | Buy reward `n` of `coop sp shop`, or the reward of that id, with Beta Seeds. The reply names the reward |
 | `coop sp pay` | Pay the last run now instead of at the next 2 s check |
+| `coop sp menu` / `coop sp menu <tab>` | Open SP's menu on its last tab, or on `protocol`, `rewards`, `jukebox`, `online` or `settings`. A refusal gives the reason |
 
 `friends_ask=on` adds `ask` to a public host or an invitation host. `coop host` does the same.
+
+### SP's menu
+
+SP has a full-screen menu of its own in Stellar Blade's Settings-page widgets (`ui/menu.lua` for its rows,
+`ui/menu_view.lua` for the drawing). It opens from:
+
+- the first row of SP's page, Open Survival Protocol (it closes the SBO menu first);
+- the cabinet spot (PROTOCOL) and the vending spot (REWARDS) in SBO Xion;
+- the SP clerk's Survival Protocol (PROTOCOL) and Beta Seeds shop (REWARDS) choices;
+- `coop sp menu [tab]` in the console.
+
+It opens in the game world only. It refuses with the game paused or showing a menu, in photo mode, during a cutscene
+or while another screen holds the input. The same reasons close it, as do a map change and `coop ui reset`.
+
+| Tab | Left list | Rows |
+| --- | --- | --- |
+| PROTOCOL | SP's tiers | Start run (Leave the run while a run is on, Select twice within 3 s), the tier's best wave and clears, its owned colourways, accessories and tracks |
+| REWARDS | SP's tiers | The wallet, then the tier's rewards with Owned, Locked, Needs ..., Not for sale or the price. Select twice within 3 s buys |
+| JUKEBOX | none | Track (left and right step through SP's unlocked tracks), Play or Stop, Now playing. A close stops a track the menu started |
+| ONLINE | none | Status, then the page's online rows: host, join, invite, leave (twice) |
+| SETTINGS | none | Music volume and SP sounds: Quieter, Normal or Louder |
+
+LB and RB (Q and E) change the tab. Up and down move. Right or Select goes from the left list into the rows. Left
+and Back go back to the list. Back on the list closes. The mouse picks a tab, list item or row once it moves onto it.
+Every action works by pad and by keyboard and mouse.
+
+Its art is Survival Protocol's own, read from `Mods\RoguelikeMode`: the focused tier's three background layers
+`Backgrounds\<d1..d5|omega>\sp_bg_<tier>_<L0_sky|L1_far|L2_mid>_2048x1152_v02.png`, dimmed under Stellar Blade's
+menu shades. The detail pane's icons come from `Icons\` (`sp_icon_<n>_<colour>.png` for a tier, `reward_*.png` and
+`track_<role>.png` for rewards and tracks, their `_sil.png` silhouette when not owned). One PNG is imported per frame
+at most. Two tiers' backgrounds are held at a time. A missing file leaves the black screen behind it and is logged
+once. The record, the owned counts, the jukebox and the audio need SP's scripts (`legacy/`): without them those rows
+fall back to the catalogue or to one row that says why.
 
 ### SP's page
 
@@ -60,6 +94,7 @@ shows as the note under the rows.
 
 | Heading | Rows |
 | --- | --- |
+| (none) | Open Survival Protocol: closes the SBO menu, then opens SP's menu on PROTOCOL |
 | Runs | Leave the run, while a run is on: a second Select within 3 s runs `coop sp back`. Then one row per tier of SP's catalogue, its name and Open or Locked. Select on an open tier runs `coop sp start <tier>`. A locked tier says to clear the one before it in SP |
 | Runs | Not available now, when the catalogue cannot be read or the save is not a co-op save: Select shows why |
 | Online | With no session: Host a session and Join a friend. Host opens the normal online session with the Who can join and Players settings. As the host: Invite a friend (Steam) and Leave the session. As a guest: Leave the session. Leave needs a second Select within 3 s. No rows before the Steam link is up |
@@ -70,23 +105,23 @@ A heading with no row under it is not shown. The page is never empty.
 
 ### The spots in SBO Xion
 
-Two spots in SBO Xion open SP's page: the cabinet on its first tier row, the vending kiosk on its first shop row.
-Within 1.5 m of a spot the hint reads `F5  Survival Protocol` or `F5  Beta Seeds shop`. F5, or View held on a pad,
-opens the page there.
+Two spots in SBO Xion open SP's menu: the cabinet on PROTOCOL, the vending kiosk on REWARDS. Within 1.5 m of a
+spot the hint reads `F5  Survival Protocol` or `F5  Beta Seeds shop`. F5, or View held on a pad, opens the menu
+there.
 
 Both spots are in the underground district, read in game on 3 December 2026. The vending spot is in front of the
 vending kiosk's two machines at (-385, 6648, -962). The cabinet spot is 3.8 m away, between the pillars next to the
 kiosk, at (-84, 6875, -962). There is no cabinet model yet.
 
-The cabinet's tier row starts the run as the page does. EVE first leaves SBO Xion for her last co-op save. After the
+The menu's Start run starts the run as the page does. EVE first leaves SBO Xion for her last co-op save. After the
 run she stands where that save put her, not at the cabinet.
 
 ### The SP clerk in SBO Xion
 
 A Xion guard, the SP clerk, stands beside the stall keeper at the vending kiosk. Talk to him with the game's own Talk
 prompt. His choice box lists `Survival Protocol`, `Raid bosses`, `Beta Seeds shop` and End Conversation. Each of the
-first three plays the end of his dialogue. 3 s later, once the game is not paused, the co-op menu opens: SP's page on
-its first tier row, the raid page on its first raid row, or SP's page on its first shop row. The labels are the
+first three plays the end of his dialogue. 3 s later, once the game is not paused, SP's menu opens on PROTOCOL, the
+co-op menu opens on the raid page's first raid row, or SP's menu opens on REWARDS. The labels are the
 menu's words in the menu's language, written when he comes. The kiosk's machines stay scenery. The two spots above
 stay as they are.
 

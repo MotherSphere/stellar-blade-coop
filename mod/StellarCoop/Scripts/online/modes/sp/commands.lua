@@ -2,14 +2,16 @@
 -- SPDX-License-Identifier: LicenseRef-SBO-1.0-or-later
 -- SBO License 1.0 or later, in LICENSE and at github.com/MotherSphere/stellar-blade-coop; NOTICE adds a permission.
 -- coop sp: status, host, join, leave, invite, start <tier>, back, players <1-4|off>, seeds, shop, buy <n|id>, pay,
--- clerk [status|here|go].
+-- clerk [status|here|go], menu [protocol|rewards|jukebox|online|settings].
 -- online/modes/sp/wiring.lua builds it with new(o) at each Lua load.
 -- o: sp (online/modes/sp/coop.lua's: start picks solo or host), economy (online/modes/sp/economy/economy.lua's), run
--- (online/modes/sp/run/run.lua's), clerk (online/modes/sp/xion/clerk.lua's: status and here, the in-game checks).
+-- (online/modes/sp/run/run.lua's), clerk (online/modes/sp/xion/clerk.lua's: status and here, the in-game checks), menu
+-- (online/modes/sp/ui/menu.lua's: open(tab) opens SP's menu on that tab, else on the last one).
 local Commands={}
 local USE='Use: coop sp [status|host [public|friends|invitation|closed]|join|leave|invite|start <tier>|back|players <1-4|off>|seeds|shop|'
-    ..'buy <n|id>|pay|clerk [status|here|go]]'
+    ..'buy <n|id>|pay|clerk [status|here|go]|menu [protocol|rewards|jukebox|online|settings]]'
 local WHO={public=true,friends=true,invitation=true,closed=true}
+local TABS={protocol=true,rewards=true,jukebox=true,online=true,settings=true} -- online/modes/sp/ui/menu.lua's tabs.
 function Commands.new(o)
     local self={}
     function self.sp(sub,extra,more)
@@ -56,6 +58,12 @@ function Commands.new(o)
         if sub=='clerk' and (extra==nil or extra=='status') then return o.clerk.status() end
         if sub=='clerk' and extra=='here' then return o.clerk.here() end
         if sub=='clerk' and extra=='go' then return o.clerk.go() end
+        if sub=='menu' then
+            if extra~=nil and not TABS[extra] then return false,USE end
+            local ok,why=o.menu.open(extra)
+            if not ok then return false,why end
+            return true,'Survival Protocol: the menu opens'..(extra and ' on '..extra or '')
+        end
         if sub=='buy' then
             local n=math.tointeger(tonumber(extra))
             if n and n>=1 then return o.economy.buy(n) end

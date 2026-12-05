@@ -179,6 +179,20 @@ f.view.tiers={}
 assert(ids(f.page.rows(W)):find('^head:Online\nhost'),ids(f.page.rows(W)))
 f.mode=nil
 assert(ids(f.page.rows(W)):find('^head:Beta Seeds: 40\nhead:Tier 1\nbuy a_one'),ids(f.page.rows(W)))
+-- open_menu_row: with close and open, the first row is Open Survival Protocol; its Select closes the SBO menu, then
+-- opens SP's menu. The row gives open's answer.
+f=fake()
+assert(row(f,'sp_menu')==nil,'no open: no row')
+local calls={}
+local p=Page.new({installed=function() return true end,list=function() return true,f.view end,
+    state=function() return {phase='idle'} end,mode=function() return nil end,who=function() return 'public' end,
+    run=function() return true end,clock=function() return 0 end,
+    close=function() calls[#calls+1]='close' end,
+    open=function() calls[#calls+1]='open'; return false,'refused' end})
+local first=p.rows(W)[1]
+assert(first.id=='sp_menu' and first.label==W.spmenu.open_menu and not first.head,ids(p.rows(W)))
+local ok,why=first.select()
+assert(ok==false and why=='refused' and table.concat(calls,',')=='close,open',table.concat(calls,','))
 -- Ids are unique on the page (the menu's mouse finds rows by id).
 f=fake()
 local seen={}

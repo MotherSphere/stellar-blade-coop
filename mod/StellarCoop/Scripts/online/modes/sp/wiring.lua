@@ -7,22 +7,27 @@
 -- main/pass.lua ticks M.sp every 250 ms, also after coop off (the relay then writes link=down once).
 -- The economy (economy/economy.lua) pays SP's runs in Beta Seeds and sells SP's rewards. The run (run/run.lua) ticks
 -- after the bridge and runs the economy's payout while no trip is on.
--- The page (ui/page.lua, export sp_page) is a page on the SBO menu's Modes tab (main/ui.lua hands it over).
--- The spots (xion/spots.lua, export sp_spots): the cabinet and vending kiosk in SBO Xion open that page on its tier or
--- shop rows (main/pass.lua shows their hint, main/keys.lua and main/input.lua take the press).
+-- The page (ui/page.lua, export sp_page) is a page on the SBO menu's Modes tab (main/ui.lua hands it over). Its first
+-- row closes the SBO menu and opens SP's own menu.
+-- SP's own menu (ui/menu.lua drawn by ui/menu_view.lua, export sp_menu): main/base.lua's open_screen hands it the keys
+-- and pad words while it is open. The spots, the clerk, the page's first row and coop sp menu open it.
+-- The spots (xion/spots.lua, export sp_spots): the cabinet and vending kiosk in SBO Xion open SP's menu on its
+-- PROTOCOL or REWARDS tab (main/pass.lua shows their hint, main/keys.lua and main/input.lua take the press).
 -- The world export (sp_world): SP's world tier lines and their pay through this save's ledger, for fight.tiers.
 -- The raid export (sp_raid): SP's raid lines, the one ledger, the way out of SBO Xion and the arena trip, for
 -- world.raids.
 -- The waiting notice (ui/notice.lua) is a line on the screen's right edge in a solo run while we host with no one linked.
 -- The party export (sp_party): the player count (a fake one from coop sp players), the run's phase and SP's wave file.
--- The SP clerk (xion/clerk.lua): a Xion guard at SBO Xion's vending kiosk whose choices open SP's page on its tier or
--- shop rows or world.raids' page (its raid_page export) on its raid rows. Ticked after SP's relay, after coop off too.
+-- The SP clerk (xion/clerk.lua): a Xion guard at SBO Xion's vending kiosk whose choices open SP's menu on its
+-- PROTOCOL or REWARDS tab or world.raids' page (its raid_page export) on its raid rows. Ticked after SP's relay, after
+-- coop off too.
 -- SP's own scripts (legacy/, loaded by legacy/host.lua in an env of their own) with SP's state and media in
--- Mods\RoguelikeMode: the frame export (sp_frame) runs their timer queue from main/frame.lua. Their hooks, keys and
--- timers pause at coop off and while this module is off. Nothing loads while UE4SS also runs the installed SP.
+-- Mods\RoguelikeMode: the frame export (sp_frame) runs their timer queue from main/frame.lua, then SP's menu's tick.
+-- Their hooks, keys and timers pause at coop off and while this module is off. Nothing loads while UE4SS also runs the
+-- installed SP.
 return {
 uses={'online.modes.nightop','online.lobby','world.raids'},
-exports={'sp','sp_page','sp_spots','sp_world','sp_raid','sp_party','sp_frame'},
+exports={'sp','sp_page','sp_spots','sp_world','sp_raid','sp_party','sp_frame','sp_menu'},
 new=function(M)
 local print=M.print
 local log=function(m) print('[StellarCoop][SP] '..tostring(m)..'\n') end
@@ -91,8 +96,53 @@ M.sp=require('online.modes.sp.coop').new({
 })
 -- The SBO lobby's B screen shows its Survival Protocol row only while this is true (online/lobby/wiring.lua).
 M.sp.installed=economy.installed
--- SP's page: its rows run the coop sp words through M.run (the console's checks and log line).
+-- SP's own scripts (legacy/host.lua's result, started below): the menu reads their env (nil while they are not loaded).
+local legacy
+-- A cutscene: the native part's theater state, or EVE held by a level sequence; read in pcall.
+-- online.modes.sp's copy of main/ui.lua's cutscene() for the SBO menu.
+local U,UE=require('core.unreal'),require('UEHelpers')
+local function cutscene()
+    local ok,yes=pcall(function()
+        local theater=(M.link.status() or ''):match('theater=(%S+)')
+        if theater and theater~='none' and theater~='fault' then return true end
+        local eve=U.her(UE.GetPlayer())
+        return eve~=nil and eve:IsAttachedToLevelSequenceWithoutPlayable()==true
+    end)
+    return ok and yes==true
+end
+-- SP's own menu: its view and kit group are made at its first tick once M.kit exists (main/ui.lua has run), never at an
+-- open. Its rows run the coop sp words through M.run.
+local menu=require('online.modes.sp.ui.menu').new({
+    kit=function() return M.kit end,
+    view=function(kit) return require('online.modes.sp.ui.menu_view').new({kit=kit,log=log,sp_folder=sp_folder}) end,
+    words=M.words,
+    list=economy.list,
+    state=run.state,
+    mode=function() return M.link and M.link.mode() end,
+    who=function() return M.settings and M.settings.who_can_join end,
+    run=function(...) return M.run(...) end,
+    legacy=function() return legacy and legacy.env end,
+    world=function() return M.hud_shown==true end,
+    photo=function() return M.photo_state()~='0' end,
+    cutscene=cutscene,
+    clock=os.clock,
+    log=log,
+})
+M.sp_menu=menu
+-- An open of SP's menu on tab ('protocol', 'rewards'...); a refusal logged and said as F5's.
+local function open_menu(tab)
+    local ok,why,shown=menu.open(tab)
+    if why then M.report(ok,why); M.say(shown or why,why) end
+    return ok,why
+end
+-- The page's open: SP's menu opens once the SBO menu has closed and given the input back (its give-back comes 0.15 s
+-- after its close), within 1 s; after that it opens or says why.
+local due
+-- SP's page: its rows run the coop sp words through M.run (the console's checks and log line). Its first row closes the
+-- SBO menu and opens SP's menu on PROTOCOL.
 M.sp_page=require('online.modes.sp.ui.page').new({
+    close=function() M.menu.close() end,
+    open=function() due=os.clock()+1; return true end,
     installed=economy.installed,
     list=economy.list,
     state=run.state,
@@ -101,14 +151,12 @@ M.sp_page=require('online.modes.sp.ui.page').new({
     run=function(...) return M.run(...) end,
     clock=os.clock,
 })
--- SP's spots in SBO Xion: the menu on SP's page, its cursor on the spot's rows; a refusal logged and said as F5's.
+-- SP's spots in SBO Xion: SP's menu, on PROTOCOL at the cabinet (its pick takes the tier rows) and on REWARDS at the
+-- vending kiosk (its pick takes the buy rows).
 M.sp_spots=require('online.modes.sp.xion.spots').new({
     me=require('core.where').me,
     installed=economy.installed,
-    open=function(pick)
-        local ok,why,shown,en=M.menu.toggle('modes',M.sp_page,pick)
-        if why then M.report(ok,why); M.say(shown or why,en) end
-    end,
+    open=function(pick) open_menu(pick({id='tier1'}) and 'protocol' or 'rewards') end,
 })
 -- fight.tiers' view: installed() as SP's row; lines() the world tier lines or nil and why; tiers() SP's tier lines (the
 -- highest open one picks the boss lines); pay(key, amount) a wt-<n> batch through the ledger, refused while busy() (an
@@ -157,7 +205,7 @@ local clerk=Clerk.new({
             if not page then return log('clerk: raid page: world.raids is off until the mod reloads') end
             return open(page,'^raid%d')
         end
-        open(M.sp_page,require('online.modes.sp.xion.spots').LIST[kind=='sp' and 1 or 2].rows)
+        open_menu(kind=='sp' and 'protocol' or 'rewards')
     end,
     paused=function() return M.kit~=nil and M.kit.paused(true) end,
     off=function() return M.off end,
@@ -170,8 +218,26 @@ M.sp.tick=function()
     if not ok then error(e,0) end
 end
 -- SP's own scripts, after the clerk: their hooks and timers stop at coop off or with this module off.
-M.sp_frame=require('online.modes.sp.legacy.host').start({folder=M.folder,log=log,
-    off=function() return M.off==true or M.off_modules['online.modes.sp']~=nil end}).frame
-return require('online.modes.sp.commands').new({sp=M.sp,economy=economy,run=run,clerk=clerk})
+legacy=require('online.modes.sp.legacy.host').start({folder=M.folder,log=log,
+    off=function() return M.off==true or M.off_modules['online.modes.sp']~=nil end})
+-- SP's menu each frame: stopped at coop off; the page's open once the SBO menu gave the input back.
+local function menu_tick()
+    if M.off==true then return menu.stop() end
+    local now=os.clock()
+    if due and (now>=due or not M.menu.is_open() and not (M.kit and M.kit.holding())) then
+        due=nil
+        open_menu('protocol')
+    end
+    menu.tick(now)
+end
+local said -- The menu's last error, logged once until another one.
+M.sp_frame=function()
+    local ok,e=pcall(legacy.frame)
+    local done,why=pcall(menu_tick) -- A menu error is logged here and never stops SP's loops.
+    if not done and why~=said then log('sp menu: '..tostring(why)) end
+    said=not done and why or nil
+    if not ok then error(e,0) end
+end
+return require('online.modes.sp.commands').new({sp=M.sp,economy=economy,run=run,clerk=clerk,menu=menu})
 end,
 }

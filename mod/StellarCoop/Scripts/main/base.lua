@@ -10,10 +10,11 @@ M.notice=require('ui.kit.notice').new()
 -- Steam link, built by main/ui.lua and the modules' build steps. The SBO lobby itself (M.sbo) and its hall maps' rows
 -- (M.halls) are built by online/lobby/wiring.lua.
 -- The screen that holds the keys, while one is open: the Sessions screen, the Create a session screen, the SBO menu
--- (ui/kit/hub.lua) or the character creator (an off characters module's stub reads nil here).
+-- (ui/kit/hub.lua), the character creator or Survival Protocol's menu (online/modes/sp/ui/menu.lua) (an off module's
+-- stub reads nil here).
 function M.open_screen() return M.sessions.is_open() and M.sessions or M.create.is_open() and M.create
     or M.menu.is_open() and M.menu
-    or M.character_creator.is_open() and M.character_creator or nil end
+    or M.character_creator.is_open() and M.character_creator or M.sp_menu.is_open() and M.sp_menu or nil end
 -- The context the SBO menu's Online and Settings tabs and the pause menu's Online page read at each call (the fields
 -- their row models read): the link's state, the chat box and the values of coop-settings.txt.
 function M.online_ctx()
@@ -27,13 +28,13 @@ end
 -- screens and the lobby's screens closed, an open host's question denied, the co-op saves' question closed as Decide
 -- later, the game's input given back now and the menu's mouse cursor put back; a lobby screen closed in the lobby world
 -- gives the view back to EVE with the room's overlay, as Back does. With why (the watchdog's): it is logged. A co-op
--- saves pass under way is kept.
+-- saves pass under way is kept. Survival Protocol's menu closes too.
 function M.ui_reset(why)
     -- The Equipment page's closet pages and camera mode forgotten first (its hold dropped, SB's list shown), then the
     -- menu closed forced (its stop).
     M.closet_equip.forget()
     M.menu.stop(); M.box.close(); M.code_box.close(); M.approval.close(); M.saves_ui.close(why~=nil); M.wheel.close()
-    M.sessions.close(); M.create.close(); M.character_creator.close()
+    M.sessions.close(); M.create.close(); M.character_creator.close(); M.sp_menu.close()
     local was=M.lobby.is_open()
     M.lobby.close()
     if was and M.sbo.in_lobby() then M.sbo.to_room(); M.lobby.room(true) end
