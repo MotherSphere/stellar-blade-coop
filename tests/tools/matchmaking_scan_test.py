@@ -67,24 +67,46 @@ ADD_ROWS = {'online/modes/nightop/probe.lua': 1}
 # row Test_Dialogue_01_E_CharS_022 only, kind 5 on its filter LV_TempTestMap_LevelTargetFilter_001 only; Clerk.allowed),
 # its header's two mentions, one comment and its two log lines.
 # Survival Protocol's main.lua (online/modes/sp/legacy/main.lua, SP's own script loaded by the sp module): its guarded
-# call in runZoneEvent (RL_ZONE.allowed, a fixed list of named rows: kind 2 ZoneEvent_AttachActorEffect on the 88
-# effect rows SP's scripts name (RL_AE_, RL_HZ_, RL_MX_, RL_TA_) and on the heal row SE_10_E_ActorEff_011, kind 13
+# call in runZoneEvent (RL_ZONE.allowed, a fixed list of named rows: kind 2 ZoneEvent_AttachActorEffect on 88 of the
+# effect rows SP's scripts name (RL_AE_, RL_HZ_, RL_MX_, RL_TA_; RL_AE_RavenPhase2, RL_AE_ScarletPhase2,
+# RL_AE_ElderPhase2 and T_Item_RecoveryItems stay refused) and on the heal row SE_10_E_ActorEff_011, kind 13
 # ZoneEvent_ItemAction on its 12 RL_ItemA_Refill_, 12 RL_ZE_Refill_ and 20 RL_ItemA_LP_ rows, kind 32
-# ZoneEvent_FinishBossChallenge on its six arenas' finish rows only), three comments and one line of SP's history at
-# its top. On 26123051 ESBZoneEventType's names (0x145e29b00) give 0, 2, 13, 22 and 32 those names. RunEvent
-# (0x141ca5a10) hands kind 2 to 0x141c9e690 (its call at 0x141ca627d), kind 13 to 0x141ca3cd0 (0x141ca6725) and kind 32
-# to 0x141ce4720 (0x141ca6c8b). Every function from which a chain of direct calls reaches RunEvent, RunZoneEvent,
-# StartMatchMaking or RequestMatchRequest was listed (a closed set): none of those three is in it. SP's installed pak
-# (Paks/~mods/RoguelikeMode_P, read with retoc and UAssetGUI) holds the tables those kinds read. Its ZoneEventTable has
-# four rows of type 15, 16 or 19 (MultiplayTest_ZoneE_059, DED10_ZoneE_136, _137, _138). No row of its ZoneEventTable,
-# ZonePhaseEventTable, EventSpawnTable, EventActorEffectTable, EventItemActionTable, EffectTable or CharacterTable
-# names one of them. No ZonePhaseEventTable entry has type 15, 16 or 19. EventActorEffectTable and EventItemActionTable
-# rows have no event field. Kind 0 ZoneEvent_Spawn (0x141c9ed90, its call at 0x141ca626a) is refused: SP's spawn rows
-# chain actor events (the starter enemy's EventOnDead runs RL<n>_ZE_StartWaves, a ZonePhaseEvent). Kind 22
-# ZonePhaseEvent (SP's wave and boss phases, 0x141ca46d0, its call at 0x141ca6ac2) is refused: it reaches RunEvent
-# through 0x141fd9150. Not checked: assets outside SP's pak (the game's maps and blueprints) that name one of the four
-# rows. Also not checked: what an actor killed by RL_AE_KillMobs fires from such assets. Also not checked: whether a
-# boss challenge finish (kind 32) makes any other online upload.
+# ZoneEvent_FinishBossChallenge on its six arenas' finish rows only, kind 22 ZoneEvent_ZonePhaseEvent on its 318 RL
+# phase rows only: per prefix RL_, RL2_ .. RL6_ the rows Phase_001..008, Phase_010..018, PB1_<boss> and PB2_<boss> for
+# 18 bosses), three comments and one line of SP's history at its top. On 26123051 ESBZoneEventType's names
+# (0x145e29b00) give 0, 2, 13, 22 and 32 those names. RunEvent (0x141ca5a10) hands kind 2 to 0x141c9e690 (its call at
+# 0x141ca627d), kind 13 to 0x141ca3cd0 (0x141ca6725) and kind 32 to 0x141ce4720 (0x141ca6c8b). Every function from which
+# a chain of direct calls reaches RunEvent, RunZoneEvent, StartMatchMaking or RequestMatchRequest was listed (a closed
+# set): none of those three is in it. SP's installed pak (Paks/~mods/RoguelikeMode_P, read with retoc and UAssetGUI)
+# holds the tables those kinds read. Its ZoneEventTable has four rows of type 15, 16 or 19 (MultiplayTest_ZoneE_059,
+# DED10_ZoneE_136, _137, _138). No row of its ZoneEventTable, ZonePhaseEventTable, EventSpawnTable,
+# EventActorEffectTable, EventItemActionTable, EffectTable or CharacterTable names one of them. No ZonePhaseEventTable
+# entry has type 15, 16 or 19. EventActorEffectTable and EventItemActionTable rows have no event field. Kind 22
+# (0x141ca46d0, its call at 0x141ca6ac2) does reach RunEvent, so its rows are proven one by one. The handler reads the
+# row through table id 0x46 (0x141cb6440, FindRow 0x141cb8d50, which returns a row only for RowStruct
+# FSBZonePhaseEventTableProperty, StaticStruct 0x1426c6780; asset Data/ZonePhaseEventTable, 0x145bf7e98), checks
+# EventCondition (row+0xbc) and EventConditionGroup (row+0xc4) in 0x141c8d850, then 0x141fd9150 builds a phase object
+# in 0x141ff5c70. On PhaseEventType (row+0x14) 0 General it copies only the Start (row+0x38 kinds, row+0x48 aliases),
+# Active (row+0x18, row+0x28) and Complete (row+0x58, row+0x68) pairs. The three *ZoneEventList arrays (row+0x78,
+# +0x88, +0x98) are read only on type 1. 0x141ff6a80 fires each pair: kind 0 to 0x141c9ed90, any other kind to RunEvent.
+# On completion 0x141ff6b80 calls the handler directly with NextPhaseEvent (row+0xb0). No direct call to
+# StartMatchMaking or RequestMatchRequest is on that chain: they are reached only through a row's kind 15, 16 or 19.
+# SP's pak replaces /Game/Local/Data/ZonePhaseEventTable: 533 rows, 215 vanilla and the 318 RL rows above, all
+# PhaseEventType General with no EventCondition or EventConditionGroup. The closure of each RL row (its pairs, its
+# NextPhaseEvent chain, kind 0 into EventSpawnTable's EventOnSpawning, EventOnDead, EventOnBattle,
+# EventFirstTimeOnBattle and ConditionTriggerEvent, the zone event lists and their FinishEvents and AddEvents as if the
+# row were type 1) reaches only RL phase rows, kinds 0 and 2 from the pairs and kinds 2, 13 and 32 in the lists: 699
+# RL_ spawn rows whose five event arrays are all empty, 35 SP_PhaseAE_ effect rows with no event field, RL_ZE_Refill_
+# and RL_AE_Recover rows and six vanilla finish rows with no FinishEvents or AddEvents. No kind 15, 16, 19 or 22 entry
+# and no unknown kind. Phases chain only by NextPhaseEvent (Phase_001 to 008, PB1_<boss> to Phase_010 to 018, PB2_ to
+# none), every one naming an existing RL row, with no cycle. SP's Lua names four more phases per prefix (Phase_000,
+# _009, _019, _020) that have no row: they stay refused. Kind 0 ZoneEvent_Spawn (0x141c9ed90, its call at 0x141ca626a)
+# is refused from script: SP's spawn rows chain actor events (the starter enemy's EventOnDead runs RL<n>_ZE_StartWaves,
+# a ZonePhaseEvent). No RL phase row reaches that one. Not checked: assets outside SP's pak (the game's maps and
+# blueprints) that name one of the four rows. Also not checked: what an actor killed by RL_AE_KillMobs or spawned by a
+# phase fires from such assets. Also not checked: the row virtual at vtable+0x20 the phase build calls once per row,
+# and the extra table map at mgr+0x60 searched before the base map. Also not checked: whether a boss challenge finish
+# (kind 32) makes any other online upload.
 RATIONED = {'MultiplayTest_ZoneE_059': {'online/modes/nightop/recruiter.lua': 1},
             'CreateSBZoneEvent': {'online/modes/nightop/probe.lua': 3, 'online/modes/nightop/recruiter.lua': 4,
                                   'story/scenes/scene.lua': 6,
@@ -304,6 +326,10 @@ PLANTS = [({'L1'}, {N: NIGHTOP.replace("    assert(NightOp.allowed(kind,name),'z
           ({'L1'}, {SA: SCORE.replace('Run.allowed(kind,name)', 'Run.allowed(15,name)')}),
           ({'L1', 'L5'}, {SA: None}),
           ({'L1'}, {SL: SP_MAIN.replace('RL_ZONE.allowed(kind,name)', 'RL_ZONE.allowed(15,name)')}),
+          # Kind 22 on any name, or on a row outside the list (RL_ZE_StartWaves is the starter's ZoneEvent row).
+          ({'L1'}, {SL: SP_MAIN.replace('RL_ZONE.allowed(kind,name)', 'RL_ZONE.allowed(22,name)')}),
+          ({'L1'}, {SL: SP_MAIN.replace('CreateSBZoneEvent(kind,find_name(name))',
+                                        "CreateSBZoneEvent(22,find_name('RL_ZE_StartWaves'))")}),
           ({'L1', 'L5'}, {SL: None}),
           ({'L5'}, {SA: SCORE + 'pc:ServerRequest_ActorRevival(me,false)\n'}),
           ({'L5'}, {SP: SPECTATE + 'pc:ServerRequest_ResetZone(me,zone)\n'}),
